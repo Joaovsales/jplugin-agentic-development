@@ -3472,3 +3472,4 @@ Step ledger (routine `simplify`):
 - Completed: Shared integration-suite workflow, worker affected-suite mode, and draft PR handling.
 - Pending: Pull request checks and merge.
 - Carry-forward: Downstream projects can adopt both suite changes through /sync.
+- [ ] Resume a grilling interview from an existing planning draft <!-- task-id: grilling-resume.agents-skills-grilling-skill-md --> — Allow explicit /grilling sessions to resume decisions in an identified existing planning draft and save settled decisio… ([#526](https://github.com/Joaovsales/jplugin-agentic-development/issues/526))
