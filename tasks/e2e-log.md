@@ -2272,3 +2272,18 @@ Command: `bash tests/test-suite-batch.sh`
 Journey: Check the documented opt-in, draft workflow and branch-level
 diagnostic command against the executable interface.
 Result: PASS
+
+## E2E Walkthrough — explicit grilling resume and save — 2026-12-07 e989603
+
+Task: #526 — Resume a grilling interview from an existing planning draft
+Commit: e989603
+Harness: Codex CLI, fresh isolated sessions
+
+**Resume/save behavior** — direct `/grilling` invocation and synthetic planning drafts; no private user data.
+
+- Named resume: settled cadence and placement were carried forward without re-asking. The session asked only the ready delivery-channel question and left dependent delivery time for the next round. The draft stayed unchanged.
+- Save with an unspecified target: the session asked which feature or draft to use, despite one candidate being present, and left the candidate unchanged.
+- `/grill-me` save request: the session kept the front door read-only and required direct `/grilling` before saving.
+- Incompatible draft: a named Decisions table without `Source` and `Why` was refused without changing the table or schema.
+
+Result: PASS. Transcript smoke confirms these explicit skill-invocation paths; generic natural-language save discovery without `/grilling` is outside this feature's supported scope.

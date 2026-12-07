@@ -1,0 +1,16 @@
+{
+  "base_sha": "0ec8d2d20d7faf6faa6b5218b19b74184ace7032",
+  "branch": "Joaovsales/grilling-resume-decisions",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 527,
+  "recorded_at": "2026-12-07T23:34:30Z",
+  "run_id": "Joaovsales-grilling-resume-decisions-0ec8d2d20d7f",
+  "schema": "run-ledger/1",
+  "slices": [],
+  "spec": null,
+  "tokens": "unknown"
+}

@@ -1420,3 +1420,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-04] — Worker batch suite
 - Key changes: Added an opt-in worker suite policy, draft PR handling, and a coordinator command for testing and publishing the combined worker branches.
 - Learnings captured: [Recheck batch inputs after publishing](solutions/patterns/recheck-batch-inputs-after-publishing.md).
+
+## Session Summary — 2026-12-07 [0ec8d2d..6b656b6]
+- Completed: explicit `/grilling` resume and save/handoff guidance for identified existing draft specs, including decision provenance, dependency ordering, compatibility checks, and the `/plan` boundary
+- Pending: PR checks and review for the linked feature issue; final merge is owned by the coordinator
+- Carry-forward: generic natural-language save discovery without explicit `/grilling` remains outside the supported scope; the quality receipt records one advisory note about missing committed regression coverage for frontier ordering
