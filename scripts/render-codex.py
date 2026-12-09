@@ -152,10 +152,10 @@ def _report_retired(destination_dir: Path, planned: set) -> None:
         if path.stem in planned:
             continue
         try:
-            first = path.read_text(encoding="utf-8").split("\n", 1)[0].strip()
+            head = path.read_bytes()
         except OSError:
             continue
-        if first in (MANAGED, LEGACY_MANAGED):
+        if any(head.startswith((marker + "\n").encode()) for marker in (MANAGED, LEGACY_MANAGED)):
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
