@@ -2170,6 +2170,8 @@ assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
   "debug status: a verified document the batch did not test stays verified"
 assert_contains "$BATCH_MARK" 'read it as it is on the fetched target commit. Require the same status and `**Regression test**:` name as on the tested commit.' \
   "batch close: the merged target must still carry the batch bug's status and regression"
+assert_contains "$BATCH_MARK" 'Run that test on the fetched target even when the trees match.' \
+  "batch close: equal trees still require a targeted test run"
 assert_contains "$BATCH_MARK" 'the named test exists on the fetched target and the runner shows that specific test ran and passed there. Leave any other as it is and name it in the report' \
   "batch close: a dropped test, a red test or a changed status keeps the document as it is"
 assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}' \
@@ -2229,8 +2231,10 @@ assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### Wh
 DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
 assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
 for tree in .agents .claude; do
-  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source, a known fix the brief suggests included" \
+  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
     "prove-it: $tree builder's debug work type writes the failing test first"
+  assert_prose_contains "$tree/agents/builder.md" "A known fix in the brief still needs that failing test." \
+    "prove-it: $tree builder's debug work type requires a red test for a known fix too"
 done
 
 # /build loads prerequisite handovers and rechecks the UI approval on the

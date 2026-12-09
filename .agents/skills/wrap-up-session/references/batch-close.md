@@ -59,8 +59,9 @@ into the target branch:
    document alone; it belongs to a fix this batch did not test.
 2. **Check each bug on the merged target.** Fetch the target. For each named
    document, read it as it is on the fetched target commit. Require the same
-   status and `**Regression test**:` name as on the tested commit. Mark it
-   only if the named test exists on the fetched target and the runner shows
+   status and `**Regression test**:` name as on the tested commit. Run that
+   test on the fetched target even when the trees match. Mark it only if
+   the named test exists on the fetched target and the runner shows
    that specific test ran and passed there. Leave any other as it is and name it in the
    report — a merge can drop a fix and its test yet keep the note. When
    `git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}`

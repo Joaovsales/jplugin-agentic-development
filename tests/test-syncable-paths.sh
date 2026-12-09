@@ -290,6 +290,12 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   # never auto-merged (PR #529 delta review C).
   assert_file_contains "$SYNC_BOX/outputs" "persona_transition=true" \
     "previous-to-current sync: the apply step flags the builder transition"
+
+  mkdir -p "$PROJ/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
+  ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/routine-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/routine-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "routine sync: the workflow's apply step succeeds with builder installed"
+  assert_file_absent "$SYNC_BOX/routine-outputs" "routine sync: the apply step does not flag another builder migration"
 else
   fail "previous-to-current sync: the apply step could be read from sync-template.yml"
 fi
