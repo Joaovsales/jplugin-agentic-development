@@ -2146,8 +2146,8 @@ assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (fu
   "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
 WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
-assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed (`git diff --name-only <base-branch>...HEAD -- tasks/solutions/`)' \
-  "debug status: /wrap-up-session marks fixed only a bug document this branch changed"
+assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists)' \
+  "debug status: /wrap-up-session marks fixed only a bug document this branch changed, including the uncommitted one /debug just wrote"
 assert_contains "$WRAP_COMMIT" 'whose `**Regression test**:` the green full suite just ran' \
   "debug status: /wrap-up-session marks a verified bug fixed only after its regression test ran green in the full suite"
 assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from another branch, stays `verified` and is named on the report'"'"'s `Bugs:` line' \
