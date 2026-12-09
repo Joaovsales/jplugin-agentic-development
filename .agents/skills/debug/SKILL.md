@@ -169,8 +169,8 @@ Create or update a bug-track document using the
 [bug document template](templates/bug-report-template.md): frontmatter carries
 `title`, `date`, `problem_type`, `module`, `tags`, `symptoms`, `root_cause`,
 `resolution`; status and the regression-test name go in the body. The status is
-`verified — YYYY-MM-DD (full suite pending)`: `/wrap-up-session` § *Bug documents and project
-context* makes it `fixed`, in a commit that waits for its full suite. If a document
+`verified — YYYY-MM-DD (full suite pending)`: `/wrap-up-session` § *Commit and push* (or a
+batch's coordinator close) makes it `fixed`, in a commit that waits for its full suite. If a document
 for this bug already exists (found in Pre-Flight), update it in place — never
 create a sibling. Create `tasks/solutions/bugs/` if absent.
 

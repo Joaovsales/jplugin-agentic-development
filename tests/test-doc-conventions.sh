@@ -2146,9 +2146,19 @@ assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (fu
   "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
 WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
-assert_contains "$WRAP_COMMIT" 'Mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now)' \
+assert_contains "$WRAP_COMMIT" 'In solo mode mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now)' \
   "debug status: /wrap-up-session marks a verified bug fixed only after the full suite"
-assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier' \
+assert_contains "$WRAP_COMMIT" 'a batch worker ran only affected tests, so it leaves the document `verified`' \
+  "debug status: a batch worker never marks a bug fixed on affected tests alone"
+BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
+assert_contains "$BATCH_WORKER" 'only the combined full suite at the close can make it `fixed`' \
+  "debug status: batch-close tells the worker to leave a verified bug verified"
+BATCH_CLOSE="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Coordinator close" '^## ')"
+assert_contains "$BATCH_CLOSE" 'mark each `verified` bug' \
+  "debug status: the coordinator close marks the batch's verified bugs fixed"
+assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* (or a batch'"'"'s coordinator close) makes it `fixed`' \
+  "debug status: /debug points at the section that marks the bug fixed"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
   "debug status: Bookkeeping leaves a verified bug verified"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \
   "debug status: the bug template's status line names verified"
