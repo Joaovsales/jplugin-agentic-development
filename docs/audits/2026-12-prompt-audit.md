@@ -12,8 +12,10 @@ Fable 5.2 (behavioural shifts) and Sonnet 5.5. Findings are ordered by confidenc
 - **In scope.** `AGENTS.md`, `project-template/`, `.agents/skills/**`, `.agents/agents/**`, `.agents/references/**`,
   the text `.agents/hooks/**` prints, `codex/`, `config/`, `PI_SETUP.md`.
 - **Out of scope.** `awesome-claude-code-subagents/`, `specs/`, `tasks/` history and `docs/`, except where a kept file
-  imports them. Two specs (`aposd-first-build.md` D22, `lane-plan-handover.md`) were touched only to mark a decision
-  superseded, because tests and skills cite them.
+  imports them. Specs were not audited, but eight were edited so they stop contradicting the changed skills, because
+  tests and skills cite them: `aposd-first-build`, `blocked-exit`, `context-memory-management`, `lane-plan-handover`,
+  `session-viz-mod`, `single-instruction-file`, `system-design-planning` and `ui-design-stack`. Each edit renames a
+  persona, restates the fail-twice rule or the in-session `/build`, or marks a decision superseded.
 - **Provider markers.** None that switch a file to another SDK: the harness is prompt text and shell/Python tooling.
   Codex (`gpt-5.x` agents through Orca) and Pi are named as other readers, not migrated.
 - **Owner decisions.** Part 2 of the request (five items) was applied regardless of audit confidence; each is
@@ -21,20 +23,28 @@ Fable 5.2 (behavioural shifts) and Sonnet 5.5. Findings are ordered by confidenc
 
 ## Inventory
 
-| Surface | Files | Words before | Words after |
-|---|---|---|---|
-| `SKILL.md` (all skills) | 47 | 76,585 | 75,527 |
-| Skills tree, every `.md` | — | 125,175 | 124,137 |
-| `AGENTS.md` | 1 | 2,249 | 2,348 |
-| `AGENTS.md` managed block | — | 2,081 | 2,180 |
-| `.agents/agents/` | 12 → 10 | 10,994 | 10,394 |
-| `.agents/references/` | — | 6,230 | 6,219 |
-| `/build` | 1 | 4,935 | 4,719 |
-| `/tidy` | 1 | 4,162 | 3,783 |
-| `/debug` | 1 | 2,294 | 1,801 |
-| `/sync` | 1 | 5,776 | 5,776 |
-| `/memory-maintain` | 1 | 1,319 | 1,568 |
-| `/learn` | 1 | 833 | 903 |
+Word counts are `wc -w` over each file as committed (`git show <rev>:<path>`), at three revisions:
+
+- **Before** — `5bfd7b4`, the `master` this branch merges into. It matches the audit base `acac8f1` on every row except
+  the skills tree, which gained 271 words of new reference files on `master` in between (125,175 at `acac8f1`).
+- **Audit** — `9b27a09`, the branch when the original audit and the Part 2 decisions were complete.
+- **After review** — `bd71cd1`, after the follow-up changes from the independent review (§ *Follow-up changes after
+  review*). Those changes restore safeguards, so several counts rise again.
+
+| Surface | Files | Before | Audit | After review |
+|---|---|---|---|---|
+| `SKILL.md` (all skills) | 47 | 76,585 | 75,836 | 76,367 |
+| Skills tree, every `.md` | — | 125,446 | 124,829 | 125,552 |
+| `AGENTS.md` | 1 | 2,249 | 2,348 | 2,348 |
+| `AGENTS.md` managed block | — | 2,076 | 2,175 | 2,175 |
+| `.agents/agents/` | 12 → 10 | 10,994 | 10,505 | 10,531 |
+| `.agents/references/` | — | 6,230 | 6,247 | 6,298 |
+| `/build` | 1 | 4,935 | 4,770 | 4,862 |
+| `/tidy` | 1 | 4,162 | 3,783 | 3,783 |
+| `/debug` | 1 | 2,294 | 1,894 | 2,019 |
+| `/sync` | 1 | 5,776 | 5,785 | 5,865 |
+| `/memory-maintain` | 1 | 1,319 | 1,597 | 1,793 |
+| `/learn` | 1 | 833 | 903 | 903 |
 
 `AGENTS.md` grew by 99 words: the ownership section (Part 2 item 4) replaces two shorter restrictive ones. It sits at
 16,376 of its 16,384-byte budget, so new guidance went into the skills that use it rather than into `AGENTS.md`.
@@ -86,8 +96,10 @@ Columns: **pattern** is the guide's group; **action** is `fix` (applied), `flag`
 
 ### Kept, and why
 
-- **`/sync`** (5,776 words, unchanged): nearly every step is a git, file-retirement or managed-block operation where one
-  sequence is the only safe one (keep-list 3). Clean for 1c.
+- **`/sync`**: its step sequence was kept as written. Nearly every step is a git, file-retirement or managed-block
+  operation where one sequence is the only safe one (keep-list 3). Clean for 1c. Its word count still moved
+  (5,776 → 5,785 → 5,865): its `project.md` migration note now says `### Surgical Changes` became § *Changing Code*, and the review
+  follow-up added the Pi and Codex upgrade prerequisites to Step 6.
 - **`/task-registry`** Iron Laws are already prose rules with reasons; its commands are tracker writes. Clean.
 - **`/wrap-up-session`**, **`/quality-gate`**, **`/verify-deployment`**: receipts, the cached-suite wrapper, git and PR
   steps, deployment fix loops. Kept as exact sequences.
@@ -134,4 +146,24 @@ Columns: **pattern** is the guide's group; **action** is `fix` (applied), `flag`
 `~/.pi/agent/settings.json`. That file now carries a `builder` override, added during this work after a backup. The
 `backend-developer`, `frontend-developer` and `code-debugger` overrides stay there on purpose: projects still on
 plugin 1.8.41 dispatch those names. Remove them once every project has synced past this release. `install.sh` now
-names retired personas left in `~/.claude/agents/` and `~/.agents/agents/`, with their removal command.
+names retired personas left in `~/.claude/agents/` and `~/.agents/agents/`. It prints a removal command only for a
+file whose content matches a copy the template shipped, and tells you to keep even those until every project on the
+machine has synced; a file it cannot verify is named and left alone, with no command.
+
+## Follow-up changes after review
+
+An independent review of `9b27a09` found places where the cleanup had loosened a safeguard, and stale text. These
+commits are not audit findings; they restore or complete what the findings above changed.
+
+| Review item | Commit | Change |
+|---|---|---|
+| 1. `/memory-maintain` confirmations | `f6bb723` | One rule covers every phase: a confirmation step is never archived or deleted, is carried verbatim through a merge, and is never weakened. |
+| 2. Batch `fixed` marking | `b5592ad` | The coordinator names only the batch's own `verified` documents, checks the merged tree against the tested one (and re-runs the suite when they differ), and publishes through the record-only wrap-up with its PR gates. |
+| 3. `/debug` Prove-It | `d784bbb`, `a6ec81b` | A failing regression test comes before any edit to source, on the inline and delegated paths and for issue intake; manual steps never replace it. |
+| 4. Sync to existing projects | `41f8e7e`, `e27ca05` | `sync-template.yml` mirrors `.agents/agents`; a test syncs a project holding the old personas; `/sync` and the sync PR name the Pi and Codex prerequisites; the Codex policy resolves retired role names to `builder`. |
+| 5. Install notices | `a2a0f77` | Retired personas are kept until every project syncs; no removal command for a file the installer cannot match to a shipped copy. |
+| 6. `/build` inline path | `13a2688` | Blocker handovers and the UI approval recheck apply before the first inline edit, not only before a dispatch. |
+| 7. Model routing | `a47830b` | The Planner-tier exceptions are named; never retry a fix on the model that failed; the session-viz mod recognises an escalated fix and keeps the retired names. |
+| 8. Solo `fixed` marking | `b72588c` | Wrap-up marks only this branch's `verified` documents and names inherited ones. |
+| 9. Stale `/build` descriptions | `bd71cd1` | README and four specs describe `/build` building in the session. |
+| 10. This document | this commit | Counts at named revisions, the full list of edited specs, the `/sync` qualification and this section. |
