@@ -163,7 +163,7 @@ commits are not audit findings; they restore or complete what the findings above
 | 4. Sync to existing projects | `41f8e7e`, `e27ca05` | `sync-template.yml` mirrors `.agents/agents`; a test syncs a project holding the old personas; `/sync` and the sync PR name the Pi and Codex prerequisites; the Codex policy resolves retired role names to `builder`. |
 | 5. Install notices | `a2a0f77` | Retired personas are kept until every project syncs; no removal command for a file the installer cannot match to a shipped copy. |
 | 6. `/build` inline path | `13a2688` | Blocker handovers and the UI approval recheck apply before the first inline edit, not only before a dispatch. |
-| 7. Model routing | `a47830b` | The Planner-tier exceptions are named; never retry a fix on the model that failed; the session-viz mod recognises an escalated fix and keeps the retired names. |
+| 7. Model routing | `a47830b` | The Planner-tier exceptions are named; after two failed attempts the next never runs on the model that failed; the session-viz mod recognises an escalated fix and keeps the retired names. |
 | 8. Solo `fixed` marking | `b72588c` | Wrap-up marks only this branch's `verified` documents and names inherited ones. |
 | 9. Stale `/build` descriptions | `bd71cd1` | README and four specs describe `/build` building in the session. |
 | 10. This document | this commit | Counts at named revisions, the full list of edited specs, the `/sync` qualification and this section. |

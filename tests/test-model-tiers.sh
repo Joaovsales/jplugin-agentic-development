@@ -270,10 +270,13 @@ assert_prose_contains "$ROUTING" "Reviewer and Builder both resolve to" \
   "ModelTier: model-routing.md names why a reviewer-tier retry would not escalate on Claude Code"
 assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`' \
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
-# A failed fix never runs again on the model that failed, on either path: the
-# session's own attempt in place or a dispatched builder's (PR #529 review).
-assert_prose_contains .agents/skills/build/SKILL.md "Never retry a failed fix on the model that failed, whether the session made the attempt in place or a dispatch made it." \
-  "ModelTier: /build never retries a failed fix on the same model, inline or dispatched"
+# The second attempt on the same model is the ordinary retry; after two failed
+# attempts the next one never runs on that model, on either path: the session's
+# own attempts in place or a dispatched builder's (PR #529 review, delta H).
+assert_prose_contains .agents/skills/build/SKILL.md "After two failed attempts, the next one never runs on the model that failed them, whether the session made them in place or a dispatch made them." \
+  "ModelTier: after two failed attempts /build never runs a third on the same model, inline or dispatched"
+assert_not_contains "$(tr -s '[:space:]' ' ' < .agents/skills/build/SKILL.md)" "Never retry a failed fix on the model that failed" \
+  "ModelTier: the same-model rule no longer reads as banning the second attempt"
 assert_prose_contains .agents/skills/build/SKILL.md "a fix this session made itself already ran on the session model, which the floor resolves to above Builder tier" \
   "ModelTier: /build asks instead of escalating an inline fix onto the model that made it"
 assert_prose_contains .agents/skills/build/SKILL.md 'An escalated dispatch'"'"'s brief starts with the `fix failed twice:` line it answers.' \
