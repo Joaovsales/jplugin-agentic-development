@@ -67,11 +67,13 @@ CLOSING_REFERENCE_RE = re.compile(
     r"|(?P<repo>[\w.-]+/[\w.-]+)?#(?P<number>\d+))",
     re.IGNORECASE,
 )
-#: Issues are read `PAGE_SIZE` at a time (REST's maximum) up to this many.
-#: Reaching the cap exactly is indistinguishable from "there were more", so it
-#: is treated as truncation.
+#: Lists are read `PAGE_SIZE` at a time (REST's maximum) until a short page
+#: ends them. `LIST_LIMIT` is only a runaway guard for an API that ignores
+#: `page` and answers full pages forever: the issue listing counts issues and
+#: pull requests together, so a cap near the size of a busy repository would
+#: refuse every read there. Reaching it is still treated as truncation.
 PAGE_SIZE = 100
-LIST_LIMIT = 500
+LIST_LIMIT = 100_000
 #: Same reasoning for the label vocabulary. It backs a pass/fail gate now, so a
 #: silently truncated read would report existing labels as missing.
 LABEL_LIST_LIMIT = 1000
@@ -196,19 +198,21 @@ class GitHubProvider(TrackerProvider):
         )
 
     def _list_issues(self) -> List[Dict]:
-        """Every issue in the repository, paged; pull requests dropped.
+        """Every issue in the repository, paged to the last page; pull requests dropped.
 
         REST lists pull requests among the issues, marked by a `pull_request`
-        key. They count against the cap -- it bounds what this run read, not
-        what it kept -- and are discarded before normalization.
+        key, and has no filter that leaves them out, so they are read and then
+        discarded before normalization. The read is complete when a short page
+        ends it; a page that fails raises, so a partial pool is never returned
+        as a whole one.
         """
         entries, complete = self._paged("issues", LIST_LIMIT, "state=all")
         if not complete:
             self.result_truncated = True
             self._note(
-                f"issue list came back at the {LIST_LIMIT}-issue page limit, so this run "
-                "has not seen every issue — publishing now could duplicate the ones past "
-                "the cut; narrow the repository or raise LIST_LIMIT"
+                f"issue list was still returning full pages at the {LIST_LIMIT}-entry "
+                "runaway guard, so this run has not seen every issue — publishing now "
+                "could duplicate the ones past the cut"
             )
         return [entry for entry in entries if "pull_request" not in entry]
 

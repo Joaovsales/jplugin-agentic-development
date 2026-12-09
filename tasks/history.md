@@ -1437,3 +1437,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-08] — Excluded claim reports
 - Key changes: Return claim exclusion refusals through the CLI result path so stdout and the requested report contain the same message.
 - Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).
+
+### [2026-12-09] — Selection on repositories with more than 500 issues and pull requests
+- Key changes: The GitHub provider reads the issue listing to its last page instead of stopping at 500 entries, which issues and pull requests shared. A short page ends the listing; a page that fails makes `select` and the workflow lookup refuse. `LIST_LIMIT` is now only a runaway guard.
+- Verification: CLI fixtures with 650 mixed issues and pull requests cover select, workflow, claim and `exclude_labels`; a listing cut short by a failing page is still refused. Against the old cap those cases fail.

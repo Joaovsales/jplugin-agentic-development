@@ -257,10 +257,9 @@ tests/test-task-registry-regressions-github.sh msys* GitHub: an unknown label is
 tests/test-task-registry-regressions-github.sh msys* GitHub: one issue is read through the REST issues route, the number in the path
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC3): an issue is created through POST /issues, the payload on stdin
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC7): an unknown label is filtered before the write reaches the API
-tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the refusal names the truncated read
+tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the refusal says the listing was not completed
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the issue list is paged from page 1, 100 per page
-tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the read pages up to the LIST_LIMIT-th entry
-tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the read stops at the cap instead of paging past it
+tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the read stops at the failing page instead of paging past it
 tests/test-task-registry-regressions-github.sh msys* GitHub: allow_label_creation actually creates the missing label
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC3): label creation is POST /labels with the name on stdin, not a silent skip
 tests/test-task-registry-regressions-github.sh msys* GitHub: the created label is really added to the repository vocabulary

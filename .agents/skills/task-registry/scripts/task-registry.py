@@ -534,7 +534,13 @@ def _select(registry: Registry, routine):
     if code:
         return verdict, code
 
-    tasks = registry.provider.list_tasks()
+    try:
+        tasks = registry.provider.list_tasks()
+    except (ProviderError, ProviderUnavailable) as exc:
+        return (
+            f"task-registry: refusing to select — {registry.provider.name} could not "
+            f"complete the issue listing ({exc}), so the candidate pool would be partial"
+        ), 1
 
     if registry.provider.result_truncated:
         return (
@@ -834,8 +840,8 @@ def _workflow_task(registry: Registry, task_ref):
     """(task, refusal) — one task by reference, by the cheapest read that works.
 
     A single-issue lookup is both cheaper than the backlog scan this used to do
-    and immune to its truncation defect: `list_tasks` silently caps at
-    `LIST_LIMIT`, so an issue past the cut was reported as non-existent.
+    and immune to its truncation defect: a capped `list_tasks` reported an
+    issue past the cut as non-existent.
     """
     reference = registry.provider.resolve_reference(str(task_ref))
     if reference is None:
@@ -860,7 +866,14 @@ def _workflow_task_by_scan(registry: Registry, task_ref):
     A local `tasks/todo.md` id is not an external reference, so it has no
     single-issue read and the whole backlog must be searched for it.
     """
-    tasks = registry.provider.list_tasks()
+    try:
+        tasks = registry.provider.list_tasks()
+    except (ProviderError, ProviderUnavailable) as exc:
+        return None, (
+            f"task-registry: refusing to answer for {task_ref!r} — "
+            f"{registry.provider.name} could not complete the issue listing ({exc}), "
+            "so a miss here cannot be told apart from an issue past the cut", 1
+        )
     if registry.provider.result_truncated:
         # The pool is partial, so "no task matches" would be indistinguishable
         # from "it was past the cut" -- the same refusal `select` makes.

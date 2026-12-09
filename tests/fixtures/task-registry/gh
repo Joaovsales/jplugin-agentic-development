@@ -53,6 +53,8 @@
 #   GH_MOCK_COMMENT_RESPONSE return a malformed comment page/entry shape
 #   GH_MOCK_MALFORMED_LABEL_ENTRY return a label object with a non-string name
 #   GH_MOCK_NO_USER            fail the authenticated-user identity lookup
+#   GH_MOCK_FAIL_ISSUE_PAGE  a page number of the `issues` listing from which every
+#                       read answers 502, so a test can cut pagination short
 #   GH_MOCK_FAIL_READS  when set, every read under the repository answers 502,
 #                       the "could not ask" a caller must not read as "not found"
 #   GH_MOCK_NO_CCR      when set, the `pulls/<n>/ccr/*` routes answer 404, the
@@ -269,6 +271,8 @@ if method == "GET":
     if os.environ.get("GH_MOCK_FAIL_READS"):
         fail(502, "Bad Gateway")
     if route == "issues":
+        if int(query.get("page", 1)) >= int(os.environ.get("GH_MOCK_FAIL_ISSUE_PAGE") or 10**9):
+            fail(502, "Bad Gateway")
         answer(page(by_state(load("issues.json"))))
     found = re.fullmatch(r"issues/(\d+)", route)
     if found:

@@ -2315,10 +2315,85 @@ assert_eq "1" "$wf_outage_code" \
 assert_contains "$wf_outage_out" "COULD NOT RUN" \
   "workflow: the outage says the check could not run, not that it passed"
 
+# -- a repository with more than 500 issues and pull requests -----------------
+# Issues and pull requests share one REST listing, so a busy repository passes
+# 500 entries long before it has 500 issues. Selection has to read to the last
+# page, drop the pull requests, and still honour exclude_labels on what is past
+# the old cut. Entries 1-650 are filler (every third one a pull request, half of
+# them closed); the real candidates sit past entry 600.
+F_BIG="$(gh_project)"
+write_labels "$F_BIG" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked
+"$PY" - "$F_BIG/ghdata" <<'BIG_PY'
+import io, json, os, sys
+
+def entry(number, labels, state="open", pull=False):
+    item = {
+        "number": number, "title": "Item %d" % number, "state": state, "body": "",
+        "html_url": "https://github.com/o/r/issues/%d" % number,
+        "labels": [{"name": name} for name in labels], "assignees": [],
+        "created_at": "2026-08-01T00:00:00Z", "updated_at": "2026-08-01T00:00:00Z",
+    }
+    if pull:
+        item["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/%d" % number}
+    return item
+
+def write(name, payload):
+    io.open(os.path.join(sys.argv[1], name), "w", encoding="utf-8", newline="\n").write(json.dumps(payload))
+
+items = [
+    entry(number, ["enhancement"], "closed" if number % 2 else "open", number % 3 == 0)
+    for number in range(1, 651)
+]
+# Past the old 500 cut: an excluded top-priority issue, the real winner, and two
+# pull requests that carry fix labels and must never be picked.
+by_number = {
+    601: ["bug", "now", "Parked"],
+    611: ["bug", "next"],
+    621: ["bug", "now"],
+    633: ["bug", "now"],
+}
+for number, labels in by_number.items():
+    items[number - 1] = entry(number, labels, pull=number in (621, 633))
+write("issues.json", items)
+write("issue-601.json", entry(601, by_number[601]))
+write("issue-611.json", entry(611, by_number[611]))
+BIG_PY
+write_config "$F_BIG" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+big_pick="$(run_select "$F_BIG" --routine fix)"; big_pick_code=$?
+assert_eq "0" "$big_pick_code" "select: a repository past 500 issues and pull requests is not refused"
+assert_not_contains "$big_pick" "truncated" "select: a long listing is not reported as truncated"
+assert_contains "$big_pick" "candidate:     611 —" \
+  "select: the winner past the old cut is found; the excluded issue and the pull requests are not"
+assert_contains "$big_pick" "remaining:     0 other candidate(s)" \
+  "select: the pool holds exactly the one issue the kind filter and exclusion leave"
+assert_contains "$(cat "$F_BIG/gh.log")" "per_page=100&page=7" \
+  "select: the listing is read to its last page (650 entries end on a short page 7)"
+assert_not_contains "$(cat "$F_BIG/gh.log")" "per_page=100&page=8" \
+  "select: a short last page ends the listing"
+big_workflow="$(run_workflow "$F_BIG" 601)"; big_workflow_code=$?
+assert_eq "1" "$big_workflow_code" "workflow: exclude_labels still stops an issue on a large repository"
+assert_contains "$big_workflow" "exclude_labels" "workflow: the large-repository refusal names the exclusion"
+big_claim="$(claim_cli "$F_BIG" 601 --routine fix --apply --approve 2>&1)"; big_claim_code=$?
+assert_eq "1" "$big_claim_code" "claim: exclude_labels still refuses an issue on a large repository"
+assert_contains "$big_claim" "matches [routines] exclude_labels" "claim: the large-repository refusal names the exclusion"
+big_ok="$(run_workflow "$F_BIG" 611)"; big_ok_code=$?
+assert_eq "0" "$big_ok_code" "workflow: a single issue past the old cut still resolves"
+
+# The same repository with the listing cut short by a failing page: select
+# refuses and names the cause instead of choosing from the pages it did read.
+big_cut="$(GH_MOCK_FAIL_ISSUE_PAGE=5 run_select "$F_BIG" --routine fix)"; big_cut_code=$?
+assert_eq "1" "$big_cut_code" "select: a listing cut short by a failing page is refused"
+assert_contains "$big_cut" "could not complete the issue listing" \
+  "select: the refusal names the incomplete listing"
+assert_not_contains "$big_cut" "candidate:" "select: no candidate is chosen from a partial pool"
+
 # -- a truncated read must not be reported as 'no such task' -----------------
-# The scan fallback reads the whole backlog, and `gh issue list` silently caps
-# at its page limit. A miss past the cut is indistinguishable from an absent
-# task, so the pool being partial has to be refused rather than searched.
+# The scan fallback reads the whole backlog. A page that fails mid-listing
+# leaves the pool partial, and a miss in a partial pool is indistinguishable
+# from an absent task, so it has to be refused rather than searched.
 F_WF_TRUNC="$(gh_project)"
 write_config "$F_WF_TRUNC" <<'EOF'
 EOF
@@ -2336,10 +2411,10 @@ issues = [
 io.open(sys.argv[1], "w", encoding="utf-8", newline="\n").write(json.dumps(issues))
 TRUNC_PY
 # A local-style id, so the provider cannot resolve it and the scan runs.
-wf_trunc_out="$(run_workflow "$F_WF_TRUNC" T-9)"; wf_trunc_code=$?
+wf_trunc_out="$(GH_MOCK_FAIL_ISSUE_PAGE=3 run_workflow "$F_WF_TRUNC" T-9)"; wf_trunc_code=$?
 assert_eq "1" "$wf_trunc_code" \
   "workflow: a truncated backlog read exits non-zero rather than guessing"
-assert_contains "$wf_trunc_out" "truncated" \
+assert_contains "$wf_trunc_out" "could not complete the issue listing" \
   "workflow: the refusal says the pool was partial — not that the task is absent"
 assert_not_contains "$wf_trunc_out" "no backlog task carries that id" \
   "workflow: a partial read is NOT reported as a confirmed absence"
