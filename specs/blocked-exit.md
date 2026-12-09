@@ -40,8 +40,8 @@ When a dispatch returns a `[BLOCKED]` line, `/build`:
 1. copies it verbatim into `tasks/todo.md` under the slice's heading as
    `> Blocked: <reason> | tried: <…> | needs: <…>`, inside the slice's
    `> Handover:` blockquote;
-2. dispatches nothing more for that slice — no Step 3 fix attempt, no rung of
-   the escalated fix;
+2. dispatches nothing more for that slice — no Step 3 fix attempt, no
+   escalated fix;
 3. leaves the slice header `[ ]` and continues with the next `slice.py ready`
    batch.
 
@@ -100,7 +100,7 @@ the next `ready` lists it again.
 
 ## Acceptance Criteria
 
-- AC1: A `[BLOCKED]` line ends the slice with no retry and no `[x]` — `build/SKILL.md` says a returned `[BLOCKED]` line is written as `> Blocked:` and the slice gets no further dispatch (no Step 3 attempt, no ladder rung) and keeps its `[ ]` header; `slice.py ready` never prints `ready:` for a slice whose span holds `> Blocked:`, and prints `blocked: <n> <name>` instead.
+- AC1: A `[BLOCKED]` line ends the slice with no retry and no `[x]` — `build/SKILL.md` says a returned `[BLOCKED]` line is written as `> Blocked:` and the slice gets no further dispatch (no Step 3 attempt, no escalation) and keeps its `[ ]` header; `slice.py ready` never prints `ready:` for a slice whose span holds `> Blocked:`, and prints `blocked: <n> <name>` instead.
 - AC2: `/build`'s Phase 6 report template carries a `Blocked slices:` line next to an `Ambiguities:` line, listing each blocked slice with its reason and need.
 - AC3: Slices that depend on a blocked slice are never dispatched — `slice.py ready` prints `waits: <n> <name> on blocked <m>` for an open slice whose `Blocked by` chain reaches a blocked slice (directly or transitively) and never `ready:` for it, while a slice with no path to the blocked one stays ready.
 - AC4: The delegation prompt states that BLOCKED is an acceptable result — the `Delegation prompt must include` list in `build/SKILL.md` carries the `[BLOCKED] <reason> | tried: <…> | needs: <…>` exit and the words "an acceptable result", and `harness-dispatch.md` § *Blocked exit* defines the line.
