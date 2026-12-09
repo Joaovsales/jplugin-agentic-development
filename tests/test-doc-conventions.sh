@@ -2156,6 +2156,10 @@ assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch
 BATCH_CLOSE="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Coordinator close" '^## ' | tr -s '[:space:]' ' ')"
 assert_contains "$BATCH_CLOSE" 'Once the batch has merged into the target branch, mark each `verified` bug document it carries `fixed — [YYYY-MM-DD]`' \
   "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
+assert_contains "$BATCH_CLOSE" '`fixed — [YYYY-MM-DD]` on a new branch off the target and open a pull request for it' \
+  "debug status: the coordinator marks the bugs on a new branch of its own"
+assert_contains "$BATCH_CLOSE" 'the integration branch stays the tree it tested' \
+  "debug status: the marking never edits the tested integration branch"
 assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
   "debug status: /debug points at the section that marks the bug fixed"
 assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
