@@ -127,10 +127,10 @@ assert_contains "$(cat "$F_GH/gh-reg.log")" 'api --method POST repos/fixture-own
 assert_not_contains "$(grep -- '--method POST' "$F_GH/gh-reg.log")" "brand-new-label" \
   "GitHub (AC7): an unknown label is filtered before the write reaches the API"
 
-# Exactly LIST_LIMIT issues is indistinguishable from "there were more": the
-# REST read pages 100 at a time, stops at the cap instead of paging past it,
-# sets the truncation flag, and `select` refuses rather than claim from a
-# partial pool (specs/github-rest-in-sandboxes.md, AC5).
+# A listing is complete when GitHub advertises no next page, not when a count is
+# reached: exactly 500 issues is a whole repository, read in five requests with
+# no sixth. A page that fails mid-listing leaves the pool partial, and `select`
+# refuses rather than claim from it.
 F_PAGE="$(registry_project)"
 write_index "$F_PAGE"
 write_github_config "$F_PAGE"
@@ -141,24 +141,33 @@ import io, json, sys
 issues = [
     {"number": n, "title": f"Issue {n}", "state": "open", "body": "",
      "html_url": f"https://github.com/fixture-owner/fixture-repo/issues/{n}",
-     "labels": [{"name": "bug"}, {"name": "next"}], "assignees": [],
+     "labels": [{"name": "enhancement"}], "assignees": [],
      "created_at": "2026-08-01T00:00:00Z", "updated_at": "2026-08-01T00:00:00Z"}
     for n in range(1, 501)
 ]
 io.open(sys.argv[1], "w", encoding="utf-8", newline="\n").write(json.dumps(issues))
 PY
 page_out="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
-  GH_MOCK_LOG="$F_PAGE/gh.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_code=$?
+  GH_MOCK_LOG="$F_PAGE/gh.log" GH_MOCK_FAIL_ISSUE_PAGE=4 reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_code=$?
 assert_eq "1" "$page_code" \
-  "GitHub (AC5): a read of exactly LIST_LIMIT issues makes select refuse"
-assert_contains "$page_out" "truncated read" \
-  "GitHub (AC5): the refusal names the truncated read"
+  "GitHub (AC5): a listing cut short by a failing page makes select refuse"
+assert_contains "$page_out" "could not complete the issue listing" \
+  "GitHub (AC5): the refusal says the listing was not completed"
 assert_contains "$(cat "$F_PAGE/gh.log")" "issues?state=all&per_page=100&page=1" \
   "GitHub (AC5): the issue list is paged from page 1, 100 per page"
-assert_contains "$(cat "$F_PAGE/gh.log")" "per_page=100&page=5" \
-  "GitHub (AC5): the read pages up to the LIST_LIMIT-th entry"
-assert_not_contains "$(cat "$F_PAGE/gh.log")" "page=6" \
-  "GitHub (AC5): the read stops at the cap instead of paging past it"
+assert_not_contains "$(cat "$F_PAGE/gh.log")" "page=5" \
+  "GitHub (AC5): the read stops at the failing page instead of paging past it"
+page_whole="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
+  GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_whole_code=$?
+assert_eq "0" "$page_whole_code" "GitHub (AC5): exactly 500 issues is a whole repository and select succeeds"
+assert_contains "$page_whole" "candidate:     none" "GitHub (AC5): the whole 500-issue listing is read and answered"
+assert_contains "$(cat "$F_PAGE/gh-whole.log")" "per_page=100&page=5" \
+  "GitHub (AC5): the fifth and last page is read"
+assert_not_contains "$(cat "$F_PAGE/gh-whole.log")" "page=6" \
+  "GitHub (AC5): a full last page with no next link ends the listing without another read"
+page_fifth="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
+  GH_MOCK_LOG="$F_PAGE/gh-fifth.log" GH_MOCK_FAIL_ISSUE_PAGE=5 reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_fifth_code=$?
+assert_eq "1" "$page_fifth_code" "GitHub (AC5): a failing fifth page of the exact-500 listing is refused, not skipped"
 
 F_LBL="$(registry_project)"
 write_index "$F_LBL"

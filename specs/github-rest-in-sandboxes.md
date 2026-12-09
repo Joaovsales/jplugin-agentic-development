@@ -58,9 +58,20 @@ provider or in `config.py`.
   remote (`config.github_remote`) instead of calling `gh repo view`; the
   refusal when no remote exists keeps its text, minus the `gh repo view`
   quotation.
-- **Reads.** `list_tasks` pages `GET /repos/{r}/issues?state=all&per_page=100&page=N`
-  until a short page or `LIST_LIMIT` entries, keeping today's truncation
-  flag and note. Entries carrying a `pull_request` key are pull requests, not
+- **Reads.** `list_tasks` reads `GET /repos/{r}/issues?state=all&per_page=100` with
+  `gh api --include` and follows the `Link: rel="next"` header until a response
+  carries none. Every page is checked against that metadata: blank output, a
+  missing header block, a non-array body, a short or empty page while a next
+  link was advertised, or a page past the first without a `prev` link raises.
+  The read is bounded by `LIST_LIMIT` (100,000 entries, 1,000 pages); a longer
+  listing raises at the provider boundary instead of returning a partial list.
+  The continuation must stay on this repository's issue listing (by name, or by
+  the numeric repository id GitHub returns, pinned from the first link) with its
+  `state` and `per_page` filters; any other target raises. A `Link` header that
+  cannot be parsed raises. A full page with no `next` relation is treated as the
+  end of the listing: it is the one case that cannot be told apart from a lost
+  header, and so is a response whose headers and body were both replaced with a
+  well-formed shorter listing. Entries carrying a `pull_request` key are pull requests, not
   issues, and are dropped. `get_task` is `GET /repos/{r}/issues/{n}`. The
   REST shape maps onto the normalized model: `html_url` → url, `created_at`
   and `updated_at`, `state` lower-case, `labels[].name`, `assignees`.
@@ -178,8 +189,9 @@ provider that regresses to a GraphQL-backed subcommand fails loudly.
   reads degrade to local-only and writes become `local-pending`, as today.
 - The issues endpoint returns pull requests: dropped before normalization; a
   fixture entry with a `pull_request` key proves it.
-- A page comes back exactly full at `LIST_LIMIT`: `result_truncated` is set
-  and `select` refuses, as today.
+- Pages are still coming back at the `LIST_LIMIT` runaway guard, a page fails,
+  or a page contradicts its own `Link` header: the provider raises and `select`,
+  the workflow scan and `upsert` all refuse. Exactly 500 issues is a whole listing.
 - `update_task` patches the body and then fails to add labels: the error names
   the body as already written, so a retry does not re-apply a stale body.
 - An unknown label is requested: filtered before the write, reported in a
@@ -253,7 +265,7 @@ provider that regresses to a GraphQL-backed subcommand fails loudly.
 - AC2: The provider and `config.py` contain no `gh issue`, `gh label`, `gh repo` or `gh auth` invocation; the lifecycle test's `gh.log` contains only `api` lines, each a `user` or `repos/<owner>/<repo>/...` path.
 - AC3: Every section-7 GitHub provider test (normalization, create, update, additive labels, close, comment, gated writes, unauthenticated degradation) passes against the REST mock, with assertions changed only in the argv or body they grep.
 - AC4: An `issues.json` entry carrying a `pull_request` key produces no task.
-- AC5: A read of exactly `LIST_LIMIT` issues sets `result_truncated` and `select` refuses with the existing message.
+- AC5: A listing ends at the page with no `next` link, up to `LIST_LIMIT` entries; a failing page, an inconsistent response or the runaway guard makes the provider raise, and `select`, the workflow scan and `upsert` refuse.
 - AC6: `select` excludes a candidate whose `timeline-<n>.json` holds a cross-reference from an open PR, keeps one whose references are merged or closed, prints a `stranded:` line for a candidate whose only cross-referencing PR merged in this repository with a closing keyword naming it and whose `state_reason` is not `reopened`, refuses and names the issue when the timeline exceeds the cap, and reports the number of candidates checked; the `select` cases of `tests/test-task-closes.sh` pin the timeline read in place of `gh api graphql`.
 - AC7: Every write sends its payload on stdin; the mock's log line carries the body; a write naming a label absent from `labels.json` exits 1 and the test asserts the refusal.
 - AC8: `update_task` with a changed body and a new label issues `PATCH /issues/{n}` then `POST /issues/{n}/labels`; with `GH_MOCK_FAIL` set only for the second call, the error names the body as already written.

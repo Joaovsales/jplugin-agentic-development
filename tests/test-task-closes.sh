@@ -132,7 +132,10 @@ def run_cli(cli, scenario, argv):
         if path.startswith(f"repos/{HERE}/labels?"):
             return answer(command, 0, json.dumps([{"name": name} for name in LABELS]), check)
         if path.startswith(f"repos/{HERE}/issues?"):
-            return answer(command, 0, json.dumps([
+            # `--include` prints the status line and headers before the body; this
+            # fixture's one page is the whole listing, so it carries no Link header.
+            headers = "HTTP/2.0 200 OK\r\n\r\n" if "--include" in command else ""
+            return answer(command, 0, headers + json.dumps([
                 {
                     "number": issue, "title": f"Issue {issue}", "body": "", "state": "open",
                     "state_reason": reason.lower() or None, "labels": [{"name": name} for name in labels],

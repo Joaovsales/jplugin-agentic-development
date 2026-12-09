@@ -291,7 +291,7 @@ assert_contains "$gh_norm" "ids-not-numbers=True" \
   "GitHub: identity comes from the body metadata, never from the issue number"
 assert_not_contains "$gh_norm" "ref=45" \
   "GitHub (AC4): an issues entry carrying a pull_request key is a pull request, not a task"
-assert_contains "$(cat "$F_GH/gh-norm.log")" "api repos/fixture-owner/fixture-repo/issues?state=all&per_page=100&page=1" \
+assert_contains "$(cat "$F_GH/gh-norm.log")" "api --include repos/fixture-owner/fixture-repo/issues?state=all&per_page=100&page=1" \
   "GitHub (AC4): issues are listed through the REST issues route, paged"
 
 # The write gate itself survives the sync engine: `upsert` is now the command

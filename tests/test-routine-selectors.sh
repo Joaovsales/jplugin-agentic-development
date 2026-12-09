@@ -2315,10 +2315,169 @@ assert_eq "1" "$wf_outage_code" \
 assert_contains "$wf_outage_out" "COULD NOT RUN" \
   "workflow: the outage says the check could not run, not that it passed"
 
+# -- a repository with more than 500 issues and pull requests -----------------
+# Issues and pull requests share one REST listing, so a busy repository passes
+# 500 entries long before it has 500 issues. Selection has to read to the last
+# page, drop the pull requests, and still honour exclude_labels on what is past
+# the old cut. Entries 1-650 are filler (every third one a pull request, half of
+# them closed); the real candidates sit past entry 600.
+F_BIG="$(gh_project)"
+write_labels "$F_BIG" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked
+"$PY" - "$F_BIG/ghdata" <<'BIG_PY'
+import io, json, os, sys
+
+def entry(number, labels, state="open", pull=False):
+    item = {
+        "number": number, "title": "Item %d" % number, "state": state, "body": "",
+        "html_url": "https://github.com/o/r/issues/%d" % number,
+        "labels": [{"name": name} for name in labels], "assignees": [],
+        "created_at": "2026-08-01T00:00:00Z", "updated_at": "2026-08-01T00:00:00Z",
+    }
+    if pull:
+        item["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/%d" % number}
+    return item
+
+def write(name, payload):
+    io.open(os.path.join(sys.argv[1], name), "w", encoding="utf-8", newline="\n").write(json.dumps(payload))
+
+items = [
+    entry(number, ["enhancement"], "closed" if number % 2 else "open", number % 3 == 0)
+    for number in range(1, 651)
+]
+# Past the old 500 cut: an excluded top-priority issue, the real winner, and two
+# pull requests that carry fix labels and must never be picked.
+by_number = {
+    601: ["bug", "now", "Parked"],
+    611: ["bug", "next"],
+    621: ["bug", "now"],
+    633: ["bug", "now"],
+}
+for number, labels in by_number.items():
+    items[number - 1] = entry(number, labels, pull=number in (621, 633))
+write("issues.json", items)
+write("issue-601.json", entry(601, by_number[601]))
+write("issue-611.json", entry(611, by_number[611]))
+BIG_PY
+write_config "$F_BIG" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+big_pick="$(run_select "$F_BIG" --routine fix)"; big_pick_code=$?
+assert_eq "0" "$big_pick_code" "select: a repository past 500 issues and pull requests is not refused"
+assert_not_contains "$big_pick" "truncated" "select: a long listing is not reported as truncated"
+assert_contains "$big_pick" "candidate:     611 —" \
+  "select: the winner past the old cut is found; the excluded issue and the pull requests are not"
+assert_contains "$big_pick" "remaining:     0 other candidate(s)" \
+  "select: the pool holds exactly the one issue the kind filter and exclusion leave"
+assert_contains "$(cat "$F_BIG/gh.log")" "per_page=100&page=7" \
+  "select: the listing is read to its last page (650 entries end on a short page 7)"
+assert_not_contains "$(cat "$F_BIG/gh.log")" "per_page=100&page=8" \
+  "select: a short last page ends the listing"
+big_workflow="$(run_workflow "$F_BIG" 601)"; big_workflow_code=$?
+assert_eq "1" "$big_workflow_code" "workflow: exclude_labels still stops an issue on a large repository"
+assert_contains "$big_workflow" "exclude_labels" "workflow: the large-repository refusal names the exclusion"
+big_claim="$(claim_cli "$F_BIG" 601 --routine fix --apply --approve 2>&1)"; big_claim_code=$?
+assert_eq "1" "$big_claim_code" "claim: exclude_labels still refuses an issue on a large repository"
+assert_contains "$big_claim" "matches [routines] exclude_labels" "claim: the large-repository refusal names the exclusion"
+big_ok="$(run_workflow "$F_BIG" 611)"; big_ok_code=$?
+assert_eq "0" "$big_ok_code" "workflow: a single issue past the old cut still resolves"
+
+# The same repository with the listing cut short by a failing page: select
+# refuses and names the cause instead of choosing from the pages it did read.
+big_cut="$(GH_MOCK_FAIL_ISSUE_PAGE=5 run_select "$F_BIG" --routine fix)"; big_cut_code=$?
+assert_eq "1" "$big_cut_code" "select: a listing cut short by a failing page is refused"
+assert_contains "$big_cut" "could not complete the issue listing" \
+  "select: the refusal names the incomplete listing"
+assert_not_contains "$big_cut" "candidate:" "select: no candidate is chosen from a partial pool"
+
+# -- a page that succeeds with incomplete data must not shorten the pool ------
+# GitHub's own continuation metadata (the Link header) drives the traversal, so a
+# page 2 that is blank, bare, empty or short while a next link was advertised,
+# or that has lost its prev link, is refused. #1 is eligible and sits before the
+# fault; #640 outranks it and sits after it, so a shortened pool picks the wrong
+# issue. Each fault runs through select, the stable-ID workflow scan and upsert.
+F_FAULT="$(gh_project)"
+write_labels "$F_FAULT" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked
+"$PY" - "$F_BIG/ghdata/issues.json" "$F_FAULT/ghdata/issues.json" <<'FAULT_PY'
+import io, json, sys
+
+items = json.load(io.open(sys.argv[1], encoding="utf-8"))
+def labelled(number, names, body=""):
+    item = dict(items[number - 1])
+    item["labels"] = [{"name": name} for name in names]
+    item["body"] = body
+    items[number - 1] = item
+labelled(1, ["bug", "next"])
+labelled(640, ["bug", "now"],
+         "<!-- task-registry:begin -->\ntask-id: fault.later\nkind: bug\n<!-- task-registry:end -->")
+io.open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(json.dumps(items))
+FAULT_PY
+write_config "$F_FAULT" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+upsert_cli() {
+  ( cd "$F_FAULT" && PATH="$F_FAULT/bin:$PATH" GH_MOCK_DIR="$F_FAULT/ghdata" GH_MOCK_LOG="$F_FAULT/gh.log" \
+      "$PY" "$CLI" upsert fault.later --title Probe --approve --repo "$F_FAULT" 2>&1 )
+}
+fault_pick="$(run_select "$F_FAULT" --routine fix)"; fault_pick_code=$?
+assert_contains "$fault_pick" "candidate:     640 —" "fault: with a whole listing the later, higher-priority issue wins"
+assert_contains "$(run_workflow "$F_FAULT" fault.later)" "issue:    640" \
+  "fault: with a whole listing the stable-ID scan finds the later issue"
+assert_contains "$(upsert_cli)" "would update fault.later" "fault: with a whole listing upsert finds the existing issue"
+for fault in blank bare-empty linked-empty linked-short no-prev; do
+  fault_out="$(GH_MOCK_ISSUE_PAGE2=$fault run_select "$F_FAULT" --routine fix)"; fault_code=$?
+  assert_eq "1" "$fault_code" "select: a page 2 that is $fault and exits 0 is refused"
+  assert_contains "$fault_out" "could not complete the issue listing" "select: the $fault refusal names the incomplete listing"
+  assert_not_contains "$fault_out" "candidate:" "select: a $fault page 2 never yields a candidate from the shortened pool"
+  fault_wf="$(GH_MOCK_ISSUE_PAGE2=$fault run_workflow "$F_FAULT" fault.later)"; fault_wf_code=$?
+  assert_eq "1" "$fault_wf_code" "workflow: a $fault page 2 refuses the stable-ID scan"
+  assert_not_contains "$fault_wf" "no backlog task carries that id" "workflow: a $fault page 2 is not a confirmed miss"
+  fault_up="$(GH_MOCK_ISSUE_PAGE2=$fault upsert_cli)"; fault_up_code=$?
+  assert_eq "1" "$fault_up_code" "upsert: a $fault page 2 refuses instead of planning a write"
+  assert_not_contains "$fault_up" "would create" "upsert: a $fault page 2 never plans a duplicate"
+done
+
+# The continuation is bound to this repository's issue listing and must parse:
+# another repository, other filters, a bare `rel=next` or an unparsable header
+# is refused instead of followed; a bare `rel=next` is parsed, not dropped.
+for links in other-repo other-filter unparsable numeric-switch; do
+  links_out="$(GH_MOCK_ISSUE_LINKS=$links run_select "$F_FAULT" --routine fix)"; links_code=$?
+  assert_eq "1" "$links_code" "select: a $links continuation is refused"
+  assert_contains "$links_out" "could not complete the issue listing" "select: the $links refusal names the incomplete listing"
+  assert_not_contains "$links_out" "candidate:" "select: a $links continuation never yields a candidate"
+done
+unquoted_out="$(GH_MOCK_ISSUE_LINKS=unquoted run_select "$F_FAULT" --routine fix)"; unquoted_code=$?
+assert_eq "0" "$unquoted_code" "select: a bare rel=next is parsed and followed"
+assert_contains "$unquoted_out" "candidate:     640 —" "select: the bare rel=next listing is read whole"
+numeric_out="$(GH_MOCK_ISSUE_LINKS=numeric run_select "$F_FAULT" --routine fix)"; numeric_code=$?
+assert_eq "0" "$numeric_code" "select: GitHub's numeric repository form with an opaque cursor is followed"
+assert_contains "$numeric_out" "candidate:     640 —" "select: the numeric form reads the whole listing"
+
+# `show` reports a failed read as a failed read, never as a confirmed miss.
+show_cli() {
+  ( cd "$F_FAULT" && PATH="$F_FAULT/bin:$PATH" GH_MOCK_DIR="$F_FAULT/ghdata" GH_MOCK_LOG="$F_FAULT/gh.log" \
+      "$PY" "$CLI" show fault.later --repo "$F_FAULT" 2>&1 )
+}
+show_ok="$(show_cli)"; show_ok_code=$?
+assert_eq "0" "$show_ok_code" "show: with a whole listing the stable id resolves"
+show_cut="$(GH_MOCK_ISSUE_PAGE2=blank show_cli)"; show_cut_code=$?
+assert_eq "1" "$show_cut_code" "show: a blank page 2 exits non-zero"
+assert_contains "$show_cut" "the provider read failed" "show: the failure is named as a failed read"
+assert_contains "$show_cut" "without a 200 header block" "show: the read failure's cause is printed"
+assert_not_contains "$show_cut" "no task with reference" "show: a failed read is not a confirmed miss"
+
+# A listing that never ends reaches the runaway guard, which raises at the
+# provider boundary: upsert cannot plan a create from the pages it did read.
+endless_up="$(GH_MOCK_ISSUE_ENDLESS=1 upsert_cli)"; endless_up_code=$?
+assert_eq "1" "$endless_up_code" "upsert: a listing past the runaway guard refuses"
+assert_contains "$endless_up" "runaway guard" "upsert: the refusal names the runaway guard"
+assert_not_contains "$endless_up" "would create" "upsert: the guard never plans a duplicate"
+
 # -- a truncated read must not be reported as 'no such task' -----------------
-# The scan fallback reads the whole backlog, and `gh issue list` silently caps
-# at its page limit. A miss past the cut is indistinguishable from an absent
-# task, so the pool being partial has to be refused rather than searched.
+# The scan fallback reads the whole backlog. A page that fails mid-listing
+# leaves the pool partial, and a miss in a partial pool is indistinguishable
+# from an absent task, so it has to be refused rather than searched.
 F_WF_TRUNC="$(gh_project)"
 write_config "$F_WF_TRUNC" <<'EOF'
 EOF
@@ -2336,10 +2495,10 @@ issues = [
 io.open(sys.argv[1], "w", encoding="utf-8", newline="\n").write(json.dumps(issues))
 TRUNC_PY
 # A local-style id, so the provider cannot resolve it and the scan runs.
-wf_trunc_out="$(run_workflow "$F_WF_TRUNC" T-9)"; wf_trunc_code=$?
+wf_trunc_out="$(GH_MOCK_FAIL_ISSUE_PAGE=3 run_workflow "$F_WF_TRUNC" T-9)"; wf_trunc_code=$?
 assert_eq "1" "$wf_trunc_code" \
   "workflow: a truncated backlog read exits non-zero rather than guessing"
-assert_contains "$wf_trunc_out" "truncated" \
+assert_contains "$wf_trunc_out" "could not complete the issue listing" \
   "workflow: the refusal says the pool was partial — not that the task is absent"
 assert_not_contains "$wf_trunc_out" "no backlog task carries that id" \
   "workflow: a partial read is NOT reported as a confirmed absence"
