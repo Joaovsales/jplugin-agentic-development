@@ -120,6 +120,23 @@ def _validate_routes(policy: dict) -> None:
         _validate_lane(name, lane, roles, policy)
 
 
+def _validate_retired_roles(policy: dict) -> None:
+    retired = policy.get("retired_roles", {})
+    if not isinstance(retired, dict):
+        raise PolicyError("retired_roles must be a table of old name = successor role")
+    roles = {entry["name"] for entry in policy["roles"]}
+    for old, successor in retired.items():
+        if old in roles:
+            raise PolicyError(f"retired role {old} is still a role")
+        if successor not in roles:
+            raise PolicyError(f"retired role {old}: unknown successor {successor!r}")
+
+
+def canonical_role(policy: dict, role: str | None) -> str | None:
+    """A retired role name resolves to its successor while unsynced projects still dispatch it."""
+    return policy.get("retired_roles", {}).get(role, role)
+
+
 def _validate_limits(policy: dict) -> None:
     limits = policy.get("limits")
     codex = limits.get("codex") if isinstance(limits, dict) else None
@@ -140,6 +157,7 @@ def load_policy(path: Path = DEFAULT_POLICY) -> dict:
     _validate_tiers(policy)
     _validate_limits(policy)
     _validate_routes(policy)
+    _validate_retired_roles(policy)
     return policy
 
 
@@ -183,6 +201,7 @@ def _select_route(policy: dict, lane: str | None, role: str | None) -> tuple[str
         raise PolicyError(f"unknown lane: {lane}")
     if not lane and not role:
         raise PolicyError("specify a role or lane")
+    role = canonical_role(policy, role)
     if lane:
         selected = lanes[lane]["role"]
         if role and role != selected:
@@ -198,6 +217,7 @@ def resolve(policy: dict, harness: str = "codex", lane: str | None = None,
     """Resolve a named role or lane into its semantic and provider route."""
     if harness != "codex":
         raise PolicyError(f"unsupported harness: {harness}")
+    requested = role
     role, route, selected = _select_route(policy, lane, role)
     tier = selected.get("tier", route["tier"])
     floor = selected.get("floor", route.get("floor"))
@@ -205,7 +225,8 @@ def resolve(policy: dict, harness: str = "codex", lane: str | None = None,
     escalation = _lane_escalation(policy, selected, parent_model)
     if escalation is not None:
         model, effort, inherited, decision = escalation
-    trace = [f"harness codex", f"lane {lane} selects {role}" if lane else f"role {role}",
+    retired = [f"retired role {requested} resolves to {role}"] if requested and requested != role else []
+    trace = [f"harness codex", *retired, f"lane {lane} selects {role}" if lane else f"role {role}",
              f"tier {tier}" + (f" with {floor} floor" if floor else ""), decision]
     return {"harness": harness, "lane": lane, "role": role, "tier": tier,
             "floor": floor, "model": model, "effort": effort,
@@ -250,8 +271,8 @@ def effective_route(policy: dict, role: str, parent_model: str | None = None,
                     default_subagent_effort: str | None = None) -> dict:
     """Apply Codex's agent-file, spawn, default, parent model precedence."""
     route = resolve(policy, role=role, lane=lane, parent_model=parent_model)
-    base_tier = next(item["tier"] for item in policy["roles"] if item["name"] == role)
-    route["profile"] = lane if lane and route["tier"] == "Ceiling" and base_tier != "Ceiling" else role
+    base_tier = next(item["tier"] for item in policy["roles"] if item["name"] == route["role"])
+    route["profile"] = lane if lane and route["tier"] == "Ceiling" and base_tier != "Ceiling" else route["role"]
     if route["tier"] != "Ceiling":
         route.update(source="agent_file", required_model=None, requires_spawn_override=False)
     else:
