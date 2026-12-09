@@ -54,6 +54,11 @@ def _managed_agent(path: Path, target: bytes, original: bytes, parsed: dict) -> 
     return PlanItem(path, state, target, original)
 
 
+def is_managed(content: bytes, markers) -> bool:
+    """A file this installer wrote: its first line is exactly one of the markers."""
+    return any(content.startswith((marker + "\n").encode()) for marker in markers)
+
+
 def plan_agent(path: Path, desired: str, legacy: str | None,
                markers: tuple[str, ...]) -> PlanItem:
     target = desired.encode("utf-8")
@@ -65,7 +70,7 @@ def plan_agent(path: Path, desired: str, legacy: str | None,
     parsed = _parse(original)
     if parsed is None:
         return PlanItem(path, "invalid", target, original)
-    if any(original.startswith((marker + "\n").encode()) for marker in markers):
+    if is_managed(original, markers):
         return _managed_agent(path, target, original, parsed)
     if legacy is not None and original == legacy.encode("utf-8"):
         return PlanItem(path, "legacy_candidate", target, original, _backup_path(path))

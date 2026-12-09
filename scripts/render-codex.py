@@ -15,7 +15,7 @@ from typing import NoReturn, Optional
 
 from agent_policy import PolicyError, load_policy
 from agent_policy.codex import EXTRA_AGENTS, render_agent
-from agent_policy.install import apply, describe, plan_agent, plan_config
+from agent_policy.install import apply, describe, is_managed, plan_agent, plan_config
 
 SLUG = "jplugin-agentic-development"
 MANAGED = f"# {SLUG}:managed"
@@ -152,10 +152,10 @@ def _report_retired(destination_dir: Path, planned: set) -> None:
         if path.stem in planned:
             continue
         try:
-            head = path.read_bytes()
+            content = path.read_bytes()
         except OSError:
             continue
-        if any(head.startswith((marker + "\n").encode()) for marker in (MANAGED, LEGACY_MANAGED)):
+        if is_managed(content, (MANAGED, LEGACY_MANAGED)):
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
