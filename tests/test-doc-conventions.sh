@@ -2132,4 +2132,11 @@ for f in .agents/agents/builder.md .claude/agents/builder.md; do
   assert_prose_contains "$f" "edit no source file, and report the root cause" "builder: $f has a diagnose work type that does not fix"
 done
 
+assert_prose_contains .agents/skills/debug/SKILL.md "never as a fixed bug" \
+  "debug: Phase 3 does not claim a fixed bug before the full suite"
+assert_file_contains .agents/skills/debug/SKILL.md "Full suite: [not run here" \
+  "debug: the report does not fill a full-suite line Phase 3 never ran"
+assert_prose_contains PI_SETUP.md "Upgrading from 1.8.42 or earlier: add the \`builder\` key" \
+  "pi: the overrides example carries the builder migration note"
+
 finish

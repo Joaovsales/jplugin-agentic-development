@@ -303,6 +303,8 @@ touch "$h/.claude/agents/code-debugger.md" "$h/.agents/agents/code-debugger.md" 
 rerun_install "$box" "y" legacy.log
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template agents: code-debugger" \
   "agents: a retired template persona left installed is named"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "$h/.agents/agents/code-debugger.md" \
+  "agents: the ~/.agents/agents copy is named in the removal command too"
 assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
   "agents: a persona the template never carried is never named"
 assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
