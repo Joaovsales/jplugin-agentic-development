@@ -1261,7 +1261,7 @@ assert_contains "$phase_validation" 'For each remaining `user-facing` AC in the 
 # return (new block) or the last TDD: row (legacy), unfinished work
 # is recorded in the handover, and a header [x] without a handover is forbidden.
 for token in 'The `- [ ]` row under each `### Slice n/N` heading' \
-             'Slice Close fires when the dispatch returns with every acceptance criterion' \
+             "Slice Close fires when the slice's work returns with every acceptance criterion" \
              'when its last `TDD:` row passes' \
              'leave the header `[ ]`, write `unfinished: <AC ids>`' \
              'marked `[x]` with no `> Handover:`' \
@@ -1460,16 +1460,25 @@ assert_contains "$deleg_build" "acceptance criteria" "one-issue: delegation prom
 assert_not_contains "$deleg_build" "claim" "one-issue: delegation prompt names no per-slice claim"
 assert_not_contains "$deleg_build" "exact task description" "one-issue: delegation prompt no longer carries plan rows"
 
-# D22: every slice dispatches, a lone one included; one rule, no in-place variant.
+# Who implements a slice (supersedes D22, docs/audits/2026-12-prompt-audit.md):
+# the session builds a slice itself by default and delegates only for
+# parallelism or context, cost first; the gate's reviewer stays a dispatch.
 assert_file_not_matches "$BUILD_SKILL" 'Main context directly' \
   "one-issue: Step 1 has no 'Main context directly' row"
-assert_file_not_matches "$BUILD_SKILL" 'Built in the session that planned' \
-  "one-issue: no separate in-place dispatch rule"
-for token in "every slice dispatches to a sub-agent" "lone ready slice" "serialized pair" \
-             "Verification stays central" "runs inline and says so in one line"; do
+assert_file_not_matches "$BUILD_SKILL" 'implements nothing itself' \
+  "delegation: /build no longer forces every slice to a sub-agent"
+assert_file_not_matches AGENTS.md 'implements nothing itself' \
+  "delegation: AGENTS.md no longer forces every slice to a sub-agent"
+for token in "This session implements a slice itself by default" "A sub-agent costs more than it looks" \
+             "**parallelism**" "**context**" "lone ready slice" "serialized pair" \
+             "Verification stays central" "the build says so in one line" \
+             "fresh-context reviewer in \`/quality-gate\` stays a dispatch"; do
   assert_prose_contains "$BUILD_SKILL" "$token" \
-    "one-issue: build dispatch rule contains '$token'"
+    "delegation: build rule contains '$token'"
 done
+who="$(tr -s '[:space:]' ' ' < "$BUILD_SKILL")"
+assert_precedes "$who" 'A sub-agent costs more than it looks' 'Delegate only when it buys something' \
+  "delegation: the rule states a sub-agent's cost before when delegation is worth it"
 
 # [AMBIGUITY] lines are written to tasks/todo.md the moment a dispatch returns,
 # and Phase 4.5 reads them from there: a compaction (auto, manual, or idle while
@@ -1993,7 +2002,7 @@ done
 assert_file_absent .agents/skills/build/references/design-mode.md \
   "revert: design-mode.md is gone"
 PHASE1_INTRO="$(section_body "$BUILD_SKILL" "## Phase 1 —" '^##')"
-for token in "Route every slice before its first dispatch" "one slice or many" "dot-directory" "stops the build"; do
+for token in "Route every slice before it starts" "one slice or many" "dot-directory" "stops the build"; do
   assert_contains "$PHASE1_INTRO" "$token" "build: Phase 1 opens with routing that names '$token'"
 done
 BUILD_TEXT="$(cat "$BUILD_SKILL")"

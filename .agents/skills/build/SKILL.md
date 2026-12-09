@@ -1,6 +1,6 @@
 ---
 name: build
-description: Execute the task plan from tasks/todo.md autonomously using TDD with sub-agent delegation. Use in the session the build prompt starts.
+description: Execute the task plan from tasks/todo.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
 argument-hint: ""
 ---
 
@@ -160,14 +160,12 @@ plan written before this spec still builds.
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
-Process every open slice in `tasks/todo.md` without pausing for user confirmation between slices.
-
-The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
+Process every open slice in `tasks/todo.md` without pausing for user confirmation between slices. The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
 **slice header**: the registry's row for that slice, not a task of its own.
 Mark it `[x]` at Slice Close and never dispatch a coder against it. For an
 older plan block see *Legacy block* at the end of this phase.
 
-**Route every slice before its first dispatch** — one slice or many: run
+**Route every slice before it starts** — one slice or many: run
 `slice.py ready` (below) first. `.agents/` is a dot-directory that a bare `ls`
 hides: a script `test -f` cannot find stops the build, never a reason to skip
 the step it serves.
@@ -206,19 +204,26 @@ the next batch.
    for no added signal and is a known way to lose a whole fleet to autocompact
    thrashing. Isolate the *edits*, centralise the *verification*.
 
-In every session, every slice dispatches to a sub-agent: `/build` implements nothing itself. A lone ready slice, and each
-slice of a serialized pair (an intersecting pair with no blocker between them), runs one at a time in table order through
-Steps 1–3 below, in the main tree. Verification stays central. Where the harness has no sub-agents, `/build` runs inline
-and says so in one line. A slice whose heading carries `> Candidates: <N>` runs N Builders through `candidates.py` —
-`open`, one Step 1 dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between
-them: `.agents/skills/build/references/candidates.md`.
+**Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it
+starts on an empty context, re-reads the spec and code this session already holds, and its tokens add to the session's
+bill, so for one slice at a time it buys nothing. Delegate only when it buys something — **parallelism**: two or more
+ready slices are disjoint, one sub-agent per slice (above); or **context**: doing the slice here would crowd out what the
+rest of the build needs, as in a build run in the session that planned it (`.agents/skills/wrap-up-session/references/routines.md`
+§ *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair (an intersecting pair with no
+blocker between them), runs one at a time in table order through Steps 1–3 below, in the main tree. Verification stays
+central either way. Where the harness has no sub-agents, disjoint slices run one at a time inline and the build says so in
+one line. A slice whose heading carries `> Candidates: <N>` runs N Builders through `candidates.py` — `open`, one Step 1
+dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between them:
+`.agents/skills/build/references/candidates.md`. The fresh-context reviewer in `/quality-gate` stays a dispatch: it buys
+independence from the author's context, not capability.
 
-Before each dispatch (once per parallel batch), record the **gate base**:
+Before each slice starts (once per parallel batch), record the **gate base**:
 `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --snapshot` (`.agents/skills/build/references/gate-integrity.md`).
 
 ### Step 1 — Implement the Slice
 
-Choose the agent or approach based on the slice's work type:
+Built here or delegated, a slice follows the same rules the delegation prompt below lists: `/tdd` per criterion, edits
+inside its Surface, the blocked exit. When the slice is delegated, choose the agent by the slice's work type:
 
 | Work Type | Agent |
 |-----------|-------|
@@ -226,7 +231,7 @@ Choose the agent or approach based on the slice's work type:
 | UI components, styling, client state | `frontend-developer` |
 | Cross-cutting or unclear | `backend-developer` |
 
-**Delegation prompt must include**:
+**Delegation prompt must include** (a delegated slice only):
 - The slice's Delivers (§ Build Order) and the acceptance criteria its row
   lists, copied from the spec
 - The relevant spec section from `specs/`
@@ -254,13 +259,13 @@ Choose the agent or approach based on the slice's work type:
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
-**Ambiguities go to disk as they arrive.** When any dispatch returns (coder, `code-debugger`, a Phase 2–4 repair),
-first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
+**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (coder,
+`code-debugger`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
 
-**A blocked exit ends the slice.** When a dispatch's output holds a line that starts with `[BLOCKED]`, copy it under the
+**A blocked exit ends the slice.** When the slice's work (this session's or a dispatch's) ends on a line that starts with `[BLOCKED]`, copy it under the
 slice heading as `> Blocked: <reason> | tried: <…> | needs: <…>`, the last line of its `> Handover:` blockquote; then
 dispatch nothing more for it — no Step 3 attempt, no rung of the escalation ladder — leave the header `[ ]` and re-run
 `ready`. From a Phase 2–4 repair it stops that repair and never reopens a closed slice.
@@ -275,7 +280,7 @@ After implementation, run this check inline in the main context:
    - **PASS** if the change addresses the acceptance criteria
    - **MISMATCHES** — list each specific gap between spec and implementation
 
-If mismatches found: send feedback to the implementing agent for fixes, then re-check.
+If mismatches found: fix them (or send them to the implementing agent when the slice was delegated), then re-check.
 
 ### Step 3 — Fix Failures
 
@@ -287,7 +292,7 @@ Slice Close, the only place a header is marked `[x]`.
 
 ### Slice Close
 
-Slice Close fires when the dispatch returns with every acceptance criterion of
+Slice Close fires when the slice's work returns with every acceptance criterion of
 the slice green through `/tdd`:
 
 ```bash
@@ -306,14 +311,14 @@ python3 .agents/skills/build/scripts/slice_outcome.py --agent <true|false|unknow
   -- .agents/skills/build/scripts/cached-suite.sh -- <affected-test command>
 ```
 
-`--agent` is the dispatch's claim: `true` = every criterion reported green, `false` = any under
+`--agent` is the implementer's claim — the dispatch's report, or this session's own when it built the slice: `true` = every criterion reported green, `false` = any under
 `## Not finished`, `unknown` = no usable report. `verification_result` is the exit status of the
 script's own run; a sub-agent's quoted test output never closes a slice. Only exit 0
 (`slice_result=True SUCCEEDED`) closes it: exit 1 (`VERIFICATION_FAILED`, `AGENT_FAILED`) goes back
 to Step 3; exit 3 (`Unknown`) leaves the header `[ ]` until the check can run.
 
 Then `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>` runs
-against the dispatch gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
+against the slice's gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
 Exit 1 (`GATE_TAMPERED`) stops the slice: the header stays `[ ]`, the handover records `unfinished: GATE_TAMPERED <paths>`.
 Exit 3 goes on `> Surface:` as `gate integrity: not checked — <reason>`, never as clean (`references/gate-integrity.md`).
 
@@ -333,8 +338,8 @@ consumes — the delegation prompt and `/wrap-up-session` § Handovers carry
 the whole blockquote, never the `> Handover:` line alone. Write it for a
 one-slice plan too: it is what an interrupted build's next session reads.
 
-**Unfinished slice**: when the agent returns criteria under `## Not finished`
-or the escape hatch fired, leave the header `[ ]`, write
+**Unfinished slice**: when the slice's work ends with criteria under `## Not finished`
+or a delegated slice's escape hatch fired, leave the header `[ ]`, write
 `unfinished: <AC ids>` in the handover, and leave the slice in the next
 `ready` set. Never renumber and never open a remainder slice. A header
 marked `[x]` with no `> Handover:` is the **forbidden state** — Phase 6 checks
@@ -582,16 +587,12 @@ User input required before proceeding.
 
 ## Claude Code Enhancements
 
-### Task Dispatch
-Dispatch sub-agents (`backend-developer` or `frontend-developer`, model as configured in Model Routing table) for each task in Phase 1.
-For 2+ independent tasks: dispatch in parallel (multiple Agent tool calls in a single message).
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with the Model Routing table's model.
 
-**Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`,
-`software-design-expert-review`, and `critic` inherit the session model — passing an
-override caps the highest-stakes review below the model the user chose.
-`critic` is the one exception: it carries a **planner floor**, so pass the planner
-alias when the session model is below planner tier and omit `model` otherwise.
-See `.agents/references/model-routing.md`.
+**Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
+and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user
+chose. `critic` is the one exception: it carries a **planner floor**, so pass the planner alias when the session model
+is below planner tier and omit `model` otherwise. See `.agents/references/model-routing.md`.
 
 ### Pi and Codex Dispatch
 

@@ -275,8 +275,8 @@ files nothing and builds nothing either way.
 The build session links the feature issue first, through `/build`'s
 pre-flight (one `upsert --derive-id plan`, only when the plan's feature row
 has no link) — this planning session filed nothing. `/build` then runs the
-plan block `/slice` wrote top to bottom, dispatching every slice to a
-sub-agent: the `- [ ]` row under each `### Slice` heading is a slice header,
+plan block `/slice` wrote top to bottom, building each slice itself or
+delegating it (`/build` § *Who implements a slice*): the `- [ ]` row under each `### Slice` heading is a slice header,
 closed when the slice's criteria pass, never dispatched to a coder directly —
 see `.agents/skills/slice/SKILL.md` for the plan block's grammar. `/build`
 does not read the filed task body, so the spec and the plan block are

@@ -45,7 +45,7 @@ lanes without an owner:
   prompt. The build session runs those steps: the build prompt ends in
   `/wrap-up-session`, and `/build` runs `/quality-gate`.
 
-**Fresh context for an in-place build.** Whenever `/build` runs in the session
+**Fresh context for an in-place build.** *(Since 2026-12 this is `/build`'s judgment, not a rule: an in-place build is the context-risk case § Who implements a slice delegates for.)* Whenever `/build` runs in the session
 that planned it — any of the four exceptions — the implementation still gets a
 fresh context: every slice dispatches to a sub-agent, a lone ready slice and
 each slice of a serialized pair included, carrying only what a dispatched slice

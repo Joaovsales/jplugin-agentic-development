@@ -92,7 +92,7 @@ unchanged.
 | One home for the TDD rules | red-green-refactor and Prove-It are defined only in `.agents/skills/tdd/SKILL.md`; no file names the "or at minimum" commit escape | user | `tests/test-tdd-retirement.sh`, rewritten as an invariant test |
 | In-flight plans keep working | an existing `## Plan:` block with task ids and `[ ] TDD:` rows still validates, readies, builds through `/tdd` and closes its per-slice issues | inferred | `tests/test-slice.sh` legacy fixtures; `tests/test-doc-conventions.sh` pins the legacy closing path in `closure-actions.md` |
 | `/build` gets thinner | `build/SKILL.md` is at most 600 lines | user | a line-budget assertion in `tests/test-doc-conventions.sh` |
-| The orchestrator implements nothing | every slice, a lone ready slice included, is dispatched to a sub-agent; on a harness with no sub-agents `/build` runs inline and says so in one line | user | `tests/test-doc-conventions.sh`: `build/SKILL.md` has no "Main context directly" row and one dispatch rule for every session |
+| The orchestrator implements nothing (superseded 2026-12: the session builds a slice itself and delegates only disjoint parallel slices or a slice that would crowd its context) | every slice, a lone ready slice included, is dispatched to a sub-agent; on a harness with no sub-agents `/build` runs inline and says so in one line | user | `tests/test-doc-conventions.sh`: `build/SKILL.md` has no "Main context directly" row and one dispatch rule for every session |
 | Agent trees stay identical | `.agents/agents/` and `.claude/agents/` copies of every changed persona stay byte-identical apart from the allowed `model:` line | issue | `tests/test-agents.sh` parity |
 | Payload version | `.claude-plugin/plugin.json` bumps its minor version in the same PR (#221) | issue | `tests/test-plugin-manifest.sh` |
 | `AGENTS.md` budget | `AGENTS.md` stays within its byte budget | issue | `tests/test-instruction-budget.sh` |
@@ -290,7 +290,7 @@ Constraints:
 - D3, D23: no slice mode: no Mode column, no `mode=` output, no freeze check; legacy blocks keep building through the tdd loop.
 - D4, D6, D16: one tracker issue per feature, upserted by `/build` pre-flight only for an unlinked feature row; `/slice --file` is deleted, not kept as a one-issue mode.
 - D5, D10: no writer emits a new `TDD:` row, and legacy blocks with task ids and `TDD:` rows keep validating, readying, building and closing, this plan block included.
-- D22: `/build` implements nothing itself; every slice is dispatched to a sub-agent, a lone ready slice included.
+- D22: `/build` implements nothing itself; every slice is dispatched to a sub-agent, a lone ready slice included. *Superseded 2026-12 (`docs/audits/2026-12-prompt-audit.md`): the build session implements a slice itself and delegates only disjoint parallel slices or a slice that would crowd its context; `/build` § Who implements a slice.*
 - D12: the skill is named `/tdd`; the retirement test is rewritten as an invariant, and "or at minimum" appears nowhere.
 - D15: the `test-engineer` persona lands in slice 10, before the `/quality-gate` Phase 5 that dispatches it.
 ```
