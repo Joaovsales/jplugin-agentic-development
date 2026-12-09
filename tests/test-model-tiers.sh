@@ -272,10 +272,10 @@ assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
 
 # --- 12b. Pi's "no per-call model params" carries the ladder's exception ------
-# On Pi the middle rung exists only as a per-run `model` on the debugger
+# On Pi the escalated fix exists only as a per-run `model` on the builder
 # dispatch. A statement of the Pi rule with no exception, followed literally,
-# retries the debugger on its pinned Builder model and collapses rungs 1 and 2
-# (#371). The reference states the exception once; every other statement of
+# retries the builder on its pinned Builder model, so the escalation never
+# reaches a stronger model (#371). The reference states the exception once; every other statement of
 # the rule names it ("one exception") or cites the reference's § *Rules*
 # within 200 characters of the phrase, in flattened prose so a rewrap cannot
 # move the pointer out of reach. A bare `model-routing.md` mention does not

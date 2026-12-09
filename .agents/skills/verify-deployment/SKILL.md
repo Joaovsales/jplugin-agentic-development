@@ -151,11 +151,11 @@ Determine the source:
 - **github-checks** without `log_fetch_command`: fetch the check run's `details_url` (the build's web page) — this is best-effort; many services don't expose plain-text logs at that URL
 - **cli**: run `log_fetch_command` with `{deployment_id}` from the prior status response
 
-Follow `AGENTS.md` § *Large-Artifact Handoff*: truncate logs to the last 500 lines if larger to fit the debugger's context window, and keep the original full log saved at `tasks/deploy-logs-<service>-<sha>.log` (gitignored via the same pattern as `deploy-state.json`).
+Follow `AGENTS.md` § *Large-Artifact Handoff*: truncate logs to the last 500 lines if larger to fit the builder's context window, and keep the original full log saved at `tasks/deploy-logs-<service>-<sha>.log` (gitignored via the same pattern as `deploy-state.json`).
 
 #### D.2 — Match failure patterns
 
-Scan the fetched logs for each `match` substring in the runbook's `common_failure_patterns`. Collect all matching `hint` strings. These are pre-curated debugging shortcuts — they go into the debugger's context.
+Scan the fetched logs for each `match` substring in the runbook's `common_failure_patterns`. Collect all matching `hint` strings. These are pre-curated debugging shortcuts — they go into the builder's context.
 
 #### D.3 — Delegate to the `builder` agent
 
@@ -175,11 +175,11 @@ Invoke the `builder` agent with the `debug` work type and the Builder tier's mod
 
 Never amend. Each iteration must produce a distinct SHA so the deployment service has something new to build.
 
-Stage the files the debugger touched:
+Stage the files the builder touched:
 
 ```
-git add <files-the-debugger-modified>
-git commit -m "fix(deploy): <one-line summary from debugger> [deploy-retry N/3]"
+git add <files-the-builder-modified>
+git commit -m "fix(deploy): <one-line summary from the builder> [deploy-retry N/3]"
 ```
 
 Where `N` is the new iteration number (1-indexed in the message).
@@ -287,7 +287,7 @@ Clean up `tasks/deploy-state.json` only on `ALL_GREEN` or `SKIPPED` — leaving 
 - **Runbook references a CLI that isn't installed**: `auth_check_command` exits non-zero (command not found = exit 127), which triggers the AUTH_FAILED path. Report includes "command not found — install the CLI or switch to github-checks".
 - **`.claude/deployments/` directory missing entirely**: there are no runbooks to validate against. Skip verification with: `No runbooks found in .claude/deployments/. Run /setup-deployment to populate.`
 - **The `Deployment Targets` section references a runbook file that doesn't exist**: skip that target with `<service>: runbook file not found at <path>`. Continue with other targets.
-- **Code-debugger applies a fix that breaks local tests**: per the debugger's own protocol, it should report failure rather than commit. If a diff exists but tests fail, do NOT commit — skip directly to D.6 (count as failed iteration).
+- **The `builder` applies a fix that breaks local tests**: the D.3 prompt tells it to run the local suite and not commit, so it reports the failure. If a diff exists but tests fail, do NOT commit — skip directly to D.6 (count as failed iteration).
 
 ---
 

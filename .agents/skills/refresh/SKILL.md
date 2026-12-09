@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: "Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when /build's architectural circuit breaker trips."
+description: "Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when a /build fix has failed twice and is about to escalate."
 disable-model-invocation: false
 ---
 
@@ -14,7 +14,7 @@ buys a fresh, focused context.
 > **Backstop, not routine.** Capable models rarely need a manual reset — Claude
 > Code's native auto-compact (~75% utilisation) plus the `PreCompact` flush hook
 > cover most cases. Reach for `/refresh` on genuinely long builds, or when
-> `/build`'s architectural circuit breaker trips.
+> a `/build` fix has failed twice and is about to escalate (`/build` § *When a fix fails twice*).
 
 ## Steps
 

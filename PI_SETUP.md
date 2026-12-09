@@ -374,7 +374,7 @@ Valid override keys are `description`, `advertise`, `output`, `outputMode`, `mod
 
 | Tier | Model | $/M in → out | Why |
 |------|-------|--------------|-----|
-| Plan / oracle / circuit breaker | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced |
+| Plan / oracle | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced |
 | Build / debug | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 | Cheapest DeepSeek on **output**, which is the dimension a builder actually spends — see the split note below |
 | Review / escalation | *inherits the session model* | session | True Ceiling: runs at whatever the session pays for, exactly as on Claude Code |
 | Adversarial gate (Ceiling, planner floor) | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | Same model as the planner, so the floor holds unconditionally — `inherit` cannot express a floor |
@@ -391,7 +391,7 @@ for all three.
 `deepseek-v4.1-flash-1017` has the lowest input ($0.066) and cache-read ($0.0065) prices, but a 17×
 higher output price than `deepseek-v4-flash` ($0.50 vs $0.0294). Read-heavy roles (scout,
 context-builder, researcher, context-document-optimizer) take `v4.1-flash-1017`; write-heavy roles
-(builders, debugger) take `v4-flash`. Picking one for both silently overpays on whichever dimension
+(`builder`) take `v4-flash`. Picking one for both silently overpays on whichever dimension
 dominates. Note the split is now *only* about output: the 1017 build is cheaper than the September
 `v4.1-flash` on all three dimensions, so no role should still be on the bare `v4.1-flash` ID.
 
@@ -410,7 +410,7 @@ Model ID per sub-agent role:
 
 | Role | Agent | OpenRouter Model ID | $/M in → out |
 |------|-------|--------------------|--------------|
-| Planning / circuit breaker | `planner` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
+| Planning / architecture | `planner` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Second opinion | `oracle` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Coding and fixing | `builder` | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 |
 | Escalated fix (a fix failed twice) | `builder`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
