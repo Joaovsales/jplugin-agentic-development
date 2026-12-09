@@ -147,7 +147,9 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
 
 def _report_retired(destination_dir: Path, planned: set) -> None:
     """Name managed agent files no current persona renders. The copy is additive,
-    so a retired persona stays dispatchable; it is named, never deleted."""
+    so a retired persona stays dispatchable, and projects not yet synced still
+    dispatch it; it is named, never deleted. Only files carrying the managed
+    marker are named: a same-name file without it is the user's own."""
     stale = []
     for path in sorted(destination_dir.glob("*.toml")):
         if path.stem in planned:
@@ -160,8 +162,9 @@ def _report_retired(destination_dir: Path, planned: set) -> None:
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
-        print("      Codex can still dispatch them; remove with: rm -f "
-              + " ".join(shlex.quote(str(p)) for p in stale))
+        print("      projects not yet synced past this release still dispatch them, and the policy")
+        print("      resolves their names to builder; keep them until every project has synced,")
+        print("      then remove with: rm -f " + " ".join(shlex.quote(str(p)) for p in stale))
 
 
 def _is_legacy_adapter(hook: object) -> bool:

@@ -298,23 +298,39 @@ box="$(run_install "" --with-claude)"; h="$box/home"; plant_legacy "$h"
 mkdir -p "$h/.agents/skills/deslop"; touch "$h/.agents/skills/deslop/SKILL.md"
 # A retired persona copied by an earlier install stays dispatchable beside its
 # replacement: named, never deleted — ~/.claude/agents/ may hold the user's own.
+# Only an unchanged copy the template shipped gets a removal command, and only for
+# after every project has synced; a same-name file with other content is left alone.
 mkdir -p "$h/.claude/agents" "$h/.agents/agents"
-touch "$h/.claude/agents/code-debugger.md" "$h/.agents/agents/code-debugger.md" "$h/.claude/agents/my-own-agent.md"
+shipped_persona() {  # shipped_persona TREE NAME — the last version the template shipped
+  local gone; gone="$(git -C "$REPO" log --diff-filter=D -1 --format=%H -- "$1/agents/$2.md" 2>/dev/null)"
+  [ -n "$gone" ] && git -C "$REPO" show "$gone^:$1/agents/$2.md" 2>/dev/null
+}
+shipped_persona .claude code-debugger > "$h/.claude/agents/code-debugger.md" || true
+shipped_persona .agents code-debugger > "$h/.agents/agents/code-debugger.md" || true
+printf 'my own debugger, customised\n' > "$h/.claude/agents/backend-developer.md"
+touch "$h/.claude/agents/my-own-agent.md"
 rerun_install "$box" "y" legacy.log
-unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template agents: code-debugger" \
-  "agents: a retired template persona left installed is named"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template agents still installed, unchanged: code-debugger" \
+  "agents: an unchanged retired template persona left installed is named"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "keep them until every project" \
+  "agents: the notice says to keep retired personas until every project has synced"
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "$h/.agents/agents/code-debugger.md" \
   "agents: the ~/.agents/agents copy is named in the removal command too"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "not a copy the template shipped" \
+  "agents: a customised file under a retired name is reported as unverified"
+unless_shallow assert_not_contains "$(grep 'rm -f' "$box/legacy.log" || true)" "backend-developer" \
+  "agents: a customised file under a retired name never gets a removal command"
+assert_file_exists "$h/.claude/agents/backend-developer.md" "agents: ... and is never deleted"
 assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
   "agents: a persona the template never carried is never named"
 assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
 assert_file_exists "$h/.agents/agents/code-debugger.md" "agents: ... or from ~/.agents/agents/"
 # A config directory with a space: the printed command still names each path whole.
 sbox="$(run_install "" --with-claude)"; spaced="$sbox/my home/.claude"
-mkdir -p "$spaced/agents"; touch "$spaced/agents/code-debugger.md"
+mkdir -p "$spaced/agents"; shipped_persona .claude code-debugger > "$spaced/agents/code-debugger.md" || true
 ( cd "$sbox" && HOME="$sbox/home" CLAUDE_CONFIG_DIR="$spaced" PATH="$sbox/bin:$SAFE_PATH" bash "$INSTALL" ) \
   > "$sbox/spaced.log" 2>&1 </dev/null
-unless_shallow assert_contains "$(cat "$sbox/spaced.log")" "retired template agents: code-debugger " \
+unless_shallow assert_contains "$(cat "$sbox/spaced.log")" "retired template agents still installed, unchanged: code-debugger " \
   "agents: a spaced config directory names the persona once, not split"
 unless_shallow assert_contains "$(cat "$sbox/spaced.log")" "$(printf '%q' "$spaced/agents/code-debugger.md")" \
   "agents: a spaced config directory prints the removal path shell-quoted"

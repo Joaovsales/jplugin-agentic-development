@@ -464,7 +464,9 @@ assert_files_identical "$RBOX/code-debugger.before" "$RCODEX/agents/code-debugge
 ( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
 assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
   "install: retired personas under the current and the pre-rename marker are named"
-assert_contains "$(cat "$RBOX/install.log")" "rm -f $("$TEST_PYTHON" -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$RCODEX/agents/code-debugger.toml")" \
+assert_contains "$(cat "$RBOX/install.log")" "keep them until every project has synced" \
+  "install: the notice says to keep retired personas until every project has synced"
+assert_contains "$(cat "$RBOX/install.log")" "then remove with: rm -f $("$TEST_PYTHON" -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$RCODEX/agents/code-debugger.toml")" \
   "install: the removal command carries the shell-quoted path under a spaced home"
 assert_not_contains "$(cat "$RBOX/install.log")" "latin1-agent" "install: a non-UTF-8 personal TOML is neither named nor fatal"
 assert_not_contains "$(cat "$RBOX/install.log")" "my-agent" "install: the user's own TOML is never named"
