@@ -445,4 +445,17 @@ else
   fail "install: hook survives removal of the activating virtual environment and reinstalls identically"
 fi
 
+
+# A persona the template retired keeps its rendered TOML (the copy is additive):
+# named with its removal command, never deleted; the user's own TOML is never named.
+RBOX="$(fixture_dir)"; RHOME="$RBOX/home"; RCODEX="$RHOME/.codex"
+mkdir -p "$RCODEX/agents" "$RBOX/project"
+printf '# %s:managed\nname = "code-debugger"\n' "jplugin-agentic-development" > "$RCODEX/agents/code-debugger.toml"
+printf 'name = "my-agent"\n' > "$RCODEX/agents/my-agent.toml"
+( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
+assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger" \
+  "install: a retired managed persona is named"
+assert_not_contains "$(cat "$RBOX/install.log")" "my-agent" "install: the user's own TOML is never named"
+assert_file_exists "$RCODEX/agents/code-debugger.toml" "install: ... and never deleted"
+
 finish

@@ -141,6 +141,26 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
         apply(plan, adopt_legacy)
     except (OSError, ValueError) as exc:
         fail(str(exc))
+    _report_retired(destination_dir, set(agents))
+
+
+def _report_retired(destination_dir: Path, planned: set) -> None:
+    """Name managed agent files no current persona renders. The copy is additive,
+    so a retired persona stays dispatchable; it is named, never deleted."""
+    stale = []
+    for path in sorted(destination_dir.glob("*.toml")):
+        if path.stem in planned:
+            continue
+        try:
+            first = path.read_text(encoding="utf-8").split("\n", 1)[0].strip()
+        except OSError:
+            continue
+        if first in (MANAGED, LEGACY_MANAGED):
+            stale.append(path)
+    if stale:
+        print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
+        print("      Codex can still dispatch them; remove with: rm -f "
+              + " ".join(shlex.quote(str(p)) for p in stale))
 
 
 def _is_legacy_adapter(hook: object) -> bool:
