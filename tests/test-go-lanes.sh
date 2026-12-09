@@ -45,9 +45,9 @@ for tree in $TREES; do
     "GoLanes: $f decides investigate before the change lanes"
   assert_file_contains "$f" "## The Iron Law" \
     "GoLanes: $f carries one iron law"
-  assert_prose_contains "$f" "NOTHING HAPPENS BEFORE THE [ROUTE] LINE" \
+  assert_prose_contains "$f" "Nothing happens before the [ROUTE] line" \
     "GoLanes: $f iron law forbids action before the route"
-  assert_prose_contains "$f" "/go ITSELF NEVER ASKS THE HUMAN A QUESTION" \
+  assert_prose_contains "$f" "/go itself never asks the human a question" \
     "GoLanes: $f iron law forbids /go asking its own question"
   # The record shape: plain numbered lines, never the checkbox rows /build runs.
   assert_file_contains "$f" "## Lane: " \

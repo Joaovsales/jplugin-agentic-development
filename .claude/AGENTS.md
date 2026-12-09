@@ -13,15 +13,13 @@
 ### Development
 | Agent | Purpose |
 |-------|---------|
-| `backend-developer` | APIs, databases, auth, caching, performance, OWASP security |
-| `frontend-developer` | React/Vue/Angular components, responsive UI, accessibility |
+| `builder` | Implements, fixes or diagnoses a delegated slice; the brief names the work type (`builder.md` lists them) |
 | `frontend-design-validator` | Validate UI against design reference documents |
 
 ### Quality & Security / Design
 | Agent | Purpose |
 |-------|---------|
 | `code-reviewer` | Post-implementation quality review — Clean Code, SOLID, bugs |
-| `code-debugger` | Root-cause analysis for errors, test failures, runtime bugs |
 | `security-reviewer` | OWASP checks, injection vectors, auth flows, data exposure |
 | `software-design-expert-review` | Read-only APOSD structural review — depth, leakage, coupling, unknown unknowns, error design |
 | `test-engineer` | Read-only test adequacy review against the spec's acceptance criteria and interface (Review job) |
@@ -39,7 +37,7 @@ The Agent tool accepts a `subagent_type` matching the filename in `.claude/agent
 
 ```
 subagent_type: "planner"
-subagent_type: "backend-developer"
+subagent_type: "builder"
 subagent_type: "code-reviewer"
 subagent_type: "security-reviewer"
 ```

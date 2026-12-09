@@ -50,12 +50,7 @@ tier = "Planner"
 permission = "workspace-write"
 
 [[roles]]
-name = "backend-developer"
-tier = "Builder"
-permission = "workspace-write"
-
-[[roles]]
-name = "frontend-developer"
+name = "builder"
 tier = "Builder"
 permission = "workspace-write"
 
@@ -63,11 +58,6 @@ permission = "workspace-write"
 name = "frontend-design-validator"
 tier = "Reviewer"
 permission = "read-only"
-
-[[roles]]
-name = "code-debugger"
-tier = "Builder"
-permission = "workspace-write"
 
 [[roles]]
 name = "context-document-optimizer"
@@ -101,6 +91,14 @@ tier = "Ceiling"
 floor = "Planner"
 permission = "read-only"
 
+# Names retired in 1.8.43 that projects not yet synced past it still dispatch, and
+# whose rendered TOMLs install-codex.sh leaves in place (it names them, never deletes
+# them). Each resolves to its successor; remove an entry once no project uses it.
+[retired_roles]
+backend-developer = "builder"
+frontend-developer = "builder"
+code-debugger = "builder"
+
 [[lanes]]
 name = "how-explore"
 role = "explorer"
@@ -119,7 +117,7 @@ role = "code-reviewer"
 
 [[lanes]]
 name = "debug-escalation"
-role = "code-debugger"
+role = "builder"
 tier = "Ceiling"
 floor = "Builder"
 escalate_at_or_below = "Builder"

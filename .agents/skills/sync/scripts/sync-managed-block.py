@@ -42,8 +42,9 @@ LEGACY_SLUG = "coding-agent" + "-workflow"
 LEGACY_BEGIN = BEGIN.replace(SLUG, LEGACY_SLUG)
 LEGACY_END = END.replace(SLUG, LEGACY_SLUG)
 
-# The sections the managed block owns now; a copy in project.md is the
-# template's old text, not the team's, and is dropped rather than moved.
+# The generic sections the managed block owned when project.md was written
+# (Surgical Changes is now AGENTS.md § Changing Code); a copy in project.md is
+# the template's old text, not the team's, and is dropped rather than moved.
 GENERIC_HEADINGS = (
     "### Code Economy",
     "### Surgical Changes",

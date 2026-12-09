@@ -11,9 +11,7 @@ Turn a branch's `git diff` into a polished, self-contained HTML review document 
 
 ## The Iron Law
 
-```
-EVERY STRUCTURED BLOCK MUST BE true by construction.
-```
+Every structured block is true by construction.
 
 `file-tree`, `data-model`, and `api-endpoint` blocks are derived **mechanically** from actual `git diff` lines — never inferred, never invented. If a field or route isn't visible in the diff, it does not go in a structured block. The narrative is the *only* place interpretation is allowed. If you catch yourself paraphrasing a diff hunk into a structured field instead of quoting it, stop and quote it.
 

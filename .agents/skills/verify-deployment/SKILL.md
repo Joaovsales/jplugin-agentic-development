@@ -1,6 +1,6 @@
 ---
 name: verify-deployment
-description: Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a code-debugger fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/.
+description: Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/.
 disable-model-invocation: false
 # TODO(shortcut): `harness:` has no consumer yet, so the Pi and Codex installers copy
 # this Claude-only skill too; filter on `harness: claude` when a Pi user reports noise.
@@ -9,7 +9,7 @@ harness: claude
 
 # /verify-deployment — Post-Push Deployment Verification
 
-Wait for the deployment service(s) configured in `AGENTS.md` § Deployment Targets to finish building the current commit. On failure, fetch logs, delegate the fix to `code-debugger`, push the fix as a new commit, and loop. Maximum 3 fix iterations per service before escalation.
+Wait for the deployment service(s) configured in `AGENTS.md` § Deployment Targets to finish building the current commit. On failure, fetch logs, delegate the fix to `builder` (`debug` work type), push the fix as a new commit, and loop. Maximum 3 fix iterations per service before escalation.
 
 **Note**: The routing table lives in `AGENTS.md` below the managed block's end marker — the part of the file `/sync` never rewrites. `CLAUDE.md` is the `@AGENTS.md` pointer and is never read for it. A table still in `.claude/project.md`, where it lived before the single instruction file, is read after `AGENTS.md` with the one-line notice `Deployment Targets found in .claude/project.md — /sync will move them to AGENTS.md`.
 
@@ -151,15 +151,15 @@ Determine the source:
 - **github-checks** without `log_fetch_command`: fetch the check run's `details_url` (the build's web page) — this is best-effort; many services don't expose plain-text logs at that URL
 - **cli**: run `log_fetch_command` with `{deployment_id}` from the prior status response
 
-Follow `AGENTS.md` § *Large-Artifact Handoff*: truncate logs to the last 500 lines if larger to fit the debugger's context window, and keep the original full log saved at `tasks/deploy-logs-<service>-<sha>.log` (gitignored via the same pattern as `deploy-state.json`).
+Follow `AGENTS.md` § *Large-Artifact Handoff*: truncate logs to the last 500 lines if larger to fit the builder's context window, and keep the original full log saved at `tasks/deploy-logs-<service>-<sha>.log` (gitignored via the same pattern as `deploy-state.json`).
 
 #### D.2 — Match failure patterns
 
-Scan the fetched logs for each `match` substring in the runbook's `common_failure_patterns`. Collect all matching `hint` strings. These are pre-curated debugging shortcuts — they go into the debugger's context.
+Scan the fetched logs for each `match` substring in the runbook's `common_failure_patterns`. Collect all matching `hint` strings. These are pre-curated debugging shortcuts — they go into the builder's context.
 
-#### D.3 — Delegate to `code-debugger` agent
+#### D.3 — Delegate to the `builder` agent
 
-Invoke the `code-debugger` agent with `model: "sonnet"`. The prompt must include:
+Invoke the `builder` agent with the `debug` work type and the Builder tier's model (`model: "sonnet"` on Claude Code). The prompt must include:
 
 - The failing service's `display_name`
 - The (truncated) build logs
@@ -169,17 +169,17 @@ Invoke the `code-debugger` agent with `model: "sonnet"`. The prompt must include
 - The output of `git diff origin/main...HEAD` (changes since the base branch)
 - A clear instruction: "Diagnose the root cause and apply a fix. Run the local test suite to confirm the fix doesn't regress anything. Do NOT commit — the calling skill will create the commit. Report what you changed and why."
 
-**If the code-debugger reports it cannot find a fix** (no diff produced, or explicit "I don't know"): treat that as a failed iteration. Increment the counter. Log the reason. Continue to D.4 anyway — the escalation path will catch it after 3 attempts.
+**If the builder reports it cannot find a fix** (no diff produced, or explicit "I don't know"): treat that as a failed iteration. Increment the counter. Log the reason. Continue to D.4 anyway — the escalation path will catch it after 3 attempts.
 
 #### D.4 — Commit the fix as a NEW commit
 
 Never amend. Each iteration must produce a distinct SHA so the deployment service has something new to build.
 
-Stage the files the debugger touched:
+Stage the files the builder touched:
 
 ```
-git add <files-the-debugger-modified>
-git commit -m "fix(deploy): <one-line summary from debugger> [deploy-retry N/3]"
+git add <files-the-builder-modified>
+git commit -m "fix(deploy): <one-line summary from the builder> [deploy-retry N/3]"
 ```
 
 Where `N` is the new iteration number (1-indexed in the message).
@@ -287,7 +287,7 @@ Clean up `tasks/deploy-state.json` only on `ALL_GREEN` or `SKIPPED` — leaving 
 - **Runbook references a CLI that isn't installed**: `auth_check_command` exits non-zero (command not found = exit 127), which triggers the AUTH_FAILED path. Report includes "command not found — install the CLI or switch to github-checks".
 - **`.claude/deployments/` directory missing entirely**: there are no runbooks to validate against. Skip verification with: `No runbooks found in .claude/deployments/. Run /setup-deployment to populate.`
 - **The `Deployment Targets` section references a runbook file that doesn't exist**: skip that target with `<service>: runbook file not found at <path>`. Continue with other targets.
-- **Code-debugger applies a fix that breaks local tests**: per the debugger's own protocol, it should report failure rather than commit. If a diff exists but tests fail, do NOT commit — skip directly to D.6 (count as failed iteration).
+- **The `builder` applies a fix that breaks local tests**: the D.3 prompt tells it to run the local suite and not commit, so it reports the failure. If a diff exists but tests fail, do NOT commit — skip directly to D.6 (count as failed iteration).
 
 ---
 

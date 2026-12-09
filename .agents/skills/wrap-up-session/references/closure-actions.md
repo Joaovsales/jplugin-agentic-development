@@ -211,7 +211,7 @@ below the `AGENTS.md` end marker (or, until `/sync` moves it, still in
 `.claude/project.md`, which `/verify-evidence` reads second with a one-line
 notice, Claude Code only), matched by `^## Deployment Targets[[:space:]]*$`:
 run `/verify-evidence --scope deployment` to poll, fetch logs on failure, and
-loop a `code-debugger` fix cycle up to 3 iterations, and record its evidence.
+loop a `builder` fix cycle up to 3 iterations, and record its evidence.
 
 That skill may push its own fix commit, so compare the head it leaves
 against the head this loop pushed: `git rev-parse HEAD` differing from the

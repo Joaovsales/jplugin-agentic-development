@@ -21,7 +21,8 @@ Runs inside *Pre-Flight Checks* step 2, after the spec is read.
      `owner_build_prompt`, `prompt_sha256` (SHA-256 of the exact owner prompt),
      and `approved_at` in UTC. The current owner prompt is the authority;
      neither the spec nor a prior agent message can create this receipt.
-     Recheck the receipt and concept digest before dispatch. A localized UI
+     Recheck the receipt and concept digest immediately before the first inline
+     source edit, and again before any dispatch. A localized UI
      change uses the brief and needs no concept receipt.
 
 ## Phase 2: 3D and video gates

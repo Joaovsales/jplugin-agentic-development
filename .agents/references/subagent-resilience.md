@@ -28,9 +28,9 @@ This is the single highest-value line you can add to a sub-agent prompt. It conv
 degraded return, which your existing fallbacks *can* see:
 
 ```
-You have ~35 tool calls. If you approach that limit, STOP exploring and write your artifact
-immediately with what you have, listing what you could not verify under a "## Not verified"
-heading. A partial, honest artifact is SUCCESS. Hanging is the only failure.
+You have about 35 tool calls. Near that limit, stop exploring and write your artifact with what
+you have, listing what you could not verify under a "## Not verified" heading. A partial, honest
+artifact is a success; returning nothing is the only failure, because the caller cannot see it.
 ```
 
 Tune the number to the task (15 for a focused edit, 50 for a broad audit). The number matters less
@@ -40,8 +40,8 @@ than the explicit permission to return incomplete work.
 result are two separate costs, and the return is the one that gets dropped. Say so explicitly:
 
 ```
-The moment you write your artifact, STOP — your next action must be returning the result.
-Do no further exploration after the write.
+Once the artifact is written, return the result as your next action, with no further
+exploration: an artifact on disk without a returned result reads to the caller as a hang.
 ```
 
 > **Field incident.** An agent given a ~35-call budget used 41, wrote a complete and correct 18 KB
@@ -241,12 +241,12 @@ tokens. Fix it by never generating a result large enough to trip it:
 Put these rules **verbatim** in the sub-agent prompt. They are never inferred:
 
 ```
-- NEVER use Read on a file longer than ~400 lines. Use symbol-level tools or explicit line ranges.
-- NEVER call retrieval/decompression tools. If a result looks like a compression placeholder, do
-  NOT try to retrieve it — re-issue the SAME read at narrower scope. Retrieval will fail and burn
-  your budget.
-- NEVER grep generated index directories unscoped (graph/AST/embedding caches). A single unscoped
-  grep there can exhaust your context.
+- Read a file longer than about 400 lines through symbol-level tools or explicit line ranges, not
+  whole: a whole read fills the context the rest of the task needs.
+- If a result looks like a compression placeholder, re-issue the same read at a narrower scope
+  instead of calling a retrieval or decompression tool: retrieval fails and spends your budget.
+- Scope any grep of generated index directories (graph, AST or embedding caches): one unscoped
+  grep there can fill your context.
 ```
 
 **Corollary — keep artifacts on disk, not in the reply.** Have each agent write its output to a

@@ -42,9 +42,9 @@ for f in .agents/skills/build/SKILL.md; do
   assert_file_contains "$f" "pre-compact.sh" "Task5: $f reuses the shared PreCompact flush"
 done
 
-# --- Task 7 (P3): circuit breaker auto-invokes /refresh before escalating ---
+# --- Task 7 (P3): an escalated fix runs /refresh first ---
 for f in .agents/skills/build/SKILL.md; do
-  assert_file_contains "$f" "Backstop first" "Task7: $f circuit breaker runs /refresh backstop"
+  assert_prose_contains "$f" "Run \`/refresh\` before escalating" "Task7: $f runs /refresh before escalating a fix"
 done
 
 # --- Task 6 (P3): /refresh registered in the README table (the one skills catalog) ---
@@ -115,7 +115,7 @@ for f in .agents/skills/system-design-planning/SKILL.md; do
   # The gate: nothing is filed or built in this session; the reviewer approves
   # by starting the build session with the printed prompt instead.
   assert_contains "$flat_sdp" \
-    "NOTHING IS FILED AND NOTHING IS BUILT IN THE PLANNING SESSION. THE REVIEWER STARTS THE BUILD SESSION WITH THE BUILD PROMPT." \
+    "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
     "system-design-planning: $f carries the approval iron law"
   assert_file_contains "$f" "filed in the planning session" \
     "system-design-planning: $f's Red Flag names filing in the planning session"
@@ -1114,7 +1114,7 @@ for token in "§ Decisions" "DECISIONS CARRIED" "frontier is empty" \
              "Spec and plan are ready to be built" \
              "[constraints|system-design|contracts|data-models|build-order]" \
              "### 9. Hand off" "references/build-prompt.md" \
-             "NOTHING IS FILED AND NOTHING IS BUILT IN THE PLANNING SESSION. THE REVIEWER STARTS THE BUILD SESSION WITH THE BUILD PROMPT." \
+             "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
              "filed in the planning session"; do
   assert_file_contains "$SDP_SKILL" "$token" "design-planning: SKILL.md contains '$token'"
 done
@@ -1124,7 +1124,7 @@ step1_sdp="$(section_body "$SDP_SKILL" '### 1. Intake' '^### 2[.] Recon')"
 assert_contains "$step1_sdp" "§ Decisions" \
   "design-planning: Step 1 names § Decisions"
 
-assert_not_contains "$(awk '/^### 9\. Hand off/{p=1} /^## Common Rationalizations/{p=0} p' "$SDP_SKILL")" "--file" \
+assert_not_contains "$(awk '/^### 9\. Hand off/{p=1} /^## Why the steps hold/{p=0} p' "$SDP_SKILL")" "--file" \
   "one-issue: system-design-planning § Hand off names no /slice --file"
 
 # §2.5 carries the mandatory /grilling invocation, at column 0 so the
@@ -1225,7 +1225,7 @@ assert_precedes "$flat_build" 'BLOCKED is an acceptable result' 'Role-based cont
   "blocked: the blocked exit sits inside the delegation prompt list"
 for token in 'references/harness-dispatch.md` § *Blocked exit*' \
              'starts with `[BLOCKED]`' '`> Blocked:`' \
-             'no Step 3 attempt, no rung of the escalation ladder' \
+             'no Step 3 attempt, no escalation' \
              'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>' \
              'Blocked slices:'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "blocked: SKILL.md contains '$token'"
@@ -1261,7 +1261,7 @@ assert_contains "$phase_validation" 'For each remaining `user-facing` AC in the 
 # return (new block) or the last TDD: row (legacy), unfinished work
 # is recorded in the handover, and a header [x] without a handover is forbidden.
 for token in 'The `- [ ]` row under each `### Slice n/N` heading' \
-             'Slice Close fires when the dispatch returns with every acceptance criterion' \
+             "Slice Close fires when the slice's work returns with every acceptance criterion" \
              'when its last `TDD:` row passes' \
              'leave the header `[ ]`, write `unfinished: <AC ids>`' \
              'marked `[x]` with no `> Handover:`' \
@@ -1460,16 +1460,25 @@ assert_contains "$deleg_build" "acceptance criteria" "one-issue: delegation prom
 assert_not_contains "$deleg_build" "claim" "one-issue: delegation prompt names no per-slice claim"
 assert_not_contains "$deleg_build" "exact task description" "one-issue: delegation prompt no longer carries plan rows"
 
-# D22: every slice dispatches, a lone one included; one rule, no in-place variant.
+# Who implements a slice (supersedes D22, docs/audits/2026-12-prompt-audit.md):
+# the session builds a slice itself by default and delegates only for
+# parallelism or context, cost first; the gate's reviewer stays a dispatch.
 assert_file_not_matches "$BUILD_SKILL" 'Main context directly' \
   "one-issue: Step 1 has no 'Main context directly' row"
-assert_file_not_matches "$BUILD_SKILL" 'Built in the session that planned' \
-  "one-issue: no separate in-place dispatch rule"
-for token in "every slice dispatches to a sub-agent" "lone ready slice" "serialized pair" \
-             "Verification stays central" "runs inline and says so in one line"; do
+assert_file_not_matches "$BUILD_SKILL" 'implements nothing itself' \
+  "delegation: /build no longer forces every slice to a sub-agent"
+assert_file_not_matches AGENTS.md 'implements nothing itself' \
+  "delegation: AGENTS.md no longer forces every slice to a sub-agent"
+for token in "This session implements a slice itself by default" "A sub-agent costs more than it looks" \
+             "**parallelism**" "**context**" "lone ready slice" "serialized pair" \
+             "Verification stays central" "the build says so in one line" \
+             "fresh-context reviewer in \`/quality-gate\` stays a dispatch"; do
   assert_prose_contains "$BUILD_SKILL" "$token" \
-    "one-issue: build dispatch rule contains '$token'"
+    "delegation: build rule contains '$token'"
 done
+who="$(tr -s '[:space:]' ' ' < "$BUILD_SKILL")"
+assert_precedes "$who" 'A sub-agent costs more than it looks' 'Delegate only when it buys something' \
+  "delegation: the rule states a sub-agent's cost before when delegation is worth it"
 
 # [AMBIGUITY] lines are written to tasks/todo.md the moment a dispatch returns,
 # and Phase 4.5 reads them from there: a compaction (auto, manual, or idle while
@@ -1993,7 +2002,7 @@ done
 assert_file_absent .agents/skills/build/references/design-mode.md \
   "revert: design-mode.md is gone"
 PHASE1_INTRO="$(section_body "$BUILD_SKILL" "## Phase 1 —" '^##')"
-for token in "Route every slice before its first dispatch" "one slice or many" "dot-directory" "stops the build"; do
+for token in "Route every slice before it starts" "one slice or many" "dot-directory" "stops the build"; do
   assert_contains "$PHASE1_INTRO" "$token" "build: Phase 1 opens with routing that names '$token'"
 done
 BUILD_TEXT="$(cat "$BUILD_SKILL")"
@@ -2081,5 +2090,165 @@ for token in 'gate-integrity.py --snapshot' 'never an earlier slice' 'the union 
 done
 assert_contains "$BELOW_END" "Protected paths: tests/run.sh tests/affected.sh tests/lib.sh" \
   "gate integrity: AGENTS.md declares this repository's runners below the end marker"
+
+
+# --- ownership and reader-first reports (2026-12 prompt audit, Part 2 items 4 and 11) ---
+# AGENTS.md § Changing Code keeps the two habits that make ownership reviewable;
+# the builder finishes the brief and reports for a reader who did not watch;
+# /build and /wrap-up-session write their reports the same way.
+CHANGING="$(section_body AGENTS.md "## Changing Code" '^## ')"
+for token in "You are the owner and long-term maintainer of this codebase" \
+             "Unrelated work goes in its own commit" \
+             "The summary lists every change beyond the request"; do
+  assert_prose_contains AGENTS.md "$token" "ownership: AGENTS.md § Changing Code says '$token'"
+done
+assert_contains "$CHANGING" "how an existing feature behaves" \
+  "ownership: the summary names behaviour changes"
+for f in .agents/agents/builder.md .claude/agents/builder.md; do
+  for token in "## Finishing work" "Do not stop while you still owe work the brief asked for" \
+               "tool-call budget is nearly spent" "## Your report" \
+               "without having seen your tool calls" "fix failed twice:"; do
+    assert_prose_contains "$f" "$token" "builder: $f says '$token'"
+  done
+done
+assert_prose_contains .agents/skills/build/SKILL.md 'a builder that returns `fix failed twice:`' \
+  "escalation: /build routes a builder's fix-failed-twice return to the fail-twice rule"
+assert_prose_contains .agents/skills/build/SKILL.md "when no stronger model exists" \
+  "escalation: /build asks instead of re-running a fix on the model that failed"
+assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
+  "reports: /build Phase 6 is written for a reader who did not watch"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \
+  "reports: /wrap-up-session's report is written for a reader who did not watch"
+
+for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"
+  assert_prose_contains "$f" "because a fix failed twice and could not escalate" \
+    "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
+done
+
+assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to `builder` with the `diagnose` work type' \
+  "debug: a delegated Phase 1 investigates without fixing"
+for f in .agents/agents/builder.md .claude/agents/builder.md; do
+  assert_prose_contains "$f" "edit no source file, and report the root cause" "builder: $f has a diagnose work type that does not fix"
+done
+
+assert_prose_contains .agents/skills/debug/SKILL.md "never as a fixed bug" \
+  "debug: Phase 3 does not claim a fixed bug before the full suite"
+assert_file_contains .agents/skills/debug/SKILL.md "Full suite: [not run here" \
+  "debug: the report does not fill a full-suite line Phase 3 never ran"
+assert_prose_contains PI_SETUP.md "Upgrading from 1.8.42 or earlier: add the \`builder\` key" \
+  "pi: the overrides example carries the builder migration note"
+assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
+  "pi: the migration note says why builder needs its own override"
+assert_prose_contains PI_SETUP.md "Keep \`backend-developer\`, \`frontend-developer\` and \`code-debugger\` until every" \
+  "pi: the migration note keeps the retired overrides until every project has synced"
+assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
+  "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
+
+WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
+assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists)' \
+  "debug status: /wrap-up-session marks fixed only a bug document this branch changed, including the uncommitted one /debug just wrote"
+assert_contains "$WRAP_COMMIT" 'whose `**Regression test**:` the green full suite just ran' \
+  "debug status: /wrap-up-session marks a verified bug fixed only after its regression test ran green in the full suite"
+assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from another branch, stays `verified` and is named on the report'"'"'s `Bugs:` line' \
+  "debug status: an inherited verified document stays verified and is reported"
+assert_file_contains .agents/skills/wrap-up-session/SKILL.md '- Bugs: [N opened, N closed, N still verified — <paths> / no changes]' \
+  "debug status: the report names bugs still verified"
+assert_contains "$WRAP_COMMIT" 'A batch worker ran only affected tests, so it leaves the document `verified`' \
+  "debug status: a batch worker never marks a bug fixed on affected tests alone"
+BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
+assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
+  "debug status: batch-close tells the worker to leave a verified bug verified"
+BATCH_MARK="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "### Marking the batch's bugs fixed" '^##' | tr -s '[:space:]' ' ')"
+assert_contains "$BATCH_MARK" 'Once every PR in the batch has merged into the target branch' \
+  "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
+assert_contains "$BATCH_MARK" 'never edits the integration branch, which stays the tree it tested' \
+  "debug status: the marking never edits the tested integration branch"
+assert_contains "$BATCH_MARK" 'git diff --name-only <base> <tested commit> -- tasks/solutions/' \
+  "debug status: the coordinator names the bug documents from the batch diff"
+assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
+  "debug status: a verified document the batch did not test stays verified"
+assert_contains "$BATCH_MARK" 'read it as it is on the fetched target commit. Require the same status and `**Regression test**:` name as on the tested commit.' \
+  "batch close: the merged target must still carry the batch bug's status and regression"
+assert_contains "$BATCH_MARK" 'Run that test on the fetched target even when the trees match.' \
+  "batch close: equal trees still require a targeted test run"
+assert_contains "$BATCH_MARK" 'the named test exists on the fetched target and the runner shows that specific test ran and passed there. Leave any other as it is and name it in the report' \
+  "batch close: a dropped test, a red test or a changed status keeps the document as it is"
+assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}' \
+  "debug status: the coordinator checks the merged tree against the tested tree"
+assert_contains "$BATCH_MARK" 'run the project'"'"'s `Full suite:` command through `cached-suite.sh` on the fetched target, and mark nothing until it is green' \
+  "debug status: a merged tree that differs from the tested one reruns the full suite first"
+assert_contains "$BATCH_MARK" 'On a new branch off the same fetched target commit, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
+  "debug status: the coordinator marks the bugs on a new branch of its own through wrap-up"
+assert_contains "$BATCH_MARK" '§ *Record-only closure*, whose target merge-base check runs before the push and the pull request' \
+  "debug status: the marking takes the record-only closure and its target-base check"
+assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
+  "debug status: /debug points at the section that marks the bug fixed"
+assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
+  "debug status: /debug names the batch coordinator's later marking"
+assert_prose_contains .agents/skills/debug/SKILL.md '`.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
+  "debug status: /debug's pointer to the coordinator step is a full repository path"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
+  "debug status: the template's Field Notes name the batch coordinator"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
+  "debug status: Bookkeeping leaves a verified bug verified"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \
+  "debug status: the bug template's status line names verified"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
+  "debug status: the template's Field Notes example is verified, not fixed"
+
+# /debug keeps Prove-It on both paths (PR #529 review item 3): manual steps
+# diagnose, a failing regression test precedes every edit, and the issue fix
+# block's red step runs before the fix, not after it.
+DEBUG_P1="$(section_body .agents/skills/debug/SKILL.md "## Phase 1 — Reproduce & Isolate" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_P1" "they never stand in for the failing regression test Phase 2 starts from" \
+  "prove-it: manual reproduction steps are for diagnosis only"
+assert_not_contains "$DEBUG_P1" "or exact steps when a test cannot hold it" \
+  "prove-it: Phase 1 no longer offers steps in place of a failing test"
+# A known fix from the learning store is a candidate, not an early edit: it
+# waits for the same failing test (PR #529 delta review B).
+DEBUG_PRE="$(section_body .agents/skills/debug/SKILL.md "## Pre-Flight — Load Context" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_PRE" "Its known fix is the first candidate unless the issue supplies a *Proposed fix*. Like any candidate, it waits for Phase 2's failing regression test." \
+  "prove-it: a known fix from the learning store waits for the red test"
+assert_prose_contains .agents/skills/debug/SKILL.md "**candidate one** in the Phase 0.5 prelude, ahead of any different fix from the learning store. Investigate both and wait for Phase 2's failing regression test before applying either." \
+  "prove-it: the issue proposal ranks first and both candidates wait for the red test"
+assert_not_contains "$DEBUG_PRE" "apply the known fix first" \
+  "prove-it: Pre-Flight no longer applies a known fix before the red test"
+assert_prose_contains .agents/skills/debug/SKILL.md 'The status is `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green' \
+  "prove-it: the verified status carries the named regression test"
+DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
+for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It — for bugs*), on both paths." \
+  "In the session, run the bug through \`/tdd\`" \
+  "the failing test and its red output first, the fix after; its report shows both runs" \
+  "When no automated test can exhibit the bug, stop before editing and ask the user how to prove it" \
+  "write the fix block before the fix"; do
+  assert_contains "$DEBUG_P2" "$needle" "prove-it: Phase 2 says '$needle'"
+done
+DEBUG_INTAKE="$(section_body .agents/skills/debug/SKILL.md "### Issue intake: the fix block comes first" '^### ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_INTAKE" "Prove-It: each row's test fails first, then the fix makes it pass" \
+  "prove-it: each issue criterion's test is red before the fix"
+_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
+assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify|" "$_dbg_order" \
+  "prove-it: the issue fix block sits inside Phase 2, before the fix is verified"
+DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
+assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
+for tree in .agents .claude; do
+  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
+    "prove-it: $tree builder's debug work type writes the failing test first"
+  assert_prose_contains "$tree/agents/builder.md" "A known fix in the brief still needs that failing test." \
+    "prove-it: $tree builder's debug work type requires a red test for a known fix too"
+done
+
+# /build loads prerequisite handovers and rechecks the UI approval on the
+# inline path too, not only in the delegation prompt (PR #529 review item 6).
+BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Delegation prompt must include' | tr -s '[:space:]' ' ')"
+assert_contains "$BUILD_STEP1" "Before either path, read the whole \`> Handover:\` blockquote (every \`>\` line) of each slice this one is blocked by" \
+  "inline path: /build reads the blockers' handovers before building in the session or dispatching"
+assert_contains "$BUILD_STEP1" "recheck the design approval receipt and the concept digest" \
+  "inline path: /build rechecks the UI approval before either path"
+assert_contains "$BUILD_STEP1" "immediately before the first source edit or the dispatch; a mismatch stops the UI slice" \
+  "inline path: the UI recheck runs right before the first inline edit"
+assert_prose_contains .agents/skills/build/references/design-stack-gates.md "immediately before the first inline source edit, and again before any dispatch" \
+  "inline path: the design-stack gate rechecks before inline edits as well as dispatch"
 
 finish

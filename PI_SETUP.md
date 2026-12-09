@@ -240,10 +240,8 @@ Deep-think (rare):      deepseek/deepseek-v4-pro     — hardest problems only
 
 Presets: /plan, /code, /search, /worker, /deep-think
 
-The build skill (`/build`) follows the escalation ladder:
-1. 2 attempts with worker model
-2. 2 attempts with escalated model
-3. Circuit breaker → V4 Pro analysis, then halt
+When a fix fails twice, `/build` stops, states what was tried, and either escalates
+one tier (the escalated model) or asks the user.
 
 skills: ["~/.agents/skills"]
 ```
@@ -273,7 +271,7 @@ pi install npm:pi-subagents
 
 ### Agents: workflow personas + builtin gap-fillers
 
-The workflow's own agents live in `.agents/agents/` (canonical, model-agnostic) and are auto-discovered per project: `planner`, `backend-developer`, `frontend-developer`, `code-reviewer`, `code-debugger`, `security-reviewer`, `critic`, `frontend-design-validator`, `context-document-optimizer`, `software-design-expert-review`, `test-engineer`.
+The workflow's own agents live in `.agents/agents/` (canonical, model-agnostic) and are auto-discovered per project: `planner`, `builder`, `code-reviewer`, `security-reviewer`, `critic`, `frontend-design-validator`, `context-document-optimizer`, `software-design-expert-review`, `test-engineer`.
 
 The extension's builtins fill roles the workflow does not define — keep these enabled:
 
@@ -284,7 +282,7 @@ The extension's builtins fill roles the workflow does not define — keep these 
 | `researcher` | Web/docs research (needs `pi install npm:pi-web-access`) |
 | `context-builder` | Heavy context-gathering pass before planning |
 
-Disable the overlapping builtins so the fleet stays unambiguous: `worker` (≈ backend/frontend-developer), `reviewer` (≈ code-reviewer), `delegate`, `advisor`.
+Disable the overlapping builtins so the fleet stays unambiguous: `worker` (≈ builder), `reviewer` (≈ code-reviewer), `delegate`, `advisor`.
 
 ### Settings
 
@@ -293,17 +291,22 @@ Add a `subagents` block to `~/.pi/agent/settings.json` (agent name → model, pl
 > **`defaultModel` is an enforcement surface, not a convenience.** It applies to *every*
 > agent without a model in frontmatter or an override. Point it at the cheapest routed
 > tier (`deepseek-v4.1-flash-1017`), never the builder model: a 2026-09-02 incident saw an
-> autonomous `/build` spawn 22 backend-developer agents whose long turns re-read ~132k
+> autonomous `/build` spawn 22 coding agents (then `backend-developer`, now `builder`) whose long turns re-read ~132k
 > context each time — 95% of a $25.45 burn was qwen cache-read tokens ($0.07/M) because
 > the blanket default silently made qwen the fallback for unscoped agents.
 >
 > **Turn caps go in agent `.md` frontmatter, NOT in `agentOverrides`.** The pi-subagents
 > override parser (`parseBuiltinOverrideEntry`) silently ignores a `turnBudget` key in
 > `agentOverrides` — the config parses clean and the cap never fires. Add it to each
-> builder agent file instead (e.g. `.agents/agents/backend-developer.md`):
+> builder agent file instead (e.g. `.agents/agents/builder.md`):
 > `turnBudget: '{"maxTurns": 80, "graceTurns": 5}'` (balanced quotes; the parser strips
 > them before `JSON.parse`). Enforcement verified live: a `maxTurns: 2` test run fired
 > the budget wrap-up after 2 assistant turns.
+
+Upgrading from 1.8.42 or earlier: add the `builder` key below before syncing. An agent missing
+from `agentOverrides` falls through to `defaultModel`, the Scout tier, so without it `builder`
+runs two tiers low. Keep `backend-developer`, `frontend-developer` and `code-debugger` until every
+project on the machine has synced past this release; they are unused after that.
 
 ```json
 "subagents": {
@@ -314,9 +317,7 @@ Add a `subagents` block to `~/.pi/agent/settings.json` (agent name → model, pl
   "agentOverrides": {
     "planner":            { "model": "openrouter/deepseek/deepseek-v4-pro", "thinking": "high" },
     "oracle":             { "model": "openrouter/deepseek/deepseek-v4-pro", "thinking": "high" },
-    "backend-developer":  { "model": "openrouter/deepseek/deepseek-v4-flash" },
-    "frontend-developer": { "model": "openrouter/deepseek/deepseek-v4-flash" },
-    "code-debugger":      { "model": "openrouter/deepseek/deepseek-v4-flash" },
+    "builder":            { "model": "openrouter/deepseek/deepseek-v4-flash" },
     "code-reviewer":      { "model": "inherit", "thinking": "high" },
     "security-reviewer":  { "model": "inherit", "thinking": "high" },
     "software-design-expert-review": { "model": "inherit", "thinking": "high" },
@@ -360,15 +361,15 @@ block. A floor is a dispatch rule, not a directive, so the pin is satisfied unco
 > prompt — not from different model priors. See § *Tier rationale* for what was traded and how to
 > restore it.
 
-Dispatch is natural language ("Have backend-developer implement this task") or the `subagent` tool. Do NOT pass per-call model params for routine routing — `agentOverrides` resolves each agent's model automatically (exceptions: `.agents/references/model-routing.md` § *Rules*).
+Dispatch is natural language ("Have builder implement this slice") or the `subagent` tool. Do NOT pass per-call model params for routine routing — `agentOverrides` resolves each agent's model automatically (exceptions: `.agents/references/model-routing.md` § *Rules*).
 
 **There is no fallback model, and the field that used to hold one is now a hard error.**
 `fallbackModels` was removed from `pi-subagents`: `parseBuiltinOverrideEntry` throws on it, and because that
 runs inside `discoverAgents` the throw takes the whole agent list down — every dispatch in the session
 fails, not just the one override. A provider error (HTTP 429 included) is returned from the model that
 resolved, and `pi-subagents` does not select another. Escalation is therefore always a *dispatch* decision;
-see `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter routing (Model Routing)* for the per-run override that raises the debugger's
-second rung.
+see `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter routing (Model Routing)* for the per-run override that runs an escalated
+fix one tier up.
 
 Valid override keys are `description`, `advertise`, `output`, `outputMode`, `model`, `fast`, `thinking`,
 `systemPromptMode`, `inheritProjectContext`, `tools`, `defaultProvider`, `disabled` and `machine`.
@@ -378,7 +379,7 @@ Valid override keys are `description`, `advertise`, `output`, `outputMode`, `mod
 
 | Tier | Model | $/M in → out | Why |
 |------|-------|--------------|-----|
-| Plan / oracle / circuit breaker | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced |
+| Plan / oracle | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced |
 | Build / debug | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 | Cheapest DeepSeek on **output**, which is the dimension a builder actually spends — see the split note below |
 | Review / escalation | *inherits the session model* | session | True Ceiling: runs at whatever the session pays for, exactly as on Claude Code |
 | Adversarial gate (Ceiling, planner floor) | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | Same model as the planner, so the floor holds unconditionally — `inherit` cannot express a floor |
@@ -395,7 +396,7 @@ for all three.
 `deepseek-v4.1-flash-1017` has the lowest input ($0.066) and cache-read ($0.0065) prices, but a 17×
 higher output price than `deepseek-v4-flash` ($0.50 vs $0.0294). Read-heavy roles (scout,
 context-builder, researcher, context-document-optimizer) take `v4.1-flash-1017`; write-heavy roles
-(builders, debugger) take `v4-flash`. Picking one for both silently overpays on whichever dimension
+(`builder`) take `v4-flash`. Picking one for both silently overpays on whichever dimension
 dominates. Note the split is now *only* about output: the 1017 build is cheaper than the September
 `v4.1-flash` on all three dimensions, so no role should still be on the bare `v4.1-flash` ID.
 
@@ -414,11 +415,10 @@ Model ID per sub-agent role:
 
 | Role | Agent | OpenRouter Model ID | $/M in → out |
 |------|-------|--------------------|--------------|
-| Planning / circuit breaker | `planner` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
+| Planning / architecture | `planner` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Second opinion | `oracle` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
-| Coding agents | `backend-developer`, `frontend-developer` | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 |
-| Debugger (1-2) | `code-debugger` | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 |
-| Debugger (3-4) | `code-debugger` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
+| Coding and fixing | `builder` | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 |
+| Escalated fix (a fix failed twice) | `builder`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Highest-stakes review (Ceiling) | `code-reviewer`, `security-reviewer`, `software-design-expert-review` | `"model": "inherit"` on Pi; *omit* on Claude Code; `inherit_model = true` on Codex | session |
 | Adversarial gate (Ceiling, planner floor) | `critic` | `deepseek/deepseek-v4-pro` on Pi; *inherit* on Claude Code | $0.21 → $0.42 |
 | Search / recon | `scout` | `deepseek/deepseek-v4.1-flash-1017` | $0.066 → $0.50 |
@@ -433,7 +433,7 @@ Ceiling exists because pinning the highest-stakes reviewers *caps* them: an Opus
 cheaper model is a worse review than the session already paid for. `critic` is the one role with a
 **floor** as well — never below planner tier, since it is the adversarial gate of last resort.
 
-**Escalation:** If a debugger fails 2 times with the build-tier model (`deepseek-v4-flash`), it escalates to the review-tier model (`deepseek-v4-pro`) for 2 more attempts — a genuine rank increase, satisfying the "must never resolve to the same model" rung rule. If all 4 fail, the circuit breaker trips: `planner` on `deepseek-v4-pro` analyzes every attempt before the user is asked to intervene.
+**Escalation:** When a fix fails twice on the build-tier model (`deepseek-v4-flash`), the escalated attempt runs on `deepseek-v4-pro` — a genuine rank increase, never the model that just failed. If that fails twice too, the user is asked, with what was tried.
 
 ## Cost Estimate
 

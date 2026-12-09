@@ -12,10 +12,12 @@ type Tier = 'planner' | 'builder' | 'scout'
 /** How each persona is routed (`.agents/references/model-routing.md` § Agents, § Floors): a pinned tier, `inherit` the session model, or `critic`'s planner floor. */
 const ROUTING: Readonly<Record<string, Tier | 'inherit' | 'planner-floor'>> = {
   planner: 'planner',
+  builder: 'builder',
+  // Retired names that projects not yet synced past 1.8.43 still dispatch; checked like `builder` until they are gone.
   'backend-developer': 'builder',
   'frontend-developer': 'builder',
-  'frontend-design-validator': 'builder',
   'code-debugger': 'builder',
+  'frontend-design-validator': 'builder',
   'context-document-optimizer': 'builder',
   'code-reviewer': 'inherit',
   'security-reviewer': 'inherit',
@@ -46,8 +48,14 @@ export function tierOf(model: string): Tier | undefined {
   return undefined
 }
 
+/** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the builder's own return it answers. */
+const ESCALATION_MARKER = 'fix failed twice:'
+
+/** The personas an escalated fix goes to: `builder`, and the retired debugger that unsynced projects still escalate to. */
+const ESCALATES: ReadonlySet<string> = new Set(['builder', 'code-debugger'])
+
 /** The off-tier issue text for one spawn (toasted with the mod's prefix), undefined when the dispatch follows model-routing (spec D11). */
-export function offTier(e: { subagentType: string; model?: string; parentModel: string }): string | undefined {
+export function offTier(e: { subagentType: string; model?: string; parentModel: string; prompt?: string }): string | undefined {
   const type = lastSegment(e.subagentType)
   const routing = ROUTING[type]
   if (routing === undefined || e.model === undefined) return undefined
@@ -58,7 +66,11 @@ export function offTier(e: { subagentType: string; model?: string; parentModel: 
     const parent = tierOf(e.parentModel)
     return tier === 'planner' && parent !== 'planner' ? undefined : says('inherit')
   }
-  return tier === undefined || tier === routing ? undefined : says(routing)
+  if (tier === undefined || tier === routing) return undefined
+  // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
+  // /build starts the escalated brief with the `fix failed twice:` line it answers; a quote elsewhere is not one.
+  const escalated = ESCALATES.has(type) && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
+  return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(routing)
 }
 
 /** The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other type. */

@@ -57,8 +57,8 @@ is a decision, not a threshold"); the P1 hook + native auto-compact are the back
 ### P3 — /refresh context-reset skill
 A new `/refresh` skill formalizes Anthropic's full-context-reset pattern: snapshot to
 `tasks/checkpoint.md`, then hand off a minimal resume instruction so a fresh context
-rebuilds cleanly from disk (checkpoint + memory + todo). `/build`'s architectural
-circuit breaker auto-invokes `/refresh` before escalating; otherwise it is run
+rebuilds cleanly from disk (checkpoint + memory + todo). `/build`'s fail-twice
+rule runs `/refresh` before escalating; otherwise it is run
 manually. Framed as a **backstop** (modern models rarely need it).
 
 ### P4 — Continuous memory decay (Reflector-lite) in /memory-maintain
@@ -78,7 +78,7 @@ sub-agent is truncated-with-pointer: last-N lines + full copy persisted to a pat
 ## Inputs
 - **P1:** PreCompact hook JSON on stdin (`trigger`); SessionStart hook JSON (`source`).
 - **P2:** `tasks/todo.md` task-completion transitions during a `/build` run.
-- **P3:** Manual `/refresh` invocation, or `/build` circuit-breaker trip.
+- **P3:** Manual `/refresh` invocation, or `/build`'s fail-twice escalation.
 - **P4:** `tasks/lessons.md` (may be absent), `tasks/memory.md` session count.
 - **P5:** Sub-agent delegation prompts in `/build`; build/deploy logs.
 
@@ -86,7 +86,7 @@ sub-agent is truncated-with-pointer: last-N lines + full copy persisted to a pat
 - **P1:** `.agents/hooks/pre-compact.sh`; `PreCompact` entry in the plugin's `hooks/hooks.json`;
   `source=compact` branch in `session-start.sh`; updated `tasks/checkpoint.md` on compact.
 - **P2:** checkpoint write after each completed `/build` task (edit to `build/SKILL.md` ×2).
-- **P3:** `refresh/SKILL.md` in both skill locations; circuit-breaker edit in `build/SKILL.md` ×2; `/refresh` row in the `README.md` skills table.
+- **P3:** `refresh/SKILL.md` in both skill locations; fail-twice escalation edit in `build/SKILL.md` ×2; `/refresh` row in the `README.md` skills table.
 - **P4:** revised `memory-maintain/SKILL.md` ×2 (per-session lessons pass + gated heavy pass).
 - **P5:** "Large-Artifact Handoff" section in `AGENTS.md`; references in `build/SKILL.md` ×2; `verify-deployment` points at the shared convention.
 - **All:** `tests/` harness + passing test scripts.
@@ -107,7 +107,7 @@ sub-agent is truncated-with-pointer: last-N lines + full copy persisted to a pat
 - [ ] P1: the plugin's `hooks/hooks.json` is valid JSON and registers the `PreCompact` hook → `bash "${CLAUDE_PLUGIN_ROOT}/.agents/hooks/pre-compact.sh"`.
 - [ ] P1: `session-start.sh` with `source=compact` on stdin prints the "RESUMING AFTER COMPACTION" block and skips the banner; with `source=startup` (or absent) it prints the banner.
 - [ ] P2: `build/SKILL.md` (both locations) instructs a silent checkpoint write after each task is marked `[x]`, reusing the P1 flush routine.
-- [ ] P3: `/refresh` skill exists in both locations with snapshot → handoff steps; `/build` circuit breaker auto-invokes `/refresh` before escalating; `/refresh` appears in the `README.md` skills table.
+- [ ] P3: `/refresh` skill exists in both locations with snapshot → handoff steps; `/build`'s fail-twice rule runs `/refresh` before escalating; `/refresh` appears in the `README.md` skills table.
 - [ ] P4: `memory-maintain/SKILL.md` (both locations) runs the lessons dedup/decay pass every session and gates the heavy archive/promote pass at every-5; a no-lessons-file run is a silent no-op.
 - [ ] P5: `AGENTS.md` has a "Large-Artifact Handoff" convention; `build/SKILL.md` and `verify-deployment/SKILL.md` reference it instead of restating the 500-line rule ad hoc.
 - [ ] Stale `.claude/memory.md` references in `checkpoint/SKILL.md` and `build/SKILL.md` corrected to `tasks/memory.md`.
@@ -118,7 +118,7 @@ sub-agent is truncated-with-pointer: last-N lines + full copy persisted to a pat
 - `.agents/hooks/pre-compact.sh` — NEW (P1 flush).
 - `.agents/hooks/session-start.sh` — `source=compact` restore branch (P1).
 - `hooks/hooks.json` — register `PreCompact` (P1).
-- `.agents/skills/build/SKILL.md` + `.claude/skills/build/SKILL.md` — task-boundary checkpoint (P2), circuit-breaker /refresh (P3), large-artifact ref (P5), stale-path fix.
+- `.agents/skills/build/SKILL.md` + `.claude/skills/build/SKILL.md` — task-boundary checkpoint (P2), fail-twice /refresh (P3), large-artifact ref (P5), stale-path fix.
 - `.agents/skills/refresh/SKILL.md` + `.claude/skills/refresh/SKILL.md` — NEW (P3).
 - `.agents/skills/memory-maintain/SKILL.md` + `.claude/skills/memory-maintain/SKILL.md` — per-session lessons pass (P4).
 - `.agents/skills/checkpoint/SKILL.md` + `.claude/skills/checkpoint/SKILL.md` — stale-path fix; shared flush format (P1/P2).

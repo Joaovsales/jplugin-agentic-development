@@ -271,7 +271,7 @@ Feature Request
 /plan ──► interviews you → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
     │
     ▼  (fresh session started with the build prompt)
-/build ──► pre-flight files the slices → ready set → TDD + sub-agents → handovers → quality-gate → spec validation
+/build ──► pre-flight files the slices → ready set → TDD (sub-agents for parallel slices) → handovers → quality-gate → spec validation
     │
     ▼  (all tasks done)
 /security-scan ──► audit changed files for OWASP issues
@@ -325,7 +325,7 @@ flowchart TD
 
 **Alternate entry**: `/system-design-planning` replaces brainstorm → plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
 
-**Internal calls**: /build delegates to sub-agents for TDD, invokes code-reviewer for 2-stage review, /debug on failures, /quality-gate after all tasks, and /verify-evidence before any completion claims.
+**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a `builder` with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
 
 Project verification maps use a two-speed update path. `/build` and
 `/wrap-up-session` invoke `/maintain-verification-skill --scope changed` before
@@ -346,7 +346,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 |-------|-------------|---------|
 | `/auto-push` | Semi-autonomous pipeline. User describes an idea; agent runs /plan and PAUSES for explicit approval. After approval, /build and /wrap-up-session run autonomously through commit and push. |  |
 | `/brainstorm` | Explore a feature idea through divergent design thinking before committing to a spec. Use before /plan for non-trivial features requiring design decisions. |  |
-| `/build` | Execute the task plan from tasks/todo.md autonomously using TDD with sub-agent delegation. Use in the session the build prompt starts. |  |
+| `/build` | Execute the task plan from tasks/todo.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts. |  |
 | `/checkpoint` | Snapshot current session progress to tasks/checkpoint.md for handoff or pause. |  |
 | `/create-verification-skill` | Generate a project-local verification skill that drives the real app through its user surface. Use when a repository has no grounded way to prove UI, CLI, desktop, API, mobile, or library behavior. |  |
 | `/debug` | Systematically investigate, diagnose, and fix bugs using root cause analysis. Use when debugging errors, test failures, runtime issues, or when the user reports a bug. Integrates with the typed learning store (tasks/solutions/). |  |
@@ -363,18 +363,18 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/learn` | Extract durable learnings from the current session and persist them as typed documents in tasks/solutions/. |  |
 | `/maintain-verification-skill` | Reconcile a project verification skill after changed user behavior or run a full source-and-live feature audit. Use after user-facing changes or when auditing a verify-app feature map. |  |
 | `/make-it-simpler` | One behavior-preserving simplification a day, sized to one review and shipped as a pull request. Ranks the tree with scripts/signals.py (a rule stated in many files, citations that no longer resolve, always-loaded prose over budget, docs contradicting their scripts, prose a test already enforces, orphaned references, oversized scripts), deep-reviews the top candidates, classifies each minor or significant, then grills the operator on one pick (interactive) or files and builds within a three-slice cap (--unattended, the simplify routine). Use when a skill, doc or script has grown bulky, one rule lives in several files, or the harness wants its daily trim. Triggers on: 'make it simpler', 'simplify this', 'one home per rule', 'this is too long', 'trim'. |  |
-| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries. Invoked at every session start and wrap-up; self-gates on session count. |  |
+| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count. |  |
 | `/perf` | Performance work in two modes, with numbers that survive noise. Audit (proactive) inventories an app's critical paths, measures each as N runs with min/median/spread, estimates how fast each should be, reviews the hot paths for wasted work (N+1 queries, awaits in loops, await waterfalls), and writes a ranked report that files one task per finding. Debug (reactive) measures one slow path's baseline and expected number before /debug and /build, then proves the after from the same command — a change inside the noise is not an improvement. Use from the perf lane, or directly. Triggers on: 'audit the performance of', 'how fast is this app', 'performance audit', 'this is slow', 'takes N seconds', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
 | `/prd` | Interview the user about a greenfield project, produce a structured PRD, ordered backlog, and agent context file. Use as the entry point for new projects. |  |
 | `/quality-gate` | The post-build review gate: run when all tasks in tasks/todo.md are done, before wrap-up or commit. One fresh-context reviewer reads five lenses — structure, deslop, security and load, APOSD design, test adequacy — and emits four-axis findings (severity, confidence, autofix_class, owner) with one line per lens; disputed findings go to a tie-break; then the affected tests and a quality receipt bound to the diff. Triggers on: 'review before I call it done', 'thorough review of what I just built', 'I finished the tasks, check the code', 'run the quality gate', 'post-build review'. |  |
 | `/receive-review` | Process incoming code review feedback with technical rigor. Use when receiving review comments on PRs, from users, or from automated review tools. |  |
-| `/refresh` | Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when /build's architectural circuit breaker trips. |  |
+| `/refresh` | Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when a /build fix has failed twice and is about to escalate. |  |
 | `/security-scan` | OWASP-focused security audit scoped to the files changed in this session, worked through an explicit per-category checklist (input validation, authn/authz, secrets, crypto, dependencies, error handling). Use before committing or deploying changed code. Triggers on: 'security scan', 'check for vulnerabilities', 'any security issues in what I changed', 'is this safe to ship', 'OWASP audit'. |  |
 | `/setup-deployment` | One-time interactive bootstrap for deployment verification. Scans the project for deployment signal files, asks the user to confirm detected services and project IDs, and writes the routing table into AGENTS.md below the managed block. | claude |
 | `/slice` | Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan block in tasks/todo.md, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes. |  |
 | `/software-design-expert-learn` | End-of-session code review and design tutorial based on 'A Philosophy of Software Design' by John Ousterhout. Use when the user wants to review all code written in the current session, understand design trade-offs, learn software design principles, or improve code review skills. Triggers on: 'review my code', 'explain the design', 'why did we do it this way', 'session review', 'code critique', 'design critique', or explicit /skill:software-design-expert-learn invocation. |  |
-| `/software-design-expert-review` | Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. Can be invoked manually or called by /build Phase 3.5. |  |
+| `/software-design-expert-review` | Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. A standalone design review; /quality-gate's design lens holds the same red-flag catalogue. |  |
 | `/start-qa` | Discover project config, restart app, and launch browser for manual QA testing. |  |
 | `/sweep` | Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit. |  |
 | `/sync` | Pull latest skills, hooks, agents, and config from the jplugin-agentic-development template repo. |  |
@@ -382,7 +382,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
 | `/tidy` | Harness hygiene sweep for a jplugin-agentic-development repository — the template, its mirror, and any project that vendored the harness through /sync. Nine checks over the surfaces that duplicate by design (skills tables, retired skills, installed copies under ~/.claude and ~/.agents, backticked paths, worktrees, stray files, the task registers, the code graph). Mechanical drift is fixed and committed one concern per commit, machine-side remedies are printed as commands and never run, larger drift is filed through /task-registry. Use by hand after a retirement or rename, or from a scheduled routine; --report sweeps without writing anything. |  |
-| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a code-debugger fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
+| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
 | `/verify-task-registry` | Verify this repository's task-registry CLI through isolated local task creation, reading, and routine selection with retained PTY evidence. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
@@ -421,11 +421,9 @@ Claude delegates to these automatically (or you can invoke them via the Agent to
 | Agent | Best For |
 |-------|---------|
 | `planner` | Spec writing, task breakdown, architecture decisions |
-| `backend-developer` | APIs, databases, auth, performance, security |
-| `frontend-developer` | React/Vue/Angular components, responsive UI |
+| `builder` | Implementing or fixing a delegated slice, or diagnosing a failure — backend, frontend, debug or diagnose, named in the brief |
 | `frontend-design-validator` | Verify UI matches design references |
-| `code-reviewer` | Post-implementation quality review (invoked proactively) |
-| `code-debugger` | Debugging failing tests and runtime errors |
+| `code-reviewer` | Post-implementation quality review (the `/quality-gate` reviewer) |
 | `security-reviewer` | OWASP checks, auth flows, injection vectors |
 | `critic` | Adversarial quality gate for plans, code, specs |
 | `context-document-optimizer` | Compress large docs for token efficiency |

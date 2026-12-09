@@ -1,6 +1,6 @@
 ---
 name: context-document-optimizer
-description: Optimize XML or Markdown documentation for AI coding agents by producing token-efficient summaries that preserve every critical technical detail. Use PROACTIVELY when a document is too verbose for efficient agent context.
+description: Optimize XML or Markdown documentation for AI coding agents by producing token-efficient summaries that preserve every critical technical detail. Use when a document is too verbose for efficient agent context.
 color: pink
 ---
 

@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import NoReturn, Optional
 
 from agent_policy import PolicyError, load_policy
+from agent_policy.policy import canonical_role
 from agent_policy.codex import EXTRA_AGENTS, render_agent
-from agent_policy.install import apply, describe, plan_agent, plan_config
+from agent_policy.install import apply, describe, is_managed, plan_agent, plan_config
 
 SLUG = "jplugin-agentic-development"
 MANAGED = f"# {SLUG}:managed"
@@ -27,6 +28,7 @@ MANAGED = f"# {SLUG}:managed"
 # those markers).
 LEGACY_SLUG = "coding-agent" + "-workflow"
 LEGACY_MANAGED = MANAGED.replace(SLUG, LEGACY_SLUG)
+MARKERS = (MANAGED, LEGACY_MANAGED)
 LEGACY_HOOK_FILES = tuple(
     f"{LEGACY_SLUG}-{name}" for name in ("session-start.py", "pre-compact.sh", "session-end.sh")
 )
@@ -130,17 +132,47 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
         destination = destination_dir / f"{name}.toml"
         content = render_agent(policy, name, description, instructions, MANAGED, lane)
         legacy = None if name in EXTRA_AGENTS or lane else _legacy_agent(name, description, instructions)
-        plan.append(plan_agent(destination, content, legacy, (MANAGED, LEGACY_MANAGED)))
+        plan.append(plan_agent(destination, content, legacy, MARKERS))
     if config is not None:
         plan.append(plan_config(config, policy["limits"]["codex"]["max_children"]))
     if preview:
         for line in describe(plan):
             print(line)
-        return
-    try:
-        apply(plan, adopt_legacy)
-    except (OSError, ValueError) as exc:
-        fail(str(exc))
+    else:
+        try:
+            apply(plan, adopt_legacy)
+        except (OSError, ValueError) as exc:
+            fail(str(exc))
+    _report_retired(destination_dir, set(agents), policy)
+
+
+def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
+    """Name managed agent files no current persona renders. The copy is additive,
+    so a retired persona stays dispatchable, and projects not yet synced still
+    dispatch it; it is named, never deleted. Only files carrying the managed
+    marker are named: a same-name file without it is the user's own. The marker
+    does not prove the content is unchanged, so no removal command is printed."""
+    stale = []
+    for path in sorted(destination_dir.glob("*.toml")):
+        if path.stem in planned:
+            continue
+        try:
+            content = path.read_bytes()
+        except OSError:
+            continue
+        if is_managed(content, MARKERS):
+            stale.append(path)
+    if stale:
+        print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
+        print("      projects not yet synced past this release still dispatch them,")
+        print("      with the instructions these files carry; keep them until every project has synced.")
+        print("      a marker does not show whether you edited them, so no removal command is printed:")
+        for path in stale:
+            print(f"        {path}")
+        for path in stale:
+            successor = canonical_role(policy, path.stem)
+            if successor != path.stem:
+                print(f"      the agent policy maps {path.stem} to {successor}")
 
 
 def _is_legacy_adapter(hook: object) -> bool:

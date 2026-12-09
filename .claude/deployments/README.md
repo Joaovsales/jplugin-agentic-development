@@ -10,7 +10,7 @@ This directory is read by:
 - **`/setup-deployment`** — scans every runbook's `detect_files` to figure out which services this project uses, then writes the routing table into `CLAUDE.md`.
 - **`.agents/hooks/session-start.sh`** — uses `detect_files` to print a one-line nudge when signal files exist but no Deployment Targets section is configured.
 
-The frontmatter is the **machine-readable contract**. The body is **human-readable troubleshooting notes** that get fed to the `code-debugger` agent on failure.
+The frontmatter is the **machine-readable contract**. The body is **human-readable troubleshooting notes** that get fed to the `builder` agent (`debug` work type) on failure.
 
 ---
 
@@ -45,7 +45,7 @@ The frontmatter is the **machine-readable contract**. The body is **human-readab
 | Field | Type | Description |
 |---|---|---|
 | `log_fetch_command` | string | Shell command template that fetches build logs. Supports `{deployment_id}` interpolation. Used as a fallback for `github-checks` mode when the check run details URL doesn't expose full logs, and as the primary log source for `cli` mode. |
-| `common_failure_patterns` | list[object] | Substring patterns paired with hints. When a pattern matches the fetched logs, the hint is added to the `code-debugger` agent's context. See format below. |
+| `common_failure_patterns` | list[object] | Substring patterns paired with hints. When a pattern matches the fetched logs, the hint is added to the `builder` agent (`debug` work type)'s context. See format below. |
 
 ### `common_failure_patterns` format
 
@@ -167,7 +167,7 @@ Overrides runbook defaults. Placed directly below the table.
 
 | Field | Default | Description |
 |---|---|---|
-| `Max fix iterations` | `3` | How many times `/verify-deployment` will loop the `code-debugger` fix cycle before escalating |
+| `Max fix iterations` | `3` | How many times `/verify-deployment` will loop the `builder` fix cycle before escalating |
 | `Build timeout` | runbook's `default_timeout_minutes` | Max wait per build attempt before declaring `TIMEOUT` |
 | `Preferred status source` | `github-checks` | Either `github-checks` or `cli` |
 

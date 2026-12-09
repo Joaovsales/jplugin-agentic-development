@@ -19,11 +19,8 @@ Visual polish without information design produces pretty noise. Information desi
 
 ## The Iron Law
 
-```
-NEVER ship an HTML presentation without (a) a clear narrative spine and
-(b) a defensible information hierarchy. Aesthetics serve the story — not
-the other way around.
-```
+An HTML presentation ships only with (a) a clear narrative spine and (b) a defensible information
+hierarchy. Aesthetics serve the story, not the other way around.
 
 If you cannot state the single takeaway of the document in one sentence, stop and ask the caller for the message before generating anything.
 
@@ -123,18 +120,16 @@ All keys except `title` and `sections` are optional.
 | Dark and light themes both legible | Users have preferences; respect them |
 | Mobile readable at 375 px width | Many readers open on phones first |
 
-## Common Rationalizations
+## Constraints
 
-| Excuse | Reality |
-|--------|---------|
-| "More sections = more thorough" | Long docs get skimmed. Cut to 5 sections. |
-| "The caller will tell me the takeaway" | No — extract it yourself. If you can't, the input is incomplete. Ask. |
-| "Slides look cooler" | Slides without a single-idea-per-screen discipline are worse than a report. Default to report. |
-| "I'll embed remote fonts/CDN libs" | No — self-contained. System fonts and inline CSS only. |
-| "Code blocks speak for themselves" | They don't. Every block needs a one-line caption. |
-| "Decorative animations make it modern" | Motion costs attention. Use only for state changes (hover, expand). |
+- Five sections at most: long documents get skimmed.
+- Extract the takeaway yourself; when you cannot, the input is incomplete — ask for it.
+- Default to a report. Slides work only with one idea per screen.
+- Self-contained: system fonts and inline CSS, no remote fonts or CDN libraries.
+- Every code block carries a one-line caption.
+- Motion only for state changes (hover, expand): it costs attention.
 
-## Red Flags — STOP
+## Check before shipping
 
 - About to ship without a stated takeaway in the first viewport
 - Sidebar has 8+ entries (the structure is too flat)

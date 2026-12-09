@@ -445,4 +445,45 @@ else
   fail "install: hook survives removal of the activating virtual environment and reinstalls identically"
 fi
 
+
+# A persona the template retired keeps its rendered TOML (the copy is additive):
+# named with its path, never deleted and never given a removal command, because a
+# marker does not prove the content is unchanged; the user's own TOML is never named.
+RBOX="$(fixture_dir)"; RHOME="$RBOX/my home"; RCODEX="$RHOME/.codex"
+mkdir -p "$RCODEX/agents" "$RBOX/project"
+printf '# %s:managed\nname = "code-debugger"\n' "jplugin-agentic-development" > "$RCODEX/agents/code-debugger.toml"
+printf '# %s:managed\nname = "old-agent"\n' "$LEGACY_SLUG" > "$RCODEX/agents/old-agent.toml"
+printf '\xe9t\xe9\n' > "$RCODEX/agents/latin1-agent.toml"
+mkdir -p "$RCODEX/agents/dir-agent.toml"   # a directory: reading it raises OSError
+ln -s "$RCODEX/agents/missing-target" "$RCODEX/agents/dangling-agent.toml"
+printf 'name = "my-agent"\n' > "$RCODEX/agents/my-agent.toml"
+cp "$RCODEX/agents/code-debugger.toml" "$RBOX/code-debugger.before"
+( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" --preview ) > "$RBOX/preview.log" 2>&1 </dev/null
+assert_contains "$(cat "$RBOX/preview.log")" "retired jplugin agents still installed: code-debugger old-agent" \
+  "preview: retired managed personas are named before anything is installed"
+assert_files_identical "$RBOX/code-debugger.before" "$RCODEX/agents/code-debugger.toml" "preview: the retired TOML is left unchanged"
+( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
+assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
+  "install: retired personas under the current and the pre-rename marker are named"
+assert_contains "$(cat "$RBOX/install.log")" "keep them until every project has synced" \
+  "install: the notice says to keep retired personas until every project has synced"
+assert_contains "$(cat "$RBOX/install.log")" "with the instructions these files carry" \
+  "install: the notice says an unsynced dispatch still runs the retired file's own instructions"
+assert_contains "$(cat "$RBOX/install.log")" "the agent policy maps code-debugger to builder" \
+  "install: the successor comes from the policy's [retired_roles] table"
+assert_not_contains "$(cat "$RBOX/install.log")" "maps old-agent" \
+  "install: a retired name with no [retired_roles] entry is given no successor"
+assert_contains "$(cat "$RBOX/install.log")" "        $RCODEX/agents/code-debugger.toml" \
+  "install: each retired file is named by its full path, under a spaced home too"
+assert_contains "$(cat "$RBOX/install.log")" "a marker does not show whether you edited them, so no removal command is printed" \
+  "install: the notice says why it prints no removal command"
+assert_not_contains "$(cat "$RBOX/install.log")" "rm -f" \
+  "install: a marker-only match never gets a destructive command"
+assert_not_contains "$(cat "$RBOX/install.log")" "latin1-agent" "install: a non-UTF-8 personal TOML is neither named nor fatal"
+assert_not_contains "$(cat "$RBOX/install.log")" "my-agent" "install: the user's own TOML is never named"
+assert_file_exists "$RCODEX/agents/code-debugger.toml" "install: ... and never deleted"
+assert_not_contains "$(cat "$RBOX/install.log")" "dir-agent" "install: an unreadable agents entry is skipped, not named"
+assert_contains "$(cat "$RBOX/install.log")" "installed canonical skills" \
+  "install: unreadable and non-UTF-8 entries never abort the install"
+
 finish

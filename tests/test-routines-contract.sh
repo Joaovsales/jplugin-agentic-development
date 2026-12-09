@@ -160,7 +160,7 @@ assert_contains "$crossing" "last message" \
   "AC1: an interactive build prompt stays the session's last message"
 assert_contains "$crossing" "handed over: build prompt" \
   "AC1: interactive lane lines carry the handed-over marker"
-assert_contains "$crossing" "dispatches every slice to a sub-agent" \
+assert_contains "$crossing" "/build\` § *Who implements a slice* delegates for" \
   "AC1: the crossing section cites /build for the fresh-context dispatch"
 assert_file_contains ".agents/skills/wrap-up-session/references/routine-prompts/improve.md" \
   "Crossing the plan handover" \

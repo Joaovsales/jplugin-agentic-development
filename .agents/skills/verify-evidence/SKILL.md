@@ -13,25 +13,17 @@ Claiming work is complete without verification is dishonesty, not efficiency. Ev
 
 ## The Iron Law
 
-```
-NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
-```
+No completion claim without fresh verification evidence: a claim resting on memory, an earlier run or
+a sub-agent's word is the commonest false "done", and the reader cannot tell it from a checked one.
 
 ---
 
 ## Default Mode (no flag)
 
-Before making any completion claim, execute every step in sequence:
-
-1. **IDENTIFY**: What command proves this claim? Name it explicitly before running anything.
-2. **RUN**: Execute the FULL command — no truncation, no partial scope, no skipped phases.
-3. **READ**: Read the complete output. Check the exit code. Count failures. Do not skim.
-4. **VERIFY**: Does the output confirm the claim?
-   - If NO: State the actual status with evidence. Do not claim completion.
-   - If YES: State the claim WITH supporting evidence (exit code, test counts, output excerpt).
-5. **ONLY THEN**: Make the claim.
-
-Skip any step = lying, not verifying.
+A completion claim is made only after the command that proves it has run in full, in this session, and its whole
+output has been read. The claim carries that evidence — the command, its exit code, the counts, an output excerpt.
+When the output does not confirm the claim, state the actual status with the same evidence instead: a partial
+run, a skimmed log or an earlier result proves nothing about the current tree.
 
 When a test command runs through `cached-suite.sh`, wait for the background
 task to obtain a suite slot and finish. Exit 3 with its suite refusal line
@@ -51,7 +43,7 @@ suite admission refusal, a missing tool, a review that could not be dispatched �
 | Bug fixed | Reproduction test passes AND full suite green | Reading the fix and concluding it's correct |
 | Requirements met | Each AC mapped to passing test or demonstrated behavior | Reviewing the spec and believing it matches |
 
-### Red Flags — STOP
+### Signs a claim is not yet verified
 
 - Using "should", "probably", "seems to", "likely", or "appears to" in a completion statement
 - Expressing satisfaction before verification ("Great!", "Perfect!", "Done!")

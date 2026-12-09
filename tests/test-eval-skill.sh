@@ -46,7 +46,7 @@ done
 # where a global install exists, and a run designed against it reports noise.
 for tree in .agents; do
   md="$tree/skills/eval/SKILL.md"
-  assert_file_contains "$md" "THE CANDIDATE NEVER KNOWS IT IS BEING EVALUATED" \
+  assert_file_contains "$md" "The candidate never knows it is being evaluated" \
     "$md: the Iron Law survives"
   assert_file_contains "$md" "presence/absence" \
     "$md: names the unavailable mode instead of omitting it"

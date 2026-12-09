@@ -24,7 +24,7 @@ re-dispatched.
 
 ## Behavior
 
-Every dispatch that serves a slice — the coder and each `code-debugger` attempt —
+Every dispatch that serves a slice — the `builder` for each work type, the escalated fix included —
 carries the blocked exit in its prompt: when the slice cannot be done as
 specified (a contradictory acceptance criterion, a missing dependency or
 credential, a surface that cannot hold the change), the agent stops and returns
@@ -40,8 +40,8 @@ When a dispatch returns a `[BLOCKED]` line, `/build`:
 1. copies it verbatim into `tasks/todo.md` under the slice's heading as
    `> Blocked: <reason> | tried: <…> | needs: <…>`, inside the slice's
    `> Handover:` blockquote;
-2. dispatches nothing more for that slice — no Step 3 fix attempt, no rung of
-   the escalation ladder, no circuit breaker;
+2. dispatches nothing more for that slice — no Step 3 fix attempt, no
+   escalated fix;
 3. leaves the slice header `[ ]` and continues with the next `slice.py ready`
    batch.
 
@@ -94,13 +94,13 @@ the next `ready` lists it again.
 | 1 | Where does the blocked state persist? | A `> Blocked:` line under the slice heading in `tasks/todo.md`, inside its handover blockquote | assumed | It survives compaction like the `> [AMBIGUITY]` lines, rides into the PR body's § Handovers with the blockquote, and needs no new file |
 | 2 | How is re-dispatch prevented mechanically? | `slice.py ready` excludes a slice carrying `> Blocked:` and names its dependents as `waits:` | assumed | `/build` re-runs `ready` after every slice; without this the blocked slice is ready again on the next call |
 | 3 | Where is the `[BLOCKED]` line format defined? | `build/references/harness-dispatch.md` § *Blocked exit*, pointed at from the delegation prompt list in `build/SKILL.md` | assumed | The issue names that file, and `build/SKILL.md` is held to a 600-line budget |
-| 4 | Does a `[BLOCKED]` from `code-debugger` count? | Yes — any dispatch serving the slice | assumed | The escalation ladder is where an impossible slice burns four attempts |
+| 4 | Does a `[BLOCKED]` from a fix attempt count? | Yes — any dispatch serving the slice | assumed | The escalated fix is where an impossible slice burns its extra attempts |
 | 5 | Helix's blocked state | Out of scope: no Helix code exists in this tree; the `> Blocked:` line is the state a later Helix reader consumes | assumed | The issue's last sentence describes a consumer that has not landed |
 | 6 | Escalate to `/system-design-planning`? | No | assumed | One internal CLI output and one skill contract change; no persisted data model or external contract changes |
 
 ## Acceptance Criteria
 
-- AC1: A `[BLOCKED]` line ends the slice with no retry and no `[x]` — `build/SKILL.md` says a returned `[BLOCKED]` line is written as `> Blocked:` and the slice gets no further dispatch (no Step 3 attempt, no ladder rung) and keeps its `[ ]` header; `slice.py ready` never prints `ready:` for a slice whose span holds `> Blocked:`, and prints `blocked: <n> <name>` instead.
+- AC1: A `[BLOCKED]` line ends the slice with no retry and no `[x]` — `build/SKILL.md` says a returned `[BLOCKED]` line is written as `> Blocked:` and the slice gets no further dispatch (no Step 3 attempt, no escalation) and keeps its `[ ]` header; `slice.py ready` never prints `ready:` for a slice whose span holds `> Blocked:`, and prints `blocked: <n> <name>` instead.
 - AC2: `/build`'s Phase 6 report template carries a `Blocked slices:` line next to an `Ambiguities:` line, listing each blocked slice with its reason and need.
 - AC3: Slices that depend on a blocked slice are never dispatched — `slice.py ready` prints `waits: <n> <name> on blocked <m>` for an open slice whose `Blocked by` chain reaches a blocked slice (directly or transitively) and never `ready:` for it, while a slice with no path to the blocked one stays ready.
 - AC4: The delegation prompt states that BLOCKED is an acceptable result — the `Delegation prompt must include` list in `build/SKILL.md` carries the `[BLOCKED] <reason> | tried: <…> | needs: <…>` exit and the words "an acceptable result", and `harness-dispatch.md` § *Blocked exit* defines the line.
