@@ -428,7 +428,7 @@ def load_config(
         claim_label=_claim_label(routines.get("claim_label")),
         mirror_claim_status=_as_bool(routines.get("mirror_claim_status"), False),
         escalation_label=_escalation_label(routines.get("escalation_label")),
-        exclude_labels=_label_list(routines.get("exclude_labels")),
+        exclude_labels=_label_list(parser.get("routines", "exclude_labels", raw=True, fallback=None)),
         kind_precedence=_label_list(routines.get("kind_precedence")) or DEFAULT_KIND_PRECEDENCE,
         routine_skills=declared_skills if declared_skills is not None else shipped_chains,
         routine_skills_declared=declared_skills is not None,

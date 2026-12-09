@@ -2203,6 +2203,34 @@ EOF
     "claim: missing or blank exclusion reaches the ordinary dry-run response"
 done
 
+# Claim reads the issue again before writing its metadata and claim label.
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[{"name":"bug"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-16.json"
+printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-16-after-read.json"
+late_exclusion="$(run_claim "$F_EXCLUDED" 16 --routine fix --apply --approve)"; late_exclusion_code=$?
+assert_eq "1" "$late_exclusion_code" "claim: a new exclusion on the pre-write issue read refuses the claim"
+assert_contains "$late_exclusion" "label 'parked' matches [routines] exclude_labels" \
+  "claim: the refusal names the newly observed exclusion"
+assert_file_not_matches "$F_EXCLUDED/gh.log" "--method.*issues/16" \
+  "claim: a new exclusion prevents both metadata and label writes"
+
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = 50% deferred
+EOF
+printf '{"number":17,"title":"Percent label","state":"open","body":"","labels":[{"name":"bug"},{"name":"50%% Deferred"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-17.json"
+percent_workflow="$(run_workflow "$F_EXCLUDED" 17)"; percent_workflow_code=$?
+assert_eq "1" "$percent_workflow_code" "workflow: a literal percent label is an ordinary exclusion"
+assert_contains "$percent_workflow" "label '50% deferred' matches [routines] exclude_labels" \
+  "workflow: the refusal names the literal exclusion label"
+assert_not_contains "$percent_workflow" "Traceback" "workflow: literal percent configuration does not crash"
+
 # -- outcome 5: unknown reference, exit 1 ------------------------------------
 wf_missing_out="$(run_workflow "$F_SEL" 4242)"; wf_missing_code=$?
 assert_eq "1" "$wf_missing_code" \

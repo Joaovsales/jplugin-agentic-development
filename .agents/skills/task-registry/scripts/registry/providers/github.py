@@ -24,7 +24,7 @@ import json
 import re
 import subprocess
 import urllib.parse
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ..config import GH_AUTH_PROBE, github_remote
 from ..model import (
@@ -289,12 +289,22 @@ class GitHubProvider(TrackerProvider):
         return task.with_(external=ref)
 
     def update_task(self, task: Task) -> Task:
+        return self._update_task(task)
+
+    def claim_task(self, task: Task, validate_labels: Callable[[Sequence[str]], None]) -> Task:
+        return self._update_task(task, validate_labels=validate_labels)
+
+    def _update_task(
+        self, task: Task, *, validate_labels: Optional[Callable[[Sequence[str]], None]] = None
+    ) -> Task:
         if task.external is None:
             raise ProviderError(f"github: cannot update {task.id} — it has no issue reference")
         self.gate.authorize(f"update issue #{task.external.id} for {task.id}", self.name)
         number = self._number(task.external)
         current = self._json(["gh", "api", self._path("issues", number)])
         existing_labels = [label["name"] for label in current.get("labels", [])]
+        if validate_labels is not None:
+            validate_labels(existing_labels)
         payload = {"body": self._body_for(task, existing=current.get("body") or "")}
         if task.title.strip() and task.title.strip() != (current.get("title") or "").strip():
             payload["title"] = task.title

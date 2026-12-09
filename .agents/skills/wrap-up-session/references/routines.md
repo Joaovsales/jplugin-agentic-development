@@ -130,6 +130,8 @@ Add `exclude_labels = parked, deferred` under `[routines]` in the project's
 task-tracking configuration to defer issues carrying either label. Matches are
 case-insensitive. `select` skips matching issues before ranking them, `workflow`
 returns no chain, and a direct `claim` refuses before writing to the tracker.
+For a new GitHub claim, the registry also checks the labels on its pre-write
+issue read. Labels can still change after that read.
 The default list is empty. Investigation holds retain their human re-triage rule.
 
 ### Already-claimed and already-in-review issues are skipped

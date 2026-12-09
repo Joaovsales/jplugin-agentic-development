@@ -641,13 +641,14 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
             "must re-triage it and explicitly remove the hold before routine work resumes."
         ), 1
 
-    excluded = exclusion_label(task.labels, config)
-    if excluded:
-        return (
-            f"task-registry: refusing to claim {task_ref} — label {excluded!r} "
-            "matches [routines] exclude_labels."
-        ), 1
+    def validate_labels(labels):
+        excluded = exclusion_label(labels, config)
+        if excluded:
+            raise ProviderError(
+                f"refusing to claim {task_ref} — label {excluded!r} matches [routines] exclude_labels."
+            )
 
+    validate_labels(task.labels)
     already_claimed = has_label(task.labels, config.claim_label)
     if already_claimed and registry.provider.name != "github":
         return f"claim: {task_ref} already carries {config.claim_label} — nothing to do", 0
@@ -698,7 +699,7 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
         return f"task-registry: refusing to claim {task_ref} — it is closed", 1
 
     labels = tuple(add_unique_labels(task.labels, (config.claim_label,)))
-    registry.provider.update_task(task.with_(labels=labels))
+    registry.provider.claim_task(task.with_(labels=labels), validate_labels)
     message = f"claim: wrote {config.claim_label} to {task_ref} for routine {routine}"
     if registry.provider.name == "github":
         try:

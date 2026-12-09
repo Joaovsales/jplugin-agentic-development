@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import abc
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from ..model import ExternalRef, Task
 
@@ -217,6 +217,10 @@ class TrackerProvider(abc.ABC):
     @abc.abstractmethod
     def update_task(self, task: Task) -> Task:
         ...
+
+    def claim_task(self, task: Task, validate_labels: Callable[[Sequence[str]], None]) -> Task:
+        """Persist a claim, validating labels again if the provider reloads them."""
+        return self.update_task(task)
 
     def add_labels(self, task: Task, labels: Sequence[str]) -> None:
         """Add labels without replacing any other task field."""
