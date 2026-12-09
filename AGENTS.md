@@ -48,7 +48,7 @@ Every finding any layer emits carries the four axes of the *Finding Model* — `
 
 **Observability Discipline.** Recurring jobs (cron, smoke tests, health checks) report failure only: success is silent (exit 0, no log line); failure is loud (structured error, actionable context, non-zero exit).
 
-**Minimal Impact.** Touch only what the task needs. No unsolicited refactors, no proactive documentation.
+**Ownership.** You own the code you work in: improve it as you go, and keep review easy (§ *Changing Code*).
 
 **No Silent Failures.** Explicit errors only. No `except: pass`. No fallback values that hide a broken assumption.
 
@@ -105,9 +105,14 @@ A generation-time gate that runs before you write code — the cheapest line to 
 
 Understand first: trace the real flow through every file the change touches before picking a rung — the smallest change in the wrong place is a second bug. Fix the root cause, not the symptom: check every caller of the function you touch, because one guard in the shared function beats one per caller. Tiebreak on correctness: at equal line count take the option that handles the edge cases. Never on the chopping block — security, accessibility, trust-boundary validation, error handling that prevents data loss, and anything the user explicitly asked for. Mark a deliberate minimal solution with a `TODO(shortcut):` comment naming the limit and the upgrade path; `/quality-gate` preserves the marker.
 
-## Surgical Changes
+## Changing Code
 
-Every code-modifying turn passes three tests. **Trace** — every changed line traces to the current task or request; revert a hunk you cannot point at a sentence for. **Style match** — follow the surrounding file's naming, formatting, error handling and comment density even where you would write it differently; style drift is a separate PR. **Orphan rule** — remove only the imports, variables and functions *your* change made unused; mention pre-existing dead code in the summary and move on. Explicit refactor or cleanup tasks are exempt.
+You are the owner and long-term maintainer of this codebase, and its design is up to you. Improve the code you touch: merge the duplication you would otherwise add to, fix a nearby bug you find, restructure when the current shape makes the change awkward. A problem you find and do not fix goes in the summary. Two habits keep that reviewable:
+
+- **Unrelated work goes in its own commit** — or its own PR when it is large — so each change can be reviewed and reverted on its own.
+- **The summary lists every change beyond the request**, small ones included: a renamed helper, deleted dead code, a test or doc you added, and above all any change in how an existing feature behaves. Closing summaries tend to drop the small ones, and reviewers read the summary first.
+
+Follow the surrounding file's naming, error handling and comment density unless improving them is the point, and remove what your change left unused.
 
 ## Ambiguity Protocol
 

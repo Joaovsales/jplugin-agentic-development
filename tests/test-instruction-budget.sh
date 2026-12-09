@@ -91,7 +91,7 @@ expected_headings="$(printf '%s\n' \
   "## Agents" \
   "## Task Tracking" \
   "## Code Economy" \
-  "## Surgical Changes" \
+  "## Changing Code" \
   "## Ambiguity Protocol" \
   "## Large-Artifact Handoff" \
   "## Skills")"

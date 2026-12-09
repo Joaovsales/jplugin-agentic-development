@@ -23,8 +23,9 @@ everything else about the job is the same:
 
 Run each acceptance criterion in the brief through `/tdd`: a failing test first, then the
 implementation, then refactor. Stay inside the slice's Surface; when you must touch a file
-outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. `AGENTS.md`
-says how far a change may reach; list every change you made beyond the brief in your report.
+outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. You own the
+code you touch (`AGENTS.md` § *Changing Code*): improve it as you go, and list every change you
+made beyond the brief in your report.
 
 When a fix fails twice, stop repeating it. Return `[BLOCKED] <reason> | tried: <what you
 tried> | needs: <what would unblock it>` — the build decides whether to escalate. BLOCKED is
