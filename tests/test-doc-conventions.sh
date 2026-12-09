@@ -2151,13 +2151,17 @@ assert_contains "$WRAP_COMMIT" 'In solo mode mark each `verified` bug document `
 assert_contains "$WRAP_COMMIT" 'a batch worker ran only affected tests, so it leaves the document `verified`' \
   "debug status: a batch worker never marks a bug fixed on affected tests alone"
 BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
-assert_contains "$BATCH_WORKER" 'only the combined full suite at the close can make it `fixed`' \
+assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
   "debug status: batch-close tells the worker to leave a verified bug verified"
-BATCH_CLOSE="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Coordinator close" '^## ')"
-assert_contains "$BATCH_CLOSE" 'mark each `verified` bug' \
-  "debug status: the coordinator close marks the batch's verified bugs fixed"
-assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* (or a batch'"'"'s coordinator close) makes it `fixed`' \
+BATCH_CLOSE="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Coordinator close" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$BATCH_CLOSE" 'Once the batch has merged into the target branch, mark each `verified` bug document it carries `fixed — [YYYY-MM-DD]`' \
+  "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
+assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
   "debug status: /debug points at the section that marks the bug fixed"
+assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
+  "debug status: /debug names the batch coordinator's later marking"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
+  "debug status: the template's Field Notes name the batch coordinator"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
   "debug status: Bookkeeping leaves a verified bug verified"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \

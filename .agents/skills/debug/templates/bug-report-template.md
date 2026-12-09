@@ -36,7 +36,7 @@ commit SHAs.]
 | `symptoms` | The observable failure, not the diagnosis | `Login fails with 500 on expired tokens` |
 | `root_cause` | What actually caused it | `Token refresh skipped when token expired <5s ago` |
 | `resolution` | What was changed | `Added grace period check in token_refresh()` |
-| **Status** (body) | `open`, `investigating`, `verified — YYYY-MM-DD (full suite pending)` (what `/debug` writes), `fixed — YYYY-MM-DD` (set by `/wrap-up-session` after its full suite), `wontfix — reason` | `verified — 2026-03-19 (full suite pending)` |
+| **Status** (body) | `open`, `investigating`, `verified — YYYY-MM-DD (full suite pending)` (what `/debug` writes), `fixed — YYYY-MM-DD` (set by `/wrap-up-session` after its full suite, or for a batch by its coordinator once the batch merges), `wontfix — reason` | `verified — 2026-03-19 (full suite pending)` |
 | **Regression test** (body) | Test that guards against recurrence | `tests/test_auth.py::test_expired_token_refresh` |
 
 A document written before the fix lands (status `open` / `investigating`) is

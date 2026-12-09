@@ -11,7 +11,7 @@ Run the cached affected-test command and base used in the quality receipt.
 If the project declares no affected-test command, use the covering test
 files named by the gate. Report affected verification and give the
 coordinator the draft PR number and head SHA. Leave a `verified` bug document
-`verified`: only the combined full suite at the close can make it `fixed`.
+`verified`: the coordinator marks it `fixed` once the batch merges (§ *Coordinator close*).
 
 Push with `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push`.
 It converts every open PR for the worker branch to draft before pushing. A failed lookup or
@@ -41,9 +41,13 @@ to restore draft state for the PRs it attempted to promote and withdraws
 the integration ref only while it still points at the tested commit.
 Address any reported rollback errors before retrying with a fresh branch
 name. The repository's usual review, hosted check, and merge procedure
-follows a successful close. After the batch merges, mark each `verified` bug
-document it carries `fixed — [YYYY-MM-DD]` in a follow-up commit. An unchanged integration tree can reuse its
+follows a successful close. An unchanged integration tree can reuse its
 green cache record.
+
+Once the batch has merged into the target branch, mark each `verified` bug
+document it carries `fixed — [YYYY-MM-DD]` on a new branch off the target and
+open a pull request for it: the combined full suite the close ran is the one
+that status claims, and the integration branch stays the tree it tested.
 
 ## Red integration
 
