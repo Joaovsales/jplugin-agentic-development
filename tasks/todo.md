@@ -3500,3 +3500,7 @@ Step ledger (routine `simplify`):
 ## Session Summary — 2026-12-09 [72fdedf..eed1cf2]
 
 PR #529 delta review tightened batch bug-closure evidence, known-fix ordering, builder migration auto-merge, Codex retirement notices, session-viz escalations, role-policy validation, the rsync fixture and the two-attempt rule. The migration uses a separate PR branch to avoid inheriting routine auto-merge. Batch close requires the original status and evidence that the named regression ran on the exact target. The three existing session-viz receipt-test failures are outside this review.
+
+## Session Summary — 2026-12-09 [5faf319..580984b]
+
+PR #529 final review makes the reusable sync detect the builder migration from the shipped build routing table and identify project-local builder replacements in the manual PR. Debug issue intake ranks the issue proposal ahead of a different learned fix, with both behind the failing regression test.

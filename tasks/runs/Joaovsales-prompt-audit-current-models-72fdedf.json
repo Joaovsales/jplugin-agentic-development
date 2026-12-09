@@ -2,8 +2,10 @@
   "base_sha": "72fdedf",
   "branch": "Joaovsales/prompt-audit-current-models",
   "cost_usd": "unknown",
-  "decisions": [],
-  "human_result": null,
+  "decisions": [
+    "changes_requested"
+  ],
+  "human_result": "changes_requested",
   "models": {},
   "parent_run_id": "Joaovsales-prompt-audit-current-models-5bfd7b497bf1",
   "pr": 529,
