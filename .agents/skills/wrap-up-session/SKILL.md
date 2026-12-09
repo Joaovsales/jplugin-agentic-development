@@ -198,7 +198,7 @@ after 2 fix attempts: report, do not push, and end through § *Terminal PR asser
 
 The `commit-push` action; hooks stay enabled for every commit the loop makes.
 
-1. In solo mode mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now); a batch worker ran only affected tests, so it leaves the document `verified` for the coordinator (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
+1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed (`git diff --name-only <base-branch>...HEAD -- tasks/solutions/`) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A batch worker ran only affected tests, so it leaves the document `verified` for the coordinator (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
 2. Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
@@ -281,7 +281,7 @@ full words, with its reason; no shorthand coined during the run.
 Session wrapped up.
 - Learnings: [N patterns / none]
 - Tasks: [X completed, Y pending]
-- Bugs: [N opened, N closed / no changes]
+- Bugs: [N opened, N closed, N still verified — <paths> / no changes]
 - Quality receipt: [<verdict> · <fp8> · policy <v> — reused / <verdict> · <fp8> · policy <v> — re-entered at <full|delta> scope]
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]

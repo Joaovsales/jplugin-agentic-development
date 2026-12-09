@@ -2146,9 +2146,15 @@ assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (fu
   "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
 WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
-assert_contains "$WRAP_COMMIT" 'In solo mode mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now)' \
-  "debug status: /wrap-up-session marks a verified bug fixed only after the full suite"
-assert_contains "$WRAP_COMMIT" 'a batch worker ran only affected tests, so it leaves the document `verified`' \
+assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed (`git diff --name-only <base-branch>...HEAD -- tasks/solutions/`)' \
+  "debug status: /wrap-up-session marks fixed only a bug document this branch changed"
+assert_contains "$WRAP_COMMIT" 'whose `**Regression test**:` the green full suite just ran' \
+  "debug status: /wrap-up-session marks a verified bug fixed only after its regression test ran green in the full suite"
+assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from another branch, stays `verified` and is named on the report'"'"'s `Bugs:` line' \
+  "debug status: an inherited verified document stays verified and is reported"
+assert_file_contains .agents/skills/wrap-up-session/SKILL.md '- Bugs: [N opened, N closed, N still verified — <paths> / no changes]' \
+  "debug status: the report names bugs still verified"
+assert_contains "$WRAP_COMMIT" 'A batch worker ran only affected tests, so it leaves the document `verified`' \
   "debug status: a batch worker never marks a bug fixed on affected tests alone"
 BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
 assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
