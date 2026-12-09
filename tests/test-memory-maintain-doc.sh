@@ -86,4 +86,23 @@ assert_prose_contains "$MM" "Cautions: [N removed, N rewritten with scope and re
 assert_prose_contains .agents/skills/learn/SKILL.md "is written with its scope and its reason" \
   "cautions: /learn writes a caution with its scope and reason"
 
+# The confirmation invariant guards every phase, not just the cautions pass:
+# Phase 1 and Phase 3 archive, Phase 2 and the light pass merge, Phase 4 prunes
+# the glossary, and each ran before Phase 3.5 could protect the step.
+CONFIRM="$(section_body "$MM" "## Confirmation steps survive every phase" '^## ' | tr -s '[:space:]' ' ')"
+_mm_heads="$(grep -nE '^## (Confirmation steps survive every phase|Phase 0 )' "$MM" | cut -d: -f1 | tr '\n' ' ')"
+case "$_mm_heads" in
+  *" "*[0-9]*) set -- $_mm_heads; [ "$1" -lt "$2" ] && pass "confirmations: the rule precedes every phase" || fail "confirmations: the rule precedes every phase" ;;
+  *) fail "confirmations: the rule precedes every phase" ;;
+esac
+for needle in "the light pass included" "**Never archived or deleted.**" "Phase 1 finds it ungroundable, Phase 3 finds it stale" \
+  "**Carried through every merge.** A merge copies the confirmation verbatim into the document it keeps before the sibling is deleted" \
+  "never narrows the actions or situations that trigger the confirmation" "never adds an exception the original did not grant" \
+  "When unsure whether a line is such a confirmation, treat it as one."; do
+  assert_contains "$CONFIRM" "$needle" "confirmations: the every-phase rule says '$needle'"
+done
+assert_prose_contains "$MM" "never delete — unless it carries a confirmation step" "confirmations: Phase 1 keeps an ungroundable document that carries one"
+assert_prose_contains "$MM" "every confirmation step included, is fully absorbed" "confirmations: Phase 2 deletes a sibling only after its confirmations move"
+assert_prose_contains "$MM" "except one that carries a confirmation step, which stays" "confirmations: Phase 3 never archives one"
+
 finish

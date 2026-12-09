@@ -64,6 +64,24 @@ Missing history means zero sessions; grep exit 1 means zero matches.
   (5, 10, 15, …) OR --force flag passed
 - If neither condition met: skip the heavy pass (the light pass above still ran)
 
+## Confirmation steps survive every phase
+
+A confirmation step for a risky or irreversible action — deleting data, force-pushing,
+publishing, spending money, writing outside the repository — is often the only thing
+standing between an agent and a destructive command, so it outlives every pass below,
+the light pass included:
+
+- **Never archived or deleted.** A document or glossary entry that carries one stays in
+  the active store even when Phase 1 finds it ungroundable, Phase 3 finds it stale or
+  Phase 3.5 finds its other cautions gone; archive only the parts around it.
+- **Carried through every merge.** A merge copies the confirmation verbatim into the
+  document it keeps before the sibling is deleted, and the merge note names it.
+- **Never weakened.** A rewrite may add the scope and the reason; it never narrows the
+  actions or situations that trigger the confirmation, never turns "ask" into "may
+  skip", and never adds an exception the original did not grant.
+
+When unsure whether a line is such a confirmation, treat it as one.
+
 ## Phase 0 — Glossary Bootstrap Sweep (one-time)
 
 Runs only while `tasks/concepts.md` carries a `> Sweep: pending` marker line.
@@ -102,7 +120,8 @@ For every document carrying `needs_review: true` (migration output and flagged
   cannot is softened and attributed (grounding rule, see /learn).
 - When the fields are complete, remove the `needs_review: true` line.
 - If the document cannot be grounded at all (source vanished, no evidence),
-  move it to `tasks/archive/solutions/` — never delete.
+  move it to `tasks/archive/solutions/` — never delete — unless it carries a
+  confirmation step (§ *Confirmation steps survive every phase*).
 
 ## Phase 2 — Deduplicate
 
@@ -114,8 +133,8 @@ five dimensions, the >70% threshold on that scale. Under Step 4 a document on
 the other track scores Moderate at most, so a pair on different tracks never
 merges. Keep the more specific document, fold in unique detail, note
 `[merged from <slug>]` in the body, and delete the emptied sibling's file only
-after its content is fully absorbed. Fix any inbound cross-links. When in
-doubt, keep separate.
+after its content, every confirmation step included, is fully absorbed. Fix any
+inbound cross-links. When in doubt, keep separate.
 
 ## Phase 3 — Prune Stale and Contradicted Documents
 
@@ -123,7 +142,8 @@ For each document:
 - **Stale**: older than 90 days (frontmatter `date`) AND its key terms are
   referenced by no current spec, task, or source file AND it names deleted
   files, removed features, or superseded approaches. All three must hold — never
-  prune on age alone. Move stale documents to `tasks/archive/solutions/`.
+  prune on age alone. Move stale documents to `tasks/archive/solutions/`, except
+  one that carries a confirmation step, which stays.
 - **Contradicted**: the tree no longer behaves as the document claims (spot-check
   `file:line` citations). Update the document to the current truth and note the
   correction — never leave a contradicting sibling, never silently drop it.
@@ -148,9 +168,8 @@ each entry in `tasks/concepts.md`, that states an absolute rule or a caution:
   would settle it, for the person running the sweep. Not a `needs_review` flag: Phase 1
   clears that once the document's fields are complete, without reading the caution.
 
-A confirmation step for a risky or irreversible action — deleting data, force-pushing,
-publishing, spending money, writing outside the repository — is never pruned; at
-most it gains its scope and reason.
+A confirmation step for a risky or irreversible action is never pruned here either; at
+most it gains its scope and reason, under § *Confirmation steps survive every phase*.
 
 ## Phase 4 — Store Hygiene
 
