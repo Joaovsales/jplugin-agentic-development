@@ -125,6 +125,7 @@ class GitHubProvider(TrackerProvider):
         self.repository = config.repository
         self.redact = redactor_for(config)
         self._known_labels: Optional[Sequence[str]] = None
+        self._repository_id: Optional[str] = None
 
     # ---------------------------------------------------------------- discovery
     def discover(self) -> ProviderStatus:
@@ -221,7 +222,7 @@ class GitHubProvider(TrackerProvider):
                     f"github: issue page {number} held {len(batch)} entries but GitHub "
                     "advertised a next page — refusing a listing that contradicts itself"
                 )
-            target = self._next_target(following)
+            target = self._next_target(following, number)
             if target in seen:
                 raise ProviderError("github: the issue listing's next link repeated a page")
             seen.add(target)
@@ -252,8 +253,7 @@ class GitHubProvider(TrackerProvider):
         for line in lines[1:]:
             name, _, value = line.partition(":")
             if name.strip().lower() == "link":
-                for url, rel in re.findall(r'<([^>]+)>\s*;\s*rel="([^"]+)"', value):
-                    links[rel] = url
+                links.update(_link_relations(value, number))
         if number > 1 and "prev" not in links:
             raise ProviderError(
                 f"github: issue page {number} carried no prev link — refusing a page "
@@ -272,13 +272,33 @@ class GitHubProvider(TrackerProvider):
             )
         return batch, links
 
-    def _next_target(self, url: str) -> str:
-        """The `gh api` path of a `rel="next"` URL, accepted only as this repository's issue list."""
+    def _next_target(self, url: str, number: int) -> str:
+        """The `gh api` path of a `rel="next"` URL, accepted only as this repository's issue list.
+
+        GitHub names the repository either by `repos/<owner>/<name>` or by the
+        numeric `repositories/<id>` form with an opaque cursor. The first is
+        compared with this repository; the second cannot be, so the id the
+        first continuation names is pinned and every later one must match it.
+        The listing's own filters must survive in the query.
+        """
         parts = urllib.parse.urlsplit(url)
         path = parts.path.strip("/")
-        if parts.hostname is None or not re.fullmatch(r"(?:repos/[^/]+/[^/]+|repositories/\d+)/issues", path):
-            raise ProviderError(f"github: the issue listing's next link {url!r} is not an issue list")
-        return f"{path}?{parts.query}" if parts.query else path
+        query = urllib.parse.parse_qs(parts.query)
+        named = re.fullmatch(r"repos/([^/]+/[^/]+)/issues", path)
+        numeric = re.fullmatch(r"repositories/(\d+)/issues", path)
+        same_name = named is not None and named.group(1).lower() == self._repo().lower()
+        if numeric:
+            self._repository_id = self._repository_id or numeric.group(1)
+        if (
+            parts.hostname is None
+            or not (same_name or (numeric and numeric.group(1) == self._repository_id))
+            or query.get("state") != ["all"]
+            or query.get("per_page") != [str(PAGE_SIZE)]
+        ):
+            raise ProviderError(
+                f"github: issue page {number}'s next link {url!r} is not this repository's issue listing"
+            )
+        return f"{path}?{parts.query}"
 
     def get_task(self, ref: ExternalRef) -> Task:
         payload = self._json(["gh", "api", self._path("issues", self._number(ref))])
@@ -884,6 +904,28 @@ def _native_status_name(issue: Dict, error: str) -> str:
     if not isinstance(name, str) or not name.strip():
         raise ProviderError(error)
     return name.strip()
+
+
+_LINK_ELEMENT = r'<[^>]*>(?:\s*;\s*[\w*-]+(?:\s*=\s*(?:"[^"]*"|[^\s,;"]+))?)*'
+_LINK_VALUE_RE = re.compile(rf"\s*{_LINK_ELEMENT}(?:\s*,\s*{_LINK_ELEMENT})*\s*")
+
+
+def _link_relations(header: str, number: int) -> Dict[str, str]:
+    """`{relation: url}` from one `Link` header value, quoted or bare `rel=` alike.
+
+    A value that does not match the header grammar end to end, or an element with
+    no `rel`, raises: dropping it would end the listing early.
+    """
+    if not _LINK_VALUE_RE.fullmatch(header):
+        raise ProviderError(f"github: issue page {number} sent a Link header that could not be parsed")
+    relations: Dict[str, str] = {}
+    for url, params in re.findall(r"<([^>]*)>([^<,]*(?:\"[^\"]*\"[^<,]*)*)", header):
+        rel = re.search(r'\brel\s*=\s*(?:"([^"]*)"|([^\s,;]+))', params)
+        if rel is None:
+            raise ProviderError(f"github: issue page {number} sent a Link element with no rel")
+        for name in (rel.group(1) or rel.group(2)).split():
+            relations[name] = url
+    return relations
 
 
 def closing_references_in(body: str) -> List[Tuple[str, str]]:

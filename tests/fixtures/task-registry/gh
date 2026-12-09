@@ -58,6 +58,10 @@
 #   GH_MOCK_ISSUE_PAGE2 page 2 of the `issues` listing answers exit 0 with bad data:
 #                       blank | bare-empty (`[]`, no headers) | linked-empty and
 #                       linked-short (real headers, empty / one-entry body) | no-prev
+#   GH_MOCK_ISSUE_LINKS how the `issues` listing's Link headers are built: numeric (the
+#                       `repositories/4242` form with an opaque cursor), numeric-switch
+#                       (another id from page 3), other-repo, other-filter, unquoted
+#                       (`rel=next`) or unparsable, the last four on page 2 only
 #   GH_MOCK_ISSUE_ENDLESS when set, the `issues` listing never ends: every page is
 #                       full and advertises a next one (the runaway guard)
 #   GH_MOCK_FAIL_READS  when set, every read under the repository answers 502,
@@ -136,6 +140,11 @@ method, raw_path, data, log = sys.argv[1].upper(), sys.argv[2], sys.argv[3], sys
 REPO = "fixture-owner/fixture-repo"
 split = urlsplit(raw_path)
 path = split.path.strip("/")
+# GitHub also names a repository by its numeric id; this one is 4242.
+path = re.sub(r"^repositories/4242/", f"repos/{REPO}/", path)
+# Another repository, whose issue listing is a single page holding only issue 1.
+other_repository = bool(re.match(r"^(repos/other-owner/other-repo|repositories/9999)/", path))
+path = re.sub(r"^(repos/other-owner/other-repo|repositories/9999)/", f"repos/{REPO}/", path)
 query = {key: values[-1] for key, values in parse_qs(split.query).items()}
 
 raw_body = os.environ.get("GH_MOCK_BODY", "")
@@ -195,12 +204,26 @@ def page(entries):
     global link_header
     size = min(int(query.get("per_page", 30)), 100)
     number = int(query.get("page", 1))
+    mode = os.environ.get("GH_MOCK_ISSUE_LINKS", "")
     base = f"https://api.github.com/repos/{REPO}/{path.split('/', 3)[-1]}"
+    if mode.startswith("numeric"):
+        # The numeric form with an opaque cursor; `numeric-switch` changes id from page 3.
+        repository_id = 9999 if mode == "numeric-switch" and number >= 3 else 4242
+        base = f"https://api.github.com/repositories/{repository_id}/issues"
+    suffix = "&cursor=opaque" if mode.startswith("numeric") else ""
     relations = []
     if number > 1:
-        relations.append(f'<{base}?state=all&per_page={size}&page={number - 1}>; rel="prev"')
+        relations.append(f'<{base}?state=all&per_page={size}&page={number - 1}{suffix}>; rel="prev"')
     if number * size < len(entries):
-        relations.append(f'<{base}?state=all&per_page={size}&page={number + 1}>; rel="next"')
+        relations.append(f'<{base}?state=all&per_page={size}&page={number + 1}{suffix}>; rel="next"')
+    if number == 2 and mode == "other-repo":
+        relations[-1] = '<https://api.github.com/repos/other-owner/other-repo/issues?state=all&per_page=100&page=3>; rel="next"'
+    if number == 2 and mode == "other-filter":
+        relations[-1] = f'<{base}?state=open&per_page={size}&page=3>; rel="next"'
+    if number == 2 and mode == "unquoted":
+        relations[-1] = relations[-1].replace('rel="next"', "rel=next")
+    if number == 2 and mode == "unparsable":
+        relations.append("https://api.github.com/x?page=3; rel=\"next\"")
     link_header = ", ".join(relations)
     return entries[(number - 1) * size:number * size]
 
@@ -302,6 +325,9 @@ if method == "GET":
         if int(query.get("page", 1)) >= int(os.environ.get("GH_MOCK_FAIL_ISSUE_PAGE") or 10**9):
             fail(502, "Bad Gateway")
         listing = page(by_state(load("issues.json")))
+        if other_repository:
+            link_header = '<https://api.github.com/repos/other-owner/other-repo/issues?state=all&per_page=100&page=2>; rel="prev"'
+            answer(by_state(load("issues.json"))[:1])
         if os.environ.get("GH_MOCK_ISSUE_ENDLESS"):
             # A listing that never ends: every page is full and links to the next.
             number = int(query.get("page", 1))

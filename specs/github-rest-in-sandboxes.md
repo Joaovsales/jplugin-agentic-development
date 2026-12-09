@@ -65,8 +65,13 @@ provider or in `config.py`.
   link was advertised, or a page past the first without a `prev` link raises.
   The read is bounded by `LIST_LIMIT` (100,000 entries, 1,000 pages); a longer
   listing raises at the provider boundary instead of returning a partial list.
-  A response whose headers and body were both replaced with a well-formed
-  shorter listing cannot be told apart from the real one. Entries carrying a `pull_request` key are pull requests, not
+  The continuation must stay on this repository's issue listing (by name, or by
+  the numeric repository id GitHub returns, pinned from the first link) with its
+  `state` and `per_page` filters; any other target raises. A `Link` header that
+  cannot be parsed raises. A full page with no `next` relation is treated as the
+  end of the listing: it is the one case that cannot be told apart from a lost
+  header, and so is a response whose headers and body were both replaced with a
+  well-formed shorter listing. Entries carrying a `pull_request` key are pull requests, not
   issues, and are dropped. `get_task` is `GET /repos/{r}/issues/{n}`. The
   REST shape maps onto the normalized model: `html_url` → url, `created_at`
   and `updated_at`, `state` lower-case, `labels[].name`, `assignees`.

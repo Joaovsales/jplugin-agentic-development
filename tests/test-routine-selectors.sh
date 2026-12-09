@@ -2438,6 +2438,35 @@ for fault in blank bare-empty linked-empty linked-short no-prev; do
   assert_not_contains "$fault_up" "would create" "upsert: a $fault page 2 never plans a duplicate"
 done
 
+# The continuation is bound to this repository's issue listing and must parse:
+# another repository, other filters, a bare `rel=next` or an unparsable header
+# is refused instead of followed; a bare `rel=next` is parsed, not dropped.
+for links in other-repo other-filter unparsable numeric-switch; do
+  links_out="$(GH_MOCK_ISSUE_LINKS=$links run_select "$F_FAULT" --routine fix)"; links_code=$?
+  assert_eq "1" "$links_code" "select: a $links continuation is refused"
+  assert_contains "$links_out" "could not complete the issue listing" "select: the $links refusal names the incomplete listing"
+  assert_not_contains "$links_out" "candidate:" "select: a $links continuation never yields a candidate"
+done
+unquoted_out="$(GH_MOCK_ISSUE_LINKS=unquoted run_select "$F_FAULT" --routine fix)"; unquoted_code=$?
+assert_eq "0" "$unquoted_code" "select: a bare rel=next is parsed and followed"
+assert_contains "$unquoted_out" "candidate:     640 —" "select: the bare rel=next listing is read whole"
+numeric_out="$(GH_MOCK_ISSUE_LINKS=numeric run_select "$F_FAULT" --routine fix)"; numeric_code=$?
+assert_eq "0" "$numeric_code" "select: GitHub's numeric repository form with an opaque cursor is followed"
+assert_contains "$numeric_out" "candidate:     640 —" "select: the numeric form reads the whole listing"
+
+# `show` reports a failed read as a failed read, never as a confirmed miss.
+show_cli() {
+  ( cd "$F_FAULT" && PATH="$F_FAULT/bin:$PATH" GH_MOCK_DIR="$F_FAULT/ghdata" GH_MOCK_LOG="$F_FAULT/gh.log" \
+      "$PY" "$CLI" show fault.later --repo "$F_FAULT" 2>&1 )
+}
+show_ok="$(show_cli)"; show_ok_code=$?
+assert_eq "0" "$show_ok_code" "show: with a whole listing the stable id resolves"
+show_cut="$(GH_MOCK_ISSUE_PAGE2=blank show_cli)"; show_cut_code=$?
+assert_eq "1" "$show_cut_code" "show: a blank page 2 exits non-zero"
+assert_contains "$show_cut" "the provider read failed" "show: the failure is named as a failed read"
+assert_contains "$show_cut" "without a 200 header block" "show: the read failure's cause is printed"
+assert_not_contains "$show_cut" "no task with reference" "show: a failed read is not a confirmed miss"
+
 # A listing that never ends reaches the runaway guard, which raises at the
 # provider boundary: upsert cannot plan a create from the pages it did read.
 endless_up="$(GH_MOCK_ISSUE_ENDLESS=1 upsert_cli)"; endless_up_code=$?

@@ -127,10 +127,10 @@ assert_contains "$(cat "$F_GH/gh-reg.log")" 'api --method POST repos/fixture-own
 assert_not_contains "$(grep -- '--method POST' "$F_GH/gh-reg.log")" "brand-new-label" \
   "GitHub (AC7): an unknown label is filtered before the write reaches the API"
 
-# A listing is complete when a short page ends it, not when a count is reached:
-# exactly 500 issues is a whole repository, so select reads the empty sixth page
-# and answers. A page that fails mid-listing leaves the pool partial, and
-# `select` refuses rather than claim from it.
+# A listing is complete when GitHub advertises no next page, not when a count is
+# reached: exactly 500 issues is a whole repository, read in five requests with
+# no sixth. A page that fails mid-listing leaves the pool partial, and `select`
+# refuses rather than claim from it.
 F_PAGE="$(registry_project)"
 write_index "$F_PAGE"
 write_github_config "$F_PAGE"
@@ -158,11 +158,16 @@ assert_contains "$(cat "$F_PAGE/gh.log")" "issues?state=all&per_page=100&page=1"
 assert_not_contains "$(cat "$F_PAGE/gh.log")" "page=5" \
   "GitHub (AC5): the read stops at the failing page instead of paging past it"
 page_whole="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
-  GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"
-assert_not_contains "$page_whole" "truncated read" \
-  "GitHub (AC5): exactly 500 issues is a whole repository, not a truncated one"
+  GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_whole_code=$?
+assert_eq "0" "$page_whole_code" "GitHub (AC5): exactly 500 issues is a whole repository and select succeeds"
+assert_contains "$page_whole" "candidate:     none" "GitHub (AC5): the whole 500-issue listing is read and answered"
+assert_contains "$(cat "$F_PAGE/gh-whole.log")" "per_page=100&page=5" \
+  "GitHub (AC5): the fifth and last page is read"
 assert_not_contains "$(cat "$F_PAGE/gh-whole.log")" "page=6" \
   "GitHub (AC5): a full last page with no next link ends the listing without another read"
+page_fifth="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
+  GH_MOCK_LOG="$F_PAGE/gh-fifth.log" GH_MOCK_FAIL_ISSUE_PAGE=5 reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_fifth_code=$?
+assert_eq "1" "$page_fifth_code" "GitHub (AC5): a failing fifth page of the exact-500 listing is refused, not skipped"
 
 F_LBL="$(registry_project)"
 write_index "$F_LBL"

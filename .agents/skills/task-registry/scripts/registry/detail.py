@@ -128,6 +128,12 @@ class Registry:
         try:
             task = self._resolve_task(task_id, report)
         except TaskLookupError:
+            if report.failures:
+                # A failed read is not a miss: say why the answer is unknown.
+                return (
+                    f"task-registry show: could not resolve '{task_id}' — the provider read "
+                    f"failed: {'; '.join(report.failures)}", 1,
+                )
             return (f"task-registry show: no task with reference '{task_id}' locally or in the provider", 1)
         row = index.by_id(task.id) or index.by_id(task_id)
         return ("\n".join(_render_detail(task.id, row, task, report)), report.exit_code)
