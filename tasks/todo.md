@@ -3487,3 +3487,7 @@ Step ledger (routine `simplify`):
 ## Session Summary — [2026-12-08] [acac8f1..594422e]
 - Completed: Fixed literal percent handling and rechecked exclusions on the GitHub pre-write read after review of draft PR #528.
 - Pending: Independent review of the updated draft.
+
+## Session Summary — [2026-12-08] [acac8f1..f06b44f]
+- Completed: Restored the stdout and report contract for excluded claims at lookup and on the GitHub pre-write read.
+- Pending: Independent review of the updated draft.

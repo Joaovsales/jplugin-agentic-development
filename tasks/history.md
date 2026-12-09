@@ -1433,3 +1433,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-08] — Routine exclusion review
 - Key changes: Read exclusion labels literally and recheck the labels on the existing GitHub pre-write read.
 - Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).
+
+### [2026-12-08] — Excluded claim reports
+- Key changes: Return claim exclusion refusals through the CLI result path so stdout and the requested report contain the same message.
+- Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).

@@ -2308,3 +2308,12 @@ Tier: CLI-FUNCTIONAL
 Command: `task-registry select --routine fix`, `workflow`, and `claim --routine fix --apply` in an isolated local project, plus `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
 Journey: Configure `exclude_labels = 50% deferred` for a task with `50% Deferred`. Selection skipped the task, workflow and claim refused with the label in the message, and readback confirmed no claim label. Clearing the setting restored eligibility. The GitHub fixture added an exclusion after the claim lookup and before the pre-write read. The CLI refused without a metadata or label write.
 Result: PASS
+
+## CLI Walkthrough — Excluded claim reports — 2026-12-08 f06b44f
+
+### Lookup and pre-write refusals
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry claim verify.refusal --routine fix --apply --report <path>` in an isolated local project and `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
+Journey: Submit a local claim for a task carrying an excluded label. The CLI exits 1, stderr is empty, and the report matches stdout byte for byte. The GitHub cases pin the same refusal contract for an exclusion visible at lookup and one observed only on the pre-write read. Both cases leave the tracker untouched.
+Result: PASS

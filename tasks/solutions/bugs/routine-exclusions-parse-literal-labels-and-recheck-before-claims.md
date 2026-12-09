@@ -17,3 +17,9 @@ validates the refreshed labels before writing in
 `.agents/skills/task-registry/scripts/registry/providers/github.py:307`. When a
 write already reloads external state, apply its eligibility check to that snapshot.
 The fixture in `tests/test-routine-selectors.sh` exercises both through the CLI.
+
+The claim validator raises a dedicated refusal that the claim dispatcher
+converts to the usual message and exit code 1
+(`.agents/skills/task-registry/scripts/task-registry.py:354`). A provider error
+would bypass stdout and `--report`. Exercise both issue snapshots with stdout
+and stderr captured separately and inspect the report file.
