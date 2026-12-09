@@ -3492,7 +3492,7 @@ Step ledger (routine `simplify`):
 - Completed: Restored the stdout and report contract for excluded claims at lookup and on the GitHub pre-write read.
 - Pending: Independent review of the updated draft.
 
-## Session Summary — [2026-12-09] [5bfd7b4..92cd0cf]
+## Session Summary — [2026-12-09] [5bfd7b4..986c31c]
 - Completed: Prompt audit for current models and the owner's five decisions, with the quality gate's follow-ups; version 1.8.43.
 - Pending: Independent review of the draft pull request; the owner merges.
-- Carry-forward: Three reported SHOULD-FIX on the batch-mode bug-status wording (receipt 9116bb09); Pi users drop the retired agent overrides once every project has synced.
+- Carry-forward: Pi users drop the retired agent overrides once every project has synced.
