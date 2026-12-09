@@ -296,7 +296,17 @@ box="$(run_install "" --with-claude)"; h="$box/home"; plant_legacy "$h"
 # A retired template skill copied into ~/.agents/skills/ by an earlier install
 # stays beside its replacement for Pi and Codex: named, never deleted.
 mkdir -p "$h/.agents/skills/deslop"; touch "$h/.agents/skills/deslop/SKILL.md"
+# A retired persona copied by an earlier install stays dispatchable beside its
+# replacement: named, never deleted — ~/.claude/agents/ may hold the user's own.
+mkdir -p "$h/.claude/agents" "$h/.agents/agents"
+touch "$h/.claude/agents/code-debugger.md" "$h/.agents/agents/code-debugger.md" "$h/.claude/agents/my-own-agent.md"
 rerun_install "$box" "y" legacy.log
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template agents: code-debugger" \
+  "agents: a retired template persona left installed is named"
+assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
+  "agents: a persona the template never carried is never named"
+assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
+assert_file_exists "$h/.agents/agents/code-debugger.md" "agents: ... or from ~/.agents/agents/"
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template skills: deslop" \
   "~/.agents/skills/: a retired template skill left there is named"
 assert_file_exists "$h/.agents/skills/deslop" \
