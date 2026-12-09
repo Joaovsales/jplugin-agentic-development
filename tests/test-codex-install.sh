@@ -456,6 +456,11 @@ printf '\xe9t\xe9\n' > "$RCODEX/agents/latin1-agent.toml"
 mkdir -p "$RCODEX/agents/dir-agent.toml"   # a directory: reading it raises OSError
 ln -s "$RCODEX/agents/missing-target" "$RCODEX/agents/dangling-agent.toml"
 printf 'name = "my-agent"\n' > "$RCODEX/agents/my-agent.toml"
+cp "$RCODEX/agents/code-debugger.toml" "$RBOX/code-debugger.before"
+( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" --preview ) > "$RBOX/preview.log" 2>&1 </dev/null
+assert_contains "$(cat "$RBOX/preview.log")" "retired jplugin agents still installed: code-debugger old-agent" \
+  "preview: retired managed personas are named before anything is installed"
+assert_files_identical "$RBOX/code-debugger.before" "$RCODEX/agents/code-debugger.toml" "preview: the retired TOML is left unchanged"
 ( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
 assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
   "install: retired personas under the current and the pre-rename marker are named"
