@@ -1,6 +1,6 @@
 ---
 name: frontend-design-validator
-description: Validate frontend components and UX against design reference documents, audit visual consistency across pages, and verify UI implementation through automated testing. Use PROACTIVELY after implementing or changing UI components.
+description: Validate frontend components and UX against design reference documents, audit visual consistency across pages, and verify UI implementation through automated testing. Use after UI components change, when the project has design reference documents.
 model: sonnet
 ---
 
