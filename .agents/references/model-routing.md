@@ -148,8 +148,11 @@ configuration that shadows a managed role before relying on its tier.
 
 ## Rules
 
-- Never use the planner tier for code writing; never use the scout tier for coding
-  or planning.
+- Never dispatch a Planner-tier agent for routine code writing; never use the scout tier for
+  coding or planning. Two exceptions write code at Planner tier on purpose: `/build` building a
+  slice in the session, which runs on whatever model the session runs (§ *Tiers* is about what
+  it dispatches); and an escalated fix, whose `ceiling (builder floor)` resolves to the planner
+  alias on a Builder-or-weaker session (§ *Floors*).
 - Never route a local model to the Builder tier or to any multi-turn tool loop;
   place it by *Second axis: tool-call intensity and context size* above.
 - **Claude Code**: pass `model` explicitly for the Planner, Builder, Reviewer, and

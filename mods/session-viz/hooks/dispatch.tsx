@@ -13,6 +13,10 @@ type Tier = 'planner' | 'builder' | 'scout'
 const ROUTING: Readonly<Record<string, Tier | 'inherit' | 'planner-floor'>> = {
   planner: 'planner',
   builder: 'builder',
+  // Retired names that projects not yet synced past 1.8.43 still dispatch; checked like `builder` until they are gone.
+  'backend-developer': 'builder',
+  'frontend-developer': 'builder',
+  'code-debugger': 'builder',
   'frontend-design-validator': 'builder',
   'context-document-optimizer': 'builder',
   'code-reviewer': 'inherit',
@@ -44,8 +48,11 @@ export function tierOf(model: string): Tier | undefined {
   return undefined
 }
 
+/** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the builder's own return it answers. */
+const ESCALATION_MARKER = 'fix failed twice:'
+
 /** The off-tier issue text for one spawn (toasted with the mod's prefix), undefined when the dispatch follows model-routing (spec D11). */
-export function offTier(e: { subagentType: string; model?: string; parentModel: string }): string | undefined {
+export function offTier(e: { subagentType: string; model?: string; parentModel: string; prompt?: string }): string | undefined {
   const type = lastSegment(e.subagentType)
   const routing = ROUTING[type]
   if (routing === undefined || e.model === undefined) return undefined
@@ -56,7 +63,10 @@ export function offTier(e: { subagentType: string; model?: string; parentModel: 
     const parent = tierOf(e.parentModel)
     return tier === 'planner' && parent !== 'planner' ? undefined : says('inherit')
   }
-  return tier === undefined || tier === routing ? undefined : says(routing)
+  if (tier === undefined || tier === routing) return undefined
+  // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
+  const escalated = routing === 'builder' && tier === 'planner' && (e.prompt ?? '').toLowerCase().includes(ESCALATION_MARKER)
+  return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(routing)
 }
 
 /** The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other type. */

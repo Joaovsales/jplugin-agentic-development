@@ -270,6 +270,20 @@ assert_prose_contains "$ROUTING" "Reviewer and Builder both resolve to" \
   "ModelTier: model-routing.md names why a reviewer-tier retry would not escalate on Claude Code"
 assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`' \
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
+# A failed fix never runs again on the model that failed, on either path: the
+# session's own attempt in place or a dispatched builder's (PR #529 review).
+assert_prose_contains .agents/skills/build/SKILL.md "Never retry a failed fix on the model that failed, whether the session made the attempt in place or a dispatch made it." \
+  "ModelTier: /build never retries a failed fix on the same model, inline or dispatched"
+assert_prose_contains .agents/skills/build/SKILL.md "a fix this session made itself already ran on the session model, which the floor resolves to above Builder tier" \
+  "ModelTier: /build asks instead of escalating an inline fix onto the model that made it"
+assert_prose_contains .agents/skills/build/SKILL.md 'An escalated dispatch'"'"'s brief starts with the `fix failed twice:` line it answers.' \
+  "ModelTier: an escalated brief carries the line the session-viz mod recognises"
+assert_prose_contains "$ROUTING" "Never dispatch a Planner-tier agent for routine code writing" \
+  "ModelTier: the Planner-tier rule covers dispatched routine code writing"
+assert_prose_contains "$ROUTING" "Two exceptions write code at Planner tier on purpose: \`/build\` building a slice in the session" \
+  "ModelTier: the rule names inline building as an exception"
+assert_prose_contains "$ROUTING" "an escalated fix, whose \`ceiling (builder floor)\` resolves to the planner alias" \
+  "ModelTier: the rule names the escalated fix as an exception"
 
 # --- 12b. Pi's "no per-call model params" carries the ladder's exception ------
 # On Pi the escalated fix exists only as a per-run `model` on the builder

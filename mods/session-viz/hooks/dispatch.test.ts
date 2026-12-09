@@ -87,6 +87,21 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
   expect(offTier({ subagentType: 'planner', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
   expect(offTier({ subagentType: 'builder', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
   expect(offTier({ subagentType: 'Explore', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  // An escalated fix (its brief answers a `fix failed twice:` return) runs on the planner alias below a planner-tier session.
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'fix failed twice: tried X | Y' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-opus-5-5', prompt: 'fix failed twice: tried X | Y' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'implement slice 2' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
+  // Retired names keep their check while unsynced projects still dispatch them.
+  for (const legacy of ['backend-developer', 'frontend-developer', 'code-debugger']) {
+    expect(offTier({ subagentType: legacy, model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBe(
+      `${legacy} dispatched on opus (planner); model-routing says builder`,
+    )
+    expect(offTier({ subagentType: legacy, model: 'sonnet', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  }
 
   expect(w.toasts).toEqual([
     'session-viz: builder dispatched on opus (planner); model-routing says builder',

@@ -35,8 +35,9 @@ either escalate one tier — the same work on a model stronger than the one that
 instead of escalating when the failure points at the spec or the design rather than the model,
 when the escalated attempt also failed twice, or when no stronger model exists: a fix this
 session made itself already ran on the session model, which the floor resolves to above
-Builder tier. Run `/refresh` before escalating, so the next attempt starts from a durable
-record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
+Builder tier. Never retry a failed fix on the model that failed, whether the session made the
+attempt in place or a dispatch made it. An escalated dispatch's brief starts with the `fix failed twice:` line it answers.
+Run `/refresh` before escalating, so the next attempt starts from a durable record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
 § *Codex: escalated fix (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
 
 ## Step 0.5 — Isolation
