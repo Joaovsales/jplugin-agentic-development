@@ -2164,6 +2164,8 @@ assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Comm
   "debug status: /debug points at the section that marks the bug fixed"
 assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
   "debug status: /debug names the batch coordinator's later marking"
+assert_prose_contains .agents/skills/debug/SKILL.md '`.agents/skills/wrap-up-session/references/batch-close.md` § *Coordinator close*' \
+  "debug status: /debug's pointer to the coordinator step is a full repository path"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
   "debug status: the template's Field Notes name the batch coordinator"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
