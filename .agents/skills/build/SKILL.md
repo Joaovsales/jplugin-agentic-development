@@ -222,8 +222,11 @@ Before each slice starts (once per parallel batch), record the **gate base**:
 
 ### Step 1 — Implement the Slice
 
-Built here or delegated, a slice follows the same rules the delegation prompt below lists: `/tdd` per criterion, edits
-inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
+Before either path, read the whole `> Handover:` blockquote (every `>` line) of each slice this one is blocked by,
+and for UI work recheck the design approval receipt and the concept digest
+(`.agents/skills/build/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
+the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
+rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
 auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
 **Delegation prompt must include** (a delegated slice only):

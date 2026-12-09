@@ -2200,7 +2200,7 @@ assert_contains "$DEBUG_P1" "they never stand in for the failing regression test
 assert_not_contains "$DEBUG_P1" "or exact steps when a test cannot hold it" \
   "prove-it: Phase 1 no longer offers steps in place of a failing test"
 DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
-for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It*), on both paths." \
+for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It — for bugs*), on both paths." \
   "In the session, run the bug through \`/tdd\`" \
   "the failing test and its red output first, the fix after; its report shows both runs" \
   "When no automated test can exhibit the bug, stop before editing and ask the user how to prove it" \
@@ -2219,5 +2219,17 @@ for tree in .agents .claude; do
   assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
     "prove-it: $tree builder's debug work type writes the failing test first"
 done
+
+# /build loads prerequisite handovers and rechecks the UI approval on the
+# inline path too, not only in the delegation prompt (PR #529 review item 6).
+BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Delegation prompt must include' | tr -s '[:space:]' ' ')"
+assert_contains "$BUILD_STEP1" "Before either path, read the whole \`> Handover:\` blockquote (every \`>\` line) of each slice this one is blocked by" \
+  "inline path: /build reads the blockers' handovers before building in the session or dispatching"
+assert_contains "$BUILD_STEP1" "recheck the design approval receipt and the concept digest" \
+  "inline path: /build rechecks the UI approval before either path"
+assert_contains "$BUILD_STEP1" "immediately before the first source edit or the dispatch; a mismatch stops the UI slice" \
+  "inline path: the UI recheck runs right before the first inline edit"
+assert_prose_contains .agents/skills/build/references/design-stack-gates.md "immediately before the first inline source edit, and again before any dispatch" \
+  "inline path: the design-stack gate rechecks before inline edits as well as dispatch"
 
 finish
