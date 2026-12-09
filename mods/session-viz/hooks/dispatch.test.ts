@@ -123,6 +123,22 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
   }
 })
 
+test('escalation: only builder and the retired code-debugger carry an escalated fix; another builder-tier persona with the same opening still toasts', async ($, on) => {
+  const w = world(on)
+
+  const escalated = 'fix failed twice: tried X | Y'
+  await spawn($, { subagentType: 'builder', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'jplugin:code-debugger', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'frontend-design-validator', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'backend-developer', model: 'opus', prompt: escalated })
+  await w.clock.settle()
+
+  expect(w.toasts).toEqual([
+    'session-viz: frontend-design-validator dispatched on opus (planner); model-routing says builder',
+    'session-viz: backend-developer dispatched on opus (planner); model-routing says builder',
+  ])
+})
+
 test('contract: a reviewer prompt with all seven markers is silent, one missing items 5 and 6 toasts once, a general-purpose spawn is silent', async ($, on) => {
   const w = world(on)
 

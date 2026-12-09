@@ -51,6 +51,9 @@ export function tierOf(model: string): Tier | undefined {
 /** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the builder's own return it answers. */
 const ESCALATION_MARKER = 'fix failed twice:'
 
+/** The personas an escalated fix goes to: `builder`, and the retired debugger that unsynced projects still escalate to. */
+const ESCALATES: ReadonlySet<string> = new Set(['builder', 'code-debugger'])
+
 /** The off-tier issue text for one spawn (toasted with the mod's prefix), undefined when the dispatch follows model-routing (spec D11). */
 export function offTier(e: { subagentType: string; model?: string; parentModel: string; prompt?: string }): string | undefined {
   const type = lastSegment(e.subagentType)
@@ -66,7 +69,7 @@ export function offTier(e: { subagentType: string; model?: string; parentModel: 
   if (tier === undefined || tier === routing) return undefined
   // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
   // /build starts the escalated brief with the `fix failed twice:` line it answers; a quote elsewhere is not one.
-  const escalated = routing === 'builder' && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
+  const escalated = ESCALATES.has(type) && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
   return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(routing)
 }
 
