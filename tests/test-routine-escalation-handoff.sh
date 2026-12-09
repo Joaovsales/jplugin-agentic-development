@@ -15,8 +15,8 @@ for tree in .agents; do
     "AC2: $tree/debug defines one escalation owner"
   assert_eq "1" "$(grep -c 'task-registry.py escalate' "$debug" || true)" \
     "AC2: $tree/debug states the escalation command once"
-  assert_eq "4" "$(grep -c 'Canonical unattended escalation owner' "$debug" || true)" \
-    "AC2: $tree/debug routes all four reproduction stop sites to the owner"
+  assert_eq "5" "$(grep -c 'Canonical unattended escalation owner' "$debug" || true)" \
+    "AC2: $tree/debug routes all four reproduction stop sites and the no-regression-test stop to the owner"
   assert_prose_contains "$debug" "Reproduction confirmed" \
     "AC1: $tree/debug retains the reproduced path"
   assert_prose_contains "$debug" "continue to Phase 2" \

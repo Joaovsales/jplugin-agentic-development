@@ -288,10 +288,10 @@ handover one of three ways:
   ` — handed over: build prompt` to each lane line after the planner step, and
   its reply precedes the prompt. The build session runs those steps.
 
-An in-place build still gets a fresh context for the code: `/build` (§ *Parallel
-Dispatch Assessment*) dispatches every slice to a sub-agent when it runs in the
-session that planned it. The `plan` lane stops at its planner, so none of this
-applies to it.
+An in-place build runs in a context the planning already fills, which is the
+case `/build` § *Who implements a slice* delegates for: its slices usually go to
+a sub-agent with a fresh context. The `plan` lane stops at its planner, so none
+of this applies to it.
 
 ### `plan` — steps
 

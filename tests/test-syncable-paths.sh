@@ -245,4 +245,95 @@ for tree in .agents; do
     "$f is tracked executable in the git index"
 done
 
+# --- previous-to-current sync with both persona generations (PR #529 review) --
+# A project synced by the workflow on 1.8.42 holds backend-developer,
+# frontend-developer and code-debugger; 1.8.43's /build asks for builder. The
+# workflow's own apply step must land builder in .agents/agents/ (the tree Pi
+# discovers) as well as .claude/agents/, and keep the old personas beside it.
+assert_file_matches "$WORKFLOW" '^ *mirror "\.agents/agents"' \
+  "sync-template.yml: the CI mirror copies the canonical persona tree"
+SYNC_BOX="$(fixture_dir)"
+APPLY="$SYNC_BOX/apply.sh"
+# The step's `run: |` block, dedented: every line after it up to the next step.
+# Plain awk, because CI's setup-python carries no YAML parser.
+awk '/^ *- name: Apply managed paths/ { step = 1; next }
+     step && /^ *run: \|/ { body = 1; next }
+     body && /^ *- name:/ { exit }
+     body { sub(/^          /, ""); print }' "$WORKFLOW" > "$APPLY"
+# The step mirrors with rsync, which ubuntu-latest carries; a local clone
+# without it skips the run, and the hosted job still exercises it.
+if ! command -v rsync >/dev/null 2>&1 && [ -z "${GITHUB_ACTIONS:-}" ]; then
+  skip "previous-to-current sync: rsync is not installed here; the hosted CI job runs this"
+elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
+  PROJ="$SYNC_BOX/project"; mkdir -p "$PROJ/.agents/agents" "$PROJ/.claude/agents"
+  for old in backend-developer frontend-developer code-debugger; do
+    printf -- '---\nname: %s\n---\nprevious generation\n' "$old" > "$PROJ/.agents/agents/$old.md"
+    printf -- '---\nname: %s\nmodel: sonnet\n---\nprevious generation\n' "$old" > "$PROJ/.claude/agents/$old.md"
+  done
+  cp AGENTS.md "$PROJ/AGENTS.md"; printf '@AGENTS.md\n' > "$PROJ/CLAUDE.md"
+  mkdir -p "$PROJ/.agents/skills/build"
+  printf '%s\n' '| Coding agents | `backend-developer`, `frontend-developer` | Builder | `sonnet` |' > "$PROJ/.agents/skills/build/SKILL.md"
+  COLLISION="$SYNC_BOX/collision"
+  cp -R "$PROJ" "$COLLISION"
+  printf '%s\n' 'Project-specific builder persona' > "$COLLISION/.agents/agents/builder.md"
+  mkdir -p "$COLLISION/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$COLLISION/.tpl-sync/"
+  ( cd "$COLLISION" && GITHUB_OUTPUT="$SYNC_BOX/collision-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/collision-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "builder collision: the workflow's apply step succeeds"
+  assert_file_contains "$SYNC_BOX/collision-outputs" "persona_transition=true" \
+    "builder collision: a project-local builder does not bypass the migration"
+  assert_file_contains "$SYNC_BOX/collision-outputs" 'builder_replacements= `.agents/agents/builder.md`' \
+    "builder collision: the apply step names the project persona it will replace"
+  assert_files_identical .agents/agents/builder.md "$COLLISION/.agents/agents/builder.md" \
+    "builder collision: the migration PR contains the proposed replacement"
+  assert_files_identical .agents/skills/build/SKILL.md "$COLLISION/.agents/skills/build/SKILL.md" \
+    "builder collision: the migration PR updates the shipped dispatch contract"
+  cp .claude/agents/builder.md "$PROJ/.claude/agents/builder.md"
+  mkdir -p "$PROJ/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
+  ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/outputs" bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "previous-to-current sync: the workflow's apply step succeeds"
+  assert_files_identical .agents/agents/builder.md "$PROJ/.agents/agents/builder.md" \
+    "previous-to-current sync: builder lands in .agents/agents/, where Pi discovers it"
+  assert_files_identical .claude/agents/builder.md "$PROJ/.claude/agents/builder.md" \
+    "previous-to-current sync: builder lands in .claude/agents/"
+  for old in backend-developer frontend-developer code-debugger; do
+    assert_file_contains "$PROJ/.agents/agents/$old.md" "previous generation" \
+      "previous-to-current sync: the retired $old persona stays in .agents/agents/"
+    assert_file_contains "$PROJ/.claude/agents/$old.md" "previous generation" \
+      "previous-to-current sync: the retired $old persona stays in .claude/agents/"
+  done
+  assert_file_absent "$PROJ/.tpl-sync" "previous-to-current sync: the template checkout is removed"
+  # Pi and Codex need manual setup before builder works, so this sync's PR is
+  # never auto-merged (PR #529 delta review C).
+  assert_file_contains "$SYNC_BOX/outputs" "persona_transition=true" \
+    "previous-to-current sync: the apply step flags the builder transition"
+  assert_not_contains "$(cat "$SYNC_BOX/outputs")" "builder_replacements=" \
+    "previous-to-current sync: missing and identical builder files need no replacement warning"
+
+  mkdir -p "$PROJ/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
+  ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/routine-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/routine-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "routine sync: the workflow's apply step succeeds with builder installed"
+  assert_file_absent "$SYNC_BOX/routine-outputs" "routine sync: the apply step does not flag another builder migration"
+else
+  fail "previous-to-current sync: the apply step could be read from sync-template.yml"
+fi
+assert_file_matches "$WORKFLOW" "^ *if: .*inputs\.auto_merge.*steps\.apply\.outputs\.persona_transition != 'true'" \
+  "sync-template.yml: auto-merge is withheld on the sync that brings builder"
+assert_file_contains "$WORKFLOW" "steps.apply.outputs.persona_transition == 'true' && 'chore/sync-jplugin-builder-migration' || 'chore/sync-jplugin-agentic-development'" \
+  "sync-template.yml: the migration gets its own PR branch, away from routine auto-merge"
+assert_prose_contains "$WORKFLOW" 'The migration PR requires a manual merge' \
+  "sync-template.yml: the PR body says why auto-merge was withheld"
+assert_prose_contains "$WORKFLOW" 'This PR replaces project-local builder personas at' \
+  "sync-template.yml: the PR body warns about project persona replacements"
+assert_prose_contains "$WORKFLOW" 'Pi: add a `builder` key to `subagents.agentOverrides`' \
+  "sync-template.yml: the PR body carries the Pi override prerequisite"
+assert_prose_contains "$WORKFLOW" 'Codex: re-run `scripts/install-codex.sh` from the template' \
+  "sync-template.yml: the PR body carries the Codex reinstall prerequisite"
+assert_prose_contains "$SYNC_CANON" 'On Pi, add a `builder` key to `subagents.agentOverrides`' \
+  "canonical /sync: the post-sync step carries the Pi override prerequisite"
+assert_prose_contains "$SYNC_CANON" 'On Codex, re-run the template'"'"'s Codex installer (`install-codex.sh` in its checkout)' \
+  "canonical /sync: the post-sync step carries the Codex reinstall prerequisite"
+
 finish

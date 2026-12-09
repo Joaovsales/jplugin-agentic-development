@@ -62,6 +62,11 @@ mutations = {
     "boolean-cap": ('max_children = 3', 'max_children = true'),
     "invalid-escalation": ('escalate_to = "Planner"', 'escalate_to = "Scout"'),
     "invalid-lane-floor": ('floor = "Builder"\nescalate_at_or_below = "Builder"', 'floor = "Unknown"\nescalate_at_or_below = "Builder"'),
+    "retired-unknown-successor": ('code-debugger = "builder"', 'code-debugger = "nobody"'),
+    "retired-still-a-role": ('code-debugger = "builder"', 'code-debugger = "builder"\nplanner = "builder"'),
+    "retired-list-successor": ('code-debugger = "builder"', 'code-debugger = ["builder"]'),
+    "retired-empty-successor": ('code-debugger = "builder"', 'code-debugger = ""'),
+    "retired-number-successor": ('code-debugger = "builder"', 'code-debugger = 3'),
 }
 for name, (before, after) in mutations.items():
     assert source.count(before) == 1, f"{name}: expected exactly one policy match"
@@ -71,6 +76,28 @@ for case in version duplicate-role duplicate-lane unsupported-effort unsupported
   assert_exit 2 "$case fixture: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role explorer --policy "$BOX/invalid-policy/$case.toml"
 done
 assert_contains "$output" 'unknown floor' "lane floor: diagnosed"
+assert_exit 2 "retired-unknown-successor fixture: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role explorer --policy "$BOX/invalid-policy/retired-unknown-successor.toml"
+assert_contains "$output" "retired role code-debugger: unknown successor 'nobody'" "retired role: an unknown successor is diagnosed"
+assert_exit 2 "retired-still-a-role fixture: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role explorer --policy "$BOX/invalid-policy/retired-still-a-role.toml"
+assert_contains "$output" 'retired role planner is still a role' "retired role: a live role cannot be retired"
+# A malformed successor is a policy error, not a crash of an unrelated lookup (PR #529 delta review F).
+for case in list empty number; do
+  assert_exit 2 "retired-$case-successor fixture: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role builder --policy "$BOX/invalid-policy/retired-$case-successor.toml"
+  assert_contains "$output" "retired role code-debugger: the successor must be a role name" "retired role: a $case successor is diagnosed"
+  assert_not_contains "$output" "Traceback" "retired role: a $case successor does not crash"
+done
+
+# Retired role names (1.8.43) resolve to their successor while unsynced projects and
+# installed retired TOMLs still name them, so dispatch aliases and policy lookup agree.
+for retired in backend-developer frontend-developer code-debugger; do
+  assert_exit 0 "retired $retired: resolves" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role "$retired"
+  assert_contains "$output" '"role": "builder"' "retired $retired: resolves to builder"
+  assert_contains "$output" "retired role $retired resolves to builder" "retired $retired: the trace names the mapping"
+done
+assert_exit 0 "retired code-debugger on the escalation lane: resolves" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --lane debug-escalation --role code-debugger
+assert_contains "$output" '"lane": "debug-escalation"' "retired code-debugger: the old debug-escalation dispatch still routes"
+assert_exit 2 "an unknown role still refuses" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role nonesuch
+assert_contains "$output" 'unknown role: nonesuch' "unknown role: actionable error"
 
 assert_exit 0 "renderer: writes policy-backed agents" -- "$TEST_PYTHON" "$RENDER_CODEX" --agents "$REPO/.agents/agents" "$BOX/agents"
 assert_true "renderer and effective routes: fixture contract" -- "$TEST_PYTHON" - "$REPO" "$BOX/agents" "$FIXTURES/effective-routes.json" <<'PY'
@@ -111,7 +138,7 @@ for case in json.loads(fixture.read_text()):
         if "profile" in case:
             assert route["profile"] == case["profile"], case
 for role, lane, parent in (("critic", None, "gpt-6-luna"),
-                           ("code-debugger", "debug-escalation", "gpt-6.1-sol")):
+                           ("builder", "debug-escalation", "gpt-6.1-sol")):
     route = effective_route(policy, role=role, lane=lane, parent_model=parent)
     assert route["model"] == parent, route
     assert route["source"] == "parent", route

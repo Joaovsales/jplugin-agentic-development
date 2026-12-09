@@ -128,17 +128,42 @@ install_claude_plugin() {
 # and later deleted, computed from history over both trees the way /tidy does.
 # A shallow clone cannot answer, and says so rather than guessing.
 retired_template_skill_names() {
-  if ! git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  deleted_template_paths "$1" '.agents/skills/*/SKILL.md' '.claude/skills/*/SKILL.md' \
+    | awk -F/ 'NF >= 3 { print $(NF-1) }' | sort -u
+}
+
+# retired_template_agent_names REPO_DIR — persona names the template once
+# shipped under .agents/agents/ or .claude/agents/ and later deleted.
+retired_template_agent_names() {
+  deleted_template_paths "$1" '.agents/agents/*.md' '.claude/agents/*.md' \
+    | awk -F/ '{ sub(/\.md$/, "", $NF); print $NF }' | sort -u
+}
+
+# shipped_template_copy REPO_DIR FILE NAME — whether FILE is byte-identical to a
+# version of persona NAME the template once shipped (under .agents/agents/ or
+# .claude/agents/). Anything else under that name may be the user's own.
+shipped_template_copy() {
+  local repo_dir="$1" file="$2" name="$3" blob
+  blob="$(git -C "$repo_dir" hash-object -- "$file" 2>/dev/null)" || return 1
+  [ -n "$blob" ] || return 1
+  git -C "$repo_dir" log --format= --raw --no-abbrev --no-renames \
+      -- ".agents/agents/$name.md" ".claude/agents/$name.md" 2>/dev/null \
+    | awk '{ print $3; print $4 }' | grep -qx "$blob"
+}
+
+# deleted_template_paths REPO_DIR PATHSPEC... — every path matching PATHSPEC
+# that history deleted. A shallow clone cannot answer, and says so.
+deleted_template_paths() {
+  local repo_dir="$1"; shift
+  if ! git -C "$repo_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "  NOTE: not a git checkout — retired template names are unknown; only current names are candidates" >&2
     return 0
   fi
-  if [ "$(git -C "$1" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+  if [ "$(git -C "$repo_dir" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
     echo "  NOTE: shallow clone — retired template names are unknown; only current names are candidates" >&2
     return 0
   fi
-  git -C "$1" log --no-renames --diff-filter=D --name-only --format= \
-      -- '.agents/skills/*/SKILL.md' '.claude/skills/*/SKILL.md' 2>/dev/null \
-    | awk -F/ 'NF >= 3 { print $(NF-1) }' | sort -u
+  git -C "$repo_dir" log --no-renames --diff-filter=D --name-only --format= -- "$@" 2>/dev/null
 }
 
 # legacy_skill_candidates REPO_DIR — entries under ~/.claude/skills/ whose name
@@ -468,6 +493,34 @@ step "Installing global agents → ~/.claude/agents/"
 mkdir -p "$CLAUDE_HOME/agents"
 cp "$REPO_DIR/.claude/agents/"*.md "$CLAUDE_HOME/agents/"
 ok "copied" "$(ls "$CLAUDE_HOME/agents/"*.md | wc -l | tr -d ' ') agents"
+# The copies are additive, so a persona the template retired stays dispatchable
+# beside its replacement, and projects not yet synced still dispatch it. Named,
+# never deleted: both directories may hold the user's own agents, so only an
+# unchanged template copy gets a removal command, and only for later.
+stale_personas=""; unverified_personas=""
+while IFS= read -r name; do
+  [ -n "$name" ] && [ ! -f "$REPO_DIR/.claude/agents/$name.md" ] || continue
+  for dir in "$CLAUDE_HOME/agents" "$HOME/.agents/agents"; do
+    [ -f "$dir/$name.md" ] || continue
+    if shipped_template_copy "$REPO_DIR" "$dir/$name.md" "$name"; then
+      stale_personas="$stale_personas$dir/$name.md"$'\n'
+    else
+      unverified_personas="$unverified_personas$dir/$name.md"$'\n'
+    fi
+  done
+done <<EOF_PERSONAS
+$(retired_template_agent_names "$REPO_DIR" 2>/dev/null)
+EOF_PERSONAS
+# One path per line: a home directory may contain spaces, so never word-split.
+if [ -n "$stale_personas" ]; then
+  echo "  NOTE: retired template agents still installed, unchanged: $(printf '%s' "$stale_personas" | while IFS= read -r f; do basename "$f" .md; done | sort -u | tr '\n' ' ')"
+  echo "        projects not yet synced past this release still dispatch them; keep them until every project"
+  echo "        on this machine has synced, then remove with: rm -f $(printf '%s' "$stale_personas" | while IFS= read -r f; do printf '%q ' "$f"; done)"
+fi
+if [ -n "$unverified_personas" ]; then
+  echo "  NOTE: left alone — named like a retired template agent but not a copy the template shipped (yours, or changed):"
+  printf '%s' "$unverified_personas" | while IFS= read -r f; do echo "        $f"; done
+fi
 
 # ── 4. Copies an earlier install.sh wrote ────────────────────────────────────
 # The plugin's hooks/hooks.json runs session-start.sh from the checkout and the

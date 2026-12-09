@@ -8,9 +8,9 @@ implementation_paths:
   - .agents/skills/build/references/design-stack-gates.md
   - .agents/skills/verify-evidence/**
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/agents/frontend-developer.md
+  - .agents/agents/builder.md
   - .agents/agents/frontend-design-validator.md
-  - .claude/agents/frontend-developer.md
+  - .claude/agents/builder.md
   - .claude/agents/frontend-design-validator.md
   - README.md
   - tests/test-design-stack-install.sh
@@ -245,7 +245,7 @@ Sizing: 9 slices. Ceiling: per `slice/references/sizing.md`. Over: slices 1–4 
 | 3 | Stable brief | A versioned `DESIGN.md` contract whose authored rules survive tool updates. | `.agents/skills/design-stack/**`, `tests/test-design-stack-brief.sh` | 2 | 6 | `bash tests/test-design-stack-brief.sh` | 4 planned files · 3 systems · 1 AC; skill/test atomic |
 | 4 | Project onboarding | New UI selection with spatial preselected, existing UI preservation, and non-UI bypass. | `.agents/skills/design-stack/**`, `.agents/skills/prd/SKILL.md`, `tests/test-design-stack-brief.sh`, `tests/test-design-stack-workflow.sh` | 3 | 5 | `bash tests/test-design-stack-brief.sh` | 5 planned files · 4 systems · 1 AC; brief/PRD contract atomic |
 | 5 | Concept review | UI plans carry the brief, concept digest and owner approval receipt contract before the build prompt. | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `tests/test-design-stack-workflow.sh` | 4 | 7 | `bash tests/test-design-stack-workflow.sh` | 3 files · 3 systems · 1 AC; both planners share one gate |
-| 6 | Frontend dispatch | Builders and design validators receive the approved brief/concept and stop on missing selection. | `.agents/skills/build/SKILL.md`, `.agents/agents/frontend-developer.md`, `.agents/agents/frontend-design-validator.md`, `.claude/agents/frontend-developer.md`, `.claude/agents/frontend-design-validator.md`, `tests/test-design-stack-workflow.sh` | 5 | 8 | `bash tests/test-design-stack-workflow.sh` | 6 files · 4 systems · 1 AC; dispatch/mirror contract atomic |
+| 6 | Frontend dispatch | Builders and design validators receive the approved brief/concept and stop on missing selection. | `.agents/skills/build/SKILL.md`, `.agents/agents/builder.md`, `.agents/agents/frontend-design-validator.md`, `.claude/agents/builder.md`, `.claude/agents/frontend-design-validator.md`, `tests/test-design-stack-workflow.sh` | 5 | 8 | `bash tests/test-design-stack-workflow.sh` | 6 files · 4 systems · 1 AC; dispatch/mirror contract atomic |
 | 7 | Strict 3D | Opt-in img2threejs execution with production gates and explicit prototype labeling. | `.agents/skills/design-stack/**`, `.agents/skills/build/SKILL.md`, `tests/test-design-stack-3d.sh` | 6 | 9 | `bash tests/test-design-stack-3d.sh` | 4 planned files · 4 systems · 1 AC; skill/consumer gate atomic |
 | 8 | Browser QA | A locally proven project visual check with Playwright CLI desktop/mobile captures, interactions and visual review. | `.agents/skills/verify-evidence/**`, `tests/test-design-stack-evidence.sh` | 7 | 10 | `bash tests/test-design-stack-evidence.sh` | 3 planned files · 2 systems · 1 AC |
 | 9 | Evidence closure | Append-only E2E records and a CI workflow that reruns the committed visual check and uploads its own captures, or retained local-only links. | `.agents/skills/verify-evidence/**`, `.agents/skills/wrap-up-session/SKILL.md`, `tests/test-design-stack-evidence.sh` | 8 | 11 | `bash tests/test-design-stack-evidence.sh` plus one GitHub fixture CI run | 4 planned files · 3 systems · 1 AC; verify/wrap-up contract atomic |
@@ -257,7 +257,7 @@ Build prompt:
 ```
 Invoke `/build` for `specs/ui-design-stack.md`.
 Plan: `## Plan: ui-design-stack` in `tasks/todo.md`, 9 slices, ready set 1.
-Files: .agents/skills/design-stack/**, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/verify-evidence/**, .agents/skills/wrap-up-session/SKILL.md, .agents/agents/frontend-developer.md, .agents/agents/frontend-design-validator.md, .claude/agents/frontend-developer.md, .claude/agents/frontend-design-validator.md, README.md, tests/test-design-stack-install.sh, tests/test-design-stack-catalog.sh, tests/test-design-stack-brief.sh, tests/test-design-stack-workflow.sh, tests/test-design-stack-evidence.sh, tests/test-design-stack-3d.sh.
+Files: .agents/skills/design-stack/**, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/verify-evidence/**, .agents/skills/wrap-up-session/SKILL.md, .agents/agents/builder.md, .agents/agents/frontend-design-validator.md, .claude/agents/builder.md, .claude/agents/frontend-design-validator.md, README.md, tests/test-design-stack-install.sh, tests/test-design-stack-catalog.sh, tests/test-design-stack-brief.sh, tests/test-design-stack-workflow.sh, tests/test-design-stack-evidence.sh, tests/test-design-stack-3d.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
@@ -299,7 +299,7 @@ Constraints: UI projects only; spatial is a new-project default; existing visual
 
 - `.agents/skills/design-stack/**` — canonical design adapter, shared setup/update/catalog tooling and references, distributed by the existing plugin/install/sync paths.
 - `.agents/skills/prd/SKILL.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md` — project choice and concept before build.
-- `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/design-stack-gates.md` (the UI pre-flight and the 3D and video gates), `.agents/agents/frontend-developer.md`, `.agents/agents/frontend-design-validator.md`, `.claude/agents/frontend-developer.md`, `.claude/agents/frontend-design-validator.md` — implementation and design review context.
+- `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/design-stack-gates.md` (the UI pre-flight and the 3D and video gates), `.agents/agents/builder.md`, `.agents/agents/frontend-design-validator.md`, `.claude/agents/builder.md`, `.claude/agents/frontend-design-validator.md` — implementation and design review context.
 - `.agents/skills/verify-evidence/**`, `.agents/skills/wrap-up-session/SKILL.md` — Playwright evidence and UI completion gate after CLI merge.
 - `README.md` — discoverability; the brief template lives inside the design skill and is written only for UI projects.
 - `tests/test-design-stack-install.sh`, `tests/test-design-stack-catalog.sh`, `tests/test-design-stack-brief.sh`, `tests/test-design-stack-workflow.sh`, `tests/test-design-stack-evidence.sh`, `tests/test-design-stack-3d.sh` — behavioral and integration checks.

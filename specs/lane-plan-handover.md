@@ -45,7 +45,7 @@ lanes without an owner:
   prompt. The build session runs those steps: the build prompt ends in
   `/wrap-up-session`, and `/build` runs `/quality-gate`.
 
-**Fresh context for an in-place build.** Whenever `/build` runs in the session
+**Fresh context for an in-place build.** *(Since 2026-12 this is `/build`'s judgment, not a rule: an in-place build is the context-risk case § Who implements a slice delegates for.)* Whenever `/build` runs in the session
 that planned it — any of the four exceptions — the implementation still gets a
 fresh context: every slice dispatches to a sub-agent, a lone ready slice and
 each slice of a serialized pair included, carrying only what a dispatched slice
@@ -108,7 +108,7 @@ fresh session.
 | 6 | How does `/make-it-simpler`'s exception (merged in #222) fit? | It stays the third named exception and the owner of `simplify`'s crossing; the lane rule is the fourth; `AGENTS.md` step 3 names all four | assumed | Master shipped it before the general rule; keeping its numbering leaves its `SKILL.md` and pins untouched |
 | 7 | Does `/build`'s pre-flight sentence change? | Yes — one clause: an unattended lane run omits `--approve` alongside `/yolo`, citing the section | assumed | `/build` is what passes the flag; a rule it does not read would not reach it |
 | 8 | Does the `plan` lane count? | No — nothing past its planner builds | assumed | The rule is about crossing into `/build` |
-| 9 | Can an unattended build start with a fresh context? | Yes, inside the session: an in-place `/build` dispatches every slice to a sub-agent, even a lone one | user | The planning context stays in the coordinator; the code is written in clean contexts, with no host change |
+| 9 | Can an unattended build start with a fresh context? | Yes, inside the session: an in-place `/build` dispatches every slice to a sub-agent, even a lone one (superseded 2026-12-09: `/build` implements a slice in the session by default and delegates only for parallelism or context — `docs/audits/2026-12-prompt-audit.md` § *Part 2 decisions*) | user | The planning context stays in the coordinator; the code is written in clean contexts, with no host change |
 | 10 | Which in-place builds dispatch every slice? | All four exceptions, not only unattended lane runs | assumed | The stale context comes from building in the planning session, which all four share; an attended `/auto-push` build carries the same history |
 | 11 | A second host session for the build (two `claude -p` runs, or a chained cloud trigger)? | Out of scope; a follow-up next to the deferred `build` routine (#98) | user | It changes the routine host contract and, on cloud routines, rests on unprobed trigger behaviour |
 
@@ -121,7 +121,7 @@ fresh session.
 - AC5 — `AGENTS.md` step 3 names four exceptions that build in the planning session: `/auto-push`, `/yolo`, `/make-it-simpler`, and an unattended lane run citing § *Crossing the plan handover*; the existing make-it-simpler pin in `tests/test-doc-conventions.sh` § pipelines is updated to the new sentence; `tests/test-instruction-budget.sh` stays green.
 - AC6 — `build/SKILL.md` pre-flight names an unattended lane run as omitting `--approve` alongside `/yolo`. Pinned in `tests/test-doc-conventions.sh` § pipelines.
 - AC7 — `/plan`, `/yolo`, `/auto-push` and `/make-it-simpler` are byte-unchanged against `master` (`git diff --quiet master -- .agents/skills/plan .agents/skills/yolo .agents/skills/auto-push .agents/skills/make-it-simpler`).
-- AC8 — `build/SKILL.md` § *Parallel Dispatch Assessment* states that a build running in the session that planned it dispatches every slice to a sub-agent — a lone ready slice and each slice of a serialized pair included — keeps verification central, and, with no sub-agents in the harness, runs inline and says so in one line; a build-prompt session dispatches every slice the same way. Pinned in `tests/test-doc-conventions.sh` § build.
+- AC8 — `build/SKILL.md` § *Parallel Dispatch Assessment* states that a build running in the session that planned it delegates slices to a `builder` to keep the planning context clear, keeps verification central, and, with no sub-agents in the harness, runs inline and says so in one line; a build-prompt session implements a slice itself unless delegating buys parallelism or context. Pinned in `tests/test-doc-conventions.sh` § build.
 
 ## Implementation Paths
 
@@ -143,7 +143,7 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: none.
 | 2 | Go honours the handover | `/go` cites the rule, appends ` — handed over: build prompt`, replies before the prompt; stale "Confirm with 'y'" gone | `.agents/skills/go/SKILL.md`, `tests/test-go-lanes.sh` | — | 3 | `bash tests/test-go-lanes.sh` | 2 files · 2 systems · 1 AC |
 | 3 | Lane planner steps cite the rule | improve, refactor, babysit planner steps cite the rule; "human is asked" wording gone | `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/refactor.md`, `.agents/skills/task-registry/lanes/babysit.md`, `tests/test-go-lanes.sh` | 2 | 4 | `bash tests/test-go-lanes.sh && bash tests/test-lane-catalogue.sh` | 4 files · 2 systems · 1 AC |
 | 4 | Fourth named exception | `AGENTS.md` step 3 names four exceptions; the make-it-simpler pin follows the new sentence | `AGENTS.md`, `tests/test-doc-conventions.sh` | — | 5, 7 | `bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh && git diff --quiet master -- .agents/skills/plan .agents/skills/yolo .agents/skills/auto-push .agents/skills/make-it-simpler` | 2 files · 2 systems · 2 ACs |
-| 5 | In-place build dispatches every slice | `/build` dispatches every slice to a sub-agent when built in the planning session; `/build` names the unattended lane run as omitting `--approve` | `.agents/skills/build/SKILL.md`, `tests/test-doc-conventions.sh` | 4 | 6, 8 | `bash tests/test-doc-conventions.sh && bash tests/test-skill-invocation-chain.sh` | 2 files · 2 systems · 2 ACs |
+| 5 | In-place build delegates for context | `/build` delegates slices to a `builder` when built in the planning session, to keep its context clear; `/build` names the unattended lane run as omitting `--approve` | `.agents/skills/build/SKILL.md`, `tests/test-doc-conventions.sh` | 4 | 6, 8 | `bash tests/test-doc-conventions.sh && bash tests/test-skill-invocation-chain.sh` | 2 files · 2 systems · 2 ACs |
 
 Build prompt:
 
@@ -156,5 +156,5 @@ Instructions:
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
-Constraints: `/plan`, `/yolo`, `/auto-push`, `/make-it-simpler` stay byte-unchanged (D5); interactive `/go` runs of ownerless lanes stop at the build prompt, only unattended ones build in place (D1, D2); the crossing map is stated once, in routines.md § Crossing the plan handover, and cited everywhere else (D3); `/make-it-simpler` stays the third named exception, the lane run is the fourth (D6); every in-place build dispatches every slice to a sub-agent, inline only when the harness has none, said in one line (D9, D10); no second host session (D11).
+Constraints: `/plan`, `/yolo`, `/auto-push`, `/make-it-simpler` stay byte-unchanged (D5); interactive `/go` runs of ownerless lanes stop at the build prompt, only unattended ones build in place (D1, D2); the crossing map is stated once, in routines.md § Crossing the plan handover, and cited everywhere else (D3); `/make-it-simpler` stays the third named exception, the lane run is the fourth (D6); every in-place build delegates slices for context, inline only when the harness has none, said in one line (D9, D10); no second host session (D11).
 ```

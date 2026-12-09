@@ -10,7 +10,8 @@ tests pass. Keep the worker heads on hold until you close the batch.
 Run the cached affected-test command and base used in the quality receipt.
 If the project declares no affected-test command, use the covering test
 files named by the gate. Report affected verification and give the
-coordinator the draft PR number and head SHA.
+coordinator the draft PR number and head SHA. Leave a `verified` bug document
+`verified`: the coordinator marks it `fixed` once the batch merges (§ *Marking the batch's bugs fixed*).
 
 Push with `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push`.
 It converts every open PR for the worker branch to draft before pushing. A failed lookup or
@@ -42,6 +43,37 @@ Address any reported rollback errors before retrying with a fresh branch
 name. The repository's usual review, hosted check, and merge procedure
 follows a successful close. An unchanged integration tree can reuse its
 green cache record.
+
+### Marking the batch's bugs fixed
+
+The combined full suite the close ran is the evidence a `fixed` status claims,
+so the marking waits for the batch to merge and never edits the integration
+branch, which stays the tree it tested. Once every PR in the batch has merged
+into the target branch:
+
+1. **Name the documents.** Take the base and the tested integration commit the
+   close printed, and list the bug documents the batch itself changed:
+   `git diff --name-only <base> <tested commit> -- tasks/solutions/`, keeping
+   only those whose `**Status**:` line starts with `verified`. Keep each status
+   and regression test name for comparison. Leave any other `verified`
+   document alone; it belongs to a fix this batch did not test.
+2. **Check each bug on the merged target.** Fetch the target. For each named
+   document, read it as it is on the fetched target commit. Require the same
+   status and `**Regression test**:` name as on the tested commit. Run that
+   test on the fetched target even when the trees match. Mark it only if
+   the named test exists on the fetched target and the runner shows
+   that specific test ran and passed there. Leave any other as it is and name it in the
+   report — a merge can drop a fix and its test yet keep the note. When
+   `git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}`
+   (a PR merged out of order, a commit landed between, a conflict resolved by
+   hand), the batch's suite result no longer covers the code: also run the
+   project's `Full suite:` command through `cached-suite.sh` on the fetched
+   target, and mark nothing until it is green.
+3. **Publish through the record-only wrap-up.** On a new branch off the same
+   fetched target commit, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else,
+   then run `/wrap-up-session`. The edit touches only `tasks/**`, so it takes
+   `closure-actions.md` § *Record-only closure*, whose target merge-base check
+   runs before the push and the pull request.
 
 ## Red integration
 

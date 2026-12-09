@@ -303,32 +303,6 @@ commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
 A clean pass still writes the record (outside `--report`). The skill then stops: it **opens no pull
 request**; the host's `/wrap-up-session` does.
 
-## Edge cases
-
-| Situation | Behaviour |
-|---|---|
-| dirty tree | STOP (Law 1) |
-| on `master`/`main` | STOP before the first commit (Law 10); `--report` runs |
-| no test runner detected | `suite` inconclusive, not clean |
-| `gh` absent or unauthenticated | `worktrees` report-only; `installed` and `inventory` unaffected |
-| no `~/.claude/` on this machine | `installed` inconclusive with the note; not a finding |
-| no `$ARCHIFY_HOME` on this machine | `tools` inconclusive with the note; not a finding |
-| `$ARCHIFY_HOME` at a commit other than the registry baseline | `tools` Tier 1: the re-install command printed, never run |
-| downstream project without `README.md`/`AGENTS.md` skills tables | those `inventory` surfaces skipped with a note |
-| a reference's basename matches two files | Tier 1, both paths in the report |
-| a spec or learning names a retired skill | not a finding — history is exempt (`retired` scope) |
-| a test asserts a skill's retirement | not a finding — it names the skill without treating it as live |
-| retired set is empty (fresh repository) | `retired` clean with the note `no retirements in history` |
-| shallow clone | `retired` and the local-branch half of `worktrees` inconclusive — history is truncated |
-| detached `HEAD` | STOP before the first commit (Law 10); `--report` runs |
-| merged set size equals the `gh` limit | unmatched worktrees and branches inconclusive, not unmerged |
-| branch name in the merged set, tip not the PR's `headRefOid` | *Unverified* — the name was reused; no remedy printed |
-| `upsert` refused by write policy | `publication pending`, run continues |
-| local record write fails | STOP naming the path |
-| external write fails after pre-flight passed | `upsert` exits 1 with the provider's error. STOP naming the task ID: pre-flight passed, so this is an outage, not policy, and a re-run addresses the same derived ID |
-| same finding, later run | derived ID matches → task updated or reopened, evidence appended; no second issue |
-| same finding, escalated task | keep its reference in the record; do not mutate it or file a replacement. Only human re-triage clears the hold |
-
 ## Allowlist
 
 Paths the `refs` check accepts as absent and installed-only skill directories

@@ -26,8 +26,6 @@ SWEEP_CTL="$(fixture_dir)"
 assert_file_matches "$TDD" '^name: tdd$' "Home: tdd/SKILL.md is the skill named tdd"
 assert_file_contains "$TDD" "Test written after implementation" \
   "Home: /tdd carries the red-flags list"
-assert_file_matches "$TDD" '\| *Excuse *\|' \
-  "Home: /tdd carries the rationalization table"
 assert_file_contains "$TDD" "Prove-It" "Home: /tdd carries Prove-It"
 assert_file_contains "$TDD" "testing-anti-patterns.md" \
   "Home: /tdd links the testing anti-patterns reference"

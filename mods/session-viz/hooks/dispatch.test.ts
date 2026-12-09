@@ -64,14 +64,14 @@ function spawn($: Engine, s: Spawn) {
 test('tiers: a pinned persona on another tier toasts, a ceiling persona on any model toasts, the critic floor and unlisted types are silent, each toast is a Gates row', async ($, on) => {
   const w = world(on)
 
-  const result = await spawn($, { subagentType: 'backend-developer', model: 'opus' })
+  const result = await spawn($, { subagentType: 'builder', model: 'opus' })
   expect(result).toMatchObject({ agentId: 'agent-1' })
   await spawn($, { subagentType: 'jplugin:code-reviewer', model: 'sonnet', prompt: FULL_PROMPT })
   await spawn($, { subagentType: 'critic', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: FULL_PROMPT })
   await spawn($, { subagentType: 'planner', model: 'opus' })
   await spawn($, { subagentType: 'general-purpose', model: 'haiku' })
-  await spawn($, { subagentType: 'backend-developer' })
-  await spawn($, { subagentType: 'backend-developer', model: 'sonnet' })
+  await spawn($, { subagentType: 'builder' })
+  await spawn($, { subagentType: 'builder', model: 'sonnet' })
   await spawn($, { subagentType: 'critic', model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: FULL_PROMPT })
   await w.clock.settle()
 
@@ -85,11 +85,31 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
   expect(tierOf('haiku')).toBe('scout')
   expect(tierOf('gpt-x')).toBeUndefined()
   expect(offTier({ subagentType: 'planner', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  expect(offTier({ subagentType: 'backend-developer', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
   expect(offTier({ subagentType: 'Explore', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  // An escalated fix (its brief answers a `fix failed twice:` return) runs on the planner alias below a planner-tier session.
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'fix failed twice: tried X | Y' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-opus-5-5', prompt: 'fix failed twice: tried X | Y' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
+  // The brief starts with the marker; a brief that only quotes the builder's return format is not an escalation.
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: '  Fix failed twice: tried X | Y' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'debug the parser; return `fix failed twice: …` if it fails twice' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'implement slice 2' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
+  // Retired names keep their check while unsynced projects still dispatch them.
+  for (const legacy of ['backend-developer', 'frontend-developer', 'code-debugger']) {
+    expect(offTier({ subagentType: legacy, model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBe(
+      `${legacy} dispatched on opus (planner); model-routing says builder`,
+    )
+    expect(offTier({ subagentType: legacy, model: 'sonnet', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  }
 
   expect(w.toasts).toEqual([
-    'session-viz: backend-developer dispatched on opus (planner); model-routing says builder',
+    'session-viz: builder dispatched on opus (planner); model-routing says builder',
     'session-viz: code-reviewer dispatched on sonnet (builder); model-routing says inherit',
     'session-viz: critic dispatched on sonnet (builder); model-routing says inherit',
   ])
@@ -101,6 +121,22 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
     expect(await ui.find({ type: 'Text', text: /^⚠ critic dispatched on sonnet/ }), surface).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('escalation: only builder and the retired code-debugger carry an escalated fix; another builder-tier persona with the same opening still toasts', async ($, on) => {
+  const w = world(on)
+
+  const escalated = 'fix failed twice: tried X | Y'
+  await spawn($, { subagentType: 'builder', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'jplugin:code-debugger', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'frontend-design-validator', model: 'opus', prompt: escalated })
+  await spawn($, { subagentType: 'backend-developer', model: 'opus', prompt: escalated })
+  await w.clock.settle()
+
+  expect(w.toasts).toEqual([
+    'session-viz: frontend-design-validator dispatched on opus (planner); model-routing says builder',
+    'session-viz: backend-developer dispatched on opus (planner); model-routing says builder',
+  ])
 })
 
 test('contract: a reviewer prompt with all seven markers is silent, one missing items 5 and 6 toasts once, a general-purpose spawn is silent', async ($, on) => {

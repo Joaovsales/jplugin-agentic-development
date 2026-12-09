@@ -16,9 +16,8 @@ evidence, and clean up only resources created by its own run.
 
 ## The Iron Law
 
-```
-NO GENERATED SKILL IS COMPLETE UNTIL ITS OWN INSTRUCTIONS PASS ONCE END TO END
-```
+No generated skill is complete until its own instructions pass once end to end: an instruction never
+run is a guess the next user discovers.
 
 ## 1. Interview the repository
 

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Execute the task plan from tasks/todo.md autonomously using TDD with sub-agent delegation. Use in the session the build prompt starts.
+description: Execute the task plan from tasks/todo.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
 argument-hint: ""
 ---
 
@@ -17,27 +17,28 @@ concrete provider model IDs live in `PI_SETUP.md` § Sub-Agent Routing for Pi an
 
 | Role | Agent | Tier | Claude Code |
 |------|-------|------|-------------|
-| Planning / architecture / circuit breaker | `planner` | Planner | `opus` |
+| Planning / architecture | `planner` | Planner | `opus` |
 | Second opinion (advisory) | `oracle` (extension builtin) | Planner | `opus` |
-| Coding agents | `backend-developer`, `frontend-developer` | Builder | `sonnet` |
-| Debugger (attempts 1-2) | `code-debugger` | Builder | `sonnet` |
-| Debugger (attempts 3-4, escalation) | `code-debugger` | Reviewer | `ceiling (builder floor)` |
+| Implementing and fixing a delegated slice | `builder` | Builder | `sonnet` |
+| Escalated fix (a fix failed twice) | `builder` | one tier up | `ceiling (builder floor)` |
 | Highest-stakes review (correctness, security, design, adversarial) | `code-reviewer`, `security-reviewer`, `software-design-expert-review`, `critic` | Ceiling | *inherit* (`critic`: planner floor) |
 | Search / recon | `scout` (extension builtin) | Scout | `haiku` |
 | Context / docs | `context-builder` (builtin), `context-document-optimizer` | Scout | `haiku` |
 
-**Escalation ladder for test regressions.**
-1. 2 attempts at builder tier
-2. 2 attempts at reviewer tier — on Claude Code that resolves to `ceiling (builder floor)`, because Reviewer and Builder both map to `sonnet` there, so a plain reviewer-tier retry would re-run the model that just failed twice. The floor makes this rung strictly stronger than step 1 on every session. See `.agents/references/model-routing.md` § *Floors*.
-3. Circuit breaker — `planner` at planner tier analyzes all 4 attempts; then halt and escalate to user
+Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
+stronger one only when the cheaper one has shown it cannot.
 
-Steps 1 and 2 must never resolve to the same model. If they do, the ladder has no middle rung and the first genuine escalation is the circuit breaker — four failed attempts later than intended.
-
-On Codex, dispatch the managed `debug-escalation` role for attempts 3–4; the rule is
-`.agents/skills/build/references/harness-dispatch.md` § *Codex: debugger escalation (Model Routing)*.
-
-> **For Pi + OpenRouter users:** attempts 3–4 dispatch `code-debugger` with a per-run `model`; the rule is
-> `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter routing (Model Routing)*.
+**When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
+either escalate one tier — the same work on a model stronger than the one that failed,
+`ceiling (builder floor)` on Claude Code because Builder and Reviewer both resolve to `sonnet` there
+(`.agents/references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
+instead of escalating when the failure points at the spec or the design rather than the model,
+when the escalated attempt also failed twice, or when no stronger model exists: a fix this
+session made itself already ran on the session model, which the floor resolves to above
+Builder tier. After two failed attempts, the next one never runs on the model that failed them, whether the
+session made them in place or a dispatch made them. An escalated dispatch's brief starts with the `fix failed twice:` line it answers.
+Run `/refresh` before escalating, so the next attempt starts from a durable record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
+§ *Codex: escalated fix (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
 
 ## Step 0.5 — Isolation
 
@@ -126,8 +127,8 @@ do only work that leaves the working tree alone. Never wait in a foreground
 `sleep` or agent-side poll loop.
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never hand it to `code-debugger`
-and never count it as a fix attempt. Report the timeout or the manual recovery
+already running` on stderr means nothing ran: never treat it as a
+failure to fix, and never count it as a fix attempt. Report the timeout or the manual recovery
 the wrapper printed.
 
 ### Pre-Flight: Link the Feature Issue
@@ -160,14 +161,12 @@ plan written before this spec still builds.
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
-Process every open slice in `tasks/todo.md` without pausing for user confirmation between slices.
-
-The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
+Process every open slice in `tasks/todo.md` without pausing for user confirmation between slices. The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
 **slice header**: the registry's row for that slice, not a task of its own.
 Mark it `[x]` at Slice Close and never dispatch a coder against it. For an
 older plan block see *Legacy block* at the end of this phase.
 
-**Route every slice before its first dispatch** — one slice or many: run
+**Route every slice before it starts** — one slice or many: run
 `slice.py ready` (below) first. `.agents/` is a dot-directory that a bare `ls`
 hides: a script `test -f` cannot find stops the build, never a reason to skip
 the step it serves.
@@ -206,27 +205,32 @@ the next batch.
    for no added signal and is a known way to lose a whole fleet to autocompact
    thrashing. Isolate the *edits*, centralise the *verification*.
 
-In every session, every slice dispatches to a sub-agent: `/build` implements nothing itself. A lone ready slice, and each
-slice of a serialized pair (an intersecting pair with no blocker between them), runs one at a time in table order through
-Steps 1–3 below, in the main tree. Verification stays central. Where the harness has no sub-agents, `/build` runs inline
-and says so in one line. A slice whose heading carries `> Candidates: <N>` runs N Builders through `candidates.py` —
-`open`, one Step 1 dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between
-them: `.agents/skills/build/references/candidates.md`.
+**Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it
+starts on an empty context, re-reads the spec and code this session already holds, and its tokens add to the session's
+bill, so for one slice at a time it buys nothing. Delegate only when it buys something — **parallelism**: two or more
+ready slices are disjoint, one sub-agent per slice (above); or **context**: doing the slice here would crowd out what the
+rest of the build needs, as in a build run in the session that planned it (`.agents/skills/wrap-up-session/references/routines.md`
+§ *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair (an intersecting pair with no
+blocker between them), runs one at a time in table order through Steps 1–3 below, in the main tree. Verification stays
+central either way. Where the harness has no sub-agents, disjoint slices run one at a time inline and the build says so in
+one line. A slice whose heading carries `> Candidates: <N>` runs N Builders through `candidates.py` — `open`, one Step 1
+dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between them:
+`.agents/skills/build/references/candidates.md`. The fresh-context reviewer in `/quality-gate` stays a dispatch: it buys
+independence from the author's context, not capability.
 
-Before each dispatch (once per parallel batch), record the **gate base**:
+Before each slice starts (once per parallel batch), record the **gate base**:
 `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --snapshot` (`.agents/skills/build/references/gate-integrity.md`).
 
 ### Step 1 — Implement the Slice
 
-Choose the agent or approach based on the slice's work type:
+Before either path, read the whole `> Handover:` blockquote (every `>` line) of each slice this one is blocked by,
+and for UI work recheck the design approval receipt and the concept digest
+(`.agents/skills/build/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
+the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
+rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
+auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
-| Work Type | Agent |
-|-----------|-------|
-| API, database, auth, business logic | `backend-developer` |
-| UI components, styling, client state | `frontend-developer` |
-| Cross-cutting or unclear | `backend-developer` |
-
-**Delegation prompt must include**:
+**Delegation prompt must include** (a delegated slice only):
 - The slice's Delivers (§ Build Order) and the acceptance criteria its row
   lists, copied from the spec
 - The relevant spec section from `specs/`
@@ -246,48 +250,42 @@ Choose the agent or approach based on the slice's work type:
 
 **Role-based context injection from `tasks/project-context.md`** (if it exists):
 
-| Agent | Sections to include |
+| Work type | Sections to include |
 |-------|---------------------|
-| `backend-developer` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
-| `frontend-developer` | `[ARCHITECTURE]` + `[PROTECTION]` + `[CONVENTIONS]` + relevant requirements |
-| `code-debugger` | Failing test + relevant code only |
+| `backend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
+| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + `[CONVENTIONS]` + relevant requirements |
+| `debug` | Failing test + relevant code only |
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
-**Ambiguities go to disk as they arrive.** When any dispatch returns (coder, `code-debugger`, a Phase 2–4 repair),
-first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
+**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a `builder`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
 
-**A blocked exit ends the slice.** When a dispatch's output holds a line that starts with `[BLOCKED]`, copy it under the
+**A blocked exit ends the slice.** When the slice's work (this session's or a dispatch's) ends on a line that starts with `[BLOCKED]`, copy it under the
 slice heading as `> Blocked: <reason> | tried: <…> | needs: <…>`, the last line of its `> Handover:` blockquote; then
-dispatch nothing more for it — no Step 3 attempt, no rung of the escalation ladder — leave the header `[ ]` and re-run
+dispatch nothing more for it — no Step 3 attempt, no escalation — leave the header `[ ]` and re-run
 `ready`. From a Phase 2–4 repair it stops that repair and never reopens a closed slice.
 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
 
-After implementation, run this check inline in the main context:
-
-1. Re-read the slice's acceptance criteria from `specs/`
-2. Run `git diff --cached` (or `git diff HEAD`) to see the actual changes
-3. Report:
-   - **PASS** if the change addresses the acceptance criteria
-   - **MISMATCHES** — list each specific gap between spec and implementation
-
-If mismatches found: send feedback to the implementing agent for fixes, then re-check.
+Before Slice Close, read the slice's diff against its acceptance criteria in the spec. The check passes when every
+criterion is addressed by the change; each gap is fixed (or sent back to the implementing agent when the slice was
+delegated) and the check repeated.
 
 ### Step 3 — Fix Failures
 
-If the dispatch reports a failing criterion, fix it with the `code-debugger`
-agent and the full failure context; repeat until the slice's criteria are green.
+If a criterion fails, fix it with the full failure context — here, or through a `builder` dispatch with the `debug`
+work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it,
+and a builder that returns `fix failed twice:` under `## Not finished` has reached that bound.
 The affected-test command runs once, at Slice Close. A slice blocked by a
 previous failure is noted and skipped for the next unblocked one. Then go to
 Slice Close, the only place a header is marked `[x]`.
 
 ### Slice Close
 
-Slice Close fires when the dispatch returns with every acceptance criterion of
+Slice Close fires when the slice's work returns with every acceptance criterion of
 the slice green through `/tdd`:
 
 ```bash
@@ -306,14 +304,14 @@ python3 .agents/skills/build/scripts/slice_outcome.py --agent <true|false|unknow
   -- .agents/skills/build/scripts/cached-suite.sh -- <affected-test command>
 ```
 
-`--agent` is the dispatch's claim: `true` = every criterion reported green, `false` = any under
+`--agent` is the implementer's claim — the dispatch's report, or this session's own when it built the slice: `true` = every criterion reported green, `false` = any under
 `## Not finished`, `unknown` = no usable report. `verification_result` is the exit status of the
 script's own run; a sub-agent's quoted test output never closes a slice. Only exit 0
 (`slice_result=True SUCCEEDED`) closes it: exit 1 (`VERIFICATION_FAILED`, `AGENT_FAILED`) goes back
 to Step 3; exit 3 (`Unknown`) leaves the header `[ ]` until the check can run.
 
 Then `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>` runs
-against the dispatch gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
+against the slice's gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
 Exit 1 (`GATE_TAMPERED`) stops the slice: the header stays `[ ]`, the handover records `unfinished: GATE_TAMPERED <paths>`.
 Exit 3 goes on `> Surface:` as `gate integrity: not checked — <reason>`, never as clean (`references/gate-integrity.md`).
 
@@ -333,8 +331,8 @@ consumes — the delegation prompt and `/wrap-up-session` § Handovers carry
 the whole blockquote, never the `> Handover:` line alone. Write it for a
 one-slice plan too: it is what an interrupted build's next session reads.
 
-**Unfinished slice**: when the agent returns criteria under `## Not finished`
-or the escape hatch fired, leave the header `[ ]`, write
+**Unfinished slice**: when the slice's work ends with criteria under `## Not finished`
+or a delegated slice's escape hatch fired, leave the header `[ ]`, write
 `unfinished: <AC ids>` in the handover, and leave the slice in the next
 `ready` set. Never renumber and never open a remainder slice. A header
 marked `[x]` with no `> Handover:` is the **forbidden state** — Phase 6 checks
@@ -397,7 +395,7 @@ When the ready set is exhausted, validate the work in closed slices:
    the full suite; that claim is made after Step 6's run, never from here.
 2. Run linter / type checker if configured
 3. Confirm all tests pass and no errors
-4. If anything fails: fix with `code-debugger`, then re-run
+4. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test
 cannot start because of a practical obstacle (missing service, credential,
@@ -408,20 +406,12 @@ environment as broken product code.
 
 ## Phase 3 — Quality Gate
 
-Invoke `/quality-gate` on all files changed during this build:
-
-1. Identify changed files via `git diff --name-only` (against baseline before build started)
-2. Run `/quality-gate` on those files
-3. Re-run the affected-test command after quality gate completes to confirm no regressions
+Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
+affected-test command so its fixes add no regression.
 
 ## Phase 4 — Spec Validation (Persistence Loop)
 
-Compare what was built against the original spec. Loops up to 3 rounds.
-
-```
-max_rounds: 3
-previous_failures: []
-```
+Compare what was built against the original spec, in at most three rounds.
 
 ### Evidence Required by AC Type
 
@@ -431,17 +421,12 @@ previous_failures: []
 | `integration` | Integration test passes (real API/DB/service interaction) |
 | `user-facing` | E2E walkthrough via `/verify-evidence --scope e2e` — entry in `tasks/e2e-log.md` for current commit short-sha |
 
-**For each round**:
-
-1. Re-read `specs/[feature-name].md`
-2. First classify ACs owned by blocked or waiting slices as `⛔` (incomplete — reported, never verified or looped).
-3. For each remaining `user-facing` AC in the closed slices, invoke `/verify-evidence --scope e2e` (skip if already run this round with PASS entry for current commit). Mark remaining ACs `✅` (unit/integration test), `✅✅` (e2e walkthrough), or `❌` (missing).
-4. **If all criteria are `✅`, `✅✅` or `⛔`**: proceed to Phase 5
-5. **If any criterion is `❌`**:
-   - Compare against `previous_failures`
-   - **Same failures as last round** → HALT with circular-fix message, escalate to user
-   - **Different failures** → record in `previous_failures`, add tasks, loop to Phase 1
-6. **After round 3 with remaining `❌`**: HALT with full status report, escalate to user
+Each round re-reads the spec. First classify ACs owned by blocked or waiting slices as `⛔` (incomplete — reported,
+never verified or looped). For each remaining `user-facing` AC in the closed slices, invoke `/verify-evidence --scope e2e`
+unless this round already holds a PASS entry for the current commit; then mark every remaining AC `✅` (unit or
+integration test), `✅✅` (e2e walkthrough) or `❌` (missing). With no `❌`, go to Phase 5. A `❌` adds tasks and loops
+back to Phase 1 — unless it is the same set of failures as the previous round, or the third round has ended: then halt
+and give the user the status, because another round of the same fix will not converge.
 
 On a `routine/fix/` branch, a verification tool or environment that cannot run
 is a practical obstacle: return its command, evidence, and the already-confirmed
@@ -485,7 +470,9 @@ If `tasks/backlog.md` exists:
 
 ## Phase 6 — Build Report
 
-End your turn with this report populated from **real command output**:
+End your turn with this report populated from **real command output**. Write it for a reader who did not watch the
+build and may read it hours later: full sentences, no shorthand coined during the run, and what is unfinished or
+blocked stated first, before what passed.
 
 ### Required persistence proofs (run these, paste their output)
 
@@ -545,53 +532,18 @@ Next: /wrap-up-session
 A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`.agents/references/subagent-resilience.md`
 § *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
 
-- **Implementation failure**: Retry once with additional context. If still failing, surface to user and pause.
-- **Test regression**: Fix with `code-debugger`. Max 3 fix attempts per regression (see circuit breaker).
+- **Implementation or test failure**: § *When a fix fails twice*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
 
-### Architectural Circuit Breaker (Graduated Escalation)
-
-When `code-debugger` fails on the same regression, escalate through two tiers before halting:
-
-**Tier 1 — Worker (2 attempts):** Standard debugging at builder tier.
-**Tier 2 — Escalation (2 attempts):** Upgrade to reviewer tier for deeper analysis. On Claude Code that resolves to `ceiling (builder floor)` — inherit the session model, but never at or below builder tier — so the retry genuinely escalates instead of re-running the model that just failed twice. Confirm it resolved to something stronger than Tier 1; if it did not, go straight to Tier 3 rather than burning two identical attempts.
-
-**Tier 3 — Circuit breaker (planner tier):**
-
-1. **STOP** fixing symptoms — the design may be the problem.
-2. Spawn a `planner` with: the failing test output (all 4 attempts), the files changed across all attempts, the original spec and task description.
-   Prompt: "Four fix attempts failed across two model tiers. Analyze whether the implementation approach or spec is flawed. Return (a) a revised approach to try, or (b) 'ARCHITECTURE PROBLEM' with a diagnosis."
-3. Revised approach → apply once, re-run tests. `ARCHITECTURE PROBLEM` or another failure → halt and escalate to the user with the full diagnosis. Do NOT attempt further fixes without explicit user direction.
-
-```
-⛔ HALTED — Architectural circuit breaker triggered
-Regression: [test name]
-2 worker + 2 escalated attempts failed; planner analysis: [diagnosis]
-User input required before proceeding.
-```
-
-> **Backstop first:** before invoking Tier 3, run `/refresh` to snapshot working state to `tasks/checkpoint.md`, so escalation — and any context reset — resumes from a clean, durable record rather than a context that is already saturated with failed attempts.
-
-## Key Principles
-
-- **Autonomous**: No user prompts between tasks. Run to completion or until blocked.
-- **Observable**: Log every task completion so progress is visible.
-- **Safe**: The affected-test command after every task; the full suite only at the cached baseline and pre-push. Never let regressions accumulate.
-- **Spec-faithful**: The spec is the contract. Build is not done until every AC has evidence.
-
 ## Claude Code Enhancements
 
-### Task Dispatch
-Dispatch sub-agents (`backend-developer` or `frontend-developer`, model as configured in Model Routing table) for each task in Phase 1.
-For 2+ independent tasks: dispatch in parallel (multiple Agent tool calls in a single message).
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with the Model Routing table's model.
 
-**Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`,
-`software-design-expert-review`, and `critic` inherit the session model — passing an
-override caps the highest-stakes review below the model the user chose.
-`critic` is the one exception: it carries a **planner floor**, so pass the planner
-alias when the session model is below planner tier and omit `model` otherwise.
-See `.agents/references/model-routing.md`.
+**Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
+and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user
+chose. `critic` is the one exception: it carries a **planner floor**, so pass the planner alias when the session model
+is below planner tier and omit `model` otherwise. See `.agents/references/model-routing.md`.
 
 ### Pi and Codex Dispatch
 

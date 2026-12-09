@@ -60,7 +60,7 @@ done
 # The [ -f ] guard is kept deliberately: `scout-unused` names no real file, so
 # this loop skips absent personas rather than failing on them — unlike section 1,
 # where every named agent must exist.
-for agent in backend-developer frontend-developer code-debugger scout-unused; do
+for agent in builder scout-unused; do
   f=".claude/agents/$agent.md"
   [ -f "$f" ] || continue
   assert_file_matches "$f" '^model:' \
@@ -247,42 +247,58 @@ for tree in .agents; do
     -- grep -rlE '^[[:space:]]*model:.*inherit' -- "$tree"
 done
 
-# --- 12. The debugger escalation ladder has a real middle rung ----------------
-# Reviewer and Builder both resolve to `sonnet` on Claude Code, so a debugger
-# escalation written as plain reviewer tier re-runs the model that just failed
-# twice: the ladder documents three rungs and delivers two. That is invisible at
-# runtime — the retries happen, they just cannot succeed for a new reason — so it
-# needs a mechanical guard. Both the resolution and the rule forbidding a
-# collapsed rung are pinned, because the row alone reads as an arbitrary choice
-# and gets "simplified" back.
+# --- 12. An escalated fix runs on a stronger model ----------------------------
+# Reviewer and Builder both resolve to `sonnet` on Claude Code, so an escalated
+# fix written as plain reviewer tier re-runs the model that just failed twice.
+# That is invisible at runtime — the retry happens, it just cannot succeed for a
+# new reason — so the routing row and its reason are pinned. The rule itself is
+# one plain sentence (docs/audits/2026-12-prompt-audit.md): when a fix fails
+# twice, stop, state what was tried, escalate one tier or ask.
 for f in .agents/skills/build/SKILL.md; do
-  assert_file_matches "$f" '^\| Debugger \(attempts 3-4.*ceiling \(builder floor\)' \
-    "ModelTier: $f routes debugger attempts 3-4 to ceiling (builder floor)"
-  assert_prose_contains "$f" "must never resolve to the same model" \
-    "ModelTier: $f forbids a ladder whose first two rungs collapse"
-  assert_prose_contains "$f" "Confirm it resolved to something stronger than Tier 1" \
-    "ModelTier: $f makes the circuit breaker's Tier 2 check its own escalation"
+  assert_file_matches "$f" '^\| Escalated fix \(a fix failed twice\).*ceiling \(builder floor\)' \
+    "ModelTier: $f routes an escalated fix to ceiling (builder floor)"
+  assert_prose_contains "$f" "**When a fix fails twice**, stop repeating it" \
+    "ModelTier: $f states the one escalation rule"
+  assert_prose_contains "$f" "escalate one tier" \
+    "ModelTier: $f escalates one tier"
+  assert_prose_contains "$f" "ask the user with that summary" \
+    "ModelTier: $f asks the user once escalation is spent"
+  assert_file_not_matches "$f" 'Circuit breaker|circuit breaker|attempts 3' \
+    "ModelTier: $f has no fixed four-attempt ladder"
 done
 assert_prose_contains "$ROUTING" "Reviewer and Builder both resolve to" \
-  "ModelTier: model-routing.md names why the reviewer rung collapsed on Claude Code"
-# Prose rather than regex: the phrase carries an en dash and an em dash, and a
-# multibyte character does not match `.` under grep -E in the C locale.
-assert_prose_contains "$ROUTING" 'Debugger attempts 3–4 — `ceiling (builder floor)`' \
-  "ModelTier: model-routing.md documents the debugger's builder floor"
-assert_file_matches "$ROUTING" '^\| Reviewer \|.*see the floor below' \
-  "ModelTier: model-routing.md Reviewer row points at the floor rather than reading as flat sonnet"
+  "ModelTier: model-routing.md names why a reviewer-tier retry would not escalate on Claude Code"
+assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`' \
+  "ModelTier: model-routing.md documents the escalated fix's builder floor"
+# The second attempt on the same model is the ordinary retry; after two failed
+# attempts the next one never runs on that model, on either path: the session's
+# own attempts in place or a dispatched builder's (PR #529 review, delta H).
+assert_prose_contains .agents/skills/build/SKILL.md "After two failed attempts, the next one never runs on the model that failed them, whether the session made them in place or a dispatch made them." \
+  "ModelTier: after two failed attempts /build never runs a third on the same model, inline or dispatched"
+assert_not_contains "$(tr -s '[:space:]' ' ' < .agents/skills/build/SKILL.md)" "Never retry a failed fix on the model that failed" \
+  "ModelTier: the same-model rule no longer reads as banning the second attempt"
+assert_prose_contains .agents/skills/build/SKILL.md "a fix this session made itself already ran on the session model, which the floor resolves to above Builder tier" \
+  "ModelTier: /build asks instead of escalating an inline fix onto the model that made it"
+assert_prose_contains .agents/skills/build/SKILL.md 'An escalated dispatch'"'"'s brief starts with the `fix failed twice:` line it answers.' \
+  "ModelTier: an escalated brief carries the line the session-viz mod recognises"
+assert_prose_contains "$ROUTING" "Never dispatch a Planner-tier agent for routine code writing" \
+  "ModelTier: the Planner-tier rule covers dispatched routine code writing"
+assert_prose_contains "$ROUTING" "Two exceptions write code at Planner tier on purpose: \`/build\` building a slice in the session" \
+  "ModelTier: the rule names inline building as an exception"
+assert_prose_contains "$ROUTING" "an escalated fix, whose \`ceiling (builder floor)\` resolves to the planner alias" \
+  "ModelTier: the rule names the escalated fix as an exception"
 
 # --- 12b. Pi's "no per-call model params" carries the ladder's exception ------
-# On Pi the middle rung exists only as a per-run `model` on the debugger
+# On Pi the escalated fix exists only as a per-run `model` on the builder
 # dispatch. A statement of the Pi rule with no exception, followed literally,
-# retries the debugger on its pinned Builder model and collapses rungs 1 and 2
-# (#371). The reference states the exception once; every other statement of
+# retries the builder on its pinned Builder model, so the escalation never
+# reaches a stronger model (#371). The reference states the exception once; every other statement of
 # the rule names it ("one exception") or cites the reference's § *Rules*
 # within 200 characters of the phrase, in flattened prose so a rewrap cannot
 # move the pointer out of reach. A bare `model-routing.md` mention does not
 # count: AGENTS.md cited the file on the very line that dropped the exception.
 assert_prose_contains "$ROUTING" "never pass per-call model params for routine routing; \`subagents.agentOverrides\` resolves them. The one exception is the per-run \`model\`" \
-  "ModelTier: model-routing.md § Rules states the Pi rule with the debugger-ladder exception"
+  "ModelTier: model-routing.md § Rules states the Pi rule with the escalated-fix exception"
 per_call_files="$(git grep -l -I 'per-call model param' -- .agents AGENTS.md PI_SETUP.md ':!.agents/references/model-routing.md' || true)"
 assert_contains "$per_call_files" "AGENTS.md" \
   "ModelTier: the per-call sweep sees AGENTS.md (non-vacuity)"
@@ -308,14 +324,14 @@ assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'manag
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'managed `scout` role' \
   "ModelTier: build names Codex's MCP-capable Scout"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'managed `debug-escalation` role' \
-  "ModelTier: debugger escalation uses its separate Codex profile"
+  "ModelTier: the escalated fix uses its separate Codex profile"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Resolve the parent tier before dispatch' \
   "ModelTier: Codex floor dispatch checks the parent tier"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md "For a Builder-or-weaker parent, request the policy's Planner model and effort" \
-  "ModelTier: Codex debugger escalation rises above a Builder parent"
+  "ModelTier: the Codex escalated fix rises above a Builder parent"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Inherit only when the parent is above Builder' \
-  "ModelTier: Codex debugger escalation inherits only from a stronger parent"
-assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'the `code-debugger` agent file pins Builder' \
+  "ModelTier: the Codex escalated fix inherits only from a stronger parent"
+assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'the `builder` agent file pins Builder' \
   "ModelTier: Codex escalation does not reuse the Builder-pinned agent"
 for skill in plan build prd grilling system-design-planning; do
   assert_file_not_matches ".agents/skills/$skill/SKILL.md" 'gpt-[0-9]' \

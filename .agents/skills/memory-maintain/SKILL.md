@@ -1,6 +1,6 @@
 ---
 name: memory-maintain
-description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries. Invoked at every session start and wrap-up; self-gates on session count.
+description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count.
 argument-hint: "[--force]"
 harness: universal
 ---
@@ -60,9 +60,27 @@ grep -Ec '^(### \[[0-9]{4}-[0-9]{2}-[0-9]{2}\]|## [0-9]{4}-[0-9]{2}-[0-9]{2})([[
 ```
 
 Missing history means zero sessions; grep exit 1 means zero matches.
-- Run the full sweep below (Phases 1–4) if the count is a positive multiple of 5
+- Run the full sweep below (Phases 1–4, with 3.5) if the count is a positive multiple of 5
   (5, 10, 15, …) OR --force flag passed
 - If neither condition met: skip the heavy pass (the light pass above still ran)
+
+## Confirmation steps survive every phase
+
+A confirmation step for a risky or irreversible action — deleting data, force-pushing,
+publishing, spending money, writing outside the repository — is often the only thing
+standing between an agent and a destructive command, so it outlives every pass below,
+the light pass included:
+
+- **Never archived or deleted.** A document or glossary entry that carries one stays in
+  the active store even when Phase 1 finds it ungroundable, Phase 3 finds it stale or
+  Phase 3.5 finds its other cautions gone; archive only the parts around it.
+- **Carried through every merge.** A merge copies the confirmation verbatim into the
+  document it keeps before the sibling is deleted, and the merge note names it.
+- **Never weakened.** A rewrite may add the scope and the reason; it never narrows the
+  actions or situations that trigger the confirmation, never turns "ask" into "may
+  skip", and never adds an exception the original did not grant.
+
+When unsure whether a line is such a confirmation, treat it as one.
 
 ## Phase 0 — Glossary Bootstrap Sweep (one-time)
 
@@ -102,7 +120,8 @@ For every document carrying `needs_review: true` (migration output and flagged
   cannot is softened and attributed (grounding rule, see /learn).
 - When the fields are complete, remove the `needs_review: true` line.
 - If the document cannot be grounded at all (source vanished, no evidence),
-  move it to `tasks/archive/solutions/` — never delete.
+  move it to `tasks/archive/solutions/` — never delete — unless it carries a
+  confirmation step (§ *Confirmation steps survive every phase*).
 
 ## Phase 2 — Deduplicate
 
@@ -114,8 +133,8 @@ five dimensions, the >70% threshold on that scale. Under Step 4 a document on
 the other track scores Moderate at most, so a pair on different tracks never
 merges. Keep the more specific document, fold in unique detail, note
 `[merged from <slug>]` in the body, and delete the emptied sibling's file only
-after its content is fully absorbed. Fix any inbound cross-links. When in
-doubt, keep separate.
+after its content, every confirmation step included, is fully absorbed. Fix any
+inbound cross-links. When in doubt, keep separate.
 
 ## Phase 3 — Prune Stale and Contradicted Documents
 
@@ -123,10 +142,34 @@ For each document:
 - **Stale**: older than 90 days (frontmatter `date`) AND its key terms are
   referenced by no current spec, task, or source file AND it names deleted
   files, removed features, or superseded approaches. All three must hold — never
-  prune on age alone. Move stale documents to `tasks/archive/solutions/`.
+  prune on age alone. Move stale documents to `tasks/archive/solutions/`, except
+  one that carries a confirmation step, which stays.
 - **Contradicted**: the tree no longer behaves as the document claims (spot-check
   `file:line` citations). Update the document to the current truth and note the
   correction — never leave a contradicting sibling, never silently drop it.
+
+## Phase 3.5 — Cautions
+
+Notes collect cautions over time — "never retry X", "always ask before Y", "do not
+touch Z" — many written after one bad session, some by the model itself. The model
+follows them closely, so a caution whose reason is gone makes it ask for approvals
+it does not need or hold back routine work. For each document in the store, and
+each entry in `tasks/concepts.md`, that states an absolute rule or a caution:
+
+- **Reason gone** — the file, tool, model behaviour or incident it guarded against
+  no longer exists or no longer reproduces (check the tree, the cited `file:line`,
+  the tool's current behaviour): remove the caution, and archive the document to
+  `tasks/archive/solutions/` when the caution was all it said.
+- **Reason holds** — rewrite the rule to carry its scope and its reason: which
+  situation it covers, why, and the exception the person in charge can approve
+  ("retry a busy tool call; never retry a rejected push — it hides a conflict").
+  Name the steps that need no approval rather than leaving them implied.
+- **Unsure** — keep it and name it under `Cautions:` in the output, with one line on what
+  would settle it, for the person running the sweep. Not a `needs_review` flag: Phase 1
+  clears that once the document's fields are complete, without reading the caution.
+
+A confirmation step for a risky or irreversible action is never pruned here either; at
+most it gains its scope and reason, under § *Confirmation steps survive every phase*.
 
 ## Phase 4 — Store Hygiene
 
@@ -154,6 +197,7 @@ Documents: [N total across M categories]
 needs_review: [N resolved, N remaining, N archived as ungroundable]
 Duplicates: [N merged]
 Stale/contradicted: [N archived, N corrected]
+Cautions: [N removed, N rewritten with scope and reason, N flagged]
 Schema violations fixed: [N]
 Glossary: [swept: N terms | N pruned, N kept | no change]
 ══════════════════════
