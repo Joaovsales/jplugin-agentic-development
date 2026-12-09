@@ -48,7 +48,7 @@ cheaper model can work it cold, and this skill is where that pays off:
 |---|---|
 | *Reproduction* (numbered steps; last line `observed: … / expected: …`) | the reproduction step of Phase 1 — run it verbatim before anything else |
 | *Proposed fix* | **candidate one** in the Phase 0.5 prelude — a hypothesis to be confirmed by disconfirming evidence, never assumed correct because a sweep wrote it |
-| *Acceptance Criteria* | the pass condition for Phase 3, and the `- [ ]` criterion rows Phase 4 writes and runs through `/tdd` |
+| *Acceptance Criteria* | the pass condition for Phase 3, and the `- [ ]` criterion rows Phase 2 writes and runs through `/tdd` before the fix |
 | *Evidence* (four-axis tag, `file:line`, `discovered:` stamp) | the prior for the prelude's ranking; a `75` names what it turns on and the prelude reads that first |
 
 A `tech-debt` task read this way has no reproduction: its proposed fix and
@@ -124,11 +124,12 @@ Only after the prelude passes does Phase 1 begin.
 
 ## Phase 1 — Reproduce & Isolate
 
-Outcome: a minimal failing reproduction (a test, or exact steps when a test cannot hold it)
-and a root cause you can point at with `file:line`, ranked by the strength of its evidence
+Outcome: a minimal reproduction and a root cause you can point at with `file:line`, ranked by the strength of its evidence
 (`evidence-hierarchy.md`: a controlled reproduction is strongest; naming, proximity and
 intuition are weakest — down-rank a hypothesis that rests only on those). Read the relevant
-source before forming hypotheses, and use the learning store's matches as priors.
+source before forming hypotheses, and use the learning store's matches as priors. Exact manual
+steps may reproduce the bug while you diagnose; they never stand in for the failing regression
+test Phase 2 starts from.
 
 Do this in the session by default. Delegate to `builder` with the `diagnose` work type (Builder
 tier, Model Routing in `/build`) only when the investigation would crowd the session's
@@ -140,11 +141,39 @@ affected files and lines, the reproduction and a recommended fix.
 
 ## Phase 2 — Fix
 
-Fix the root cause, not the symptom, and make the reproduction test pass. Work in the session
-unless Phase 1 delegated; a delegated fix goes to `builder` with the root cause, the affected
-files and lines, and the reproduction test.
+**A failing regression test comes before any edit to source** (`/tdd` § *Prove-It*), on both
+paths. In the session, run the bug through `/tdd`: write the test that exhibits it, run it, and
+read the failure — it must be the reported symptom — before touching the fix; then fix the root
+cause, not the symptom, and run the test green. A delegated fix goes to `builder` with the
+`debug` work type, the root cause, the affected files and lines, the reproduction, and the same
+order spelled out: the failing test and its red output first, the fix after; its report shows
+both runs. Name the test on the bug document's `**Regression test**:` line. When no automated
+test can exhibit the bug, stop before editing and ask the user how to prove it; unattended on a
+`routine/fix/` branch, invoke § *Canonical unattended escalation owner*.
 
-**When a fix fails twice**, stop repeating it (`/build` § *When a fix fails twice*): state what
+### Issue intake: the fix block comes first
+
+When the bug came in as an issue that carries a *Proposed fix* and acceptance
+criteria, write the fix block before the fix — one plain row per criterion,
+under a heading naming the issue:
+
+```
+## Fix: #N — <title>
+
+- [ ] <criterion the fix must make true>
+- [ ] <criterion the fix must make true>
+```
+
+The proposed fix is decomposed as the prelude confirmed it, not as the issue
+wrote it: where Phase 1 disproved a step, the row states the criterion the
+replacing step satisfies. `/debug` then runs the rows through `/tdd` itself
+(Prove-It: each row's test fails first, then the fix makes it pass) and ticks
+each row when its test passes; `/build` is not involved. A legacy block's `TDD`
+rows run the same way (`.agents/skills/slice/references/plan-block.md` § *Legacy block*).
+
+### When a fix fails twice
+
+Stop repeating it (`/build` § *When a fix fails twice*): state what
 was tried and why it failed, then escalate one tier or ask the user. Ask rather than escalate
 when the failures point at the design — each fix exposes new coupling somewhere else, needs a
 large refactor, or creates new symptoms elsewhere: that is a question about the architecture
@@ -173,26 +202,6 @@ Create or update a bug-track document using the
 batch's coordinator does it once the batch merges, `.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). If a document
 for this bug already exists (found in Pre-Flight), update it in place — never
 create a sibling. Create `tasks/solutions/bugs/` if absent.
-
-### Write the fix block and run it through `/tdd` (issue intake only)
-
-When the bug came in as an issue that carries a *Proposed fix* and acceptance
-criteria, this phase also writes the fix block — one plain row per criterion,
-under a heading naming the issue:
-
-```
-## Fix: #N — <title>
-
-- [ ] <criterion the fix must make true>
-- [ ] <criterion the fix must make true>
-```
-
-The proposed fix is decomposed as the prelude confirmed it, not as the issue
-wrote it: where Phase 1 disproved a step, the row states the criterion the
-replacing step satisfies. `/debug` then runs the rows through `/tdd` itself
-(Prove-It: the test fails first, then passes) and ticks each row when its test
-passes; `/build` is not involved. A legacy block's `TDD` rows run the same
-way (`.agents/skills/slice/references/plan-block.md` § *Legacy block*).
 
 ### Capture Lesson
 

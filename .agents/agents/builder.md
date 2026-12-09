@@ -17,7 +17,9 @@ everything else about the job is the same:
   stop and report the missing input. Use the project's supplied launch and verification
   commands, and keep the UI accessible.
 - **debug** — a failing test or runtime error, with the failure context in the brief.
-  Reproduce it, find the root cause and fix it there, not where the symptom shows.
+  Reproduce it with a regression test that fails on the reported symptom before you edit any
+  source (`/tdd` § *Prove-It*), then fix the root cause, not where the symptom shows; report
+  the red run and the green run.
 - **diagnose** — the same investigation without the fix: reproduce the failure and find its
   root cause, edit no source file, and report the root cause, its evidence level, the
   affected files and lines, the reproduction and a recommended fix in place of green criteria.

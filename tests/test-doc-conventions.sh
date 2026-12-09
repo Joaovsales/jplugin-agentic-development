@@ -2191,4 +2191,33 @@ assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**St
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
   "debug status: the template's Field Notes example is verified, not fixed"
 
+# /debug keeps Prove-It on both paths (PR #529 review item 3): manual steps
+# diagnose, a failing regression test precedes every edit, and the issue fix
+# block's red step runs before the fix, not after it.
+DEBUG_P1="$(section_body .agents/skills/debug/SKILL.md "## Phase 1 — Reproduce & Isolate" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_P1" "they never stand in for the failing regression test Phase 2 starts from" \
+  "prove-it: manual reproduction steps are for diagnosis only"
+assert_not_contains "$DEBUG_P1" "or exact steps when a test cannot hold it" \
+  "prove-it: Phase 1 no longer offers steps in place of a failing test"
+DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
+for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It*), on both paths." \
+  "In the session, run the bug through \`/tdd\`" \
+  "the failing test and its red output first, the fix after; its report shows both runs" \
+  "When no automated test can exhibit the bug, stop before editing and ask the user how to prove it" \
+  "write the fix block before the fix"; do
+  assert_contains "$DEBUG_P2" "$needle" "prove-it: Phase 2 says '$needle'"
+done
+DEBUG_INTAKE="$(section_body .agents/skills/debug/SKILL.md "### Issue intake: the fix block comes first" '^### ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_INTAKE" "Prove-It: each row's test fails first, then the fix makes it pass" \
+  "prove-it: each issue criterion's test is red before the fix"
+_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
+assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify|" "$_dbg_order" \
+  "prove-it: the issue fix block sits inside Phase 2, before the fix is verified"
+DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
+assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
+for tree in .agents .claude; do
+  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
+    "prove-it: $tree builder's debug work type writes the failing test first"
+done
+
 finish
