@@ -284,20 +284,18 @@ contradicts the spec, `/build` stops and the change comes back here — the
 spec is the contract, and `/wrap-up-session` reconciles it when the
 implementation surface moves.
 
-## Common Rationalizations
+## Why the steps hold
 
-| Excuse | Reality |
-|--------|---------|
-| "The issue already describes the design" | It describes a wish. Ownership, failure units and transition tables are not in it until you write them. |
-| "Constraints are obvious" | Unwritten constraints are the ones the agent violates. One line each, with the check that would catch a violation. |
-| "One issue is simpler than five slices" | One issue gives `/build` no order and the reviewer no checkpoint. Slices are the review's leverage. |
-| "The reviewer said it looks good before I rendered" | Approval attaches to the rendered document. Render, then ask. |
-| "I'll settle the data model while building" | Data outlives code. It is the most expensive element to get wrong and the cheapest to review now. |
-| "A diagram is decoration" | The diagram is where the missing arrow — the timeout nobody owns — becomes visible. |
-| "Filing now saves a round-trip" | Filing is `/build`'s pre-flight, in the build session. Filing here publishes a design nobody has reviewed yet. |
-| "I did not read that module but I know how it works" | Then it is `UNVERIFIED`. A confident wrong path costs the builder hours. |
+- The issue describes a wish. Ownership, failure units and transition tables exist only once written.
+- An unwritten constraint is the one the agent violates: one line each, with the check that would catch a violation.
+- Slices give `/build` an order and the reviewer a checkpoint; one issue gives neither.
+- Approval attaches to the rendered document: render, then ask.
+- Data outlives code. The data model is the most expensive element to get wrong and the cheapest to review now.
+- The diagram is where the missing arrow — the timeout nobody owns — becomes visible.
+- Filing is `/build`'s pre-flight, in the build session; filing here publishes a design nobody has reviewed.
+- A module not read during recon is `UNVERIFIED`: a confident wrong path costs the builder hours.
 
-## Red Flags — STOP
+## Red Flags
 
 - A task was filed in the planning session
 - A contract row with no error semantics or no idempotency answer

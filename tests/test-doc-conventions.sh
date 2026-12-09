@@ -1124,7 +1124,7 @@ step1_sdp="$(section_body "$SDP_SKILL" '### 1. Intake' '^### 2[.] Recon')"
 assert_contains "$step1_sdp" "§ Decisions" \
   "design-planning: Step 1 names § Decisions"
 
-assert_not_contains "$(awk '/^### 9\. Hand off/{p=1} /^## Common Rationalizations/{p=0} p' "$SDP_SKILL")" "--file" \
+assert_not_contains "$(awk '/^### 9\. Hand off/{p=1} /^## Why the steps hold/{p=0} p' "$SDP_SKILL")" "--file" \
   "one-issue: system-design-planning § Hand off names no /slice --file"
 
 # §2.5 carries the mandatory /grilling invocation, at column 0 so the
