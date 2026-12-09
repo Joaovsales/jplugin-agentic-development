@@ -2145,4 +2145,14 @@ assert_prose_contains PI_SETUP.md "Keep \`backend-developer\`, \`frontend-develo
 assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
   "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
+WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
+assert_contains "$WRAP_COMMIT" 'Mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now)' \
+  "debug status: /wrap-up-session marks a verified bug fixed only after the full suite"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier' \
+  "debug status: Bookkeeping leaves a verified bug verified"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \
+  "debug status: the bug template's status line names verified"
+assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
+  "debug status: the template's Field Notes example is verified, not fixed"
+
 finish
