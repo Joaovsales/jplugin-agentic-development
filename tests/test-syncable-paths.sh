@@ -254,13 +254,13 @@ assert_file_matches "$WORKFLOW" '^ *mirror "\.agents/agents"' \
   "sync-template.yml: the CI mirror copies the canonical persona tree"
 SYNC_BOX="$(fixture_dir)"
 APPLY="$SYNC_BOX/apply.sh"
-if "$TEST_PYTHON" - "$WORKFLOW" "$APPLY" <<'PY'
-import sys, yaml
-steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["sync"]["steps"]
-run = next(s["run"] for s in steps if s.get("name", "").startswith("Apply managed paths"))
-open(sys.argv[2], "w").write(run)
-PY
-then
+# The step's `run: |` block, dedented: every line after it up to the next step.
+# Plain awk, because CI's setup-python carries no YAML parser.
+awk '/^ *- name: Apply managed paths/ { step = 1; next }
+     step && /^ *run: \|/ { body = 1; next }
+     body && /^ *- name:/ { exit }
+     body { sub(/^          /, ""); print }' "$WORKFLOW" > "$APPLY"
+if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   PROJ="$SYNC_BOX/project"; mkdir -p "$PROJ/.agents/agents" "$PROJ/.claude/agents"
   for old in backend-developer frontend-developer code-debugger; do
     printf -- '---\nname: %s\n---\nprevious generation\n' "$old" > "$PROJ/.agents/agents/$old.md"
