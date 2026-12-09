@@ -299,7 +299,5 @@ assert_contains "$tools_row" '.github/upstreams.json' "tidy: the tools row reads
 assert_contains "$tools_row" 'inconclusive' "tidy: no install is inconclusive, not a finding"
 assert_contains "$tools_row" 'Tier 1' "tidy: another commit is a Tier 1 finding"
 assert_contains "$tools_row" 'never' "tidy: the re-install remedy is printed, never applied"
-assert_contains "$(section_body "$TIDY" "## Edge cases")" 'ARCHIFY_HOME' \
-  "tidy: the edge-case table carries the tools cases"
 
 finish

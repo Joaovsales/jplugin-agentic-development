@@ -264,15 +264,9 @@ dispatch nothing more for it — no Step 3 attempt, no escalation — leave the 
 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
 
-After implementation, run this check inline in the main context:
-
-1. Re-read the slice's acceptance criteria from `specs/`
-2. Run `git diff --cached` (or `git diff HEAD`) to see the actual changes
-3. Report:
-   - **PASS** if the change addresses the acceptance criteria
-   - **MISMATCHES** — list each specific gap between spec and implementation
-
-If mismatches found: fix them (or send them to the implementing agent when the slice was delegated), then re-check.
+Before Slice Close, read the slice's diff against its acceptance criteria in the spec. The check passes when every
+criterion is addressed by the change; each gap is fixed (or sent back to the implementing agent when the slice was
+delegated) and the check repeated.
 
 ### Step 3 — Fix Failures
 
@@ -405,20 +399,12 @@ environment as broken product code.
 
 ## Phase 3 — Quality Gate
 
-Invoke `/quality-gate` on all files changed during this build:
-
-1. Identify changed files via `git diff --name-only` (against baseline before build started)
-2. Run `/quality-gate` on those files
-3. Re-run the affected-test command after quality gate completes to confirm no regressions
+Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
+affected-test command so its fixes add no regression.
 
 ## Phase 4 — Spec Validation (Persistence Loop)
 
-Compare what was built against the original spec. Loops up to 3 rounds.
-
-```
-max_rounds: 3
-previous_failures: []
-```
+Compare what was built against the original spec, in at most three rounds.
 
 ### Evidence Required by AC Type
 
@@ -428,17 +414,12 @@ previous_failures: []
 | `integration` | Integration test passes (real API/DB/service interaction) |
 | `user-facing` | E2E walkthrough via `/verify-evidence --scope e2e` — entry in `tasks/e2e-log.md` for current commit short-sha |
 
-**For each round**:
-
-1. Re-read `specs/[feature-name].md`
-2. First classify ACs owned by blocked or waiting slices as `⛔` (incomplete — reported, never verified or looped).
-3. For each remaining `user-facing` AC in the closed slices, invoke `/verify-evidence --scope e2e` (skip if already run this round with PASS entry for current commit). Mark remaining ACs `✅` (unit/integration test), `✅✅` (e2e walkthrough), or `❌` (missing).
-4. **If all criteria are `✅`, `✅✅` or `⛔`**: proceed to Phase 5
-5. **If any criterion is `❌`**:
-   - Compare against `previous_failures`
-   - **Same failures as last round** → HALT with circular-fix message, escalate to user
-   - **Different failures** → record in `previous_failures`, add tasks, loop to Phase 1
-6. **After round 3 with remaining `❌`**: HALT with full status report, escalate to user
+Each round re-reads the spec. First classify ACs owned by blocked or waiting slices as `⛔` (incomplete — reported,
+never verified or looped). For each remaining `user-facing` AC in the closed slices, invoke `/verify-evidence --scope e2e`
+unless this round already holds a PASS entry for the current commit; then mark every remaining AC `✅` (unit or
+integration test), `✅✅` (e2e walkthrough) or `❌` (missing). With no `❌`, go to Phase 5. A `❌` adds tasks and loops
+back to Phase 1 — unless it is the same set of failures as the previous round, or the third round has ended: then halt
+and give the user the status, because another round of the same fix will not converge.
 
 On a `routine/fix/` branch, a verification tool or environment that cannot run
 is a practical obstacle: return its command, evidence, and the already-confirmed
@@ -482,7 +463,9 @@ If `tasks/backlog.md` exists:
 
 ## Phase 6 — Build Report
 
-End your turn with this report populated from **real command output**:
+End your turn with this report populated from **real command output**. Write it for a reader who did not watch the
+build and may read it hours later: full sentences, no shorthand coined during the run, and what is unfinished or
+blocked stated first, before what passed.
 
 ### Required persistence proofs (run these, paste their output)
 
@@ -545,13 +528,6 @@ A sub-agent that **hangs** returns nothing, so no null-check fallback fires and 
 - **Implementation or test failure**: § *When a fix fails twice*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
-
-## Key Principles
-
-- **Autonomous**: No user prompts between tasks. Run to completion or until blocked.
-- **Observable**: Log every task completion so progress is visible.
-- **Safe**: The affected-test command after every task; the full suite only at the cached baseline and pre-push. Never let regressions accumulate.
-- **Spec-faithful**: The spec is the contract. Build is not done until every AC has evidence.
 
 ## Claude Code Enhancements
 
