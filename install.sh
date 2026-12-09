@@ -491,8 +491,9 @@ stale_personas="$(retired_template_agent_names "$REPO_DIR" 2>/dev/null | while I
   done
 done; true)"
 if [ -n "$stale_personas" ]; then
-  echo "  NOTE: retired template agents: $(for f in $stale_personas; do basename "$f" .md; done | sort -u | tr '\n' ' ')"
-  echo "        still installed, so sessions can dispatch them; remove with: rm -f $(printf '%s ' $stale_personas)"
+  # One path per line: a home directory may contain spaces, so never word-split.
+  echo "  NOTE: retired template agents: $(printf '%s\n' "$stale_personas" | while IFS= read -r f; do basename "$f" .md; done | sort -u | tr '\n' ' ')"
+  echo "        still installed, so sessions can dispatch them; remove with: rm -f $(printf '%s\n' "$stale_personas" | while IFS= read -r f; do printf '%q ' "$f"; done)"
 fi
 
 # ── 4. Copies an earlier install.sh wrote ────────────────────────────────────

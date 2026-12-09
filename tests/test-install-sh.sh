@@ -307,6 +307,15 @@ assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
   "agents: a persona the template never carried is never named"
 assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
 assert_file_exists "$h/.agents/agents/code-debugger.md" "agents: ... or from ~/.agents/agents/"
+# A config directory with a space: the printed command still names each path whole.
+sbox="$(run_install "" --with-claude)"; spaced="$sbox/my home/.claude"
+mkdir -p "$spaced/agents"; touch "$spaced/agents/code-debugger.md"
+( cd "$sbox" && HOME="$sbox/home" CLAUDE_CONFIG_DIR="$spaced" PATH="$sbox/bin:$SAFE_PATH" bash "$INSTALL" ) \
+  > "$sbox/spaced.log" 2>&1 </dev/null
+unless_shallow assert_contains "$(cat "$sbox/spaced.log")" "retired template agents: code-debugger " \
+  "agents: a spaced config directory names the persona once, not split"
+unless_shallow assert_contains "$(cat "$sbox/spaced.log")" "$(printf '%q' "$spaced/agents/code-debugger.md")" \
+  "agents: a spaced config directory prints the removal path shell-quoted"
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template skills: deslop" \
   "~/.agents/skills/: a retired template skill left there is named"
 assert_file_exists "$h/.agents/skills/deslop" \
