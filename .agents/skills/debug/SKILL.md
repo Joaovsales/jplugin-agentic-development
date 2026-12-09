@@ -27,8 +27,9 @@ wrong component and hide the bug instead of removing it.
    - Grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) for
      documents matching the failing area — bug-track documents are prior
      investigations, knowledge-track documents are patterns and gotchas
-   - Check if the current bug matches a known root cause — its known fix is the first candidate,
-     and waits for Phase 2's failing regression test like any other fix
+   - Check if the current bug matches a known root cause. Its known fix is the first
+     candidate unless the issue supplies a *Proposed fix*. Like any candidate, it
+     waits for Phase 2's failing regression test.
    - If a matching bug document exists, reference and update it rather than
      starting a duplicate investigation
 
@@ -48,7 +49,7 @@ cheaper model can work it cold, and this skill is where that pays off:
 | Issue section | Becomes |
 |---|---|
 | *Reproduction* (numbered steps; last line `observed: … / expected: …`) | the reproduction step of Phase 1 — run it verbatim before anything else |
-| *Proposed fix* | **candidate one** in the Phase 0.5 prelude — a hypothesis to be confirmed by disconfirming evidence, never assumed correct because a sweep wrote it |
+| *Proposed fix* | **candidate one** in the Phase 0.5 prelude, ahead of any different fix from the learning store. Investigate both and wait for Phase 2's failing regression test before applying either. |
 | *Acceptance Criteria* | the pass condition for Phase 3, and the `- [ ]` criterion rows Phase 2 writes and runs through `/tdd` before the fix |
 | *Evidence* (four-axis tag, `file:line`, `discovered:` stamp) | the prior for the prelude's ranking; a `75` names what it turns on and the prelude reads that first |
 
@@ -116,7 +117,7 @@ Picked: #<N> because [disconfirming evidence for others is stronger than for thi
 - **Do not skip this block** even for "obvious" bugs. Obvious bugs are where wrong-component detours happen.
 - **Do not collapse to 1 candidate** until disconfirming checks have been run on the other two. Listing one candidate = speculation.
 - **If reproduction is `NO`**: STOP and ask the user for a screenshot, log excerpt, or exact repro steps. Do not proceed to Phase 1. On a `routine/fix/` branch there is no user: invoke § *Canonical unattended escalation owner* and preserve its non-zero result.
-- **If the bug came from an issue**: its *Proposed fix* is candidate #1, and the other two candidates must be genuinely different components, not paraphrases of it. A sweep's proposal is the strongest prior on the list, not a verdict.
+- **If the issue supplies a proposed fix**: it is candidate #1. A different learned fix can fill one of the other slots if it points to a different component. The evidence still decides which candidate to pursue.
 - **If the user redirects** ("look at X instead", "that's not the bug"): re-run this prelude with their new information. Do not continue with the old hypothesis.
 
 Only after the prelude passes does Phase 1 begin.

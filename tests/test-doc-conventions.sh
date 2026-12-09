@@ -2208,8 +2208,10 @@ assert_not_contains "$DEBUG_P1" "or exact steps when a test cannot hold it" \
 # A known fix from the learning store is a candidate, not an early edit: it
 # waits for the same failing test (PR #529 delta review B).
 DEBUG_PRE="$(section_body .agents/skills/debug/SKILL.md "## Pre-Flight — Load Context" '^## ' | tr -s '[:space:]' ' ')"
-assert_contains "$DEBUG_PRE" "its known fix is the first candidate, and waits for Phase 2's failing regression test like any other fix" \
+assert_contains "$DEBUG_PRE" "Its known fix is the first candidate unless the issue supplies a *Proposed fix*. Like any candidate, it waits for Phase 2's failing regression test." \
   "prove-it: a known fix from the learning store waits for the red test"
+assert_prose_contains .agents/skills/debug/SKILL.md "**candidate one** in the Phase 0.5 prelude, ahead of any different fix from the learning store. Investigate both and wait for Phase 2's failing regression test before applying either." \
+  "prove-it: the issue proposal ranks first and both candidates wait for the red test"
 assert_not_contains "$DEBUG_PRE" "apply the known fix first" \
   "prove-it: Pre-Flight no longer applies a known fix before the red test"
 assert_prose_contains .agents/skills/debug/SKILL.md 'The status is `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green' \
