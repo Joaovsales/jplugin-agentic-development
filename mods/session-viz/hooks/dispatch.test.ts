@@ -92,6 +92,11 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
   expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-opus-5-5', prompt: 'fix failed twice: tried X | Y' })).toBe(
     'builder dispatched on opus (planner); model-routing says builder',
   )
+  // The brief starts with the marker; a brief that only quotes the builder's return format is not an escalation.
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: '  Fix failed twice: tried X | Y' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'debug the parser; return `fix failed twice: …` if it fails twice' })).toBe(
+    'builder dispatched on opus (planner); model-routing says builder',
+  )
   expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'implement slice 2' })).toBe(
     'builder dispatched on opus (planner); model-routing says builder',
   )

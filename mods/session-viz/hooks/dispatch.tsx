@@ -65,7 +65,8 @@ export function offTier(e: { subagentType: string; model?: string; parentModel: 
   }
   if (tier === undefined || tier === routing) return undefined
   // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
-  const escalated = routing === 'builder' && tier === 'planner' && (e.prompt ?? '').toLowerCase().includes(ESCALATION_MARKER)
+  // /build starts the escalated brief with the `fix failed twice:` line it answers; a quote elsewhere is not one.
+  const escalated = routing === 'builder' && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
   return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(routing)
 }
 
