@@ -167,3 +167,13 @@ commits are not audit findings; they restore or complete what the findings above
 | 8. Solo `fixed` marking | `b72588c` | Wrap-up marks only this branch's `verified` documents and names inherited ones. |
 | 9. Stale `/build` descriptions | `bd71cd1` | README and four specs describe `/build` building in the session. |
 | 10. This document | this commit | Counts at named revisions, the full list of edited specs, the `/sync` qualification and this section. |
+
+A delta review of `72fdedf` tightened items 2, 3, 4, 5 and 7 further:
+
+- A batch marks a bug `fixed` only when that bug's own regression test passes on the merged target (`5f67ab2`).
+- A known fix from the learning store waits for the failing test (`809c3db`).
+- The sync that brings `builder` is never auto-merged (`092eaa9`), and its test skips locally without rsync (`fddfc9f`).
+- The Codex notice prints no removal command (`dcd19ac`).
+- The escalation exception covers only `builder` and the retired `code-debugger` (`4190290`).
+- The same-model ban starts after two failed attempts (`4a9fd15`).
+- A malformed `[retired_roles]` successor is a policy error, not a crash (`c86cebd`).
