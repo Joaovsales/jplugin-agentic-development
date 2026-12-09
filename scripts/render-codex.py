@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import NoReturn, Optional
 
 from agent_policy import PolicyError, load_policy
+from agent_policy.policy import canonical_role
 from agent_policy.codex import EXTRA_AGENTS, render_agent
 from agent_policy.install import apply, describe, is_managed, plan_agent, plan_config
 
@@ -142,10 +143,10 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
             apply(plan, adopt_legacy)
         except (OSError, ValueError) as exc:
             fail(str(exc))
-    _report_retired(destination_dir, set(agents))
+    _report_retired(destination_dir, set(agents), policy)
 
 
-def _report_retired(destination_dir: Path, planned: set) -> None:
+def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
     """Name managed agent files no current persona renders. The copy is additive,
     so a retired persona stays dispatchable, and projects not yet synced still
     dispatch it; it is named, never deleted. Only files carrying the managed
@@ -162,9 +163,13 @@ def _report_retired(destination_dir: Path, planned: set) -> None:
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
-        print("      projects not yet synced past this release still dispatch them, and the policy")
-        print("      resolves their names to builder; keep them until every project has synced,")
+        print("      projects not yet synced past this release still dispatch them,")
+        print("      with the instructions these files carry; keep them until every project has synced,")
         print("      then remove with: rm -f " + " ".join(shlex.quote(str(p)) for p in stale))
+        for path in stale:
+            successor = canonical_role(policy, path.stem)
+            if successor != path.stem:
+                print(f"      the agent policy maps {path.stem} to {successor}")
 
 
 def _is_legacy_adapter(hook: object) -> bool:

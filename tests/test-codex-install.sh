@@ -466,6 +466,12 @@ assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still insta
   "install: retired personas under the current and the pre-rename marker are named"
 assert_contains "$(cat "$RBOX/install.log")" "keep them until every project has synced" \
   "install: the notice says to keep retired personas until every project has synced"
+assert_contains "$(cat "$RBOX/install.log")" "with the instructions these files carry" \
+  "install: the notice says an unsynced dispatch still runs the retired file's own instructions"
+assert_contains "$(cat "$RBOX/install.log")" "the agent policy maps code-debugger to builder" \
+  "install: the successor comes from the policy's [retired_roles] table"
+assert_not_contains "$(cat "$RBOX/install.log")" "maps old-agent" \
+  "install: a retired name with no [retired_roles] entry is given no successor"
 assert_contains "$(cat "$RBOX/install.log")" "then remove with: rm -f $("$TEST_PYTHON" -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$RCODEX/agents/code-debugger.toml")" \
   "install: the removal command carries the shell-quoted path under a spaced home"
 assert_not_contains "$(cat "$RBOX/install.log")" "latin1-agent" "install: a non-UTF-8 personal TOML is neither named nor fatal"
