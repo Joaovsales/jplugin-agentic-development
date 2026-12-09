@@ -155,7 +155,9 @@ for the user, not a harder bug.
 Run the reproduction test, then the affected tests, through
 `.agents/skills/build/scripts/cached-suite.sh -- <command>` as a background task, and wait for
 its completion notification (`AGENTS.md` § Workflow step 4). The fix is verified when the
-reproduction passes and nothing else regressed. A regression goes back to Phase 2 under the
+reproduction passes and the affected tests stay green. The full suite runs once, at
+`/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
+reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires both). A regression goes back to Phase 2 under the
 same two-failure rule; when it stops there, report what was fixed, what still fails, and the
 hypotheses for the rest.
 
@@ -217,7 +219,8 @@ Return to Phase 1, re-read the error, and gather fresh evidence before the next 
 
 🧪 Tests:
   - Reproduction test: [PASS]
-  - Full suite: [N passing, 0 failing]
+  - Affected tests: [N passing, 0 failing]
+  - Full suite: [not run here — /wrap-up-session § Full suite runs it before push]
 
 📋 Bug Document: [tasks/solutions/bugs/<slug>.md added/updated]
 📝 Lesson: [captured / skipped — trivial bug]
