@@ -269,7 +269,7 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   cp AGENTS.md "$PROJ/AGENTS.md"; printf '@AGENTS.md\n' > "$PROJ/CLAUDE.md"
   mkdir -p "$PROJ/.tpl-sync"
   cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
-  ( cd "$PROJ" && bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
+  ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/outputs" bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
   assert_eq "0" "$?" "previous-to-current sync: the workflow's apply step succeeds"
   assert_files_identical .agents/agents/builder.md "$PROJ/.agents/agents/builder.md" \
     "previous-to-current sync: builder lands in .agents/agents/, where Pi discovers it"
@@ -282,9 +282,17 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
       "previous-to-current sync: the retired $old persona stays in .claude/agents/"
   done
   assert_file_absent "$PROJ/.tpl-sync" "previous-to-current sync: the template checkout is removed"
+  # Pi and Codex need manual setup before builder works, so this sync's PR is
+  # never auto-merged (PR #529 delta review C).
+  assert_file_contains "$SYNC_BOX/outputs" "persona_transition=true" \
+    "previous-to-current sync: the apply step flags the builder transition"
 else
   fail "previous-to-current sync: the apply step could be read from sync-template.yml"
 fi
+assert_file_matches "$WORKFLOW" "^ *if: .*inputs\.auto_merge.*steps\.apply\.outputs\.persona_transition != 'true'" \
+  "sync-template.yml: auto-merge is withheld on the sync that brings builder"
+assert_prose_contains "$WORKFLOW" 'This PR is never auto-merged' \
+  "sync-template.yml: the PR body says why auto-merge was withheld"
 assert_prose_contains "$WORKFLOW" 'Pi: add a `builder` key to `subagents.agentOverrides`' \
   "sync-template.yml: the PR body carries the Pi override prerequisite"
 assert_prose_contains "$WORKFLOW" 'Codex: re-run `scripts/install-codex.sh` from the template' \
