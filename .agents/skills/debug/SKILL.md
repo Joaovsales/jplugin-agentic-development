@@ -27,7 +27,8 @@ wrong component and hide the bug instead of removing it.
    - Grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) for
      documents matching the failing area — bug-track documents are prior
      investigations, knowledge-track documents are patterns and gotchas
-   - Check if the current bug matches a known root cause — apply the known fix first
+   - Check if the current bug matches a known root cause — its known fix is the first candidate,
+     and waits for Phase 2's failing regression test like any other fix
    - If a matching bug document exists, reference and update it rather than
      starting a duplicate investigation
 
@@ -198,7 +199,7 @@ Create or update a bug-track document using the
 [bug document template](templates/bug-report-template.md): frontmatter carries
 `title`, `date`, `problem_type`, `module`, `tags`, `symptoms`, `root_cause`,
 `resolution`; status and the regression-test name go in the body. The status is
-`verified — YYYY-MM-DD (full suite pending)`: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
+`verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
 batch's coordinator does it once the batch merges, `.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). If a document
 for this bug already exists (found in Pre-Flight), update it in place — never
 create a sibling. Create `tasks/solutions/bugs/` if absent.

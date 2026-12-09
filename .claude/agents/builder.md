@@ -19,7 +19,7 @@ everything else about the job is the same:
   commands, and keep the UI accessible.
 - **debug** — a failing test or runtime error, with the failure context in the brief.
   Reproduce it with a regression test that fails on the reported symptom before you edit any
-  source (`/tdd` § *Prove-It — for bugs*), then fix the root cause, not where the symptom shows; report
+  source, a known fix the brief suggests included (`/tdd` § *Prove-It — for bugs*), then fix the root cause, not where the symptom shows; report
   the red run and the green run.
 - **diagnose** — the same investigation without the fix: reproduce the failure and find its
   root cause, edit no source file, and report the root cause, its evidence level, the

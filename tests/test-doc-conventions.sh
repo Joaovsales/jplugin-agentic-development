@@ -2203,6 +2203,15 @@ assert_contains "$DEBUG_P1" "they never stand in for the failing regression test
   "prove-it: manual reproduction steps are for diagnosis only"
 assert_not_contains "$DEBUG_P1" "or exact steps when a test cannot hold it" \
   "prove-it: Phase 1 no longer offers steps in place of a failing test"
+# A known fix from the learning store is a candidate, not an early edit: it
+# waits for the same failing test (PR #529 delta review B).
+DEBUG_PRE="$(section_body .agents/skills/debug/SKILL.md "## Pre-Flight — Load Context" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_PRE" "its known fix is the first candidate, and waits for Phase 2's failing regression test like any other fix" \
+  "prove-it: a known fix from the learning store waits for the red test"
+assert_not_contains "$DEBUG_PRE" "apply the known fix first" \
+  "prove-it: Pre-Flight no longer applies a known fix before the red test"
+assert_prose_contains .agents/skills/debug/SKILL.md 'The status is `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green' \
+  "prove-it: the verified status carries the named regression test"
 DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
 for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It — for bugs*), on both paths." \
   "In the session, run the bug through \`/tdd\`" \
@@ -2220,7 +2229,7 @@ assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### Wh
 DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
 assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
 for tree in .agents .claude; do
-  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
+  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source, a known fix the brief suggests included" \
     "prove-it: $tree builder's debug work type writes the failing test first"
 done
 
