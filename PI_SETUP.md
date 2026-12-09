@@ -303,6 +303,11 @@ Add a `subagents` block to `~/.pi/agent/settings.json` (agent name → model, pl
 > them before `JSON.parse`). Enforcement verified live: a `maxTurns: 2` test run fired
 > the budget wrap-up after 2 assistant turns.
 
+Upgrading from 1.8.42 or earlier: add the `builder` key below before syncing. An agent missing
+from `agentOverrides` falls through to `defaultModel`, the Scout tier, so without it `builder`
+runs two tiers low. Keep `backend-developer`, `frontend-developer` and `code-debugger` until every
+project on the machine has synced past this release; they are unused after that.
+
 ```json
 "subagents": {
   "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash-1017",
