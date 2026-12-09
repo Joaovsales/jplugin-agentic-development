@@ -421,7 +421,7 @@ Claude delegates to these automatically (or you can invoke them via the Agent to
 | Agent | Best For |
 |-------|---------|
 | `planner` | Spec writing, task breakdown, architecture decisions |
-| `builder` | Implementing or fixing a delegated slice — backend, frontend or debug, named in the brief |
+| `builder` | Implementing or fixing a delegated slice, or diagnosing a failure — backend, frontend, debug or diagnose, named in the brief |
 | `frontend-design-validator` | Verify UI matches design references |
 | `code-reviewer` | Post-implementation quality review (the `/quality-gate` reviewer) |
 | `security-reviewer` | OWASP checks, auth flows, injection vectors |
