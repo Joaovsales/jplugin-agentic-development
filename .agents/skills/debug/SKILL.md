@@ -141,7 +141,7 @@ affected files and lines, the reproduction and a recommended fix.
 
 ## Phase 2 — Fix
 
-**A failing regression test comes before any edit to source** (`/tdd` § *Prove-It*), on both
+**A failing regression test comes before any edit to source** (`/tdd` § *Prove-It — for bugs*), on both
 paths. In the session, run the bug through `/tdd`: write the test that exhibits it, run it, and
 read the failure — it must be the reported symptom — before touching the fix; then fix the root
 cause, not the symptom, and run the test green. A delegated fix goes to `builder` with the
