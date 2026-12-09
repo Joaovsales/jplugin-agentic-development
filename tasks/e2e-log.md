@@ -2287,3 +2287,33 @@ Harness: Codex CLI, fresh isolated sessions
 - Incompatible draft: a named Decisions table without `Source` and `Why` was refused without changing the table or schema.
 
 Result: PASS. Transcript smoke confirms these explicit skill-invocation paths; generic natural-language save discovery without `/grilling` is outside this feature's supported scope.
+
+## CLI Walkthrough — Routine exclusion labels — 2026-12-08 00a7c55
+
+Spec: `specs/category-routines.md`
+Surface: real task-registry CLI in an isolated local-provider project, driven through PTY.
+
+### Configured and default exclusions
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry doctor`, then `upsert` and `show` to create and read back a bug task carrying `Parked`. Drive `select --routine fix`, `workflow`, and `claim --routine fix --apply` against the scratch project.
+Journey: With the setting omitted, select picked the task and workflow printed its chain. With `exclude_labels = parked`, select returned no candidate and workflow and claim both exited 1 and named the matching label. Workflow printed no chain. A fresh show read back the original labels. A blank list restored selection and routing, and the successful claim persisted `in-progress`. Doctor reported the local provider reachable. The scratch project was removed after command, exit, and PTY logs were retained.
+Result: PASS
+
+## CLI Walkthrough — Routine exclusion review fixes — 2026-12-08 594422e
+
+### Literal labels and refreshed GitHub issue state
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry select --routine fix`, `workflow`, and `claim --routine fix --apply` in an isolated local project, plus `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
+Journey: Configure `exclude_labels = 50% deferred` for a task with `50% Deferred`. Selection skipped the task, workflow and claim refused with the label in the message, and readback confirmed no claim label. Clearing the setting restored eligibility. The GitHub fixture added an exclusion after the claim lookup and before the pre-write read. The CLI refused without a metadata or label write.
+Result: PASS
+
+## CLI Walkthrough — Excluded claim reports — 2026-12-08 f06b44f
+
+### Lookup and pre-write refusals
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry claim verify.refusal --routine fix --apply --report <path>` in an isolated local project and `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
+Journey: Submit a local claim for a task carrying an excluded label. The CLI exits 1, stderr is empty, and the report matches stdout byte for byte. The GitHub cases pin the same refusal contract for an exclusion visible at lookup and one observed only on the pre-write read. Both cases leave the tracker untouched.
+Result: PASS

@@ -46,6 +46,15 @@ chain. Confirm before-claim has no in-progress label, proving preview did not
 persist it. Preserve each command/output/exit triple. A local claim demonstrates
 stored selection state, not cross-process atomicity or GitHub race prevention.
 
+### Project exclusions
+
+Create a separate bug task with a `Parked` label. Add `[routines]` and
+`exclude_labels = parked` inside the scratch project's fenced INI block.
+Run `select --routine fix` and check that the parked task is absent. Run
+`workflow` and `claim --routine fix --apply` for that task and confirm both
+exit 1 and name the exclusion. Read the task back with `show` and confirm its
+labels are intact. Clear the setting and confirm the task is selectable again.
+
 ## Gotchas
 
 - Selection depends on labels, not title wording; keep bug on the update command.

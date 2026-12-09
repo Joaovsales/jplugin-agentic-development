@@ -146,6 +146,10 @@ The kind vocabulary is already configurable per project in `task-tracking.md`
 would reproduce the halt in the problem table at six times the surface. Routines
 read the map from the project's configuration.
 
+The optional `[routines]` `exclude_labels` list lets a project defer issues by
+label. A match is case-insensitive and applies before selection, workflow
+routing, and claiming. Missing or blank configuration adds no exclusions.
+
 Today's default map is `bug`, `enhancement`, `design-decision` only, so two labels
 this spec's chain depends on — `tech-debt` and `documentation` — resolve to nothing
 out of the box. A project that never edits its configuration would therefore find
