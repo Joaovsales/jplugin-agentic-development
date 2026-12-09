@@ -170,7 +170,7 @@ Create or update a bug-track document using the
 `title`, `date`, `problem_type`, `module`, `tags`, `symptoms`, `root_cause`,
 `resolution`; status and the regression-test name go in the body. The status is
 `verified — YYYY-MM-DD (full suite pending)`: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
-batch's coordinator does it once the batch merges, `.agents/skills/wrap-up-session/references/batch-close.md` § *Coordinator close*). If a document
+batch's coordinator does it once the batch merges, `.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). If a document
 for this bug already exists (found in Pre-Flight), update it in place — never
 create a sibling. Create `tasks/solutions/bugs/` if absent.
 

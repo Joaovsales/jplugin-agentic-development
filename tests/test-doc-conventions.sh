@@ -2153,18 +2153,28 @@ assert_contains "$WRAP_COMMIT" 'a batch worker ran only affected tests, so it le
 BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
 assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
   "debug status: batch-close tells the worker to leave a verified bug verified"
-BATCH_CLOSE="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Coordinator close" '^## ' | tr -s '[:space:]' ' ')"
-assert_contains "$BATCH_CLOSE" 'Once the batch has merged into the target branch, mark each `verified` bug document it carries `fixed — [YYYY-MM-DD]`' \
+BATCH_MARK="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "### Marking the batch's bugs fixed" '^##' | tr -s '[:space:]' ' ')"
+assert_contains "$BATCH_MARK" 'Once every PR in the batch has merged into the target branch' \
   "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
-assert_contains "$BATCH_CLOSE" '`fixed — [YYYY-MM-DD]` on a new branch off the target and open a pull request for it' \
-  "debug status: the coordinator marks the bugs on a new branch of its own"
-assert_contains "$BATCH_CLOSE" 'the integration branch stays the tree it tested' \
+assert_contains "$BATCH_MARK" 'never edits the integration branch, which stays the tree it tested' \
   "debug status: the marking never edits the tested integration branch"
+assert_contains "$BATCH_MARK" 'git diff --name-only <base> <tested commit> -- tasks/solutions/' \
+  "debug status: the coordinator names the bug documents from the batch diff"
+assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
+  "debug status: a verified document the batch did not test stays verified"
+assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` with `git rev-parse <tested commit>^{tree}' \
+  "debug status: the coordinator checks the merged tree against the tested tree"
+assert_contains "$BATCH_MARK" 'run the project'"'"'s `Full suite:` command through `cached-suite.sh` on the fetched target, and mark nothing until it is green' \
+  "debug status: a merged tree that differs from the tested one reruns the full suite first"
+assert_contains "$BATCH_MARK" 'On a new branch off the fetched target, change each named document to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
+  "debug status: the coordinator marks the bugs on a new branch of its own through wrap-up"
+assert_contains "$BATCH_MARK" '§ *Record-only closure*, whose target merge-base check runs before the push and the pull request' \
+  "debug status: the marking takes the record-only closure and its target-base check"
 assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
   "debug status: /debug points at the section that marks the bug fixed"
 assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
   "debug status: /debug names the batch coordinator's later marking"
-assert_prose_contains .agents/skills/debug/SKILL.md '`.agents/skills/wrap-up-session/references/batch-close.md` § *Coordinator close*' \
+assert_prose_contains .agents/skills/debug/SKILL.md '`.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
   "debug status: /debug's pointer to the coordinator step is a full repository path"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
   "debug status: the template's Field Notes name the batch coordinator"

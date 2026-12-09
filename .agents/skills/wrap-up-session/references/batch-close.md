@@ -11,7 +11,7 @@ Run the cached affected-test command and base used in the quality receipt.
 If the project declares no affected-test command, use the covering test
 files named by the gate. Report affected verification and give the
 coordinator the draft PR number and head SHA. Leave a `verified` bug document
-`verified`: the coordinator marks it `fixed` once the batch merges (§ *Coordinator close*).
+`verified`: the coordinator marks it `fixed` once the batch merges (§ *Marking the batch's bugs fixed*).
 
 Push with `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push`.
 It converts every open PR for the worker branch to draft before pushing. A failed lookup or
@@ -44,10 +44,30 @@ name. The repository's usual review, hosted check, and merge procedure
 follows a successful close. An unchanged integration tree can reuse its
 green cache record.
 
-Once the batch has merged into the target branch, mark each `verified` bug
-document it carries `fixed — [YYYY-MM-DD]` on a new branch off the target and
-open a pull request for it: the combined full suite the close ran is the one
-that status claims, and the integration branch stays the tree it tested.
+### Marking the batch's bugs fixed
+
+The combined full suite the close ran is the evidence a `fixed` status claims,
+so the marking waits for the batch to merge and never edits the integration
+branch, which stays the tree it tested. Once every PR in the batch has merged
+into the target branch:
+
+1. **Name the documents.** Take the base and the tested integration commit the
+   close printed, and list the bug documents the batch itself changed:
+   `git diff --name-only <base> <tested commit> -- tasks/solutions/`, keeping
+   only those whose `**Status**:` line starts with `verified`. Leave any other
+   `verified` document alone; it belongs to a fix this batch did not test.
+2. **Check the merged tree.** Fetch the target and compare
+   `git rev-parse origin/<target>^{tree}` with `git rev-parse <tested commit>^{tree}`.
+   Equal trees mean the merged code is the tested code. Different trees (a PR
+   merged out of order, a commit landed between, a conflict resolved by hand)
+   mean the suite result no longer covers it: run the project's `Full suite:`
+   command through `cached-suite.sh` on the fetched target, and mark nothing
+   until it is green.
+3. **Publish through the record-only wrap-up.** On a new branch off the fetched
+   target, change each named document to `fixed — [YYYY-MM-DD]` and nothing else,
+   then run `/wrap-up-session`. The edit touches only `tasks/**`, so it takes
+   `closure-actions.md` § *Record-only closure*, whose target merge-base check
+   runs before the push and the pull request.
 
 ## Red integration
 
