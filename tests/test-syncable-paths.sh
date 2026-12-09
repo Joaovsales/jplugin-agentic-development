@@ -295,7 +295,9 @@ else
 fi
 assert_file_matches "$WORKFLOW" "^ *if: .*inputs\.auto_merge.*steps\.apply\.outputs\.persona_transition != 'true'" \
   "sync-template.yml: auto-merge is withheld on the sync that brings builder"
-assert_prose_contains "$WORKFLOW" 'This PR is never auto-merged' \
+assert_file_contains "$WORKFLOW" "steps.apply.outputs.persona_transition == 'true' && 'chore/sync-jplugin-builder-migration' || 'chore/sync-jplugin-agentic-development'" \
+  "sync-template.yml: the migration gets its own PR branch, away from routine auto-merge"
+assert_prose_contains "$WORKFLOW" 'The migration PR requires a manual merge' \
   "sync-template.yml: the PR body says why auto-merge was withheld"
 assert_prose_contains "$WORKFLOW" 'Pi: add a `builder` key to `subagents.agentOverrides`' \
   "sync-template.yml: the PR body carries the Pi override prerequisite"

@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: Checkout target repo (default branch)
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Fetch template (public, no auth)
         id: fetch
@@ -87,7 +89,8 @@ jobs:
         id: cpr
         uses: peter-evans/create-pull-request@v6
         with:
-          branch: chore/sync-jplugin-agentic-development
+          # Keep an existing routine sync PR's auto-merge away from the migration.
+          branch: ${{ steps.apply.outputs.persona_transition == 'true' && 'chore/sync-jplugin-builder-migration' || 'chore/sync-jplugin-agentic-development' }}
           base: ${{ github.event.repository.default_branch }}
           delete-branch: true
           commit-message: "chore(workflow): sync jplugin-agentic-development@${{ steps.fetch.outputs.sha }}"
@@ -103,7 +106,7 @@ jobs:
 
             **Not migrated:** `.claude/project.md`. If this repository still has one, the `CLAUDE.md` pointer above means nothing imports it any more — run `/sync` locally once to move its sections below the `AGENTS.md` end marker (the session banner says so too).
 
-            **Before merging, if this brings `builder` in place of `backend-developer`, `frontend-developer` and `code-debugger` (1.8.43).** This PR is never auto-merged, because both steps are manual:
+            **Before merging the `builder` migration (1.8.43).** The migration PR requires a manual merge after these steps:
             - Pi: add a `builder` key to `subagents.agentOverrides` in `~/.pi/agent/settings.json` (PI_SETUP.md § *Settings*). Without it `builder` falls through to `defaultModel`, the Scout tier. Keep the three old keys until every project on the machine has synced.
             - Codex: re-run `scripts/install-codex.sh` from the template so the `builder` role is rendered. The old role files stay installed and keep their own instructions for projects not yet synced; the agent policy maps their names to `builder`.
 
