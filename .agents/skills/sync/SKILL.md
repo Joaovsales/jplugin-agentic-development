@@ -628,8 +628,8 @@ written already, so the first line reads `AGENTS.md: unchanged`; report the
 `migration:` line. What moves is **everything** below the file's own header —
 its `# ` title, the `> ` blockquote describing the file, and the `---` that
 closes them — in its original order with headings unchanged, except the four
-generic sections the block owns now (`### Code Economy`, `### Surgical Changes`,
-`### Ambiguity Protocol`, `### Large-Artifact Handoff`) and the `### Task
+generic sections the block owned when `project.md` was written (`### Code Economy`,
+`### Surgical Changes` — now § *Changing Code* —, `### Ambiguity Protocol`, `### Large-Artifact Handoff`) and the `### Task
 Tracking` prose that explained where the pointer lived. The pointer line itself
 moves and is written first, directly below the end marker, so
 `/task-registry` finds it in `AGENTS.md`. A `## Project-Specific Rules` heading
