@@ -84,8 +84,8 @@ Before touching a single file, post this block to the user and wait for confirma
 OR explicitly pick a branch and name the disconfirming evidence. On a `routine/`
 branch there is no user: record the block in the turn output, pick a branch, and
 proceed. This exists because
-the #1 debugging failure mode is committing to hypothesis #1 and editing the wrong
-component (see the WhatsApp UserMenu/Banner and dual-SIM sagas in memory).
+the commonest debugging failure is committing to the first hypothesis and editing the wrong
+component.
 
 ### Required output — "Top-3 Candidates"
 

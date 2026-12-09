@@ -1,6 +1,6 @@
 ---
 name: software-design-expert-review
-description: Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. Can be invoked manually or called by /build Phase 3.5.
+description: Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. A standalone design review; /quality-gate's design lens holds the same red-flag catalogue.
 compatibility: >
   Requires a git repository. Works with any language. No external dependencies.
   When invoked manually: scopes to uncommitted / recently touched files by default.
@@ -12,8 +12,8 @@ compatibility: >
 Run a focused structural review based on *A Philosophy of Software Design* by John Ousterhout. This skill is **not** a general code review — it hunts specifically for depth, abstraction, coupling, and hidden-complexity red flags.
 
 **When to run:**
-- Manually: `/skill:software-design-expert-review` after you want a design-only sanity check
-- Automatically: `/build` Phase 3.5 invokes this gate on every changed file before declaring the build complete
+- Manually: `/skill:software-design-expert-review` after you want a design-only sanity check (`/quality-gate`'s design lens
+  reads the same catalogue inside the post-build gate)
 - After refactors: when you've restructured modules and want to verify you didn't create shallow abstractions
 
 **How to run:**
@@ -128,28 +128,20 @@ evidence gate means a quoted `file:line` proves them:
 🔴 STOP — Any confirmed MUST-FIX, or >3 confirmed SHOULD-FIX.
 ```
 
-**A `MUST-FIX` at `confidence` `50` does not STOP the build.** Read the sites the
+**A `MUST-FIX` at `confidence` `50` does not STOP.** Read the sites the
 red flag depends on and resolve the anchor first:
 
 - Evidence found → it is `75`+, counts as confirmed, and STOP applies.
 - Refuted → drop it, and say so in the findings table.
 - Cannot be resolved in this pass → log it as design debt and verdict `HOLD`.
 
-An unproven structural claim halting a build is the failure mode this split
+An unproven structural claim halting work is the failure mode this split
 exists to prevent: R1 Repetition inferred from shape rather than read across all
 sites, or R9 Shallow Module judged without reading the callers, is exactly the
 finding most likely to be wrong and most expensive to obey. Never raise an anchor
 to force a STOP, and never lower one to avoid it.
 
-**STOP behavior (when invoked by /build):**
-- Halt the build immediately. Do NOT proceed to Phase 4 (Spec Validation).
-- Present the user with a terse table of MUST-FIX findings and ask:
-  > _"Build halted: [N] MUST-FIX APOSD findings detected. Fix them now and retry, or acknowledge and proceed? (fix/acknowledge)"_
-- On `acknowledge`: log all findings in `tasks/design-debt.md` (create if absent) with date + commit short-sha, then downgrade verdict to `HOLD` and proceed.
-- On `fix`: convert findings into `[ ]` tasks appended to `tasks/todo.md`, return to /build Phase 1 for those tasks only. After fixes, the build must re-run **only this Phase 3.5** (not full Phase 1–3).
-
-**STOP behavior (when invoked manually):**
-- Print the findings table and STOP. User decides whether to fix or proceed independently.
+**STOP behavior:** print the findings table and stop. The user decides whether to fix or proceed.
 
 **HOLD behavior:**
 - Print all SHOULD-FIX items under a `Design Debt:` section.
@@ -183,7 +175,7 @@ Unconfirmed (anchor 50, excluded from the verdict): [N — list, or none]
 |-----------|------|------|-------|
 ```
 
-When invoked by `/build`, emit only:
+End with the count line:
 ```
 APOSD GATE: [PASS / HOLD / STOP]
 Confirmed (75+): [N MUST-FIX, N SHOULD-FIX, N NITPICK]
@@ -205,4 +197,4 @@ though nothing else was found.
 
 > "The best module is one where the interface is so simple that the implementation could be completely rewritten without callers noticing."
 
-This skill enforces that standard before a build is declared structurally sound.
+This skill checks changed code against that standard.
