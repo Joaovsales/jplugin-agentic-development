@@ -12,10 +12,8 @@ type Tier = 'planner' | 'builder' | 'scout'
 /** How each persona is routed (`.agents/references/model-routing.md` § Agents, § Floors): a pinned tier, `inherit` the session model, or `critic`'s planner floor. */
 const ROUTING: Readonly<Record<string, Tier | 'inherit' | 'planner-floor'>> = {
   planner: 'planner',
-  'backend-developer': 'builder',
-  'frontend-developer': 'builder',
+  builder: 'builder',
   'frontend-design-validator': 'builder',
-  'code-debugger': 'builder',
   'context-document-optimizer': 'builder',
   'code-reviewer': 'inherit',
   'security-reviewer': 'inherit',

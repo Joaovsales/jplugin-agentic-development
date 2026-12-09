@@ -111,7 +111,7 @@ for case in json.loads(fixture.read_text()):
         if "profile" in case:
             assert route["profile"] == case["profile"], case
 for role, lane, parent in (("critic", None, "gpt-6-luna"),
-                           ("code-debugger", "debug-escalation", "gpt-6.1-sol")):
+                           ("builder", "debug-escalation", "gpt-6.1-sol")):
     route = effective_route(policy, role=role, lane=lane, parent_model=parent)
     assert route["model"] == parent, route
     assert route["source"] == "parent", route

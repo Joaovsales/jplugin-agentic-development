@@ -17,27 +17,25 @@ concrete provider model IDs live in `PI_SETUP.md` § Sub-Agent Routing for Pi an
 
 | Role | Agent | Tier | Claude Code |
 |------|-------|------|-------------|
-| Planning / architecture / circuit breaker | `planner` | Planner | `opus` |
+| Planning / architecture | `planner` | Planner | `opus` |
 | Second opinion (advisory) | `oracle` (extension builtin) | Planner | `opus` |
-| Coding agents | `backend-developer`, `frontend-developer` | Builder | `sonnet` |
-| Debugger (attempts 1-2) | `code-debugger` | Builder | `sonnet` |
-| Debugger (attempts 3-4, escalation) | `code-debugger` | Reviewer | `ceiling (builder floor)` |
+| Implementing and fixing a delegated slice | `builder` | Builder | `sonnet` |
+| Escalated fix (a fix failed twice) | `builder` | one tier up | `ceiling (builder floor)` |
 | Highest-stakes review (correctness, security, design, adversarial) | `code-reviewer`, `security-reviewer`, `software-design-expert-review`, `critic` | Ceiling | *inherit* (`critic`: planner floor) |
 | Search / recon | `scout` (extension builtin) | Scout | `haiku` |
 | Context / docs | `context-builder` (builtin), `context-document-optimizer` | Scout | `haiku` |
 
-**Escalation ladder for test regressions.**
-1. 2 attempts at builder tier
-2. 2 attempts at reviewer tier — on Claude Code that resolves to `ceiling (builder floor)`, because Reviewer and Builder both map to `sonnet` there, so a plain reviewer-tier retry would re-run the model that just failed twice. The floor makes this rung strictly stronger than step 1 on every session. See `.agents/references/model-routing.md` § *Floors*.
-3. Circuit breaker — `planner` at planner tier analyzes all 4 attempts; then halt and escalate to user
+Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
+stronger one only when the cheaper one has shown it cannot.
 
-Steps 1 and 2 must never resolve to the same model. If they do, the ladder has no middle rung and the first genuine escalation is the circuit breaker — four failed attempts later than intended.
-
-On Codex, dispatch the managed `debug-escalation` role for attempts 3–4; the rule is
-`.agents/skills/build/references/harness-dispatch.md` § *Codex: debugger escalation (Model Routing)*.
-
-> **For Pi + OpenRouter users:** attempts 3–4 dispatch `code-debugger` with a per-run `model`; the rule is
-> `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter routing (Model Routing)*.
+**When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
+either escalate one tier — the same work on a stronger model, `ceiling (builder floor)` on
+Claude Code because Builder and Reviewer both resolve to `sonnet` there
+(`.agents/references/model-routing.md` § *Floors*) — or, when the failure points at the spec
+or the design rather than the model, or the escalated attempt also failed twice, ask the user
+with that summary. Run `/refresh` before escalating, so the next attempt starts from a durable
+record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
+§ *Codex: debugger escalation (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
 
 ## Step 0.5 — Isolation
 
@@ -126,8 +124,8 @@ do only work that leaves the working tree alone. Never wait in a foreground
 `sleep` or agent-side poll loop.
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never hand it to `code-debugger`
-and never count it as a fix attempt. Report the timeout or the manual recovery
+already running` on stderr means nothing ran: never treat it as a
+failure to fix, and never count it as a fix attempt. Report the timeout or the manual recovery
 the wrapper printed.
 
 ### Pre-Flight: Link the Feature Issue
@@ -223,13 +221,8 @@ Before each slice starts (once per parallel batch), record the **gate base**:
 ### Step 1 — Implement the Slice
 
 Built here or delegated, a slice follows the same rules the delegation prompt below lists: `/tdd` per criterion, edits
-inside its Surface, the blocked exit. When the slice is delegated, choose the agent by the slice's work type:
-
-| Work Type | Agent |
-|-----------|-------|
-| API, database, auth, business logic | `backend-developer` |
-| UI components, styling, client state | `frontend-developer` |
-| Cross-cutting or unclear | `backend-developer` |
+inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
+auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
 **Delegation prompt must include** (a delegated slice only):
 - The slice's Delivers (§ Build Order) and the acceptance criteria its row
@@ -251,23 +244,22 @@ inside its Surface, the blocked exit. When the slice is delegated, choose the ag
 
 **Role-based context injection from `tasks/project-context.md`** (if it exists):
 
-| Agent | Sections to include |
+| Work type | Sections to include |
 |-------|---------------------|
-| `backend-developer` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
-| `frontend-developer` | `[ARCHITECTURE]` + `[PROTECTION]` + `[CONVENTIONS]` + relevant requirements |
-| `code-debugger` | Failing test + relevant code only |
+| `backend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
+| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + `[CONVENTIONS]` + relevant requirements |
+| `debug` | Failing test + relevant code only |
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
-**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (coder,
-`code-debugger`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
+**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a `builder`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
 
 **A blocked exit ends the slice.** When the slice's work (this session's or a dispatch's) ends on a line that starts with `[BLOCKED]`, copy it under the
 slice heading as `> Blocked: <reason> | tried: <…> | needs: <…>`, the last line of its `> Handover:` blockquote; then
-dispatch nothing more for it — no Step 3 attempt, no rung of the escalation ladder — leave the header `[ ]` and re-run
+dispatch nothing more for it — no Step 3 attempt, no escalation — leave the header `[ ]` and re-run
 `ready`. From a Phase 2–4 repair it stops that repair and never reopens a closed slice.
 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
@@ -284,8 +276,8 @@ If mismatches found: fix them (or send them to the implementing agent when the s
 
 ### Step 3 — Fix Failures
 
-If the dispatch reports a failing criterion, fix it with the `code-debugger`
-agent and the full failure context; repeat until the slice's criteria are green.
+If a criterion fails, fix it with the full failure context — here, or through a `builder` dispatch with the `debug`
+work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it.
 The affected-test command runs once, at Slice Close. A slice blocked by a
 previous failure is noted and skipped for the next unblocked one. Then go to
 Slice Close, the only place a header is marked `[x]`.
@@ -402,7 +394,7 @@ When the ready set is exhausted, validate the work in closed slices:
    the full suite; that claim is made after Step 6's run, never from here.
 2. Run linter / type checker if configured
 3. Confirm all tests pass and no errors
-4. If anything fails: fix with `code-debugger`, then re-run
+4. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test
 cannot start because of a practical obstacle (missing service, credential,
@@ -550,33 +542,9 @@ Next: /wrap-up-session
 A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`.agents/references/subagent-resilience.md`
 § *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
 
-- **Implementation failure**: Retry once with additional context. If still failing, surface to user and pause.
-- **Test regression**: Fix with `code-debugger`. Max 3 fix attempts per regression (see circuit breaker).
+- **Implementation or test failure**: § *When a fix fails twice*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
-
-### Architectural Circuit Breaker (Graduated Escalation)
-
-When `code-debugger` fails on the same regression, escalate through two tiers before halting:
-
-**Tier 1 — Worker (2 attempts):** Standard debugging at builder tier.
-**Tier 2 — Escalation (2 attempts):** Upgrade to reviewer tier for deeper analysis. On Claude Code that resolves to `ceiling (builder floor)` — inherit the session model, but never at or below builder tier — so the retry genuinely escalates instead of re-running the model that just failed twice. Confirm it resolved to something stronger than Tier 1; if it did not, go straight to Tier 3 rather than burning two identical attempts.
-
-**Tier 3 — Circuit breaker (planner tier):**
-
-1. **STOP** fixing symptoms — the design may be the problem.
-2. Spawn a `planner` with: the failing test output (all 4 attempts), the files changed across all attempts, the original spec and task description.
-   Prompt: "Four fix attempts failed across two model tiers. Analyze whether the implementation approach or spec is flawed. Return (a) a revised approach to try, or (b) 'ARCHITECTURE PROBLEM' with a diagnosis."
-3. Revised approach → apply once, re-run tests. `ARCHITECTURE PROBLEM` or another failure → halt and escalate to the user with the full diagnosis. Do NOT attempt further fixes without explicit user direction.
-
-```
-⛔ HALTED — Architectural circuit breaker triggered
-Regression: [test name]
-2 worker + 2 escalated attempts failed; planner analysis: [diagnosis]
-User input required before proceeding.
-```
-
-> **Backstop first:** before invoking Tier 3, run `/refresh` to snapshot working state to `tasks/checkpoint.md`, so escalation — and any context reset — resumes from a clean, durable record rather than a context that is already saturated with failed attempts.
 
 ## Key Principles
 

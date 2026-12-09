@@ -187,8 +187,8 @@ do only work that leaves the working tree alone, such as drafting the PR body
 in a scratch file. Never wait in a foreground `sleep` or agent-side poll loop.
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never hand it to `code-debugger`
-and never count it as a fix attempt. Report the timeout or the manual recovery
+already running` on stderr means nothing ran: never treat it as a
+failure to fix, and never count it as a fix attempt. Report the timeout or the manual recovery
 the wrapper printed. If tests fail, fix the root cause and re-run. Still failing
 after 2 fix attempts: report, do not push, and end through § *Terminal PR assertion*.
 

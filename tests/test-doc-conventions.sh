@@ -42,9 +42,9 @@ for f in .agents/skills/build/SKILL.md; do
   assert_file_contains "$f" "pre-compact.sh" "Task5: $f reuses the shared PreCompact flush"
 done
 
-# --- Task 7 (P3): circuit breaker auto-invokes /refresh before escalating ---
+# --- Task 7 (P3): an escalated fix runs /refresh first ---
 for f in .agents/skills/build/SKILL.md; do
-  assert_file_contains "$f" "Backstop first" "Task7: $f circuit breaker runs /refresh backstop"
+  assert_prose_contains "$f" "Run \`/refresh\` before escalating" "Task7: $f runs /refresh before escalating a fix"
 done
 
 # --- Task 6 (P3): /refresh registered in the README table (the one skills catalog) ---
@@ -1225,7 +1225,7 @@ assert_precedes "$flat_build" 'BLOCKED is an acceptable result' 'Role-based cont
   "blocked: the blocked exit sits inside the delegation prompt list"
 for token in 'references/harness-dispatch.md` § *Blocked exit*' \
              'starts with `[BLOCKED]`' '`> Blocked:`' \
-             'no Step 3 attempt, no rung of the escalation ladder' \
+             'no Step 3 attempt, no escalation' \
              'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>' \
              'Blocked slices:'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "blocked: SKILL.md contains '$token'"

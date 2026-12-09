@@ -64,14 +64,14 @@ function spawn($: Engine, s: Spawn) {
 test('tiers: a pinned persona on another tier toasts, a ceiling persona on any model toasts, the critic floor and unlisted types are silent, each toast is a Gates row', async ($, on) => {
   const w = world(on)
 
-  const result = await spawn($, { subagentType: 'backend-developer', model: 'opus' })
+  const result = await spawn($, { subagentType: 'builder', model: 'opus' })
   expect(result).toMatchObject({ agentId: 'agent-1' })
   await spawn($, { subagentType: 'jplugin:code-reviewer', model: 'sonnet', prompt: FULL_PROMPT })
   await spawn($, { subagentType: 'critic', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: FULL_PROMPT })
   await spawn($, { subagentType: 'planner', model: 'opus' })
   await spawn($, { subagentType: 'general-purpose', model: 'haiku' })
-  await spawn($, { subagentType: 'backend-developer' })
-  await spawn($, { subagentType: 'backend-developer', model: 'sonnet' })
+  await spawn($, { subagentType: 'builder' })
+  await spawn($, { subagentType: 'builder', model: 'sonnet' })
   await spawn($, { subagentType: 'critic', model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: FULL_PROMPT })
   await w.clock.settle()
 
@@ -85,11 +85,11 @@ test('tiers: a pinned persona on another tier toasts, a ceiling persona on any m
   expect(tierOf('haiku')).toBe('scout')
   expect(tierOf('gpt-x')).toBeUndefined()
   expect(offTier({ subagentType: 'planner', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  expect(offTier({ subagentType: 'backend-developer', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  expect(offTier({ subagentType: 'builder', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
   expect(offTier({ subagentType: 'Explore', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
 
   expect(w.toasts).toEqual([
-    'session-viz: backend-developer dispatched on opus (planner); model-routing says builder',
+    'session-viz: builder dispatched on opus (planner); model-routing says builder',
     'session-viz: code-reviewer dispatched on sonnet (builder); model-routing says inherit',
     'session-viz: critic dispatched on sonnet (builder); model-routing says inherit',
   ])

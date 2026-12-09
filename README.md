@@ -382,7 +382,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
 | `/tidy` | Harness hygiene sweep for a jplugin-agentic-development repository — the template, its mirror, and any project that vendored the harness through /sync. Nine checks over the surfaces that duplicate by design (skills tables, retired skills, installed copies under ~/.claude and ~/.agents, backticked paths, worktrees, stray files, the task registers, the code graph). Mechanical drift is fixed and committed one concern per commit, machine-side remedies are printed as commands and never run, larger drift is filed through /task-registry. Use by hand after a retirement or rename, or from a scheduled routine; --report sweeps without writing anything. |  |
-| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a code-debugger fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
+| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
 | `/verify-task-registry` | Verify this repository's task-registry CLI through isolated local task creation, reading, and routine selection with retained PTY evidence. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
@@ -421,11 +421,9 @@ Claude delegates to these automatically (or you can invoke them via the Agent to
 | Agent | Best For |
 |-------|---------|
 | `planner` | Spec writing, task breakdown, architecture decisions |
-| `backend-developer` | APIs, databases, auth, performance, security |
-| `frontend-developer` | React/Vue/Angular components, responsive UI |
+| `builder` | Implementing or fixing a delegated slice — backend, frontend or debug, named in the brief |
 | `frontend-design-validator` | Verify UI matches design references |
 | `code-reviewer` | Post-implementation quality review (invoked proactively) |
-| `code-debugger` | Debugging failing tests and runtime errors |
 | `security-reviewer` | OWASP checks, auth flows, injection vectors |
 | `critic` | Adversarial quality gate for plans, code, specs |
 | `context-document-optimizer` | Compress large docs for token efficiency |

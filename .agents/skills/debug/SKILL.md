@@ -8,7 +8,7 @@ harness: universal
 
 # /debug — Bug Investigation & Fix
 
-Systematically investigate and fix bugs using root cause analysis, the `code-debugger` agent, and the typed learning store. Iterates with `/loop` to run tests until all regressions are resolved.
+Investigate and fix bugs by root cause, using the typed learning store, and verify the fix through the project's tests.
 
 ## The Iron Law
 
@@ -119,107 +119,46 @@ Picked: #<N> because [disconfirming evidence for others is stronger than for thi
 - **If the bug came from an issue**: its *Proposed fix* is candidate #1, and the other two candidates must be genuinely different components, not paraphrases of it. A sweep's proposal is the strongest prior on the list, not a verdict.
 - **If the user redirects** ("look at X instead", "that's not the bug"): re-run this prelude with their new information. Do not continue with the old hypothesis.
 
-Only after the prelude passes do you delegate to Phase 1.
+Only after the prelude passes does Phase 1 begin.
 
 ---
 
 ## Phase 1 — Reproduce & Isolate
 
-Delegate to the `code-debugger` agent (build tier — see Model Routing in `/build`; on Claude Code pass `model` explicitly, on Pi the `pi-subagents` extension resolves it from settings):
+Outcome: a minimal failing reproduction (a test, or exact steps when a test cannot hold it)
+and a root cause you can point at with `file:line`, ranked by the strength of its evidence
+(`evidence-hierarchy.md`: a controlled reproduction is strongest; naming, proximity and
+intuition are weakest — down-rank a hypothesis that rests only on those). Read the relevant
+source before forming hypotheses, and use the learning store's matches as priors.
 
-```
-Prompt to code-debugger:
-─────────────────────────
-Bug report: [description from user or $ARGUMENTS]
+Do this in the session by default. Delegate to `builder` with the `debug` work type (Builder
+tier, Model Routing in `/build`) only when the investigation would crowd the session's
+context — a large unfamiliar subsystem, long logs — and then brief it with the bug report,
+the store matches, and the outcome above; it returns the root cause, its evidence level, the
+affected files and lines, the reproduction and a recommended fix.
 
-Known patterns from the learning store:
-[relevant tasks/solutions/ documents — knowledge track]
-
-Related prior investigations:
-[matching tasks/solutions/bugs/ documents, if any]
-
-Your task:
-1. Reproduce the bug — find or write a minimal failing test
-2. Read all relevant source files before forming hypotheses
-3. Form 2-3 hypotheses ranked by likelihood
-4. Rank evidence using the Evidence Strength Hierarchy (see evidence-hierarchy.md):
-   - Level 1 (strongest): Controlled reproduction (test that isolates exact cause)
-   - Level 2: Primary artifacts (timestamped logs, git history, metrics)
-   - Level 3: Multiple independent sources converging on same explanation
-   - Level 4: Single code-path inference (plausible but not uniquely discriminating)
-   - Level 5: Circumstantial clues (naming, proximity, timing)
-   - Level 6 (weakest): Intuition or analogy
-   Label each piece of evidence with its level. Down-rank hypotheses supported only by Level 5-6 evidence.
-5. Use binary search / state inspection to isolate the root cause
-6. Document the root cause clearly
-
-Return:
-- Root cause (1-2 sentences)
-- Evidence level supporting the conclusion (Level 1-6)
-- Affected files and line numbers
-- Minimal reproduction (test or steps)
-- Recommended fix approach
-```
-
-**If the agent cannot reproduce**: ask the user for more context (logs, steps, environment). Do not guess. Unattended on a `routine/fix/` branch, invoke § *Canonical unattended escalation owner*; no PR.
+**If the bug cannot be reproduced**: ask the user for more context (logs, steps, environment). Do not guess. Unattended on a `routine/fix/` branch, invoke § *Canonical unattended escalation owner*; no PR.
 
 ## Phase 2 — Fix
 
-Delegate the fix to the appropriate coding agent (build tier per Model Routing in `/build`):
+Fix the root cause, not the symptom, and make the reproduction test pass. Work in the session
+unless Phase 1 delegated; a delegated fix goes to `builder` with the root cause, the affected
+files and lines, and the reproduction test.
 
-| Bug Location | Agent |
-|-------------|-------|
-| API, database, auth, business logic | `backend-developer` |
-| UI components, styling, client state | `frontend-developer` |
-| Cross-cutting or unclear | `code-debugger` |
+**When a fix fails twice**, stop repeating it (`/build` § *When a fix fails twice*): state what
+was tried and why it failed, then escalate one tier or ask the user. Ask rather than escalate
+when the failures point at the design — each fix exposes new coupling somewhere else, needs a
+large refactor, or creates new symptoms elsewhere: that is a question about the architecture
+for the user, not a harder bug.
 
-**Fix delegation prompt must include:**
-- The root cause from Phase 1
-- The affected files and line numbers
-- The minimal reproduction test
-- Instruction: "Fix the root cause, not the symptom. Keep the change minimal."
-- Instruction: "Ensure the reproduction test now passes."
+## Phase 3 — Verify
 
-### Architecture Questioning — After 3 Failed Fixes
-
-**If 3+ fix attempts have failed, STOP and question the architecture:**
-
-Pattern indicating architectural problem:
-- Each fix reveals new shared state/coupling/problem in a different place
-- Fixes require "massive refactoring" to implement
-- Each fix creates new symptoms elsewhere
-
-**STOP and question fundamentals:**
-- Is this pattern fundamentally sound?
-- Are we "sticking with it through sheer inertia"?
-- Should we refactor architecture vs. continue fixing symptoms?
-
-**Discuss with the user before attempting more fixes.**
-
-This is NOT a failed hypothesis — this is a wrong architecture. Do NOT attempt fix #4 without the user's explicit direction.
-
-## Phase 3 — Verify with Loop
-
-After the fix is applied, use `/loop` to run all relevant tests iteratively until clean:
-
-```
-/loop 30s Run the test suite relevant to the bug fix.
-  Files changed: [list from git diff --name-only].
-  1. Run the reproduction test — confirm it PASSES
-  2. Run the full test suite — check for regressions
-  3. If ALL tests pass: report SUCCESS and stop the loop
-  4. If any test FAILS: delegate to the `code-debugger` agent (escalation tier after 2 failed attempts) with:
-     - The failing test output
-     - The files changed so far
-     - The original root cause context
-     Then re-run tests after the fix
-  Loop exits when: all tests pass OR 5 iterations reached
-```
-
-**If 5 iterations pass without all tests green**: stop and escalate to the user with:
-- What was fixed
-- What still fails
-- Hypotheses for remaining failures
+Run the reproduction test, then the affected tests, through
+`.agents/skills/build/scripts/cached-suite.sh -- <command>` as a background task, and wait for
+its completion notification (`AGENTS.md` § Workflow step 4). The fix is verified when the
+reproduction passes and nothing else regressed. A regression goes back to Phase 2 under the
+same two-failure rule; when it stops there, report what was fixed, what still fails, and the
+hypotheses for the rest.
 
 ## Phase 4 — Record & Learn
 
@@ -302,7 +241,6 @@ Watch for these redirections from the user — they indicate your debugging appr
 🧪 Tests:
   - Reproduction test: [PASS]
   - Full suite: [N passing, 0 failing]
-  - Loop iterations: [N]
 
 📋 Bug Document: [tasks/solutions/bugs/<slug>.md added/updated]
 📝 Lesson: [captured / skipped — trivial bug]
@@ -314,9 +252,8 @@ Ready for /wrap-up-session or continued work.
 ## Error Handling
 
 - **Cannot reproduce**: Ask user for more context. Do not proceed without reproduction. On a `routine/fix/` branch, invoke § *Canonical unattended escalation owner* — never a prompt, never a PR.
-- **Fix introduces new failures**: Revert and try alternative approach. Max 3 alternative approaches before escalating.
-- **Loop timeout (5 iterations)**: Escalate to user with full context of what was tried.
-- **Multiple root causes**: Fix one at a time. Each gets its own bug document and loop verification cycle.
+- **Fix introduces new failures**: Revert and try an alternative approach, within § *When a fix fails twice*.
+- **Multiple root causes**: Fix one at a time. Each gets its own bug document and verification.
 
 ## Key Principles
 
@@ -324,4 +261,3 @@ Ready for /wrap-up-session or continued work.
 - **Reproduce first**: No fix without a failing test that proves the bug exists.
 - **Store-informed**: Always grep the learning store before investigating from scratch.
 - **Record everything**: Every bug gets a store document. Every non-trivial fix generates a lesson.
-- **Loop until clean**: Use `/loop` to iterate on test runs — no manual re-running.

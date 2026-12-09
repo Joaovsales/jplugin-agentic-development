@@ -12,9 +12,9 @@ Canonical tiers. Concrete provider model IDs are deliberately **not** repeated h
 | Tier | Used for | Claude Code |
 |------|----------|-------------|
 | Ceiling | correctness, security, design, and adversarial review — the highest-stakes judgment | *inherit* |
-| Planner | `/plan`, architecture, oracle, circuit breaker | `opus` |
-| Builder | `/build` coding, debugging (attempts 1–2) | `sonnet` |
-| Reviewer | doc compression, debugging (attempts 3–4 — see the floor below) | `sonnet` |
+| Planner | `/plan`, architecture, oracle | `opus` |
+| Builder | `/build` coding and fixing (`builder`) | `sonnet` |
+| Reviewer | doc compression, test adequacy review | `sonnet` |
 | Scout | search, recon, context building | `haiku` |
 
 ### Second axis: tool-call intensity and context size
@@ -55,7 +55,7 @@ Placement rules for a local tier:
   | Bonsai 2 9B Q2_0 | 2.37 | fully | 42.94 |
 
 A per-call model param does not select the local model for one dispatch: on
-Pi the only sanctioned per-call `model` is the debugger-ladder exception in
+Pi the only sanctioned per-call `model` is the escalated-fix exception in
 *Rules* below (#371), so a local model is placed per agent through
 `subagents.agentOverrides`.
 
@@ -97,15 +97,13 @@ tier.** It is the adversarial gate of last resort, and a plain ceiling would
 silently drop it beneath planner tier on a Builder- or Scout-tier session — downgrading the one reviewer whose job is
 catching what the others missed.
 
-**Debugger attempts 3–4 — `ceiling (builder floor)`.** This is the escalation
-rung of the regression ladder, and on Claude Code it had nothing to escalate *to*:
-**Reviewer and Builder both resolve to `sonnet`**, because Claude Code offers no
-alias between them. So attempts 3–4 re-ran the exact model that had just failed
-twice, and "graduated escalation" was a no-op until the circuit breaker. The floor
-makes the rung strictly stronger than attempts 1–2 on every session — planner
-alias on a Builder-or-weaker session, inherited model above that — without
-capping an Opus-or-stronger session at a fixed alias. Pi is unaffected: it has a
-genuine three-model ladder already (see `PI_SETUP.md`).
+**An escalated fix — `ceiling (builder floor)`.** When a fix fails twice
+(`/build` § *When a fix fails twice*), the work moves one tier up, and on Claude
+Code there is no alias one tier up: **Reviewer and Builder both resolve to
+`sonnet`**. The floor makes the escalated attempt strictly stronger than the one
+that failed on every session — planner alias on a Builder-or-weaker session,
+inherited model above that — without capping an Opus-or-stronger session at a
+fixed alias. Pi escalates with a per-run `model` (see `PI_SETUP.md`).
 
 ## Agents
 
@@ -116,11 +114,9 @@ Canonical persona definitions live in `.agents/agents/` (model-agnostic — neve
 | Agent | Model | Best For |
 |-------|-------|---------|
 | `planner` | `opus` | Spec writing, task breakdown, architecture decisions |
-| `backend-developer` | `sonnet` | APIs, databases, auth, performance, security |
-| `frontend-developer` | `sonnet` | React/Vue/Angular components, responsive UI |
+| `builder` | `sonnet` | Implementing or fixing a delegated slice; the brief names the work type (`backend`, `frontend`, `debug`) |
 | `frontend-design-validator` | `sonnet` | Validate UI against design specs |
 | `code-reviewer` | *ceiling* | Post-implementation quality review; `/quality-gate`'s one fresh-context reviewer |
-| `code-debugger` | `sonnet` | Debugging failing tests and runtime errors |
 | `security-reviewer` | *ceiling* | OWASP checks, auth flows, injection vectors |
 | `critic` | *ceiling (planner floor)* | Adversarial quality gate for plans, code, specs |
 | `context-document-optimizer` | `sonnet` | Compress large docs for token efficiency |
@@ -131,8 +127,8 @@ Canonical persona definitions live in `.agents/agents/` (model-agnostic — neve
 tier in *Tiers* above — on Claude Code pass `model` explicitly for the
 Planner, Builder, Reviewer, and Scout tiers, and pass **nothing** for *ceiling*
 agents so they inherit the session model; on Pi, never pass per-call model params
-for routine routing (agentOverrides resolves them) — the one exception, the
-debugger ladder, is in *Rules* below.
+for routine routing (agentOverrides resolves them) — the one exception, an
+escalated fix, is in *Rules* below.
 
 ### Codex dispatch
 
@@ -160,8 +156,8 @@ configuration that shadows a managed role before relying on its tier.
   per its floor above.
 - **Pi**: never pass per-call model params for routine routing;
   `subagents.agentOverrides` resolves them. The one exception is the per-run
-  `model` that `.agents/skills/build/SKILL.md` § *Escalation ladder for test
-  regressions* passes to raise its middle rung; the mechanics are
+  `model` that `.agents/skills/build/SKILL.md` § *When a fix fails twice*
+  passes to run an escalated fix one tier up; the mechanics are
   `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter
   routing (Model Routing)*. Ceiling-tier agents
   carry `"model": "inherit"` — the Pi spelling of "pass nothing", which resolves the parent session model. Omitting an agent

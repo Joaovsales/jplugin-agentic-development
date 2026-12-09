@@ -14,8 +14,8 @@ DEFAULT_POLICY = Path(__file__).resolve().parents[2] / "config/agent-policy.toml
 TIERS = {"Scout", "Builder", "Reviewer", "Planner", "Ceiling"}
 PERMISSIONS = {"read-only", "mcp-read", "workspace-write"}
 WORKFLOW_ROLES = {
-    "backend-developer", "code-debugger", "code-reviewer", "context-document-optimizer",
-    "critic", "frontend-design-validator", "frontend-developer", "planner",
+    "builder", "code-reviewer", "context-document-optimizer",
+    "critic", "frontend-design-validator", "planner",
     "security-reviewer", "software-design-expert-review", "explorer", "scout",
 }
 

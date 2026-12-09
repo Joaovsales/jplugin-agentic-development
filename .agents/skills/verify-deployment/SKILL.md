@@ -1,6 +1,6 @@
 ---
 name: verify-deployment
-description: Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a code-debugger fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/.
+description: Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/.
 disable-model-invocation: false
 # TODO(shortcut): `harness:` has no consumer yet, so the Pi and Codex installers copy
 # this Claude-only skill too; filter on `harness: claude` when a Pi user reports noise.
@@ -9,7 +9,7 @@ harness: claude
 
 # /verify-deployment — Post-Push Deployment Verification
 
-Wait for the deployment service(s) configured in `AGENTS.md` § Deployment Targets to finish building the current commit. On failure, fetch logs, delegate the fix to `code-debugger`, push the fix as a new commit, and loop. Maximum 3 fix iterations per service before escalation.
+Wait for the deployment service(s) configured in `AGENTS.md` § Deployment Targets to finish building the current commit. On failure, fetch logs, delegate the fix to `builder` (`debug` work type), push the fix as a new commit, and loop. Maximum 3 fix iterations per service before escalation.
 
 **Note**: The routing table lives in `AGENTS.md` below the managed block's end marker — the part of the file `/sync` never rewrites. `CLAUDE.md` is the `@AGENTS.md` pointer and is never read for it. A table still in `.claude/project.md`, where it lived before the single instruction file, is read after `AGENTS.md` with the one-line notice `Deployment Targets found in .claude/project.md — /sync will move them to AGENTS.md`.
 
@@ -157,9 +157,9 @@ Follow `AGENTS.md` § *Large-Artifact Handoff*: truncate logs to the last 500 li
 
 Scan the fetched logs for each `match` substring in the runbook's `common_failure_patterns`. Collect all matching `hint` strings. These are pre-curated debugging shortcuts — they go into the debugger's context.
 
-#### D.3 — Delegate to `code-debugger` agent
+#### D.3 — Delegate to the `builder` agent
 
-Invoke the `code-debugger` agent with `model: "sonnet"`. The prompt must include:
+Invoke the `builder` agent with the `debug` work type and the Builder tier's model (`model: "sonnet"` on Claude Code). The prompt must include:
 
 - The failing service's `display_name`
 - The (truncated) build logs
@@ -169,7 +169,7 @@ Invoke the `code-debugger` agent with `model: "sonnet"`. The prompt must include
 - The output of `git diff origin/main...HEAD` (changes since the base branch)
 - A clear instruction: "Diagnose the root cause and apply a fix. Run the local test suite to confirm the fix doesn't regress anything. Do NOT commit — the calling skill will create the commit. Report what you changed and why."
 
-**If the code-debugger reports it cannot find a fix** (no diff produced, or explicit "I don't know"): treat that as a failed iteration. Increment the counter. Log the reason. Continue to D.4 anyway — the escalation path will catch it after 3 attempts.
+**If the builder reports it cannot find a fix** (no diff produced, or explicit "I don't know"): treat that as a failed iteration. Increment the counter. Log the reason. Continue to D.4 anyway — the escalation path will catch it after 3 attempts.
 
 #### D.4 — Commit the fix as a NEW commit
 
