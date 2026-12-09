@@ -1437,3 +1437,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-08] — Excluded claim reports
 - Key changes: Return claim exclusion refusals through the CLI result path so stdout and the requested report contain the same message.
 - Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).
+
+### [2026-12-09] — Prompt audit for current models
+- Key changes: Audited the harness's instruction text against current models (`docs/audits/2026-12-prompt-audit.md`). Applied the owner's decisions: /build builds in-session by default, one `builder` persona with one fail-twice rule, outcome over step scripts, AGENTS.md § *Changing Code*, caution pruning in /memory-maintain, reader-first reports. Retired personas are named by install.sh and the Codex installer, never deleted. /debug records a bug `verified` until the full suite runs.
+- Learnings captured: [Restore the PreCompact checkpoint before a receipt](solutions/process/restore-the-precompact-checkpoint-before-writing-a-quality-receipt.md).
