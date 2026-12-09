@@ -161,8 +161,8 @@ page_whole="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghda
   GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"
 assert_not_contains "$page_whole" "truncated read" \
   "GitHub (AC5): exactly 500 issues is a whole repository, not a truncated one"
-assert_contains "$(cat "$F_PAGE/gh-whole.log")" "per_page=100&page=6" \
-  "GitHub (AC5): a full last page is followed by one more read that ends the listing"
+assert_not_contains "$(cat "$F_PAGE/gh-whole.log")" "page=6" \
+  "GitHub (AC5): a full last page with no next link ends the listing without another read"
 
 F_LBL="$(registry_project)"
 write_index "$F_LBL"

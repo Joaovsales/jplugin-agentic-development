@@ -2390,6 +2390,61 @@ assert_contains "$big_cut" "could not complete the issue listing" \
   "select: the refusal names the incomplete listing"
 assert_not_contains "$big_cut" "candidate:" "select: no candidate is chosen from a partial pool"
 
+# -- a page that succeeds with incomplete data must not shorten the pool ------
+# GitHub's own continuation metadata (the Link header) drives the traversal, so a
+# page 2 that is blank, bare, empty or short while a next link was advertised,
+# or that has lost its prev link, is refused. #1 is eligible and sits before the
+# fault; #640 outranks it and sits after it, so a shortened pool picks the wrong
+# issue. Each fault runs through select, the stable-ID workflow scan and upsert.
+F_FAULT="$(gh_project)"
+write_labels "$F_FAULT" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked
+"$PY" - "$F_BIG/ghdata/issues.json" "$F_FAULT/ghdata/issues.json" <<'FAULT_PY'
+import io, json, sys
+
+items = json.load(io.open(sys.argv[1], encoding="utf-8"))
+def labelled(number, names, body=""):
+    item = dict(items[number - 1])
+    item["labels"] = [{"name": name} for name in names]
+    item["body"] = body
+    items[number - 1] = item
+labelled(1, ["bug", "next"])
+labelled(640, ["bug", "now"],
+         "<!-- task-registry:begin -->\ntask-id: fault.later\nkind: bug\n<!-- task-registry:end -->")
+io.open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(json.dumps(items))
+FAULT_PY
+write_config "$F_FAULT" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+upsert_cli() {
+  ( cd "$F_FAULT" && PATH="$F_FAULT/bin:$PATH" GH_MOCK_DIR="$F_FAULT/ghdata" GH_MOCK_LOG="$F_FAULT/gh.log" \
+      "$PY" "$CLI" upsert fault.later --title Probe --approve --repo "$F_FAULT" 2>&1 )
+}
+fault_pick="$(run_select "$F_FAULT" --routine fix)"; fault_pick_code=$?
+assert_contains "$fault_pick" "candidate:     640 —" "fault: with a whole listing the later, higher-priority issue wins"
+assert_contains "$(run_workflow "$F_FAULT" fault.later)" "issue:    640" \
+  "fault: with a whole listing the stable-ID scan finds the later issue"
+assert_contains "$(upsert_cli)" "would update fault.later" "fault: with a whole listing upsert finds the existing issue"
+for fault in blank bare-empty linked-empty linked-short no-prev; do
+  fault_out="$(GH_MOCK_ISSUE_PAGE2=$fault run_select "$F_FAULT" --routine fix)"; fault_code=$?
+  assert_eq "1" "$fault_code" "select: a page 2 that is $fault and exits 0 is refused"
+  assert_contains "$fault_out" "could not complete the issue listing" "select: the $fault refusal names the incomplete listing"
+  assert_not_contains "$fault_out" "candidate:" "select: a $fault page 2 never yields a candidate from the shortened pool"
+  fault_wf="$(GH_MOCK_ISSUE_PAGE2=$fault run_workflow "$F_FAULT" fault.later)"; fault_wf_code=$?
+  assert_eq "1" "$fault_wf_code" "workflow: a $fault page 2 refuses the stable-ID scan"
+  assert_not_contains "$fault_wf" "no backlog task carries that id" "workflow: a $fault page 2 is not a confirmed miss"
+  fault_up="$(GH_MOCK_ISSUE_PAGE2=$fault upsert_cli)"; fault_up_code=$?
+  assert_eq "1" "$fault_up_code" "upsert: a $fault page 2 refuses instead of planning a write"
+  assert_not_contains "$fault_up" "would create" "upsert: a $fault page 2 never plans a duplicate"
+done
+
+# A listing that never ends reaches the runaway guard, which raises at the
+# provider boundary: upsert cannot plan a create from the pages it did read.
+endless_up="$(GH_MOCK_ISSUE_ENDLESS=1 upsert_cli)"; endless_up_code=$?
+assert_eq "1" "$endless_up_code" "upsert: a listing past the runaway guard refuses"
+assert_contains "$endless_up" "runaway guard" "upsert: the refusal names the runaway guard"
+assert_not_contains "$endless_up" "would create" "upsert: the guard never plans a duplicate"
+
 # -- a truncated read must not be reported as 'no such task' -----------------
 # The scan fallback reads the whole backlog. A page that fails mid-listing
 # leaves the pool partial, and a miss in a partial pool is indistinguishable

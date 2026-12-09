@@ -55,6 +55,11 @@
 #   GH_MOCK_NO_USER            fail the authenticated-user identity lookup
 #   GH_MOCK_FAIL_ISSUE_PAGE  a page number of the `issues` listing from which every
 #                       read answers 502, so a test can cut pagination short
+#   GH_MOCK_ISSUE_PAGE2 page 2 of the `issues` listing answers exit 0 with bad data:
+#                       blank | bare-empty (`[]`, no headers) | linked-empty and
+#                       linked-short (real headers, empty / one-entry body) | no-prev
+#   GH_MOCK_ISSUE_ENDLESS when set, the `issues` listing never ends: every page is
+#                       full and advertises a next one (the runaway guard)
 #   GH_MOCK_FAIL_READS  when set, every read under the repository answers 502,
 #                       the "could not ask" a caller must not read as "not found"
 #   GH_MOCK_NO_CCR      when set, the `pulls/<n>/ccr/*` routes answer 404, the
@@ -99,6 +104,8 @@ while [ "$#" -gt 0 ]; do
       body="$(cat)"; shift 2 ;;
     --header|-H)
       shift 2 ;;
+    --include|-i)
+      export GH_MOCK_INCLUDE=1; shift ;;
     --hostname)
       hostname="${2:-}"; hostname_explicit=1; shift 2 ;;
     -f|-F|--field|--raw-field)
@@ -175,14 +182,35 @@ def save(name, payload):
     io.open(os.path.join(data, name), "w", encoding="utf-8", newline="\n").write(json.dumps(payload))
 
 
+link_header = ""
+
+
 def page(entries):
-    """GitHub paging: `per_page` (default 30, max 100) and 1-based `page`."""
+    """GitHub paging: `per_page` (default 30, max 100) and 1-based `page`.
+
+    Also records the `Link` header a real response carries for this page, which
+    `answer` prints under `--include`: `next` while entries remain, `prev` past
+    the first page. A last page that is exactly full has no `next`.
+    """
+    global link_header
     size = min(int(query.get("per_page", 30)), 100)
     number = int(query.get("page", 1))
+    base = f"https://api.github.com/repos/{REPO}/{path.split('/', 3)[-1]}"
+    relations = []
+    if number > 1:
+        relations.append(f'<{base}?state=all&per_page={size}&page={number - 1}>; rel="prev"')
+    if number * size < len(entries):
+        relations.append(f'<{base}?state=all&per_page={size}&page={number + 1}>; rel="next"')
+    link_header = ", ".join(relations)
     return entries[(number - 1) * size:number * size]
 
 
 def answer(payload):
+    if os.environ.get("GH_MOCK_INCLUDE"):
+        sys.stdout.write("HTTP/2.0 200 OK\r\ncontent-type: application/json\r\n")
+        if link_header:
+            sys.stdout.write(f"link: {link_header}\r\n")
+        sys.stdout.write("\r\n")
     sys.stdout.write(json.dumps(payload))
     sys.exit(0)
 
@@ -273,7 +301,30 @@ if method == "GET":
     if route == "issues":
         if int(query.get("page", 1)) >= int(os.environ.get("GH_MOCK_FAIL_ISSUE_PAGE") or 10**9):
             fail(502, "Bad Gateway")
-        answer(page(by_state(load("issues.json"))))
+        listing = page(by_state(load("issues.json")))
+        if os.environ.get("GH_MOCK_ISSUE_ENDLESS"):
+            # A listing that never ends: every page is full and links to the next.
+            number = int(query.get("page", 1))
+            base = f"https://api.github.com/repos/{REPO}/issues"
+            link_header = f'<{base}?state=all&per_page=100&page={number + 1}>; rel="next"'
+            if number > 1:
+                link_header += f', <{base}?state=all&per_page=100&page={number - 1}>; rel="prev"'
+            answer([{"number": number * 1000 + n, "title": "x", "state": "open", "labels": []}
+                    for n in range(100)])
+        # A listing fault that still exits 0: `GH_MOCK_ISSUE_PAGE2` rewrites page 2.
+        fault = os.environ.get("GH_MOCK_ISSUE_PAGE2") if query.get("page") == "2" else None
+        if fault == "blank":
+            sys.exit(0)
+        if fault == "bare-empty":
+            sys.stdout.write("[]")
+            sys.exit(0)
+        if fault == "linked-empty":
+            listing = []
+        if fault == "linked-short":
+            listing = listing[:1]
+        if fault == "no-prev":
+            link_header = link_header.split(", ", 1)[-1]
+        answer(listing)
     found = re.fullmatch(r"issues/(\d+)", route)
     if found:
         number = found.group(1)

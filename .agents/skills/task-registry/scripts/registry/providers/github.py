@@ -67,11 +67,11 @@ CLOSING_REFERENCE_RE = re.compile(
     r"|(?P<repo>[\w.-]+/[\w.-]+)?#(?P<number>\d+))",
     re.IGNORECASE,
 )
-#: Lists are read `PAGE_SIZE` at a time (REST's maximum) until a short page
-#: ends them. `LIST_LIMIT` is only a runaway guard for an API that ignores
-#: `page` and answers full pages forever: the issue listing counts issues and
-#: pull requests together, so a cap near the size of a busy repository would
-#: refuse every read there. Reaching it is still treated as truncation.
+#: Lists are read `PAGE_SIZE` at a time (REST's maximum). The issue listing
+#: follows GitHub's `Link: rel="next"` header; `LIST_LIMIT` bounds it to 1,000
+#: pages and raises past that, since a bound that returned a partial list would
+#: let a caller mistake it for the whole repository. Issues and pull requests
+#: share the listing, so the bound is on entries read, not issues kept.
 PAGE_SIZE = 100
 LIST_LIMIT = 100_000
 #: Same reasoning for the label vocabulary. It backs a pass/fail gate now, so a
@@ -198,23 +198,87 @@ class GitHubProvider(TrackerProvider):
         )
 
     def _list_issues(self) -> List[Dict]:
-        """Every issue in the repository, paged to the last page; pull requests dropped.
+        """Every issue in the repository; pull requests dropped, anything partial refused.
 
         REST lists pull requests among the issues, marked by a `pull_request`
         key, and has no filter that leaves them out, so they are read and then
-        discarded before normalization. The read is complete when a short page
-        ends it; a page that fails raises, so a partial pool is never returned
-        as a whole one.
+        discarded before normalization. The traversal follows the `Link:
+        rel="next"` header GitHub sends and checks every response against it: a
+        listing that cannot be shown complete raises, so no caller can take a
+        shortened pool for the whole one.
         """
-        entries, complete = self._paged("issues", LIST_LIMIT, "state=all")
-        if not complete:
-            self.result_truncated = True
-            self._note(
-                f"issue list was still returning full pages at the {LIST_LIMIT}-entry "
-                "runaway guard, so this run has not seen every issue — publishing now "
-                "could duplicate the ones past the cut"
+        entries: List[Dict] = []
+        seen: set = set()
+        target = self._path(f"issues?state=all&per_page={PAGE_SIZE}&page=1")
+        for number in range(1, LIST_LIMIT // PAGE_SIZE + 1):
+            batch, links = self._linked_page(target, number)
+            entries.extend(batch)
+            following = links.get("next")
+            if following is None:
+                return [entry for entry in entries if "pull_request" not in entry]
+            if len(batch) < PAGE_SIZE:
+                raise ProviderError(
+                    f"github: issue page {number} held {len(batch)} entries but GitHub "
+                    "advertised a next page — refusing a listing that contradicts itself"
+                )
+            target = self._next_target(following)
+            if target in seen:
+                raise ProviderError("github: the issue listing's next link repeated a page")
+            seen.add(target)
+        self.result_truncated = True
+        raise ProviderError(
+            f"github: issue list was still returning pages at the {LIST_LIMIT}-entry "
+            "runaway guard, so this run cannot have seen every issue"
+        )
+
+    def _linked_page(self, target: str, number: int) -> Tuple[List[Dict], Dict[str, str]]:
+        """One issue page and its `Link` relations, refusing a response that is not whole.
+
+        `gh api --include` prints the status line and headers, a blank line, then
+        the body. Blank output, a missing header block, a non-200 status, a
+        non-array body, or a page past the first with no `prev` relation is a
+        response that cannot be told apart from a stripped one, so it raises.
+        """
+        _, output = self._run(["gh", "api", "--include", target])
+        split = re.search(r"\r?\n\r?\n", output)
+        head, body = (output[: split.start()], output[split.end() :]) if split else (output, "")
+        lines = head.splitlines()
+        if split is None or not lines or not re.match(r"HTTP/\S+\s+200\b", lines[0]):
+            raise ProviderError(
+                f"github: issue page {number} came back without a 200 header block — "
+                "refusing to read it as a page"
             )
-        return [entry for entry in entries if "pull_request" not in entry]
+        links: Dict[str, str] = {}
+        for line in lines[1:]:
+            name, _, value = line.partition(":")
+            if name.strip().lower() == "link":
+                for url, rel in re.findall(r'<([^>]+)>\s*;\s*rel="([^"]+)"', value):
+                    links[rel] = url
+        if number > 1 and "prev" not in links:
+            raise ProviderError(
+                f"github: issue page {number} carried no prev link — refusing a page "
+                "that is not part of the advertised listing"
+            )
+        try:
+            batch = json.loads(body.strip() or "null")
+        except json.JSONDecodeError as exc:
+            raise ProviderError(f"github: issue page {number} body was not JSON — {exc}") from exc
+        if not isinstance(batch, list) or any(not isinstance(entry, dict) for entry in batch):
+            raise ProviderError(f"github: issue page {number} was not an array of objects")
+        if number > 1 and not batch:
+            raise ProviderError(
+                f"github: issue page {number} was empty although the previous page "
+                "advertised it — refusing a shortened listing"
+            )
+        return batch, links
+
+    def _next_target(self, url: str) -> str:
+        """The `gh api` path of a `rel="next"` URL, accepted only as this repository's issue list."""
+        parts = urllib.parse.urlsplit(url)
+        path = parts.path.strip("/")
+        if parts.hostname is None or not re.fullmatch(r"(?:repos/[^/]+/[^/]+|repositories/\d+)/issues", path):
+            raise ProviderError(f"github: the issue listing's next link {url!r} is not an issue list")
+        return f"{path}?{parts.query}" if parts.query else path
 
     def get_task(self, ref: ExternalRef) -> Task:
         payload = self._json(["gh", "api", self._path("issues", self._number(ref))])

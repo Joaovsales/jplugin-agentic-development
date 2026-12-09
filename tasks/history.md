@@ -1439,7 +1439,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).
 
 ### [2026-12-09] — Selection on repositories with more than 500 issues and pull requests
-- Key changes: The GitHub provider reads the issue listing to its last page instead of stopping at 500 entries, which issues and pull requests shared. A short page ends the listing; a page that fails makes `select` and the workflow lookup refuse. `LIST_LIMIT` is now only a runaway guard.
+- Key changes: The GitHub provider reads the issue listing to its last page instead of stopping at 500 entries, which issues and pull requests shared. The traversal follows GitHub's `Link` header and refuses a blank, bare, short or unlinked page; a failing page or the 100,000-entry runaway guard raises at the provider, so `select`, the workflow scan and `upsert` all refuse.
 - Verification: CLI fixtures with 650 mixed issues and pull requests cover select, workflow, claim and `exclude_labels`; a listing cut short by a failing page is still refused. Against the old cap those cases fail.
 ### [2026-12-09] — Prompt audit for current models
 - Key changes: Audited the harness's instruction text against current models (`docs/audits/2026-12-prompt-audit.md`). Applied the owner's decisions: /build builds in-session by default, one `builder` persona with one fail-twice rule, outcome over step scripts, AGENTS.md § *Changing Code*, caution pruning in /memory-maintain, reader-first reports. Retired personas are named by install.sh and the Codex installer, never deleted. /debug records a bug `verified` until the full suite runs.
