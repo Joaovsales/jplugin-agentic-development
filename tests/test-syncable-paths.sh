@@ -271,6 +271,23 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
     printf -- '---\nname: %s\nmodel: sonnet\n---\nprevious generation\n' "$old" > "$PROJ/.claude/agents/$old.md"
   done
   cp AGENTS.md "$PROJ/AGENTS.md"; printf '@AGENTS.md\n' > "$PROJ/CLAUDE.md"
+  mkdir -p "$PROJ/.agents/skills/build"
+  printf '%s\n' '| Coding agents | `backend-developer`, `frontend-developer` | Builder | `sonnet` |' > "$PROJ/.agents/skills/build/SKILL.md"
+  COLLISION="$SYNC_BOX/collision"
+  cp -R "$PROJ" "$COLLISION"
+  printf '%s\n' 'Project-specific builder persona' > "$COLLISION/.agents/agents/builder.md"
+  mkdir -p "$COLLISION/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$COLLISION/.tpl-sync/"
+  ( cd "$COLLISION" && GITHUB_OUTPUT="$SYNC_BOX/collision-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/collision-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "builder collision: the workflow's apply step succeeds"
+  assert_file_contains "$SYNC_BOX/collision-outputs" "persona_transition=true" \
+    "builder collision: a project-local builder does not bypass the migration"
+  assert_file_contains "$SYNC_BOX/collision-outputs" 'builder_replacements= `.agents/agents/builder.md`' \
+    "builder collision: the apply step names the project persona it will replace"
+  assert_files_identical .agents/agents/builder.md "$COLLISION/.agents/agents/builder.md" \
+    "builder collision: the migration PR contains the proposed replacement"
+  assert_files_identical .agents/skills/build/SKILL.md "$COLLISION/.agents/skills/build/SKILL.md" \
+    "builder collision: the migration PR updates the shipped dispatch contract"
   mkdir -p "$PROJ/.tpl-sync"
   cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
   ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/outputs" bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
@@ -305,6 +322,8 @@ assert_file_contains "$WORKFLOW" "steps.apply.outputs.persona_transition == 'tru
   "sync-template.yml: the migration gets its own PR branch, away from routine auto-merge"
 assert_prose_contains "$WORKFLOW" 'The migration PR requires a manual merge' \
   "sync-template.yml: the PR body says why auto-merge was withheld"
+assert_prose_contains "$WORKFLOW" 'This PR replaces project-local builder personas at' \
+  "sync-template.yml: the PR body warns about project persona replacements"
 assert_prose_contains "$WORKFLOW" 'Pi: add a `builder` key to `subagents.agentOverrides`' \
   "sync-template.yml: the PR body carries the Pi override prerequisite"
 assert_prose_contains "$WORKFLOW" 'Codex: re-run `scripts/install-codex.sh` from the template' \
