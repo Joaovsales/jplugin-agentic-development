@@ -62,7 +62,7 @@ blocking. Then run `/memory-maintain` (it self-gates).
 ### Bug documents and project context
 
 A bug found this session gets a `tasks/solutions/bugs/` document (status `open`,
-per `/debug`'s template); a `verified` bug becomes `fixed — [YYYY-MM-DD]`, committed after § *Full suite*.
+per `/debug`'s template); a `verified` bug becomes `fixed` in § *Commit and push*, never earlier.
 If `tasks/project-context.md` exists and the manifests, new directories or
 `git diff --name-only <base-branch>...HEAD` diverge from its `[ARCHITECTURE]` or
 `[CONVENTIONS]`, update it and flag the affected PRD sections for review.
@@ -198,7 +198,7 @@ after 2 fix attempts: report, do not push, and end through § *Terminal PR asser
 
 The `commit-push` action; hooks stay enabled for every commit the loop makes.
 
-1. Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
+1. Mark each `verified` bug document `fixed — [YYYY-MM-DD]` (the full suite is green by now), stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
 2. Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
