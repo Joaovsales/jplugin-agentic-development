@@ -288,6 +288,7 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
     "builder collision: the migration PR contains the proposed replacement"
   assert_files_identical .agents/skills/build/SKILL.md "$COLLISION/.agents/skills/build/SKILL.md" \
     "builder collision: the migration PR updates the shipped dispatch contract"
+  cp .claude/agents/builder.md "$PROJ/.claude/agents/builder.md"
   mkdir -p "$PROJ/.tpl-sync"
   cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
   ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/outputs" bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
@@ -307,6 +308,8 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   # never auto-merged (PR #529 delta review C).
   assert_file_contains "$SYNC_BOX/outputs" "persona_transition=true" \
     "previous-to-current sync: the apply step flags the builder transition"
+  assert_not_contains "$(cat "$SYNC_BOX/outputs")" "builder_replacements=" \
+    "previous-to-current sync: missing and identical builder files need no replacement warning"
 
   mkdir -p "$PROJ/.tpl-sync"
   cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"

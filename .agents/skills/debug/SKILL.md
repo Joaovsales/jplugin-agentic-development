@@ -117,7 +117,7 @@ Picked: #<N> because [disconfirming evidence for others is stronger than for thi
 - **Do not skip this block** even for "obvious" bugs. Obvious bugs are where wrong-component detours happen.
 - **Do not collapse to 1 candidate** until disconfirming checks have been run on the other two. Listing one candidate = speculation.
 - **If reproduction is `NO`**: STOP and ask the user for a screenshot, log excerpt, or exact repro steps. Do not proceed to Phase 1. On a `routine/fix/` branch there is no user: invoke § *Canonical unattended escalation owner* and preserve its non-zero result.
-- **If the issue supplies a proposed fix**: it is candidate #1. A different learned fix can fill one of the other slots if it points to a different component. The evidence still decides which candidate to pursue.
+- **If the issue supplies a proposed fix**: it is candidate #1. Rank a different learned fix next and fill the remaining slots with hypotheses in other components. A paraphrase adds no candidate. The evidence decides which candidate to pursue.
 - **If the user redirects** ("look at X instead", "that's not the bug"): re-run this prelude with their new information. Do not continue with the old hypothesis.
 
 Only after the prelude passes does Phase 1 begin.
