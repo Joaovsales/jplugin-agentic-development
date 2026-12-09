@@ -116,7 +116,7 @@ Every Claude Code session in this repository loads about 15k tokens of instructi
 
 | Component | Owns (source of truth for) | Reads |
 |-----------|----------------------------|-------|
-| `AGENTS.md` — managed block (template) | Session Start Checklist; Workflow (PRD → Plan → Build → Wrap Up); Review Gate Taxonomy with a three-line stub pointing at the two references; Core Principles (Never Guess, Code Graph First naming the `graphify` CLI, APOSD list, Observability Discipline, Minimal Impact, No Silent Failures, File & Git Hygiene, one line each naming Clean Code and SOLID as standards `/quality-gate` checks); Quality Gate checklist; Key Directories; Agents rule (one paragraph, pointing at the routing reference); Task Tracking — the "`tasks/todo.md` is an index" rule and the pointer convention; Code Economy, Surgical Changes, Ambiguity Protocol, Large-Artifact Handoff, compressed to one clause of rationale each; the namespace sentence (`/jplugin:name` on Claude Code) | — |
+| `AGENTS.md` — managed block (template) | Session Start Checklist; Workflow (PRD → Plan → Build → Wrap Up); Review Gate Taxonomy with a three-line stub pointing at the two references; Core Principles (Never Guess, Code Graph First naming the `graphify` CLI, APOSD list, Observability Discipline, Ownership, No Silent Failures, File & Git Hygiene, one line each naming Clean Code and SOLID as standards `/quality-gate` checks); Quality Gate checklist; Key Directories; Agents rule (one paragraph, pointing at the routing reference); Task Tracking — the "`tasks/todo.md` is an index" rule and the pointer convention; Code Economy, Changing Code, Ambiguity Protocol, Large-Artifact Handoff, compressed to one clause of rationale each; the namespace sentence (`/jplugin:name` on Claude Code) | — |
 | `AGENTS.md` — below the end marker (project) | `Task tracking instructions: <path>`; `## Deployment Targets`; team rules; in this repository also the Code Graph note that this shell/markdown repo has no code graph | — |
 | `CLAUDE.md` | nothing — the one-line import | `AGENTS.md` |
 | `.agents/references/finding-model.md` | four axes; emission format; confidence anchors; gates; resolving an anchor-75 finding; Independence Accounting | — |
@@ -281,7 +281,7 @@ python3 scripts/render-skills-table.py [--check]      # rewrites README.md betwe
 | project rules | markdown below the end marker | may carry one `Task tracking instructions:` line and one `## Deployment Targets` | `test-routine-skills.sh:503-508`; deployment regex |
 
 **Fixed heading set of the block, in order** — the budget test pins presence and order; wording inside is free:
-`## Session Start Checklist` · `## Workflow: PRD → Plan → Build → Wrap Up` · `## Review Gate Taxonomy` · `## Core Principles` · `## Quality Gate` · `## Key Directories` · `## Agents` · `## Task Tracking` · `## Code Economy` · `## Surgical Changes` · `## Ambiguity Protocol` · `## Large-Artifact Handoff` · `## Skills`.
+`## Session Start Checklist` · `## Workflow: PRD → Plan → Build → Wrap Up` · `## Review Gate Taxonomy` · `## Core Principles` · `## Quality Gate` · `## Key Directories` · `## Agents` · `## Task Tracking` · `## Code Economy` · `## Changing Code` · `## Ambiguity Protocol` · `## Large-Artifact Handoff` · `## Skills`.
 
 ### Reference files — fixed headings
 

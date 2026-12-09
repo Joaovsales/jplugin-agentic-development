@@ -24,7 +24,7 @@ re-dispatched.
 
 ## Behavior
 
-Every dispatch that serves a slice — the coder and each `code-debugger` attempt —
+Every dispatch that serves a slice — the `builder` for each work type, the escalated fix included —
 carries the blocked exit in its prompt: when the slice cannot be done as
 specified (a contradictory acceptance criterion, a missing dependency or
 credential, a surface that cannot hold the change), the agent stops and returns
@@ -41,7 +41,7 @@ When a dispatch returns a `[BLOCKED]` line, `/build`:
    `> Blocked: <reason> | tried: <…> | needs: <…>`, inside the slice's
    `> Handover:` blockquote;
 2. dispatches nothing more for that slice — no Step 3 fix attempt, no rung of
-   the escalation ladder, no circuit breaker;
+   the escalated fix;
 3. leaves the slice header `[ ]` and continues with the next `slice.py ready`
    batch.
 
@@ -94,7 +94,7 @@ the next `ready` lists it again.
 | 1 | Where does the blocked state persist? | A `> Blocked:` line under the slice heading in `tasks/todo.md`, inside its handover blockquote | assumed | It survives compaction like the `> [AMBIGUITY]` lines, rides into the PR body's § Handovers with the blockquote, and needs no new file |
 | 2 | How is re-dispatch prevented mechanically? | `slice.py ready` excludes a slice carrying `> Blocked:` and names its dependents as `waits:` | assumed | `/build` re-runs `ready` after every slice; without this the blocked slice is ready again on the next call |
 | 3 | Where is the `[BLOCKED]` line format defined? | `build/references/harness-dispatch.md` § *Blocked exit*, pointed at from the delegation prompt list in `build/SKILL.md` | assumed | The issue names that file, and `build/SKILL.md` is held to a 600-line budget |
-| 4 | Does a `[BLOCKED]` from `code-debugger` count? | Yes — any dispatch serving the slice | assumed | The escalation ladder is where an impossible slice burns four attempts |
+| 4 | Does a `[BLOCKED]` from a fix attempt count? | Yes — any dispatch serving the slice | assumed | The escalated fix is where an impossible slice burns its extra attempts |
 | 5 | Helix's blocked state | Out of scope: no Helix code exists in this tree; the `> Blocked:` line is the state a later Helix reader consumes | assumed | The issue's last sentence describes a consumer that has not landed |
 | 6 | Escalate to `/system-design-planning`? | No | assumed | One internal CLI output and one skill contract change; no persisted data model or external contract changes |
 
