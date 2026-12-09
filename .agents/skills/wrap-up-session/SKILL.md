@@ -274,6 +274,9 @@ legitimate no-PR exits into a non-zero exit:
 
 ### Report
 
+Write it for a reader who did not watch the session: a failed, skipped or partial line is stated first and in
+full words, with its reason; no shorthand coined during the run.
+
 ```
 Session wrapped up.
 - Learnings: [N patterns / none]
