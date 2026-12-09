@@ -260,7 +260,11 @@ awk '/^ *- name: Apply managed paths/ { step = 1; next }
      step && /^ *run: \|/ { body = 1; next }
      body && /^ *- name:/ { exit }
      body { sub(/^          /, ""); print }' "$WORKFLOW" > "$APPLY"
-if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
+# The step mirrors with rsync, which ubuntu-latest carries; a local clone
+# without it skips the run, and the hosted job still exercises it.
+if ! command -v rsync >/dev/null 2>&1 && [ -z "${GITHUB_ACTIONS:-}" ]; then
+  skip "previous-to-current sync: rsync is not installed here; the hosted CI job runs this"
+elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   PROJ="$SYNC_BOX/project"; mkdir -p "$PROJ/.agents/agents" "$PROJ/.claude/agents"
   for old in backend-developer frontend-developer code-debugger; do
     printf -- '---\nname: %s\n---\nprevious generation\n' "$old" > "$PROJ/.agents/agents/$old.md"
