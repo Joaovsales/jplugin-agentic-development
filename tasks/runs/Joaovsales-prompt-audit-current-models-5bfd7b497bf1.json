@@ -1,0 +1,16 @@
+{
+  "base_sha": "5bfd7b497bf1b29a6f807d8b4213a26825c39489",
+  "branch": "Joaovsales/prompt-audit-current-models",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 529,
+  "recorded_at": "2026-12-09T07:01:22Z",
+  "run_id": "Joaovsales-prompt-audit-current-models-5bfd7b497bf1",
+  "schema": "run-ledger/1",
+  "slices": [],
+  "spec": null,
+  "tokens": "unknown"
+}
