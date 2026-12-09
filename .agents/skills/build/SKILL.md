@@ -29,11 +29,13 @@ Tiers are a cost policy: run each job on the cheapest tier that does it well, an
 stronger one only when the cheaper one has shown it cannot.
 
 **When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
-either escalate one tier — the same work on a stronger model, `ceiling (builder floor)` on
-Claude Code because Builder and Reviewer both resolve to `sonnet` there
-(`.agents/references/model-routing.md` § *Floors*) — or, when the failure points at the spec
-or the design rather than the model, or the escalated attempt also failed twice, ask the user
-with that summary. Run `/refresh` before escalating, so the next attempt starts from a durable
+either escalate one tier — the same work on a model stronger than the one that failed,
+`ceiling (builder floor)` on Claude Code because Builder and Reviewer both resolve to `sonnet` there
+(`.agents/references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
+instead of escalating when the failure points at the spec or the design rather than the model,
+when the escalated attempt also failed twice, or when no stronger model exists: a fix this
+session made itself already ran on the session model, which the floor resolves to above
+Builder tier. Run `/refresh` before escalating, so the next attempt starts from a durable
 record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
 § *Codex: debugger escalation (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
 
@@ -271,7 +273,8 @@ delegated) and the check repeated.
 ### Step 3 — Fix Failures
 
 If a criterion fails, fix it with the full failure context — here, or through a `builder` dispatch with the `debug`
-work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it.
+work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it,
+and a builder that returns `fix failed twice:` under `## Not finished` has reached that bound.
 The affected-test command runs once, at Slice Close. A slice blocked by a
 previous failure is noted and skipped for the next unblocked one. Then go to
 Slice Close, the only place a header is marked `[x]`.

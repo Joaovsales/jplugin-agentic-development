@@ -100,10 +100,12 @@ catching what the others missed.
 **An escalated fix — `ceiling (builder floor)`.** When a fix fails twice
 (`/build` § *When a fix fails twice*), the work moves one tier up, and on Claude
 Code there is no alias one tier up: **Reviewer and Builder both resolve to
-`sonnet`**. The floor makes the escalated attempt strictly stronger than the one
-that failed on every session — planner alias on a Builder-or-weaker session,
-inherited model above that — without capping an Opus-or-stronger session at a
-fixed alias. Pi escalates with a per-run `model` (see `PI_SETUP.md`).
+`sonnet`**. When a Builder-tier agent made the failed attempt, the floor makes the
+escalated one strictly stronger on every session — planner alias on a
+Builder-or-weaker session, inherited model above that — without capping an
+Opus-or-stronger session at a fixed alias. When the session itself made the
+failed attempt above Builder tier, the floor resolves to that same model, so
+`/build` asks the user instead. Pi escalates with a per-run `model` (see `PI_SETUP.md`).
 
 ## Agents
 

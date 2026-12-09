@@ -2091,4 +2091,39 @@ done
 assert_contains "$BELOW_END" "Protected paths: tests/run.sh tests/affected.sh tests/lib.sh" \
   "gate integrity: AGENTS.md declares this repository's runners below the end marker"
 
+
+# --- ownership and reader-first reports (2026-12 prompt audit, Part 2 items 4 and 11) ---
+# AGENTS.md § Changing Code keeps the two habits that make ownership reviewable;
+# the builder finishes the brief and reports for a reader who did not watch;
+# /build and /wrap-up-session write their reports the same way.
+CHANGING="$(section_body AGENTS.md "## Changing Code" '^## ')"
+for token in "You are the owner and long-term maintainer of this codebase" \
+             "Unrelated work goes in its own commit" \
+             "The summary lists every change beyond the request"; do
+  assert_prose_contains AGENTS.md "$token" "ownership: AGENTS.md § Changing Code says '$token'"
+done
+assert_contains "$CHANGING" "how an existing feature behaves" \
+  "ownership: the summary names behaviour changes"
+for f in .agents/agents/builder.md .claude/agents/builder.md; do
+  for token in "## Finishing work" "Do not stop while you still owe work the brief asked for" \
+               "tool-call budget is nearly spent" "## Your report" \
+               "without having seen your tool calls" "fix failed twice:"; do
+    assert_prose_contains "$f" "$token" "builder: $f says '$token'"
+  done
+done
+assert_prose_contains .agents/skills/build/SKILL.md 'a builder that returns `fix failed twice:`' \
+  "escalation: /build routes a builder's fix-failed-twice return to the fail-twice rule"
+assert_prose_contains .agents/skills/build/SKILL.md "when no stronger model exists" \
+  "escalation: /build asks instead of re-running a fix on the model that failed"
+assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
+  "reports: /build Phase 6 is written for a reader who did not watch"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \
+  "reports: /wrap-up-session's report is written for a reader who did not watch"
+
+for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"
+  assert_prose_contains "$f" "because a fix failed twice and could not escalate" \
+    "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
+done
+
 finish

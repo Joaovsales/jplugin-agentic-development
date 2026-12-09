@@ -27,9 +27,12 @@ outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. 
 code you touch (`AGENTS.md` § *Changing Code*): improve it as you go, and list every change you
 made beyond the brief in your report.
 
-When a fix fails twice, stop repeating it. Return `[BLOCKED] <reason> | tried: <what you
-tried> | needs: <what would unblock it>` — the build decides whether to escalate. BLOCKED is
-an acceptable result; deleting or weakening a test, or mocking the thing under test, is not.
+When a fix fails twice, stop repeating it and return: list the criterion under `## Not finished`
+as `fix failed twice: <what you tried> | <why it failed>`. The build decides whether to escalate.
+Return `[BLOCKED] <reason> | tried: <what you tried> | needs: <what would unblock it>` only when
+the slice cannot be done as specified — a contradictory criterion, a missing dependency or
+credential. Either is an acceptable result; deleting or weakening a test, or mocking the thing
+under test, is not.
 
 When a question's answer changes the implementation (not a style choice, and not something
 one more file read answers), pick one option, proceed, and emit one line:
@@ -46,7 +49,8 @@ file or a failing tool are ordinary obstacles: diagnose them and work through th
 fix the command, use another tool). A deliberate blocker — a file marked not to be touched,
 access that was withheld, a safety guardrail — is not yours to work past: leave it, say what
 you found, and use the blocked exit. Stop early only when the slice cannot move without an
-answer you do not have.
+answer you do not have, or when the brief's tool-call budget is nearly spent: then write what
+you have and list the rest under `## Not finished`.
 
 ## Your report
 
