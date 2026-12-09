@@ -245,4 +245,53 @@ for tree in .agents; do
     "$f is tracked executable in the git index"
 done
 
+# --- previous-to-current sync with both persona generations (PR #529 review) --
+# A project synced by the workflow on 1.8.42 holds backend-developer,
+# frontend-developer and code-debugger; 1.8.43's /build asks for builder. The
+# workflow's own apply step must land builder in .agents/agents/ (the tree Pi
+# discovers) as well as .claude/agents/, and keep the old personas beside it.
+assert_file_matches "$WORKFLOW" '^ *mirror "\.agents/agents"' \
+  "sync-template.yml: the CI mirror copies the canonical persona tree"
+SYNC_BOX="$(fixture_dir)"
+APPLY="$SYNC_BOX/apply.sh"
+if "$TEST_PYTHON" - "$WORKFLOW" "$APPLY" <<'PY'
+import sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["sync"]["steps"]
+run = next(s["run"] for s in steps if s.get("name", "").startswith("Apply managed paths"))
+open(sys.argv[2], "w").write(run)
+PY
+then
+  PROJ="$SYNC_BOX/project"; mkdir -p "$PROJ/.agents/agents" "$PROJ/.claude/agents"
+  for old in backend-developer frontend-developer code-debugger; do
+    printf -- '---\nname: %s\n---\nprevious generation\n' "$old" > "$PROJ/.agents/agents/$old.md"
+    printf -- '---\nname: %s\nmodel: sonnet\n---\nprevious generation\n' "$old" > "$PROJ/.claude/agents/$old.md"
+  done
+  cp AGENTS.md "$PROJ/AGENTS.md"; printf '@AGENTS.md\n' > "$PROJ/CLAUDE.md"
+  mkdir -p "$PROJ/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
+  ( cd "$PROJ" && bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "previous-to-current sync: the workflow's apply step succeeds"
+  assert_files_identical .agents/agents/builder.md "$PROJ/.agents/agents/builder.md" \
+    "previous-to-current sync: builder lands in .agents/agents/, where Pi discovers it"
+  assert_files_identical .claude/agents/builder.md "$PROJ/.claude/agents/builder.md" \
+    "previous-to-current sync: builder lands in .claude/agents/"
+  for old in backend-developer frontend-developer code-debugger; do
+    assert_file_contains "$PROJ/.agents/agents/$old.md" "previous generation" \
+      "previous-to-current sync: the retired $old persona stays in .agents/agents/"
+    assert_file_contains "$PROJ/.claude/agents/$old.md" "previous generation" \
+      "previous-to-current sync: the retired $old persona stays in .claude/agents/"
+  done
+  assert_file_absent "$PROJ/.tpl-sync" "previous-to-current sync: the template checkout is removed"
+else
+  fail "previous-to-current sync: the apply step could be read from sync-template.yml"
+fi
+assert_prose_contains "$WORKFLOW" 'Pi: add a `builder` key to `subagents.agentOverrides`' \
+  "sync-template.yml: the PR body carries the Pi override prerequisite"
+assert_prose_contains "$WORKFLOW" 'Codex: re-run `scripts/install-codex.sh` from the template' \
+  "sync-template.yml: the PR body carries the Codex reinstall prerequisite"
+assert_prose_contains "$SYNC_CANON" 'On Pi, add a `builder` key to `subagents.agentOverrides`' \
+  "canonical /sync: the post-sync step carries the Pi override prerequisite"
+assert_prose_contains "$SYNC_CANON" 'On Codex, re-run the template'"'"'s Codex installer (`install-codex.sh` in its checkout)' \
+  "canonical /sync: the post-sync step carries the Codex reinstall prerequisite"
+
 finish

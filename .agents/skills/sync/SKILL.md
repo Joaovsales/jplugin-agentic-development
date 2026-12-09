@@ -408,6 +408,8 @@ enabling an id that no longer resolves.
    - Suggested message: `chore: sync workflow updates from jplugin-agentic-development`
 3. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
 
+4. If the sync brought `.agents/agents/builder.md` in place of `backend-developer`, `frontend-developer` and `code-debugger` (1.8.43), tell the user before the next `/build`. On Pi, add a `builder` key to `subagents.agentOverrides` (`PI_SETUP.md` § *Settings*); without it `builder` falls through to `defaultModel`, the Scout tier. Keep the three old keys until every project on the machine has synced. On Codex, re-run the template's Codex installer (`install-codex.sh` in its checkout) so the `builder` role renders; the old role files stay and resolve to `builder`.
+
 ### Step 6.4 — Retired Path Removal
 
 A sync copies files in; it never deletes. A project that installed a skill the
