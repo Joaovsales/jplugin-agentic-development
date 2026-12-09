@@ -144,7 +144,9 @@ each entry in `tasks/concepts.md`, that states an absolute rule or a caution:
   situation it covers, why, and the exception the person in charge can approve
   ("retry a busy tool call; never retry a rejected push — it hides a conflict").
   Name the steps that need no approval rather than leaving them implied.
-- **Unsure** — keep it, add `needs_review: true` and one line on what would settle it.
+- **Unsure** — keep it, add `needs_review: true` and one line on what would settle it. A
+  `tasks/concepts.md` entry has no frontmatter, so name it under `Cautions:` in the output
+  instead, with the same line, for the person running the sweep to settle.
 
 A confirmation step for a risky or irreversible action — deleting data, force-pushing,
 publishing, spending money, writing outside the repository — is never pruned; at
