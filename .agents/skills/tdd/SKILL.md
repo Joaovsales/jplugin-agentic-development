@@ -19,9 +19,8 @@ are internal — callers name what must be true.
 
 ## The Iron Law
 
-```
-NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST
-```
+No production code without a failing test first: a test written after the code tends to check what
+the code does rather than what the criterion asks.
 
 Code written before the test: delete it and start over. Do not keep it as
 "reference", do not adapt it, do not look at it.
@@ -68,21 +67,6 @@ is the proof. A fix with no test that failed first is a guess.
 - "Keep as reference" or "adapt existing code"
 
 All of these mean: delete the code, start over with a failing test.
-
-## Rationalizations
-
-| Excuse | Reality |
-|--------|---------|
-| "Too simple to test" | Simple code breaks. Test takes 30 seconds. |
-| "I'll test after" | Tests passing immediately prove nothing. |
-| "Need to explore first" | Fine. Throw away exploration, start with a test. |
-| "Test hard = design unclear" | Listen to the test. Hard to test = hard to use. |
-| "TDD will slow me down" | TDD is faster than debugging. |
-| "Manual test faster" | Manual doesn't prove edge cases. |
-| "Existing code has no tests" | You're improving it. Add tests. |
-| "Just this once" | That's rationalization. |
-| "It's about spirit not ritual" | Tests-after ≠ TDD. You get coverage, lose proof. |
-| "Deleting X hours is wasteful" | Sunk cost fallacy. Keeping unverified code is debt. |
 
 ## When stuck
 

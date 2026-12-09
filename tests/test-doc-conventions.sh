@@ -115,7 +115,7 @@ for f in .agents/skills/system-design-planning/SKILL.md; do
   # The gate: nothing is filed or built in this session; the reviewer approves
   # by starting the build session with the printed prompt instead.
   assert_contains "$flat_sdp" \
-    "NOTHING IS FILED AND NOTHING IS BUILT IN THE PLANNING SESSION. THE REVIEWER STARTS THE BUILD SESSION WITH THE BUILD PROMPT." \
+    "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
     "system-design-planning: $f carries the approval iron law"
   assert_file_contains "$f" "filed in the planning session" \
     "system-design-planning: $f's Red Flag names filing in the planning session"
@@ -1114,7 +1114,7 @@ for token in "§ Decisions" "DECISIONS CARRIED" "frontier is empty" \
              "Spec and plan are ready to be built" \
              "[constraints|system-design|contracts|data-models|build-order]" \
              "### 9. Hand off" "references/build-prompt.md" \
-             "NOTHING IS FILED AND NOTHING IS BUILT IN THE PLANNING SESSION. THE REVIEWER STARTS THE BUILD SESSION WITH THE BUILD PROMPT." \
+             "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
              "filed in the planning session"; do
   assert_file_contains "$SDP_SKILL" "$token" "design-planning: SKILL.md contains '$token'"
 done

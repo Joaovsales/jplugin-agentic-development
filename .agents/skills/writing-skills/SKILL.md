@@ -61,19 +61,15 @@ Follow this structure for consistency:
 One paragraph: what it does, why it matters.
 
 ## The Iron Law (if applicable)
-A non-negotiable rule in a code block. Use sparingly — only for critical behavioral constraints.
+One rule that has no exception, as a plain sentence followed by its reason. Use sparingly.
 
 ## The Process
-Numbered steps with clear actions. Each step should be:
-- Specific enough that the agent can't misinterpret it
-- Small enough to complete in one action
-- Verifiable — you can tell if it was done correctly
+The outcome, the constraints and how to verify the result. Give exact numbered commands only where
+one sequence is the only safe one — git and PR steps, receipts, tracker writes, anything destructive;
+for judgment work, state what done looks like and let the agent choose the steps.
 
-## Common Rationalizations (if applicable)
-| Excuse | Reality | table for anticipated shortcuts
-
-## Red Flags — STOP (if applicable)
-Bulleted list of signals the process is being violated
+## Red Flags (if applicable)
+Bulleted list of observable signs the outcome is not being met
 
 ## Integration
 - Called by: [which skills invoke this one]
@@ -85,26 +81,14 @@ Bulleted list of signals the process is being violated
 
 ## When to Use Iron Laws
 
-Add an iron law when:
-- The agent has a known tendency to skip the step
-- Skipping causes significant downstream problems
-- The rule is truly non-negotiable (no valid exceptions)
+Add an iron law when skipping the step causes real downstream damage and the rule has no valid
+exception. Write it in sentence case with its reason — "No production code without a failing test
+first: a test written after the code checks what the code does, not what the criterion asks." Capitals
+and absolute wording make current models over-apply a rule to cases it was never meant for; the reason
+lets the agent judge the edge. If everything is an iron law, nothing is.
 
-**Examples of good iron laws:**
-- "NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST" (TDD)
-- "NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST" (Debug)
-- "NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE" (Verify)
-
-**Don't overuse them.** If everything is an iron law, nothing is.
-
-## When to Add Rationalization Tables
-
-Add when the agent commonly talks itself out of following the process. Each row pairs an excuse with its factual rebuttal.
-
-Good rationalization tables:
-- Address the specific excuses the agent actually generates
-- Keep "Reality" responses short and direct
-- Cover 7-12 rationalizations (enough to be comprehensive, not so many they're ignored)
+Excuse-and-rebuttal tables are not needed: current models follow a stated rule and its reason without
+one. Add a single sentence for a shortcut you have actually seen taken, saying why it fails.
 
 ## When to Add Reference Documents
 
@@ -122,9 +106,9 @@ Before finalizing a skill:
 
 - [ ] Name matches directory name (kebab-case)
 - [ ] Description clearly states WHEN to use the skill
-- [ ] Process steps are specific and verifiable
+- [ ] Process states the outcome and how to verify it; exact commands only for fragile operations
 - [ ] No vague instructions ("consider", "think about", "maybe")
-- [ ] Iron laws used only for truly non-negotiable rules
+- [ ] Iron laws used only for truly non-negotiable rules, each with its reason
 - [ ] Integration section documents skill relationships
 - [ ] No placeholder text ("TBD", "add later")
 - [ ] Tested by reading through as if you had no context — could you follow it?

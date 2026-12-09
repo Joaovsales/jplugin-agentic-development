@@ -12,15 +12,14 @@ Investigate and fix bugs by root cause, using the typed learning store, and veri
 
 ## The Iron Law
 
-```
-NO FIXES WITHOUT THE ROOT-CAUSE PRELUDE (Phase 0.5) AND REPRODUCTION (Phase 1)
-```
+No fix before the root-cause prelude (Phase 0.5) and a reproduction (Phase 1).
 
 You cannot propose fixes until:
 1. The **Root-Cause Prelude** (Phase 0.5) has listed 3 candidates and picked one based on disconfirming evidence, AND
 2. Phase 1 (Reproduce & Isolate) has produced a minimal failing reproduction.
 
-Symptom fixes are failure. Single-hypothesis tunnel vision is failure.
+A fix aimed at the symptom, or at the first hypothesis without the others weighed, tends to land in the
+wrong component and hide the bug instead of removing it.
 
 ## Pre-Flight — Load Context
 
@@ -199,32 +198,10 @@ knowledge-track document (`problem_type: pattern`, with `applies_when`) per the
 
 Skip if the bug was trivial (typo, missing import, etc.).
 
-## User Signals You're Doing It Wrong
+## When the user says the approach is off
 
-Watch for these redirections from the user — they indicate your debugging approach has gone off track:
-
-| User Signal | What It Means |
-|-------------|---------------|
-| "Is that not happening?" | You assumed without verifying |
-| "Will it show us...?" | You should have added evidence gathering |
-| "Stop guessing" | You're proposing fixes without understanding root cause |
-| "We're stuck?" (frustrated) | Your approach isn't working — change strategy |
-| "Try something different" | You're repeating failed approaches |
-| "Did you actually check?" | You claimed something without evidence |
-
-**When you see these signals:** STOP. Return to Phase 1 (Reproduce & Isolate). Re-read error messages. Gather fresh evidence.
-
-## Common Rationalizations
-
-| Excuse | Reality |
-|--------|---------|
-| "Issue is simple, don't need process" | Simple issues have root causes too. Process is fast for simple bugs. |
-| "Emergency, no time for process" | Systematic debugging is FASTER than guess-and-check thrashing. |
-| "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
-| "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
-| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
-| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it. |
-| "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
+"Did you actually check?", "stop guessing", "try something different": each means the work has left the evidence.
+Return to Phase 1, re-read the error, and gather fresh evidence before the next fix.
 
 ## Phase 5 — Report
 

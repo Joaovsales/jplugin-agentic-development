@@ -13,9 +13,8 @@ Claiming work is complete without verification is dishonesty, not efficiency. Ev
 
 ## The Iron Law
 
-```
-NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
-```
+No completion claim without fresh verification evidence: a claim resting on memory, an earlier run or
+a sub-agent's word is the commonest false "done", and the reader cannot tell it from a checked one.
 
 ---
 
@@ -51,7 +50,7 @@ suite admission refusal, a missing tool, a review that could not be dispatched â
 | Bug fixed | Reproduction test passes AND full suite green | Reading the fix and concluding it's correct |
 | Requirements met | Each AC mapped to passing test or demonstrated behavior | Reviewing the spec and believing it matches |
 
-### Red Flags â€” STOP
+### Signs a claim is not yet verified
 
 - Using "should", "probably", "seems to", "likely", or "appears to" in a completion statement
 - Expressing satisfaction before verification ("Great!", "Perfect!", "Done!")

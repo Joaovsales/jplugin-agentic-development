@@ -27,9 +27,7 @@ produced by running this skill against its own shortcut.
 
 ## The Iron Law
 
-```
-NOTHING IS FILED AND NOTHING IS BUILT IN THE PLANNING SESSION. THE REVIEWER STARTS THE BUILD SESSION WITH THE BUILD PROMPT.
-```
+Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt.
 
 ## When to Use / When Not
 

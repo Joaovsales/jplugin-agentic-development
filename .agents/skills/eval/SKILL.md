@@ -23,9 +23,8 @@ deciding whether a rewrite actually helped.
 
 ## The Iron Law
 
-```
-THE CANDIDATE NEVER KNOWS IT IS BEING EVALUATED
-```
+The candidate never knows it is being evaluated: a candidate that knows changes the behaviour the run
+measures.
 
 ## What is measurable here
 

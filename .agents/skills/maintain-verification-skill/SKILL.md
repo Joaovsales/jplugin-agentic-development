@@ -16,9 +16,8 @@ default is a comprehensive source-and-live audit.
 
 ## The Iron Law
 
-```
-NEVER CLAIM COVERAGE FOR A FEATURE OR ENTRY POINT THAT WAS NOT ACTUALLY CHECKED
-```
+Claim coverage only for a feature or entry point that was actually checked: the map is later trusted
+in place of a re-check, so a claimed but unchecked entry hides exactly the gap it was meant to show.
 
 ## Outcomes
 

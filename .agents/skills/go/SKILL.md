@@ -30,9 +30,7 @@ is no label to read, and no routine host ever invokes it.
 
 ## The Iron Law
 
-```
-NOTHING HAPPENS BEFORE THE [ROUTE] LINE, AND /go ITSELF NEVER ASKS THE HUMAN A QUESTION
-```
+Nothing happens before the [ROUTE] line, and /go itself never asks the human a question.
 
 The line makes a misroute visible in the transcript the moment it happens, not
 after the work. Questions belong to the chain skills, which already own them.
