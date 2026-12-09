@@ -66,6 +66,7 @@ from registry.routines import (  # noqa: E402
     BLOCKED_UNPARSED,
     BLOCKED_UNRESOLVABLE,
     LinkedPrStateUnknown,
+    exclusion_label,
     is_escalated,
     routine_pool,
     with_linked_pr_state,
@@ -640,6 +641,13 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
             "must re-triage it and explicitly remove the hold before routine work resumes."
         ), 1
 
+    excluded = exclusion_label(task.labels, config)
+    if excluded:
+        return (
+            f"task-registry: refusing to claim {task_ref} — label {excluded!r} "
+            "matches [routines] exclude_labels."
+        ), 1
+
     already_claimed = has_label(task.labels, config.claim_label)
     if already_claimed and registry.provider.name != "github":
         return f"claim: {task_ref} already carries {config.claim_label} — nothing to do", 0
@@ -804,6 +812,12 @@ def _workflow(registry: Registry, task_ref):
             f"issue:    {task.external.id if task.external else task.id}  {task.title}\n"
             f"status:   ESCALATED — it carries {config.escalation_label}; human "
             "investigation and explicit re-triage are required before any routine resumes."
+        ), 1
+    excluded = exclusion_label(task.labels, config)
+    if excluded:
+        return (
+            f"task-registry: {task_ref} is excluded from routines — label {excluded!r} "
+            "matches [routines] exclude_labels."
         ), 1
     return "\n".join(_workflow_report(task, config)), 0
 

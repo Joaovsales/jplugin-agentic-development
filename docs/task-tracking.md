@@ -48,6 +48,10 @@ simplify = /make-it-simpler, /plan, /build, /quality-gate, /wrap-up-session
 build = /build, /quality-gate, /wrap-up-session
 ```
 
+To defer issues from every consumer routine, add `exclude_labels = parked, deferred`
+under `[routines]` and apply either label to the issues you want to hold. Label
+matching is case-insensitive. An omitted or blank list leaves this filter off.
+
 GitHub claims always keep the configured claim label. Native status mirroring is
 opt-in: add `mirror_claim_status = true` under `[routines]` to enable it; an
 absent or false value makes no status-mirroring reads or writes. When enabled,

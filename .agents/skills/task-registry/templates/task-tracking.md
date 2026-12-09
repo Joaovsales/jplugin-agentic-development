@@ -87,6 +87,11 @@ claim_label = in-progress
 ; even when the claim label is absent. Humans remove it only after re-triage.
 escalation_label = needs-investigation
 
+; Optional case-insensitive exclusion labels, separated by commas or indented
+; continuation lines. A match skips selection and prevents routing and claiming.
+; The default list is empty.
+; exclude_labels = parked, deferred
+
 ; First match wins, so an issue with two kind labels resolves deterministically.
 ; These are provider LABEL names (the left-hand keys of [labels.kind] above),
 ; not canonical kinds. Every label ranked here must be selected by exactly one

@@ -2158,6 +2158,51 @@ assert_contains "$wf_held_out" "human investigation" \
 assert_not_contains "$wf_held_out" "chain:" \
   "AC3: workflow never prints a runnable chain for a held issue"
 
+# Project exclusions apply to the bulk selector and both single-issue commands.
+F_EXCLUDED="$(gh_project)"
+write_labels "$F_EXCLUDED" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked Paused
+cp "$F_SEL/ghdata/timeline-13.json" "$F_EXCLUDED/ghdata/timeline-13.json"
+sed '/"number":11,/,/"body":""/ s/"name":"now"}/"name":"now"},{"name":"Parked"}/' \
+  "$F_SEL/ghdata/issues.json" > "$F_EXCLUDED/ghdata/issues.json"
+printf '{"number":11,"title":"Urgent crash","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-11.json"
+# The issue gained Paused after the backlog snapshot used by select.
+printf '{"number":10,"title":"Crash on load","state":"open","body":"","labels":[{"name":"bug"},{"name":"Paused"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-10.json"
+
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = nowhere, parked
+    paused
+EOF
+excluded_pick="$(run_select "$F_EXCLUDED" --routine fix)"; excluded_pick_code=$?
+assert_eq "0" "$excluded_pick_code" "select: routine exclusions are ordinary eligibility filters"
+assert_contains "$excluded_pick" "candidate:     10 —" \
+  "select: skip the higher-priority issue with a case-insensitively matched exclusion"
+excluded_workflow="$(run_workflow "$F_EXCLUDED" 11)"; excluded_workflow_code=$?
+assert_eq "1" "$excluded_workflow_code" "workflow: an excluded issue is unrunnable"
+assert_contains "$excluded_workflow" "exclude_labels" "workflow: report the exclusion setting"
+assert_not_contains "$excluded_workflow" "chain:" "workflow: an excluded issue has no runnable chain"
+excluded_claim="$(run_claim "$F_EXCLUDED" 10 --routine fix --apply --approve)"; excluded_claim_code=$?
+assert_eq "1" "$excluded_claim_code" "claim: read the exact issue and refuse a matching exclusion"
+assert_contains "$excluded_claim" "paused" "claim: report the exclusion from the continuation line"
+assert_file_not_matches "$F_EXCLUDED/gh.log" "--method" "claim: an exclusion makes no tracker mutation"
+
+for setting in '' 'exclude_labels ='; do
+  write_config "$F_EXCLUDED" <<EOF
+[routines]
+$setting
+EOF
+  default_pick="$(run_select "$F_EXCLUDED" --routine fix)"
+  assert_contains "$default_pick" "candidate:     11 —" "select: missing or blank exclusion preserves ranking"
+  default_workflow="$(run_workflow "$F_EXCLUDED" 11)"; default_workflow_code=$?
+  assert_eq "0" "$default_workflow_code" "workflow: missing or blank exclusion preserves routing"
+  assert_contains "$default_workflow" "chain:" "workflow: missing or blank exclusion returns the chain"
+  default_claim="$(run_claim "$F_EXCLUDED" 11 --routine fix)"
+  assert_contains "$default_claim" "dry-run is the default, pass --apply" \
+    "claim: missing or blank exclusion reaches the ordinary dry-run response"
+done
+
 # -- outcome 5: unknown reference, exit 1 ------------------------------------
 wf_missing_out="$(run_workflow "$F_SEL" 4242)"; wf_missing_code=$?
 assert_eq "1" "$wf_missing_code" \

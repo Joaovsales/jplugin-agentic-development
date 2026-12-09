@@ -163,6 +163,14 @@ local_detail_dir = tasks/details
 
 ## Unattended routines
 
+Set `exclude_labels = parked, deferred` under `[routines]` in your task-tracking
+configuration to keep issues carrying any listed label out of consumer routines.
+Use commas or indented continuation lines to separate labels. Matching is
+case-insensitive. `select` skips these issues, and `workflow` and `claim` exit 1
+with the matching label. Missing or blank configuration means an empty list.
+Labels in this list are optional matches and can be configured before they exist
+in the tracker. The separate investigation hold still applies.
+
 The routines in `.agents/skills/wrap-up-session/references/routines.md` run with nobody
 watching, so everything a human would answer at a prompt has to be settled in
 configuration first. `task-registry doctor` checks the provider, its

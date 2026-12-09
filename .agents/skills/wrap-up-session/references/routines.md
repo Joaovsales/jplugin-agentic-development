@@ -124,6 +124,14 @@ A configured selector label that does not exist upstream is a **loud** failure:
 non-zero exit naming the label. "Nothing matched" and "the vocabulary is wrong"
 are different outcomes and must not share an exit code.
 
+### Project exclusion labels
+
+Add `exclude_labels = parked, deferred` under `[routines]` in the project's
+task-tracking configuration to defer issues carrying either label. Matches are
+case-insensitive. `select` skips matching issues before ranking them, `workflow`
+returns no chain, and a direct `claim` refuses before writing to the tracker.
+The default list is empty. Investigation holds retain their human re-triage rule.
+
 ### Already-claimed and already-in-review issues are skipped
 
 Disjoint selectors stop two *different* routines claiming one issue. They do not

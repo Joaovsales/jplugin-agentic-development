@@ -22,13 +22,14 @@ behaviour, so there is exactly one place each name is defined.
 
 from __future__ import annotations
 
-from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Collection, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 from .model import by_priority, recorded_prose_dependencies
 from .providers.base import ProviderError, has_label
 
 __all__ = [
     "is_escalated",
+    "exclusion_label",
     "routine_for_label",
     "select_routine",
     "select_candidates",
@@ -54,6 +55,11 @@ def is_escalated(labels: Iterable[str], config) -> bool:
     return has_label(labels, config.escalation_label)
 
 
+def exclusion_label(labels: Collection[str], config) -> Optional[str]:
+    """The first configured exclusion label carried by the issue, if any."""
+    return next((label for label in config.exclude_labels if has_label(labels, label)), None)
+
+
 def routine_for_label(label: str, config) -> Optional[str]:
     """The routine that selects `label`, or None when no routine claims it."""
     for routine, labels in config.routine_selectors.items():
@@ -73,7 +79,7 @@ def select_routine(labels: Iterable[str], config) -> Optional[str]:
     issue is not a candidate, however it is labelled.
     """
     present = set(labels or ())
-    if is_escalated(present, config):
+    if is_escalated(present, config) or exclusion_label(present, config):
         return None
     if has_label(present, config.claim_label):
         return None
