@@ -126,6 +126,8 @@ def _validate_retired_roles(policy: dict) -> None:
         raise PolicyError("retired_roles must be a table of old name = successor role")
     roles = {entry["name"] for entry in policy["roles"]}
     for old, successor in retired.items():
+        if not isinstance(successor, str) or not successor:
+            raise PolicyError(f"retired role {old}: the successor must be a role name, got {successor!r}")
         if old in roles:
             raise PolicyError(f"retired role {old} is still a role")
         if successor not in roles:
