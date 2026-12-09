@@ -1429,3 +1429,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-08] — Routine exclusion labels
 - Key changes: Consumer routines read an optional `exclude_labels` list from the task-tracking configuration. Selection, workflow lookup, and direct claims honor the same case-insensitive matches.
 - Verification: GitHub CLI fixtures reproduced the gap. A local CLI walkthrough confirmed the refusal, read back the original labels, and confirmed that clearing the list restores the claim.
+
+### [2026-12-08] — Routine exclusion review
+- Key changes: Read exclusion labels literally and recheck the labels on the existing GitHub pre-write read.
+- Learnings captured: [Literal labels and claim-time reads](solutions/bugs/routine-exclusions-parse-literal-labels-and-recheck-before-claims.md).

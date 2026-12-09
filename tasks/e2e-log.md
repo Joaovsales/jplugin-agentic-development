@@ -2299,3 +2299,12 @@ Tier: CLI-FUNCTIONAL
 Command: `task-registry doctor`, then `upsert` and `show` to create and read back a bug task carrying `Parked`. Drive `select --routine fix`, `workflow`, and `claim --routine fix --apply` against the scratch project.
 Journey: With the setting omitted, select picked the task and workflow printed its chain. With `exclude_labels = parked`, select returned no candidate and workflow and claim both exited 1 and named the matching label. Workflow printed no chain. A fresh show read back the original labels. A blank list restored selection and routing, and the successful claim persisted `in-progress`. Doctor reported the local provider reachable. The scratch project was removed after command, exit, and PTY logs were retained.
 Result: PASS
+
+## CLI Walkthrough — Routine exclusion review fixes — 2026-12-08 594422e
+
+### Literal labels and refreshed GitHub issue state
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry select --routine fix`, `workflow`, and `claim --routine fix --apply` in an isolated local project, plus `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
+Journey: Configure `exclude_labels = 50% deferred` for a task with `50% Deferred`. Selection skipped the task, workflow and claim refused with the label in the message, and readback confirmed no claim label. Clearing the setting restored eligibility. The GitHub fixture added an exclusion after the claim lookup and before the pre-write read. The CLI refused without a metadata or label write.
+Result: PASS

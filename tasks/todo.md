@@ -3483,3 +3483,7 @@ Step ledger (routine `simplify`):
 - Completed: Added and documented the optional routine exclusion list, with CLI regression cases and a local-provider walkthrough.
 - Pending: Independent review of the draft pull request.
 - Carry-forward: Consuming projects opt in under `[routines]` in their task-tracking configuration.
+
+## Session Summary — [2026-12-08] [acac8f1..594422e]
+- Completed: Fixed literal percent handling and rechecked exclusions on the GitHub pre-write read after review of draft PR #528.
+- Pending: Independent review of the updated draft.
