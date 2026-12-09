@@ -1425,3 +1425,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Completed: explicit `/grilling` resume and save/handoff guidance for identified existing draft specs, including decision provenance, dependency ordering, compatibility checks, and the `/plan` boundary
 - Pending: PR checks and review for the linked feature issue; final merge is owned by the coordinator
 - Carry-forward: generic natural-language save discovery without explicit `/grilling` remains outside the supported scope; the quality receipt records one advisory note about missing committed regression coverage for frontier ordering
+
+### [2026-12-08] — Routine exclusion labels
+- Key changes: Consumer routines read an optional `exclude_labels` list from the task-tracking configuration. Selection, workflow lookup, and direct claims honor the same case-insensitive matches.
+- Verification: GitHub CLI fixtures reproduced the gap. A local CLI walkthrough confirmed the refusal, read back the original labels, and confirmed that clearing the list restores the claim.

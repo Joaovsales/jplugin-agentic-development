@@ -2287,3 +2287,15 @@ Harness: Codex CLI, fresh isolated sessions
 - Incompatible draft: a named Decisions table without `Source` and `Why` was refused without changing the table or schema.
 
 Result: PASS. Transcript smoke confirms these explicit skill-invocation paths; generic natural-language save discovery without `/grilling` is outside this feature's supported scope.
+
+## CLI Walkthrough — Routine exclusion labels — 2026-12-08 00a7c55
+
+Spec: `specs/category-routines.md`
+Surface: real task-registry CLI in an isolated local-provider project, driven through PTY.
+
+### Configured and default exclusions
+
+Tier: CLI-FUNCTIONAL
+Command: `task-registry doctor`, then `upsert` and `show` to create and read back a bug task carrying `Parked`. Drive `select --routine fix`, `workflow`, and `claim --routine fix --apply` against the scratch project.
+Journey: With the setting omitted, select picked the task and workflow printed its chain. With `exclude_labels = parked`, select returned no candidate and workflow and claim both exited 1 and named the matching label. Workflow printed no chain. A fresh show read back the original labels. A blank list restored selection and routing, and the successful claim persisted `in-progress`. Doctor reported the local provider reachable. The scratch project was removed after command, exit, and PTY logs were retained.
+Result: PASS
