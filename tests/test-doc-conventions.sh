@@ -2168,11 +2168,15 @@ assert_contains "$BATCH_MARK" 'git diff --name-only <base> <tested commit> -- ta
   "debug status: the coordinator names the bug documents from the batch diff"
 assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
   "debug status: a verified document the batch did not test stays verified"
-assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` with `git rev-parse <tested commit>^{tree}' \
+assert_contains "$BATCH_MARK" 'read it as it is on `origin/<target>` and run its `**Regression test**:` there' \
+  "batch close: each bug's own regression test runs on the merged target"
+assert_contains "$BATCH_MARK" 'Mark only a document that is still `verified` on the target and whose named test exists there and passes; leave any other as it is and name it in the report' \
+  "batch close: a dropped test, a red test or a changed status keeps the document as it is"
+assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}' \
   "debug status: the coordinator checks the merged tree against the tested tree"
 assert_contains "$BATCH_MARK" 'run the project'"'"'s `Full suite:` command through `cached-suite.sh` on the fetched target, and mark nothing until it is green' \
   "debug status: a merged tree that differs from the tested one reruns the full suite first"
-assert_contains "$BATCH_MARK" 'On a new branch off the fetched target, change each named document to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
+assert_contains "$BATCH_MARK" 'On a new branch off the fetched target, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
   "debug status: the coordinator marks the bugs on a new branch of its own through wrap-up"
 assert_contains "$BATCH_MARK" '§ *Record-only closure*, whose target merge-base check runs before the push and the pull request' \
   "debug status: the marking takes the record-only closure and its target-base check"

@@ -56,15 +56,18 @@ into the target branch:
    `git diff --name-only <base> <tested commit> -- tasks/solutions/`, keeping
    only those whose `**Status**:` line starts with `verified`. Leave any other
    `verified` document alone; it belongs to a fix this batch did not test.
-2. **Check the merged tree.** Fetch the target and compare
-   `git rev-parse origin/<target>^{tree}` with `git rev-parse <tested commit>^{tree}`.
-   Equal trees mean the merged code is the tested code. Different trees (a PR
-   merged out of order, a commit landed between, a conflict resolved by hand)
-   mean the suite result no longer covers it: run the project's `Full suite:`
-   command through `cached-suite.sh` on the fetched target, and mark nothing
-   until it is green.
+2. **Check each bug on the merged target.** Fetch the target. For each named
+   document, read it as it is on `origin/<target>` and run its `**Regression test**:` there.
+   Mark only a document that is still `verified` on the target and whose named
+   test exists there and passes; leave any other as it is and name it in the
+   report — a merge can drop a fix and its test yet keep the note. When
+   `git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}`
+   (a PR merged out of order, a commit landed between, a conflict resolved by
+   hand), the batch's suite result no longer covers the code: also run the
+   project's `Full suite:` command through `cached-suite.sh` on the fetched
+   target, and mark nothing until it is green.
 3. **Publish through the record-only wrap-up.** On a new branch off the fetched
-   target, change each named document to `fixed — [YYYY-MM-DD]` and nothing else,
+   target, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else,
    then run `/wrap-up-session`. The edit touches only `tasks/**`, so it takes
    `closure-actions.md` § *Record-only closure*, whose target merge-base check
    runs before the push and the pull request.
