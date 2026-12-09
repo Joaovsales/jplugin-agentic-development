@@ -131,5 +131,7 @@ Columns: **pattern** is the guide's group; **action** is `fix` (applied), `flag`
 ## Machine-side follow-up
 
 `tests/test-pi-overrides-drift.sh` compares the repository's Pi overrides with the operator's own
-`~/.pi/agent/settings.json`. After the builder merge that file needs a `builder` entry and loses the three retired
-names. The repository cannot edit it; the live check fails locally until it is updated.
+`~/.pi/agent/settings.json`. That file now carries a `builder` override, added during this work after a backup. The
+`backend-developer`, `frontend-developer` and `code-debugger` overrides stay there on purpose: projects still on
+plugin 1.8.41 dispatch those names. Remove them once every project has synced past this release. `install.sh` now
+names retired personas left in `~/.claude/agents/` and `~/.agents/agents/`, with their removal command.
