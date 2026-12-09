@@ -62,7 +62,7 @@ blocking. Then run `/memory-maintain` (it self-gates).
 ### Bug documents and project context
 
 A bug found this session gets a `tasks/solutions/bugs/` document (status `open`,
-per `/debug`'s template); a bug fixed this session gets `fixed — [YYYY-MM-DD]`.
+per `/debug`'s template); a `verified` bug becomes `fixed — [YYYY-MM-DD]`, committed after § *Full suite*.
 If `tasks/project-context.md` exists and the manifests, new directories or
 `git diff --name-only <base-branch>...HEAD` diverge from its `[ARCHITECTURE]` or
 `[CONVENTIONS]`, update it and flag the affected PRD sections for review.

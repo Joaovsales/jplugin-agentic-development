@@ -20,7 +20,7 @@ root_cause: What actually caused it
 resolution: What was changed to fix it
 ---
 
-**Status**: fixed — YYYY-MM-DD
+**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD
 **Regression test**: tests/test_auth.py::test_expired_token_refresh
 
 [Investigation narrative: evidence levels, disconfirming checks run, dead ends
