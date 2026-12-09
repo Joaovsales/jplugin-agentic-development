@@ -28,6 +28,11 @@ Focus on insights that would prevent future mistakes or speed up future work:
   workflow patterns → **knowledge track**
 
 Skip trivial or one-off observations. Only persist learnings with reuse value.
+A rule or caution ("never…", "always…", "ask before…") is written with its scope
+and its reason — which situation, why, and what exception is allowed — and only
+when it would help most future sessions, not just the one that hit the problem:
+an unscoped caution outlives its reason and makes later sessions hold back work
+they could do (`/memory-maintain` § *Phase 3.5 — Cautions* prunes the ones that do).
 
 ### 3. Ground Every Claim
 A claim about how code behaves must be **verified against the tree and cited as

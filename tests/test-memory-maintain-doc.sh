@@ -71,4 +71,18 @@ assert_contains "$light" "both markers go" \
 assert_file_contains .agents/skills/go/SKILL.md "### 2. Record" \
   "route-lane: the lane format the rewrite cites still exists"
 
+# --- Cautions pass (docs/audits/2026-12-prompt-audit.md, Part 2 item 5) -------
+# Cautions pile up in carried notes and the model follows them closely. The pass
+# removes the ones whose reason is gone, makes absolute rules carry scope and
+# reason, and never prunes a confirmation step for a risky or irreversible action.
+MM=.agents/skills/memory-maintain/SKILL.md
+assert_file_contains "$MM" "## Phase 3.5 — Cautions" "cautions: /memory-maintain has a cautions pass"
+for token in "**Reason gone**" "**Reason holds**" "scope and its reason" "is never pruned" "irreversible action"; do
+  assert_prose_contains "$MM" "$token" "cautions: the pass says '$token'"
+done
+assert_prose_contains "$MM" "Cautions: [N removed, N rewritten with scope and reason, N flagged]" \
+  "cautions: the output reports the pass"
+assert_prose_contains .agents/skills/learn/SKILL.md "is written with its scope and its reason" \
+  "cautions: /learn writes a caution with its scope and reason"
+
 finish

@@ -1,6 +1,6 @@
 ---
 name: memory-maintain
-description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries. Invoked at every session start and wrap-up; self-gates on session count.
+description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count.
 argument-hint: "[--force]"
 harness: universal
 ---
@@ -60,7 +60,7 @@ grep -Ec '^(### \[[0-9]{4}-[0-9]{2}-[0-9]{2}\]|## [0-9]{4}-[0-9]{2}-[0-9]{2})([[
 ```
 
 Missing history means zero sessions; grep exit 1 means zero matches.
-- Run the full sweep below (Phases 1–4) if the count is a positive multiple of 5
+- Run the full sweep below (Phases 1–4, with 3.5) if the count is a positive multiple of 5
   (5, 10, 15, …) OR --force flag passed
 - If neither condition met: skip the heavy pass (the light pass above still ran)
 
@@ -128,6 +128,28 @@ For each document:
   `file:line` citations). Update the document to the current truth and note the
   correction — never leave a contradicting sibling, never silently drop it.
 
+## Phase 3.5 — Cautions
+
+Notes collect cautions over time — "never retry X", "always ask before Y", "do not
+touch Z" — many written after one bad session, some by the model itself. The model
+follows them closely, so a caution whose reason is gone makes it ask for approvals
+it does not need or hold back routine work. For each document in the store, and
+each entry in `tasks/concepts.md`, that states an absolute rule or a caution:
+
+- **Reason gone** — the file, tool, model behaviour or incident it guarded against
+  no longer exists or no longer reproduces (check the tree, the cited `file:line`,
+  the tool's current behaviour): remove the caution, and archive the document to
+  `tasks/archive/solutions/` when the caution was all it said.
+- **Reason holds** — rewrite the rule to carry its scope and its reason: which
+  situation it covers, why, and the exception the person in charge can approve
+  ("retry a busy tool call; never retry a rejected push — it hides a conflict").
+  Name the steps that need no approval rather than leaving them implied.
+- **Unsure** — keep it, add `needs_review: true` and one line on what would settle it.
+
+A confirmation step for a risky or irreversible action — deleting data, force-pushing,
+publishing, spending money, writing outside the repository — is never pruned; at
+most it gains its scope and reason.
+
 ## Phase 4 — Store Hygiene
 
 - Every document validates against the schema (`tasks/solutions/README.md`):
@@ -154,6 +176,7 @@ Documents: [N total across M categories]
 needs_review: [N resolved, N remaining, N archived as ungroundable]
 Duplicates: [N merged]
 Stale/contradicted: [N archived, N corrected]
+Cautions: [N removed, N rewritten with scope and reason, N flagged]
 Schema violations fixed: [N]
 Glossary: [swept: N terms | N pruned, N kept | no change]
 ══════════════════════
