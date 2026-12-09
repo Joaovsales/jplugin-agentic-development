@@ -157,7 +157,7 @@ Run the reproduction test, then the affected tests, through
 its completion notification (`AGENTS.md` § Workflow step 4). The fix is verified when the
 reproduction passes and the affected tests stay green. The full suite runs once, at
 `/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
-reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires both). A regression goes back to Phase 2 under the
+reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires the reproduction and the full suite for that claim). A regression goes back to Phase 2 under the
 same two-failure rule; when it stops there, report what was fixed, what still fails, and the
 hypotheses for the rest.
 

@@ -27,6 +27,7 @@ MANAGED = f"# {SLUG}:managed"
 # those markers).
 LEGACY_SLUG = "coding-agent" + "-workflow"
 LEGACY_MANAGED = MANAGED.replace(SLUG, LEGACY_SLUG)
+MARKERS = (MANAGED, LEGACY_MANAGED)
 LEGACY_HOOK_FILES = tuple(
     f"{LEGACY_SLUG}-{name}" for name in ("session-start.py", "pre-compact.sh", "session-end.sh")
 )
@@ -130,17 +131,17 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
         destination = destination_dir / f"{name}.toml"
         content = render_agent(policy, name, description, instructions, MANAGED, lane)
         legacy = None if name in EXTRA_AGENTS or lane else _legacy_agent(name, description, instructions)
-        plan.append(plan_agent(destination, content, legacy, (MANAGED, LEGACY_MANAGED)))
+        plan.append(plan_agent(destination, content, legacy, MARKERS))
     if config is not None:
         plan.append(plan_config(config, policy["limits"]["codex"]["max_children"]))
     if preview:
         for line in describe(plan):
             print(line)
-        return
-    try:
-        apply(plan, adopt_legacy)
-    except (OSError, ValueError) as exc:
-        fail(str(exc))
+    else:
+        try:
+            apply(plan, adopt_legacy)
+        except (OSError, ValueError) as exc:
+            fail(str(exc))
     _report_retired(destination_dir, set(agents))
 
 
@@ -155,7 +156,7 @@ def _report_retired(destination_dir: Path, planned: set) -> None:
             content = path.read_bytes()
         except OSError:
             continue
-        if is_managed(content, (MANAGED, LEGACY_MANAGED)):
+        if is_managed(content, MARKERS):
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
