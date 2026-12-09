@@ -3497,6 +3497,6 @@ Step ledger (routine `simplify`):
 - Pending: Independent review of the draft pull request; the owner merges.
 - Carry-forward: Pi users drop the retired agent overrides once every project has synced.
 
-## Session Summary — 2026-12-09 [72fdedf..a9d91fd]
+## Session Summary — 2026-12-09 [72fdedf..eed1cf2]
 
 PR #529 delta review tightened batch bug-closure evidence, known-fix ordering, builder migration auto-merge, Codex retirement notices, session-viz escalations, role-policy validation, the rsync fixture and the two-attempt rule. The migration uses a separate PR branch to avoid inheriting routine auto-merge. Batch close requires the original status and evidence that the named regression ran on the exact target. The three existing session-viz receipt-test failures are outside this review.
