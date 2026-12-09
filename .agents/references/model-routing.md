@@ -116,7 +116,7 @@ Canonical persona definitions live in `.agents/agents/` (model-agnostic — neve
 | Agent | Model | Best For |
 |-------|-------|---------|
 | `planner` | `opus` | Spec writing, task breakdown, architecture decisions |
-| `builder` | `sonnet` | Implementing or fixing a delegated slice; the brief names the work type (`backend`, `frontend`, `debug`) |
+| `builder` | `sonnet` | Implementing, fixing or diagnosing a delegated slice; the brief names the work type (`.agents/agents/builder.md` lists them) |
 | `frontend-design-validator` | `sonnet` | Validate UI against design specs |
 | `code-reviewer` | *ceiling* | Post-implementation quality review; `/quality-gate`'s one fresh-context reviewer |
 | `security-reviewer` | *ceiling* | OWASP checks, auth flows, injection vectors |

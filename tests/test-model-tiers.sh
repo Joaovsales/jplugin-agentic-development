@@ -307,13 +307,13 @@ assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'manag
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'managed `scout` role' \
   "ModelTier: build names Codex's MCP-capable Scout"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'managed `debug-escalation` role' \
-  "ModelTier: debugger escalation uses its separate Codex profile"
+  "ModelTier: the escalated fix uses its separate Codex profile"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Resolve the parent tier before dispatch' \
   "ModelTier: Codex floor dispatch checks the parent tier"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md "For a Builder-or-weaker parent, request the policy's Planner model and effort" \
-  "ModelTier: Codex debugger escalation rises above a Builder parent"
+  "ModelTier: the Codex escalated fix rises above a Builder parent"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Inherit only when the parent is above Builder' \
-  "ModelTier: Codex debugger escalation inherits only from a stronger parent"
+  "ModelTier: the Codex escalated fix inherits only from a stronger parent"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'the `builder` agent file pins Builder' \
   "ModelTier: Codex escalation does not reuse the Builder-pinned agent"
 for skill in plan build prd grilling system-design-planning; do

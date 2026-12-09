@@ -21,7 +21,7 @@ the line as `> Blocked:` under the slice heading and dispatches nothing more for
 that slice; `slice.py ready` then names it `blocked:` and its dependents
 `waits:` (`.agents/skills/slice/references/plan-block.md`).
 
-## Codex: debugger escalation (Model Routing)
+## Codex: escalated fix (Model Routing)
 
 On Codex, an escalated fix (`/build` § *When a fix fails twice*) dispatches the
 managed `debug-escalation` role: the `builder` agent file pins Builder and would

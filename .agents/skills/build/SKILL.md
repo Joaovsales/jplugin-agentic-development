@@ -37,7 +37,7 @@ when the escalated attempt also failed twice, or when no stronger model exists: 
 session made itself already ran on the session model, which the floor resolves to above
 Builder tier. Run `/refresh` before escalating, so the next attempt starts from a durable
 record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
-§ *Codex: debugger escalation (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
+§ *Codex: escalated fix (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
 
 ## Step 0.5 — Isolation
 

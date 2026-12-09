@@ -13,7 +13,7 @@
 ### Development
 | Agent | Purpose |
 |-------|---------|
-| `builder` | Implements or fixes a delegated slice; the brief names the work type (backend, frontend, debug) |
+| `builder` | Implements, fixes or diagnoses a delegated slice; the brief names the work type (`builder.md` lists them) |
 | `frontend-design-validator` | Validate UI against design reference documents |
 
 ### Quality & Security / Design

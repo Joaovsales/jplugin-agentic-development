@@ -112,7 +112,7 @@ Columns: **pattern** is the guide's group; **action** is `fix` (applied), `flag`
 | 3 tool descriptions | 0 | 0 | n/a |
 | 4 sub-agent roster | 1 (H5) | 0 | 0 |
 | keep-list 11 added text | 1 (M10) | 0 | 0 |
-| **Total** | **20** | **6** | **7** |
+| **Total** | **20** | **6** | **6** |
 
 ## Part 2 decisions
 
