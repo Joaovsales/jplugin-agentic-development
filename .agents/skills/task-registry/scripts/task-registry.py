@@ -66,6 +66,7 @@ from registry.routines import (  # noqa: E402
     BLOCKED_UNPARSED,
     BLOCKED_UNRESOLVABLE,
     LinkedPrStateUnknown,
+    exclusion_label,
     is_escalated,
     routine_pool,
     with_linked_pr_state,
@@ -84,6 +85,10 @@ COMMANDS = (
     "show", "doctor", "upsert", "selectors", "select", "claim", "workflow", "escalate",
     "lanes", "closes",
 )
+
+
+class ClaimExcluded(Exception):
+    """A configured exclusion label makes the issue ineligible for a claim."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -344,7 +349,10 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
     if command == "select":
         return _select(registry, args.routine)
     if command == "claim":
-        return _claim(registry, args.routine, args.task_id, apply_writes)
+        try:
+            return _claim(registry, args.routine, args.task_id, apply_writes)
+        except ClaimExcluded as exc:
+            return f"task-registry: {exc}", 1
     if command == "workflow":
         return _workflow(registry, args.task_id)
     if command == "escalate":
@@ -640,6 +648,14 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
             "must re-triage it and explicitly remove the hold before routine work resumes."
         ), 1
 
+    def validate_labels(labels):
+        excluded = exclusion_label(labels, config)
+        if excluded:
+            raise ClaimExcluded(
+                f"refusing to claim {task_ref} — label {excluded!r} matches [routines] exclude_labels."
+            )
+
+    validate_labels(task.labels)
     already_claimed = has_label(task.labels, config.claim_label)
     if already_claimed and registry.provider.name != "github":
         return f"claim: {task_ref} already carries {config.claim_label} — nothing to do", 0
@@ -690,7 +706,7 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
         return f"task-registry: refusing to claim {task_ref} — it is closed", 1
 
     labels = tuple(add_unique_labels(task.labels, (config.claim_label,)))
-    registry.provider.update_task(task.with_(labels=labels))
+    registry.provider.claim_task(task.with_(labels=labels), validate_labels)
     message = f"claim: wrote {config.claim_label} to {task_ref} for routine {routine}"
     if registry.provider.name == "github":
         try:
@@ -804,6 +820,12 @@ def _workflow(registry: Registry, task_ref):
             f"issue:    {task.external.id if task.external else task.id}  {task.title}\n"
             f"status:   ESCALATED — it carries {config.escalation_label}; human "
             "investigation and explicit re-triage are required before any routine resumes."
+        ), 1
+    excluded = exclusion_label(task.labels, config)
+    if excluded:
+        return (
+            f"task-registry: {task_ref} is excluded from routines — label {excluded!r} "
+            "matches [routines] exclude_labels."
         ), 1
     return "\n".join(_workflow_report(task, config)), 0
 

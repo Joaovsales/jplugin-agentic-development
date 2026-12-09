@@ -3478,3 +3478,16 @@ Step ledger (routine `simplify`):
 - Completed: #526 explicit `/grilling` resume and save/handoff guidance for identified existing planning drafts, including decision provenance, dependency ordering, compatibility checks, and the `/plan` boundary.
 - Pending: PR checks and review; final merge is owned by the coordinator.
 - Carry-forward: generic natural-language save discovery without explicit `/grilling` remains outside the supported scope.
+
+## Session Summary — [2026-12-08] [acac8f1..00a7c55]
+- Completed: Added and documented the optional routine exclusion list, with CLI regression cases and a local-provider walkthrough.
+- Pending: Independent review of the draft pull request.
+- Carry-forward: Consuming projects opt in under `[routines]` in their task-tracking configuration.
+
+## Session Summary — [2026-12-08] [acac8f1..594422e]
+- Completed: Fixed literal percent handling and rechecked exclusions on the GitHub pre-write read after review of draft PR #528.
+- Pending: Independent review of the updated draft.
+
+## Session Summary — [2026-12-08] [acac8f1..f06b44f]
+- Completed: Restored the stdout and report contract for excluded claims at lookup and on the GitHub pre-write read.
+- Pending: Independent review of the updated draft.

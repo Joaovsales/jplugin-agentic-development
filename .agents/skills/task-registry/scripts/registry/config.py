@@ -190,6 +190,8 @@ class Config:
     mirror_claim_status: bool = False
     #: Human-owned investigation hold, removed only by explicit re-triage.
     escalation_label: str = DEFAULT_ESCALATION_LABEL
+    #: Optional project labels that keep issues out of every consumer routine.
+    exclude_labels: Sequence[str] = ()
     #: Provider label names in first-match-wins order, and the routine each is
     #: selected by. Read here rather than hardcoded in a skill: the halt that
     #: motivated this design was a label that had never been created.
@@ -426,6 +428,7 @@ def load_config(
         claim_label=_claim_label(routines.get("claim_label")),
         mirror_claim_status=_as_bool(routines.get("mirror_claim_status"), False),
         escalation_label=_escalation_label(routines.get("escalation_label")),
+        exclude_labels=_label_list(parser.get("routines", "exclude_labels", raw=True, fallback=None)),
         kind_precedence=_label_list(routines.get("kind_precedence")) or DEFAULT_KIND_PRECEDENCE,
         routine_skills=declared_skills if declared_skills is not None else shipped_chains,
         routine_skills_declared=declared_skills is not None,

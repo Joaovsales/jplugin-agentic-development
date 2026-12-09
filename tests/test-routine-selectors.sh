@@ -632,11 +632,15 @@ assert_not_contains "$escalation_config" "ACCEPTED" \
 # ============================================================================
 # 6. `claim` — the spine's step 2, and the contract's only write
 # ============================================================================
-run_claim() {
+claim_cli() {
   local d="$1" ref="$2"; shift 2
   # The issue reference is positional and must follow the command directly.
   ( cd "$d" && PATH="$d/bin:$PATH" GH_MOCK_DIR="$d/ghdata" GH_MOCK_LOG="$d/gh.log" \
-      "$PY" "$CLI" claim "$ref" --repo "$d" "$@" 2>&1 )
+      "$PY" "$CLI" claim "$ref" --repo "$d" "$@" )
+}
+
+run_claim() {
+  claim_cli "$@" 2>&1
 }
 
 # Local claims share the CLI and approval path but must never enter GitHub
@@ -2157,6 +2161,90 @@ assert_contains "$wf_held_out" "human investigation" \
   "AC8: workflow requires explicit human re-triage to resume"
 assert_not_contains "$wf_held_out" "chain:" \
   "AC3: workflow never prints a runnable chain for a held issue"
+
+# Project exclusions apply to the bulk selector and both single-issue commands.
+F_EXCLUDED="$(gh_project)"
+write_labels "$F_EXCLUDED" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked Paused
+cp "$F_SEL/ghdata/timeline-13.json" "$F_EXCLUDED/ghdata/timeline-13.json"
+sed '/"number":11,/,/"body":""/ s/"name":"now"}/"name":"now"},{"name":"Parked"}/' \
+  "$F_SEL/ghdata/issues.json" > "$F_EXCLUDED/ghdata/issues.json"
+printf '{"number":11,"title":"Urgent crash","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-11.json"
+# The issue gained Paused after the backlog snapshot used by select.
+printf '{"number":10,"title":"Crash on load","state":"open","body":"","labels":[{"name":"bug"},{"name":"Paused"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-10.json"
+
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = nowhere, parked
+    paused
+EOF
+excluded_pick="$(run_select "$F_EXCLUDED" --routine fix)"; excluded_pick_code=$?
+assert_eq "0" "$excluded_pick_code" "select: routine exclusions are ordinary eligibility filters"
+assert_contains "$excluded_pick" "candidate:     10 —" \
+  "select: skip the higher-priority issue with a case-insensitively matched exclusion"
+excluded_workflow="$(run_workflow "$F_EXCLUDED" 11)"; excluded_workflow_code=$?
+assert_eq "1" "$excluded_workflow_code" "workflow: an excluded issue is unrunnable"
+assert_contains "$excluded_workflow" "exclude_labels" "workflow: report the exclusion setting"
+assert_not_contains "$excluded_workflow" "chain:" "workflow: an excluded issue has no runnable chain"
+excluded_report="$F_EXCLUDED/excluded-claim.txt"
+excluded_claim="$(claim_cli "$F_EXCLUDED" 10 --routine fix --apply --approve --report "$excluded_report" \
+  2> "$F_EXCLUDED/excluded-claim.stderr")"; excluded_claim_code=$?
+assert_eq "1" "$excluded_claim_code" "claim: read the exact issue and refuse a matching exclusion"
+excluded_refusal="task-registry: refusing to claim 10 — label 'paused' matches [routines] exclude_labels."
+assert_eq "$excluded_refusal" "$excluded_claim" "claim: the lookup refusal goes to stdout"
+assert_file_exists "$excluded_report" "claim: the lookup refusal creates the requested report"
+assert_file_contains "$excluded_report" "$excluded_refusal" "claim: the lookup report contains the refusal"
+assert_eq "" "$(cat "$F_EXCLUDED/excluded-claim.stderr")" "claim: the lookup refusal leaves stderr empty"
+assert_file_not_matches "$F_EXCLUDED/gh.log" "--method" "claim: an exclusion makes no tracker mutation"
+
+for setting in '' 'exclude_labels ='; do
+  write_config "$F_EXCLUDED" <<EOF
+[routines]
+$setting
+EOF
+  default_pick="$(run_select "$F_EXCLUDED" --routine fix)"
+  assert_contains "$default_pick" "candidate:     11 —" "select: missing or blank exclusion preserves ranking"
+  default_workflow="$(run_workflow "$F_EXCLUDED" 11)"; default_workflow_code=$?
+  assert_eq "0" "$default_workflow_code" "workflow: missing or blank exclusion preserves routing"
+  assert_contains "$default_workflow" "chain:" "workflow: missing or blank exclusion returns the chain"
+  default_claim="$(run_claim "$F_EXCLUDED" 11 --routine fix)"
+  assert_contains "$default_claim" "dry-run is the default, pass --apply" \
+    "claim: missing or blank exclusion reaches the ordinary dry-run response"
+done
+
+# Claim reads the issue again before writing its metadata and claim label.
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = parked
+EOF
+printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[{"name":"bug"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-16.json"
+printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-16-after-read.json"
+late_report="$F_EXCLUDED/late-exclusion.txt"
+late_exclusion="$(claim_cli "$F_EXCLUDED" 16 --routine fix --apply --approve --report "$late_report" \
+  2> "$F_EXCLUDED/late-exclusion.stderr")"; late_exclusion_code=$?
+assert_eq "1" "$late_exclusion_code" "claim: a new exclusion on the pre-write issue read refuses the claim"
+late_refusal="task-registry: refusing to claim 16 — label 'parked' matches [routines] exclude_labels."
+assert_eq "$late_refusal" "$late_exclusion" "claim: the pre-write refusal goes to stdout"
+assert_file_exists "$late_report" "claim: the pre-write refusal creates the requested report"
+assert_file_contains "$late_report" "$late_refusal" "claim: the pre-write report contains the refusal"
+assert_eq "" "$(cat "$F_EXCLUDED/late-exclusion.stderr")" "claim: the pre-write refusal leaves stderr empty"
+assert_file_not_matches "$F_EXCLUDED/gh.log" "--method.*issues/16" \
+  "claim: a new exclusion prevents both metadata and label writes"
+
+write_config "$F_EXCLUDED" <<'EOF'
+[routines]
+exclude_labels = 50% deferred
+EOF
+printf '{"number":17,"title":"Percent label","state":"open","body":"","labels":[{"name":"bug"},{"name":"50%% Deferred"}]}' \
+  > "$F_EXCLUDED/ghdata/issue-17.json"
+percent_workflow="$(run_workflow "$F_EXCLUDED" 17)"; percent_workflow_code=$?
+assert_eq "1" "$percent_workflow_code" "workflow: a literal percent label is an ordinary exclusion"
+assert_contains "$percent_workflow" "label '50% deferred' matches [routines] exclude_labels" \
+  "workflow: the refusal names the literal exclusion label"
+assert_not_contains "$percent_workflow" "Traceback" "workflow: literal percent configuration does not crash"
 
 # -- outcome 5: unknown reference, exit 1 ------------------------------------
 wf_missing_out="$(run_workflow "$F_SEL" 4242)"; wf_missing_code=$?
