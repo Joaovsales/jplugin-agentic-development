@@ -77,7 +77,7 @@ assert_file_contains .agents/skills/go/SKILL.md "### 2. Record" \
 # reason, and never prunes a confirmation step for a risky or irreversible action.
 MM=.agents/skills/memory-maintain/SKILL.md
 assert_file_contains "$MM" "## Phase 3.5 — Cautions" "cautions: /memory-maintain has a cautions pass"
-assert_file_contains "$MM" "has no frontmatter, so name it under \`Cautions:\`" "cautions: an unsure concepts.md caution is surfaced, not flagged with a field nothing reads"
+assert_file_contains "$MM" "Not a \`needs_review\` flag: Phase 1" "cautions: an unsure caution is surfaced in the output, not flagged with a field Phase 1 clears"
 for token in "**Reason gone**" "**Reason holds**" "scope and its reason" "is never pruned" "irreversible action"; do
   assert_prose_contains "$MM" "$token" "cautions: the pass says '$token'"
 done
