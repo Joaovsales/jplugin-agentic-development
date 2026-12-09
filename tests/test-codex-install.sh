@@ -447,7 +447,8 @@ fi
 
 
 # A persona the template retired keeps its rendered TOML (the copy is additive):
-# named with its removal command, never deleted; the user's own TOML is never named.
+# named with its path, never deleted and never given a removal command, because a
+# marker does not prove the content is unchanged; the user's own TOML is never named.
 RBOX="$(fixture_dir)"; RHOME="$RBOX/my home"; RCODEX="$RHOME/.codex"
 mkdir -p "$RCODEX/agents" "$RBOX/project"
 printf '# %s:managed\nname = "code-debugger"\n' "jplugin-agentic-development" > "$RCODEX/agents/code-debugger.toml"
@@ -472,8 +473,12 @@ assert_contains "$(cat "$RBOX/install.log")" "the agent policy maps code-debugge
   "install: the successor comes from the policy's [retired_roles] table"
 assert_not_contains "$(cat "$RBOX/install.log")" "maps old-agent" \
   "install: a retired name with no [retired_roles] entry is given no successor"
-assert_contains "$(cat "$RBOX/install.log")" "then remove with: rm -f $("$TEST_PYTHON" -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$RCODEX/agents/code-debugger.toml")" \
-  "install: the removal command carries the shell-quoted path under a spaced home"
+assert_contains "$(cat "$RBOX/install.log")" "        $RCODEX/agents/code-debugger.toml" \
+  "install: each retired file is named by its full path, under a spaced home too"
+assert_contains "$(cat "$RBOX/install.log")" "a marker does not show whether you edited them, so no removal command is printed" \
+  "install: the notice says why it prints no removal command"
+assert_not_contains "$(cat "$RBOX/install.log")" "rm -f" \
+  "install: a marker-only match never gets a destructive command"
 assert_not_contains "$(cat "$RBOX/install.log")" "latin1-agent" "install: a non-UTF-8 personal TOML is neither named nor fatal"
 assert_not_contains "$(cat "$RBOX/install.log")" "my-agent" "install: the user's own TOML is never named"
 assert_file_exists "$RCODEX/agents/code-debugger.toml" "install: ... and never deleted"

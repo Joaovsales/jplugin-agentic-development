@@ -150,7 +150,8 @@ def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
     """Name managed agent files no current persona renders. The copy is additive,
     so a retired persona stays dispatchable, and projects not yet synced still
     dispatch it; it is named, never deleted. Only files carrying the managed
-    marker are named: a same-name file without it is the user's own."""
+    marker are named: a same-name file without it is the user's own. The marker
+    does not prove the content is unchanged, so no removal command is printed."""
     stale = []
     for path in sorted(destination_dir.glob("*.toml")):
         if path.stem in planned:
@@ -164,8 +165,10 @@ def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
         print("      projects not yet synced past this release still dispatch them,")
-        print("      with the instructions these files carry; keep them until every project has synced,")
-        print("      then remove with: rm -f " + " ".join(shlex.quote(str(p)) for p in stale))
+        print("      with the instructions these files carry; keep them until every project has synced.")
+        print("      a marker does not show whether you edited them, so no removal command is printed:")
+        for path in stale:
+            print(f"        {path}")
         for path in stale:
             successor = canonical_role(policy, path.stem)
             if successor != path.stem:
