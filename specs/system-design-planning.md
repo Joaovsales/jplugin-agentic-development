@@ -33,7 +33,8 @@ with a header row that carries a name and what it delivers, and the skill ends
 with the build prompt for a fresh session. Nothing is filed and nothing is built
 in the planning session; the build session started with that prompt links the
 one feature issue in `/build`'s pre-flight and then consumes the block,
-dispatching every slice to a sub-agent. The slice header row is closed when the
+building each slice in the session and dispatching a `builder` only for disjoint
+parallel slices or a slice that would crowd the session's context. The slice header row is closed when the
 slice's criteria pass and is never built on its own.
 
 The skill never edits source, never files before approval, and never talks to a

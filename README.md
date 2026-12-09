@@ -325,7 +325,7 @@ flowchart TD
 
 **Alternate entry**: `/system-design-planning` replaces brainstorm → plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
 
-**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, /debug on failures, /quality-gate after all tasks, and /verify-evidence before any completion claims.
+**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a `builder` with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
 
 Project verification maps use a two-speed update path. `/build` and
 `/wrap-up-session` invoke `/maintain-verification-skill --scope changed` before
