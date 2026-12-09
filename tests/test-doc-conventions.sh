@@ -2138,5 +2138,11 @@ assert_file_contains .agents/skills/debug/SKILL.md "Full suite: [not run here" \
   "debug: the report does not fill a full-suite line Phase 3 never ran"
 assert_prose_contains PI_SETUP.md "Upgrading from 1.8.42 or earlier: add the \`builder\` key" \
   "pi: the overrides example carries the builder migration note"
+assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
+  "pi: the migration note says why builder needs its own override"
+assert_prose_contains PI_SETUP.md "Keep \`backend-developer\`, \`frontend-developer\` and \`code-debugger\` until every" \
+  "pi: the migration note keeps the retired overrides until every project has synced"
+assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
+  "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
 finish

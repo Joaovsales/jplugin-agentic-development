@@ -448,13 +448,18 @@ fi
 
 # A persona the template retired keeps its rendered TOML (the copy is additive):
 # named with its removal command, never deleted; the user's own TOML is never named.
-RBOX="$(fixture_dir)"; RHOME="$RBOX/home"; RCODEX="$RHOME/.codex"
+RBOX="$(fixture_dir)"; RHOME="$RBOX/my home"; RCODEX="$RHOME/.codex"
 mkdir -p "$RCODEX/agents" "$RBOX/project"
 printf '# %s:managed\nname = "code-debugger"\n' "jplugin-agentic-development" > "$RCODEX/agents/code-debugger.toml"
+printf '# %s:managed\nname = "old-agent"\n' "$LEGACY_SLUG" > "$RCODEX/agents/old-agent.toml"
+printf '\xe9t\xe9\n' > "$RCODEX/agents/latin1-agent.toml"
 printf 'name = "my-agent"\n' > "$RCODEX/agents/my-agent.toml"
 ( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
-assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger" \
-  "install: a retired managed persona is named"
+assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
+  "install: retired personas under the current and the pre-rename marker are named"
+assert_contains "$(cat "$RBOX/install.log")" "rm -f $("$TEST_PYTHON" -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$RCODEX/agents/code-debugger.toml")" \
+  "install: the removal command carries the shell-quoted path under a spaced home"
+assert_not_contains "$(cat "$RBOX/install.log")" "latin1-agent" "install: a non-UTF-8 personal TOML is neither named nor fatal"
 assert_not_contains "$(cat "$RBOX/install.log")" "my-agent" "install: the user's own TOML is never named"
 assert_file_exists "$RCODEX/agents/code-debugger.toml" "install: ... and never deleted"
 
