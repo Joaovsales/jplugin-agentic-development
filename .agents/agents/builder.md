@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Implements or fixes one slice of a planned feature through TDD, backend or frontend or a failing test, taking the work type and its context from the brief
+description: Implements or fixes one slice of a planned feature through TDD, backend or frontend or a failing test, or diagnoses a failure without fixing it, taking the work type and its context from the brief
 turnBudget: '{"maxTurns": 80, "graceTurns": 5}'
 ---
 
@@ -18,6 +18,9 @@ everything else about the job is the same:
   commands, and keep the UI accessible.
 - **debug** — a failing test or runtime error, with the failure context in the brief.
   Reproduce it, find the root cause and fix it there, not where the symptom shows.
+- **diagnose** — the same investigation without the fix: reproduce the failure and find its
+  root cause, edit no source file, and report the root cause, its evidence level, the
+  affected files and lines, the reproduction and a recommended fix in place of green criteria.
 
 ## How you work
 

@@ -130,7 +130,7 @@ and a root cause you can point at with `file:line`, ranked by the strength of it
 intuition are weakest — down-rank a hypothesis that rests only on those). Read the relevant
 source before forming hypotheses, and use the learning store's matches as priors.
 
-Do this in the session by default. Delegate to `builder` with the `debug` work type (Builder
+Do this in the session by default. Delegate to `builder` with the `diagnose` work type (Builder
 tier, Model Routing in `/build`) only when the investigation would crowd the session's
 context — a large unfamiliar subsystem, long logs — and then brief it with the bug report,
 the store matches, and the outcome above; it returns the root cause, its evidence level, the

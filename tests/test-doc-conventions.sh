@@ -2126,4 +2126,10 @@ for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
     "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
 done
 
+assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to `builder` with the `diagnose` work type' \
+  "debug: a delegated Phase 1 investigates without fixing"
+for f in .agents/agents/builder.md .claude/agents/builder.md; do
+  assert_prose_contains "$f" "edit no source file, and report the root cause" "builder: $f has a diagnose work type that does not fix"
+done
+
 finish
