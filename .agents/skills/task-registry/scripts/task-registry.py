@@ -87,6 +87,10 @@ COMMANDS = (
 )
 
 
+class ClaimExcluded(Exception):
+    """A configured exclusion label makes the issue ineligible for a claim."""
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="task-registry",
@@ -345,7 +349,10 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
     if command == "select":
         return _select(registry, args.routine)
     if command == "claim":
-        return _claim(registry, args.routine, args.task_id, apply_writes)
+        try:
+            return _claim(registry, args.routine, args.task_id, apply_writes)
+        except ClaimExcluded as exc:
+            return f"task-registry: {exc}", 1
     if command == "workflow":
         return _workflow(registry, args.task_id)
     if command == "escalate":
@@ -644,7 +651,7 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
     def validate_labels(labels):
         excluded = exclusion_label(labels, config)
         if excluded:
-            raise ProviderError(
+            raise ClaimExcluded(
                 f"refusing to claim {task_ref} — label {excluded!r} matches [routines] exclude_labels."
             )
 

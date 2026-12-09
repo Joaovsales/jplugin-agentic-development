@@ -632,11 +632,15 @@ assert_not_contains "$escalation_config" "ACCEPTED" \
 # ============================================================================
 # 6. `claim` — the spine's step 2, and the contract's only write
 # ============================================================================
-run_claim() {
+claim_cli() {
   local d="$1" ref="$2"; shift 2
   # The issue reference is positional and must follow the command directly.
   ( cd "$d" && PATH="$d/bin:$PATH" GH_MOCK_DIR="$d/ghdata" GH_MOCK_LOG="$d/gh.log" \
-      "$PY" "$CLI" claim "$ref" --repo "$d" "$@" 2>&1 )
+      "$PY" "$CLI" claim "$ref" --repo "$d" "$@" )
+}
+
+run_claim() {
+  claim_cli "$@" 2>&1
 }
 
 # Local claims share the CLI and approval path but must never enter GitHub
@@ -2183,9 +2187,15 @@ excluded_workflow="$(run_workflow "$F_EXCLUDED" 11)"; excluded_workflow_code=$?
 assert_eq "1" "$excluded_workflow_code" "workflow: an excluded issue is unrunnable"
 assert_contains "$excluded_workflow" "exclude_labels" "workflow: report the exclusion setting"
 assert_not_contains "$excluded_workflow" "chain:" "workflow: an excluded issue has no runnable chain"
-excluded_claim="$(run_claim "$F_EXCLUDED" 10 --routine fix --apply --approve)"; excluded_claim_code=$?
+excluded_report="$F_EXCLUDED/excluded-claim.txt"
+excluded_claim="$(claim_cli "$F_EXCLUDED" 10 --routine fix --apply --approve --report "$excluded_report" \
+  2> "$F_EXCLUDED/excluded-claim.stderr")"; excluded_claim_code=$?
 assert_eq "1" "$excluded_claim_code" "claim: read the exact issue and refuse a matching exclusion"
-assert_contains "$excluded_claim" "paused" "claim: report the exclusion from the continuation line"
+excluded_refusal="task-registry: refusing to claim 10 — label 'paused' matches [routines] exclude_labels."
+assert_eq "$excluded_refusal" "$excluded_claim" "claim: the lookup refusal goes to stdout"
+assert_file_exists "$excluded_report" "claim: the lookup refusal creates the requested report"
+assert_file_contains "$excluded_report" "$excluded_refusal" "claim: the lookup report contains the refusal"
+assert_eq "" "$(cat "$F_EXCLUDED/excluded-claim.stderr")" "claim: the lookup refusal leaves stderr empty"
 assert_file_not_matches "$F_EXCLUDED/gh.log" "--method" "claim: an exclusion makes no tracker mutation"
 
 for setting in '' 'exclude_labels ='; do
@@ -2212,10 +2222,15 @@ printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[
   > "$F_EXCLUDED/ghdata/issue-16.json"
 printf '{"number":16,"title":"New exclusion","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \
   > "$F_EXCLUDED/ghdata/issue-16-after-read.json"
-late_exclusion="$(run_claim "$F_EXCLUDED" 16 --routine fix --apply --approve)"; late_exclusion_code=$?
+late_report="$F_EXCLUDED/late-exclusion.txt"
+late_exclusion="$(claim_cli "$F_EXCLUDED" 16 --routine fix --apply --approve --report "$late_report" \
+  2> "$F_EXCLUDED/late-exclusion.stderr")"; late_exclusion_code=$?
 assert_eq "1" "$late_exclusion_code" "claim: a new exclusion on the pre-write issue read refuses the claim"
-assert_contains "$late_exclusion" "label 'parked' matches [routines] exclude_labels" \
-  "claim: the refusal names the newly observed exclusion"
+late_refusal="task-registry: refusing to claim 16 — label 'parked' matches [routines] exclude_labels."
+assert_eq "$late_refusal" "$late_exclusion" "claim: the pre-write refusal goes to stdout"
+assert_file_exists "$late_report" "claim: the pre-write refusal creates the requested report"
+assert_file_contains "$late_report" "$late_refusal" "claim: the pre-write report contains the refusal"
+assert_eq "" "$(cat "$F_EXCLUDED/late-exclusion.stderr")" "claim: the pre-write refusal leaves stderr empty"
 assert_file_not_matches "$F_EXCLUDED/gh.log" "--method.*issues/16" \
   "claim: a new exclusion prevents both metadata and label writes"
 
