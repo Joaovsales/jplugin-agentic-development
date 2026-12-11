@@ -1,0 +1,16 @@
+{
+  "base_sha": "776b5181b0b1da7fb03cbc8bc4db6ff272e056ae",
+  "branch": "claude/project-thread-l2nv56",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 549,
+  "recorded_at": "2026-12-11T15:18:37Z",
+  "run_id": "claude-project-thread-l2nv56-776b5181b0b1",
+  "schema": "run-ledger/1",
+  "slices": [],
+  "spec": null,
+  "tokens": "unknown"
+}
