@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f52b58fc-1b66-46ef-b337-3e66ac460511",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\Joao.Souto\\coding-agent-workflow\\.claude\\worktrees\\nice-jones-37afd7\\specs\\spec-review.architecture.json",
+  "output": "C:\\Users\\Joao.Souto\\coding-agent-workflow\\.claude\\worktrees\\nice-jones-37afd7\\specs\\spec-review.architecture.html",
+  "specification": {
+    "sha256": "d4cdb719873269f287476a74a6e3898fc734f68750f0ecafedaa12763c6b4f75",
+    "bytes": 5468
+  },
+  "artifact": {
+    "sha256": "4dda295a0f3aca636f37c101fcf234072fb44957082ab52fc232a734bca5c040",
+    "bytes": 826270
+  }
+}

@@ -3525,3 +3525,28 @@ PR #529 final review makes the reusable sync detect the builder migration from t
 - Completed: Architecture spec and four-slice plan for `/session-recap`, revised through two critic passes and three quality-gate passes.
 - Pending: Build in a fresh session with the build prompt in the spec's § Build Order; the owner reviews draft PR #549.
 - Carry-forward: No valid quality receipt for the spec, by the owner's choice; the build's gate reviews the code. OpenTelemetry for cloud sessions is a later addition.
+
+## Plan: spec-review
+> Spec: specs/spec-review.md
+- [ ] spec-review <!-- task-id: plan.specs-spec-review-md -->
+
+### Slice 1/7 — Lens set argument
+- [ ] Lens set argument — `review_evidence.py` checks the output contract for any lens set and reports each finding's number, four axes and lens; `/quality-gate` behaves as before.
+
+### Slice 2/7 — Record script
+- [ ] Record script — `spec_review.py` numbers a run, mints its nonce pair, checks a review and writes the record and the `> Review:` line, and the skill file shows the record's layout.
+
+### Slice 3/7 — Record exclusion
+- [ ] Record exclusion — Spec reconciliation never collects a review record as a spec.
+
+### Slice 4/7 — Lenses and review skill
+- [ ] Lenses and review skill — The four lens files exist and `/spec-review` dispatches `critic` once, answers every finding and records the run.
+
+### Slice 5/7 — Planner wiring
+- [ ] Planner wiring — `/plan` Step 3.5 and `/system-design-planning` Step 5 invoke the skill and re-run `/slice`, and the build session's live run on a copy of this spec is logged.
+
+### Slice 6/7 — Unattended callers
+- [ ] Unattended callers — No caller crosses a `not ready:` line, and the three callers that build in place say so.
+
+### Slice 7/7 — Attribution
+- [ ] Attribution — The upstream revision, the adapted files and the Apache-2.0 notice are recorded, and the glossary defines the two new terms.
