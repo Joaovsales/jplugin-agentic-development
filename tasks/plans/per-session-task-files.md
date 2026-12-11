@@ -16,4 +16,6 @@
 > Handover: the gate reads every `## Session Summary` heading in the pushed tree with one `git grep -h` over `tasks/sessions/*.md` and `tasks/todo.md`, through the same hex loop; a repo with `tasks/sessions/` and no `tasks/todo.md` is still gated. Wrap-up passes `--session-spec` to spec-reconcile and `--plan` to the deferral upsert. Slice 4 must not union-merge or add a driver for the new paths (`test-task-files-merge.sh` checks `git check-attr`).
 
 ### Slice 4/4 — Migration
-- [ ] Migration — `migrate_task_files.py` empties `tasks/todo.md` of plans and summaries
+- [x] Migration — `migrate_task_files.py` empties `tasks/todo.md` of plans and summaries
+> Handover: a section ends at any `# ` heading or a `## Plan:/Session Summary/Tidy:/Deferred/Lane:/Fix:` heading, so `## Task n` subsections stay with their plan; an H1 `# Plan:` is a plan too and gets the `## Plan:` heading; the file's leading H1 title is part of the index part. Duplicate slugs take `-2`, `-3`; a no-spec plan takes the title slug plus the pre-migration sha. `--from` reads the marker's sha and moves only what differs from `git show <sha>:tasks/todo.md`. This repository's migration is its own commit.
+> [AMBIGUITY] Which headings end a plan block during migration | options: A) any `##` or `#` heading B) only the known section kinds, so `## Task n` subsections stay in their plan C) the next `## Plan:` heading, as slice.py reads a block | picked: B | reason: A strands a plan's task subsections in tasks/todo.md and C would carry the session summaries between blocks into plan files
