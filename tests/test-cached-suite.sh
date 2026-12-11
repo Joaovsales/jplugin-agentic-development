@@ -250,7 +250,7 @@ if [ "$(uname -s)" = Linux ]; then
   for record in "$COMMON/cached-suite/"*-"$COMMAND_HASH"; do
     assert_true "memory: the exact command's green record contains measured RSS" -- \
       grep -Eq '^peak-rss-kib [1-9][0-9]*$' "$record"
-    printf 'fixture time UTC\npeak-rss-kib 500\n' > "$record"
+    printf 'fixture time UTC\npeak-rss-kib 500000\n' > "$record"
   done
   # A non-Linux platform gets only slot 1 even with matching green peak evidence.
   FAKE_HASH="$( { printf 'FakeOS-A\n'; "${TEST_PYTHON:-python3}" --version 2>/dev/null || printf 'none\n';
@@ -267,6 +267,51 @@ if [ "$(uname -s)" = Linux ]; then
       grep -Eq '^peak-rss-kib [1-9][0-9]*$' "$COMMON"/cached-suite/*-"$FAST_HASH"
   fi
   printf 'tree changed\n' >> "$FIX/file.txt"
+  cmd_hash() {  # cmd_hash <args...>: the wrapper's key for a command on this host
+    { printf 'Linux\n'; "${TEST_PYTHON:-python3}" --version 2>/dev/null || printf 'none\n'
+      if command -v gh >/dev/null 2>&1; then printf 'gh present\n'; else printf 'gh absent\n'; fi
+      printf '%s\0' "$@"; } | git -C "$FIX" hash-object --stdin
+  }
+  seed_peak() {  # seed_peak <slow.sh tag> <KiB>: the measured peak a holder publishes in its claim
+    printf 'fixture time UTC\npeak-rss-kib %s\n' "$2" > "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/slow.sh" "$1")"
+  }
+
+  # #533: slot 1 with no recorded peak may still grow by any amount, so it
+  # admits no extra slot however much memory looks free.
+  rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
+  printf 'MemAvailable: 999999999 kB\n' > "$CACHED_SUITE_MEMINFO"
+  launch memory-unmeasured; HOLDER=$SUITE_PID
+  bounded "$BOX/started-memory-unmeasured" || fail "growth: unmeasured holder did not start"
+  (cd "$FIX" && CACHED_SUITE_MAX_WAIT_SECONDS=0 bash "$SCRIPT" -- bash "$BOX/slow.sh" memory-known \
+    >"$BOX/unmeasured-holder.log" 2>&1)
+  assert_eq 3 "$?" "growth: a running slot with no recorded peak admits no extra slot"
+  assert_file_absent "$BOX/started-memory-known" "growth: nothing starts beside an unmeasured slot"
+  : > "$BOX/release-memory-unmeasured"
+  wait "$HOLDER"
+
+  # #533: slot 1's remaining growth — its recorded peak minus what it holds now
+  # — is reserved before a second slot starts.
+  seed_peak memory-growth 2000000
+  launch memory-growth; HOLDER=$SUITE_PID
+  bounded "$BOX/started-memory-growth" || fail "growth: measured holder did not start"
+  assert_file_contains "$CLAIM/owner" " 2000000" "growth: slot 1's owner record publishes its peak"
+  printf 'MemAvailable: 2400000 kB\n' > "$CACHED_SUITE_MEMINFO"
+  (cd "$FIX" && CACHED_SUITE_MAX_WAIT_SECONDS=0 bash "$SCRIPT" -- bash "$BOX/slow.sh" memory-known \
+    >"$BOX/growth-refused.log" 2>&1)
+  assert_eq 3 "$?" "growth: free memory that slot 1 will still grow into is not offered to slot 2"
+  assert_file_absent "$BOX/started-memory-known" "growth: the refused command never starts"
+  printf 'MemAvailable: 2600000 kB\n' > "$CACHED_SUITE_MEMINFO"
+  launch memory-known; WAITER=$SUITE_PID
+  assert_true "growth: room for slot 1's growth and this peak admits slot 2" -- bounded "$BOX/started-memory-known"
+  : > "$BOX/release-memory-known"
+  wait "$WAITER"; assert_eq 0 "$?" "growth: slot 2 completed"
+  assert_file_contains "$BOX/memory-known.log" "running in slot 2" "growth: admission names slot 2"
+  : > "$BOX/release-memory-growth"
+  wait "$HOLDER"
+  rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
+  printf 'tree changed again\n' >> "$FIX/file.txt"   # the green slot-2 run above is not reused below
+
+  seed_peak memory-holder-2 1
   launch memory-holder-2; HOLDER=$SUITE_PID
   bounded "$BOX/started-memory-holder-2" || fail "memory: second holder did not start"
   rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
@@ -279,11 +324,11 @@ if [ "$(uname -s)" = Linux ]; then
     >"$BOX/missing-meminfo.log" 2>&1)
   assert_eq 3 "$?" "memory: a missing memory source prevents additional admission"
   assert_file_absent "$BOX/started-memory-known" "memory: missing memory evidence starts nothing"
-  printf 'MemAvailable: 599 kB\n' > "$CACHED_SUITE_MEMINFO"
+  printf 'MemAvailable: 500099 kB\n' > "$CACHED_SUITE_MEMINFO"
   launch memory-known; WAITER=$SUITE_PID
   assert_true "memory: below peak plus margin the command waits" -- await_log memory-known "waiting for a suite slot"
   assert_file_absent "$BOX/started-memory-known" "memory: below the threshold no command starts"
-  printf 'MemAvailable: 600 kB\n' > "$CACHED_SUITE_MEMINFO"
+  printf 'MemAvailable: 500100 kB\n' > "$CACHED_SUITE_MEMINFO"
   assert_true "memory: at peak plus margin slot 2 starts" -- bounded "$BOX/started-memory-known"
   assert_file_exists "$CLAIM-2/owner" "memory: slot 2 has its own exclusive owner"
   assert_true "memory: slot 1's owner is still live" -- kill -0 "$HOLDER"
@@ -291,7 +336,7 @@ if [ "$(uname -s)" = Linux ]; then
     >"$BOX/slot-cap.log" 2>&1)
   assert_eq 3 "$?" "memory: spare memory cannot exceed the configured slot limit"
   assert_file_contains "$BOX/memory-known.log" "running in slot 2" "memory: admission names slot 2"
-  # Slot 2 already reserved the only 500 KiB that can fit above the margin.
+  # Slot 2 still grows into most of the 500000 KiB that fit above the margin.
   (cd "$FIX" && CACHED_SUITE_SLOTS=3 CACHED_SUITE_MAX_WAIT_SECONDS=0 timeout 4 bash "$SCRIPT" -- \
     bash "$BOX/slow.sh" memory-known >"$BOX/reserved-memory.log" 2>&1)
   assert_eq 3 "$?" "memory: concurrent extra slots cannot spend the same headroom"
@@ -301,6 +346,15 @@ if [ "$(uname -s)" = Linux ]; then
   wait "$WAITER"; assert_eq 0 "$?" "memory: slot 2 completed"
   wait "$HOLDER"
   assert_file_absent "$CLAIM-2" "memory: slot 2's owner releases that slot"
+
+  # #533: a red run's peak budgets the next admission too, and is never a green run.
+  printf 'sleep 2\nexit 1\n' > "$BOX/red-peak.sh"
+  (cd "$FIX" && bash "$SCRIPT" -- bash "$BOX/red-peak.sh" >"$BOX/red-peak.log" 2>&1)
+  assert_eq 1 "$?" "peak: the red run's status passes through"
+  assert_true "peak: a red run records its measured peak" -- \
+    grep -Eq '^peak-rss-kib [1-9][0-9]*$' "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/red-peak.sh")"
+  (cd "$FIX" && bash "$SCRIPT" -- bash "$BOX/red-peak.sh" >"$BOX/red-peak-2.log" 2>&1)
+  assert_eq 1 "$?" "peak: the recorded peak is not reused as a green run"
   unset CACHED_SUITE_MEMINFO CACHED_SUITE_MARGIN_KIB
 fi
 
@@ -311,14 +365,17 @@ export CACHED_SUITE_SLOTS=1 CACHED_SUITE_MAX_WAIT_SECONDS=0
 free_claim
 mkdir -p "$CLAIM"
 printf '%s %s\n' "$$" "2026-01-01T00:00:00Z" > "$CLAIM/owner"
-HELD_BEFORE="$(cat "$CLAIM/owner")"
+cp -p "$CLAIM/owner" "$BOX/held-owner.before"
+HELD_INODE="$(ls -i "$CLAIM/owner" | awk '{print $1}')"
 STARTED_AT=$SECONDS
 OUT="$(CACHED_SUITE_MAX_WAIT_SECONDS=1 cached held-by-test)"; STATUS=$?
 assert_true "timeout: the live owner caused a bounded wait" -- [ "$((SECONDS - STARTED_AT))" -ge 1 ]
 assert_contains "$OUT" "cached-suite: waiting for a suite slot" "timeout: reports waiting before refusing"
 assert_eq "3" "$STATUS" "held claim: refused while its owner is alive"
-assert_eq "$HELD_BEFORE" "$(cat "$CLAIM/owner" 2>/dev/null)" \
-  "held claim: the refused run left the owner record unchanged"
+assert_true "held claim: the refused run left the owner record byte-for-byte unchanged" -- \
+  cmp -s "$BOX/held-owner.before" "$CLAIM/owner"
+assert_eq "$HELD_INODE" "$(ls -i "$CLAIM/owner" | awk '{print $1}')" \
+  "held claim: the refused run did not replace the record (same file)"
 assert_contains "$OUT" "paused-and-idle recovery procedure in specs/fewer-full-suite-runs.md" \
   "held claim: a live refusal names the verified-idle recovery procedure"
 assert_not_contains "$OUT" "rm -rf" \
@@ -469,13 +526,16 @@ free_claim
 BEFORE="$(runs)"
 mkdir -p "$CLAIM"
 printf '%s 2026-01-01T00:00:00Z\n' "$DEAD" > "$CLAIM/owner"
-OWNER_BEFORE="$(cat "$CLAIM/owner")"
+cp -p "$CLAIM/owner" "$BOX/dead-owner.before"
+OWNER_INODE_BEFORE="$(ls -i "$CLAIM/owner" | awk '{print $1}')"
 OWNER_MODE_BEFORE="$(ls -ld "$CLAIM/owner" | cut -c1-10)"
 OUT="$( (cd "$FIX" && CACHED_SUITE_MAX_WAIT_SECONDS=10800 timeout 10 bash "$SCRIPT" -- bash "$BOX/count.sh" dead-claim) 2>&1)"; STATUS=$?
 assert_not_contains "$OUT" "cached-suite: waiting" "dead claim: recovery is immediate"
 assert_eq "3" "$STATUS" "dead claim: refused, never reclaimed"
-assert_eq "$OWNER_BEFORE" "$(cat "$CLAIM/owner" 2>/dev/null)" \
-  "dead claim: the refused run left the owner record byte-for-byte unchanged"
+assert_true "dead claim: the refused run left the owner record byte-for-byte unchanged" -- \
+  cmp -s "$BOX/dead-owner.before" "$CLAIM/owner"
+assert_eq "$OWNER_INODE_BEFORE" "$(ls -i "$CLAIM/owner" | awk '{print $1}')" \
+  "dead claim: the refused run did not replace the record (same file)"
 assert_eq "$OWNER_MODE_BEFORE" "$(ls -ld "$CLAIM/owner" | cut -c1-10)" \
   "dead claim: the refused run did not replace the record (its mode is unchanged)"
 assert_contains "$OUT" "cached-suite: a suite is already running" \

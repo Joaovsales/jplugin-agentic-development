@@ -33,7 +33,8 @@ CLAIM="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/cache
 DEAD="$(bash -c 'printf %s $$')"   # a pid that has already exited, not a guessed one
 mkdir -p "$CLAIM"
 printf '%s 2026-01-01T00:00:00Z\n' "$DEAD" > "$CLAIM/owner"
-OWNER_BEFORE="$(cat "$CLAIM/owner")"
+cp -p "$CLAIM/owner" "$BOX/owner.before"
+OWNER_INODE_BEFORE="$(ls -i "$CLAIM/owner" | awk '{print $1}')"
 MARKER="$BOX/command-ran"
 rm -f "$MARKER"
 
@@ -52,8 +53,10 @@ assert_contains "$output" "not checked: verification — cached-suite: a suite i
 assert_contains "$output" "rm -rf " "abandoned claim: the operator's recovery steps pass through to the caller"
 assert_file_absent "$MARKER" "abandoned claim: the wrapped command did not run"
 assert_file_exists "$CLAIM/owner" "abandoned claim: the claim is still there afterwards"
-assert_eq "$OWNER_BEFORE" "$(cat "$CLAIM/owner" 2>/dev/null)" \
-  "abandoned claim: the checkpoint's refusal left the owner record byte-for-byte unchanged"
+assert_true "abandoned claim: the checkpoint's refusal left the owner record byte-for-byte unchanged" -- \
+  cmp -s "$BOX/owner.before" "$CLAIM/owner"
+assert_eq "$OWNER_INODE_BEFORE" "$(ls -i "$CLAIM/owner" | awk '{print $1}')" \
+  "abandoned claim: the checkpoint did not replace the record (same file)"
 
 # A failed acquisition with no claim on disk, through the checkpoint: it must be a
 # refusal (no verification result), never a failed verification. The failure is a

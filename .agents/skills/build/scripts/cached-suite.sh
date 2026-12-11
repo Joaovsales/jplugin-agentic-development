@@ -21,11 +21,16 @@
 #
 # Every worktree shares the numbered claims in the cache directory. Slot 1
 # keeps the legacy 'lock' path; Linux can admit extra slots with enough
-# available memory for a previously measured green run of the same command.
-# Exclusive owner creation, rather than mkdir, decides who owns a slot (#415).
+# available memory for this command's measured peak plus what every running
+# slot may still grow into: its own recorded peak minus its current RSS (#533).
+# A running slot with no recorded peak admits no extra slot. Every completed
+# run records its peak, green or not, so a heavier suite is budgeted after one
+# run. Exclusive owner creation, rather than mkdir, decides who owns a slot (#415).
 #
-# A live claim queues until a slot opens or the wait expires. Dead, unreadable
-# and unsafe claims require paused, clone-wide manual recovery (see
+# A live claim queues until a slot opens or the wait expires; the refusal then
+# prints no removal command, and names the clone-wide paused-and-idle recovery
+# only for a pid that was reassigned to something else. Dead, unreadable and
+# unsafe claims require that same manual recovery (see
 # specs/fewer-full-suite-runs.md). The wrapper never clears another owner.
 # Exit 3 with the refusal line means nothing ran; exit 2 means setup failed.
 # Otherwise the wrapped command's own exit status passes through.
@@ -188,22 +193,52 @@ take_slot() {
   exit 3
 }
 
-# Check every existing extra claim even if slot 1 is free or this invocation's
-# limit is lower. The reservation in an extra owner line is its measured peak.
-scan_extra_slots() {
-  local claim slot_number
-  reserved=0
-  for claim in "$STORE"/lock-*; do
-    slot_number=${claim##*-}
-    [[ "$slot_number" =~ ^([2-9]|[1-9][0-9]{1,8})$ ]] || continue
+# tree_rss <pid>: resident KiB of every descendant of <pid>, not counting <pid>.
+tree_rss() {
+  ps -e -o pid=,ppid=,rss= | awk -v root="$1" '
+    { parent[$1] = $2; rss[$1] = $3 }
+    END {
+      for (pid in parent) {
+        p = pid
+        while (p && p != root) p = parent[p]
+        if (pid != root && p == root) total += rss[pid]
+      }
+      printf "%.0f\n", total
+    }'
+}
+
+# growth: KiB the running slots may still allocate beyond what they hold now —
+# each live owner's recorded peak minus its current RSS, since MemAvailable
+# already excludes the RSS. This run's own published claim has allocated
+# nothing yet, so its whole peak counts. A live slot 1 with no recorded peak
+# sets growth_unknown: nothing then says how much more it needs. Every extra
+# claim is checked even if slot 1 is free or this invocation's limit is lower.
+scan_growth() {
+  local claim slot_number used
+  growth=0
+  growth_unknown=0
+  for claim in "$STORE/lock" "$STORE"/lock-*; do
+    if [ "$claim" != "$STORE/lock" ]; then
+      slot_number=${claim##*-}
+      [[ "$slot_number" =~ ^([2-9]|[1-9][0-9]{1,8})$ ]] || continue
+    fi
     slot_is_free "$claim" && continue
-    [[ "$owner_peak" =~ ^[1-9][0-9]{0,11}$ ]] || unsafe_claim "$claim" "its memory reservation is missing or malformed"
-    reserved=$((reserved + owner_peak))
+    if ! [[ "${owner_peak:-}" =~ ^[1-9][0-9]{0,11}$ ]]; then
+      [ "$claim" = "$STORE/lock" ] || unsafe_claim "$claim" "its memory reservation is missing or malformed"
+      growth_unknown=1
+      continue
+    fi
+    used=0
+    if [ "$owner_pid" != "$$" ]; then
+      used="$(tree_rss "$owner_pid")" && [[ "$used" =~ ^[0-9]+$ ]] || { growth_unknown=1; continue; }
+    fi
+    (( owner_peak > used )) && growth=$((growth + owner_peak - used))
   done
 }
 
 # Older green records have only the timestamp. Compare against the largest
-# measured green run of this command so a lighter tree cannot lower its budget.
+# measured run of this command — its green records and the last completed run
+# (`peak-<command>`) — so a lighter tree cannot lower its budget.
 previous_peak() {
   local peak=0 record recorded label
   for record in "$STORE/"*-"$COMMAND_HASH"; do
@@ -239,26 +274,24 @@ live_refusal() {
 
 wait_for_slot() {
   local holder_pid holder_since holder_claim owner_pid owner_since owner_peak
-  local reserved peak delay=1 waiting=0 remaining
+  local growth growth_unknown peak delay=1 waiting=0 remaining
   local deadline=$((SECONDS + MAX_WAIT))
   while :; do
-    scan_extra_slots
+    peak="$(previous_peak)"
+    scan_growth
     slot=1
-    take_slot "$STORE/lock" && return 0
-    if (( SLOTS > 1 )); then
-      peak="$(previous_peak)"
-      if (( peak > 0 )) && memory_fits "$((reserved + peak))"; then
-        for ((slot=2; slot<=SLOTS; slot++)); do
-          if take_slot "$STORE/lock-$slot" "$peak"; then
-            # Recheck after publishing. A concurrent claimant then sees this
-            # reservation even if the command has allocated no memory yet.
-            scan_extra_slots
-            memory_fits "$reserved" && return 0
-            release_slot
-            break
-          fi
-        done
-      fi
+    take_slot "$STORE/lock" "${peak#0}" && return 0
+    if (( SLOTS > 1 && peak > 0 && growth_unknown == 0 )) && memory_fits "$((growth + peak))"; then
+      for ((slot=2; slot<=SLOTS; slot++)); do
+        if take_slot "$STORE/lock-$slot" "$peak"; then
+          # Recheck after publishing. A concurrent claimant then sees this
+          # reservation even if the command has allocated no memory yet.
+          scan_growth
+          (( growth_unknown == 0 )) && memory_fits "$growth" && return 0
+          release_slot
+          break
+        fi
+      done
     fi
     (( SECONDS < deadline )) || live_refusal
     if (( waiting == 0 )); then
@@ -333,20 +366,29 @@ else
 fi
 status=$?
 stop_sampler
+peak=""
+if [ "$PLATFORM" = Linux ]; then
+  peak="$(awk '/^[1-9][0-9]*$/ && $1 > peak { peak = $1 } END { if (peak) printf "%.0f\n", peak }' \
+    "$SCRATCH"/{peak,short-peak})"
+fi
+write_record() {  # write_record <path>: a timestamp line, then the measured peak when there is one
+  {
+    printf '%s UTC\n' "$(date -u '+%Y-%m-%d %H:%M:%S')"
+    if [ -n "$peak" ]; then
+      printf 'peak-rss-kib %s\n' "$peak"
+    fi
+  } > "$SCRATCH/record" && mv "$SCRATCH/record" "$1"
+}
+# Every completed run's peak budgets the next admission, red or green: a suite
+# that grew fails as often as it passes (#533). The name is not a tree hash, so
+# it is never read as a green run.
+if [ -n "$peak" ]; then
+  write_record "$STORE/peak-$COMMAND_HASH"
+fi
 if [ "$status" -eq 0 ]; then
   # A tree edited during the run was not the tree that was tested.
   if [ "$(working_tree_hash)" = "$TREE" ]; then
-    peak=""
-    if [ "$PLATFORM" = Linux ]; then
-      peak="$(awk '/^[1-9][0-9]*$/ && $1 > peak { peak = $1 } END { if (peak) printf "%.0f\n", peak }' \
-        "$SCRATCH"/{peak,short-peak})"
-    fi
-    {
-      printf '%s UTC\n' "$(date -u '+%Y-%m-%d %H:%M:%S')"
-      if [ -n "$peak" ]; then
-        printf 'peak-rss-kib %s\n' "$peak"
-      fi
-    } > "$SCRATCH/record" && mv "$SCRATCH/record" "$RECORD"
+    write_record "$RECORD"
   else
     printf 'cached-suite: the working tree changed during the run, not recorded\n' >&2
   fi
