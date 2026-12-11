@@ -426,7 +426,7 @@ assert_prose_contains "$SKILL" "Run these steps in this order, and nothing befor
 assert_contains "$SK" 'Read `<this skill>/../../references/finding-model.md`, the copy installed with this skill' "AC7: finding-model.md is read beside the skill"
 assert_contains "$SK" "project's vendored references directory is never read" "AC7: the project's copy is never read"
 assert_contains "$SK" 'review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin' \
-  "AC7: all three missing prints the refusal naming them"
+  "AC7: a missing finding-model.md beside the skill prints the refusal"
 assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found beside this skill — reinstall jplugin`' "AC7: a missing reference is recorded as not run"
 assert_contains "$SK" "paste its § *Emission format* into the prompt verbatim" "AC7: the emission format is pasted verbatim"
 assert_contains "$SK" "Dispatch \`critic\` in a **fresh context, never a fork**" "AC7: critic is dispatched in a fresh context, never a fork"
