@@ -1136,6 +1136,47 @@ assert_file_matches "$SDP_SKILL" '^Invoke `/grilling' \
 assert_file_matches "$SDP_SKILL" '^Invoke `/slice' \
   "design-planning: Step 3.5 invokes /slice"
 
+# --- /spec-review wiring (specs/spec-review.md AC9, AC10) -------------------
+# Both planners review every spec through /spec-review after /slice, re-run
+# /slice so the readiness gate sees the rows the review left, and state the
+# same three rules. No existing step is renumbered: /plan's review is Step 3.5,
+# /system-design-planning's stays Step 5.
+PLAN_35="$(awk '/^### 3\.5\. /{p=1} /^### 4\. Present/{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
+for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+  assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
+done
+assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
+for step in "### 3.5. Slice the Spec" "### 4. Self-review" "### 6. Render (MUST persist)" "### 7. Review Loop" "### 9. Hand off"; do
+  assert_file_contains "$SDP_SKILL" "$step" "spec-review: /system-design-planning keeps its step number — $step"
+done
+for pair in "PLAN_35:/plan Step 3.5:Step 3" "SDP_5:/system-design-planning Step 5:Step 3.5"; do
+  var="${pair%%:*}"; rest="${pair#*:}"; label="${rest%%:*}"; slice_step="${rest#*:}"
+  body="${!var}"
+  assert_contains "$body" "Invoke \`/spec-review specs/" "spec-review: $label invokes /spec-review"
+  assert_contains "$body" "then re-run $slice_step" "spec-review: $label re-runs $slice_step after the review"
+  assert_contains "$body" "**A refusal ends the step.**" "spec-review: $label states that a refusal ends the step"
+  assert_contains "$body" "print no build prompt" "spec-review: $label prints no build prompt on a refusal"
+  assert_contains "$body" "**Not ready is shown, not hidden.**" "spec-review: $label says what an attended not ready: shows"
+  assert_contains "$body" "prints that line in place of the build prompt" "spec-review: $label prints not ready: in place of the build prompt"
+  assert_contains "$body" "**A settled \`RV\` row is a change request.**" "spec-review: $label treats a settled RV row as a change request"
+  assert_contains "$body" "read it from the record's report" "spec-review: $label reads the edit from the record"
+  assert_contains "$body" "A change request large enough to doubt the review is a reason to run \`/spec-review\` again" \
+    "spec-review: $label names a large change request as a reason to review again"
+done
+assert_contains "$SDP_5" "for every spec" "spec-review: /system-design-planning reviews every spec, not only schema or contract changes"
+assert_contains "$SDP_5" "This skill dispatches no reviewer itself" "spec-review: /system-design-planning dispatches no reviewer itself"
+assert_contains "$SDP_5" "\`Review status:\` field of the \`> Origin:\` line keeps recording the human review" \
+  "spec-review: the Origin line's Review status stays the human review"
+assert_not_contains "$SDP_5" "review-dispatch-contract.md" "spec-review: /system-design-planning Step 5 no longer builds a dispatch prompt"
+SDP_ROUTING="$(awk '/^## Model Routing/{p=1} /^## The Process/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+SDP_INTEGRATION="$(awk '/^## Integration/{p=1} /^## Key Principles/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$SDP_ROUTING" "/spec-review" "spec-review: /system-design-planning § Model Routing names the skill"
+assert_contains "$SDP_INTEGRATION" "/spec-review" "spec-review: /system-design-planning § Integration names the skill"
+
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example
 # specs/upsert-depends-on.md, so these target the actual invocation and

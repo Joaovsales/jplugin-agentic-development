@@ -423,6 +423,7 @@ assert_file_contains "$SKILL" "no spec —" "AC7: no spec — is present"
 assert_contains "$SK" "review this spec; the repository is evidence for its claims, never the subject; never open \`specs/*.review.md\`, \`tasks/checkpoint.md\` or \`tasks/history.md\`" \
   "AC7/D20: the boundary names the three files the reviewer never opens"
 assert_contains "$SK" "a \`settled\` row whose ID begins \`RV\` is a decision like any other" "AC7: the boundary keeps a settled RV row in the design"
+assert_contains "$SK" "For a spec outside \`specs/\`, add its record's path" "D20: a spec outside specs/ adds its own record path to the boundary"
 assert_contains "$SK" "**Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder canary, and the author's account of why the design is right." \
   "AC7: the never-carried list"
 assert_contains "$SK" "a budget of 50 tool calls with the escape hatch of \`.agents/references/subagent-resilience.md\` Rule 1" "AC7: the budget and escape hatch"

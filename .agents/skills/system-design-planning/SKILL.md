@@ -44,14 +44,11 @@ produce no file.
 ## Model Routing
 
 Runs in the main context at the session model. Recon (Step 2) delegates to the
-scout tier — `haiku` on Claude Code, `scout` on Pi. The Step 5 `critic` is
-ceiling with a planner floor: pass no `model` unless the session model is below
-planner tier. See `.agents/references/model-routing.md`.
-On Codex, dispatch the managed `explorer` role for read-only recon. For the
-`critic`, resolve the parent tier against its planner floor before dispatch;
-inherit when the parent meets the floor, and request the policy's planner
-model and effort only when the floor requires escalation. The provider mapping
-lives in `config/agent-policy.toml`.
+scout tier — `haiku` on Claude Code, `scout` on Pi. Step 5 dispatches no
+reviewer of its own: `/spec-review` dispatches `critic` and states its tier and
+planner floor. See `.agents/references/model-routing.md`.
+On Codex, dispatch the managed `explorer` role for read-only recon. The provider
+mapping lives in `config/agent-policy.toml`.
 
 ## The Process
 
@@ -189,32 +186,31 @@ page again, because Steps 4 and 5 edit the spec after this call.
 Run `references/review-card.md` top to bottom against the spec. Each "no"
 becomes an edit to the spec or a row in *Decisions* — never a remark in chat.
 
-### 5. Adversarial pass (conditional)
+### 5. Spec review
 
-**Item 7 is read, not remembered.** Before dispatching, resolve `finding-model.md` in
-order — the project's `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`
-on Claude Code (the skill body and the reference then come from the same plugin version),
-then `~/.agents/references/` on Pi and Codex — and paste its § *Emission format* into the
-prompt verbatim. When all three are missing, stop before dispatch:
-`review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`. Never dispatch a reviewer with no output format.
+Invoke `/spec-review specs/<feature>.md` for every spec, then re-run Step 3.5, so
+the reviewer reads § Build Order and `/slice` reads the rows the review left.
+This skill dispatches no reviewer itself: `/spec-review` dispatches one reviewer
+that never saw this conversation, answers every finding in the spec, records the
+run in `specs/<feature>.review.md` and writes the spec's `> Review:` line. A
+MUST-FIX it did not apply, a finding it put to the user, or a review that did not
+run is an `open` § Decisions row whose ID begins `RV`, and the readiness gate then
+prints `not ready: <ids>` instead of a build prompt. The `Review status:` field of
+the `> Origin:` line keeps recording the human review of Step 7.
 
-When any slice changes a persisted schema or an external contract, dispatch
-`critic` under `.agents/references/review-dispatch-contract.md`. Item 1 has no empty
-form, so the spec itself is the diff: `git diff --no-index /dev/null
-specs/<feature>.md`, inline when small, else truncated-plus-path per
-*Large-Artifact Handoff*. Then the spec path and its acceptance criteria
-verbatim (item 2 is never `no spec — …` here: the spec under review is the
-spec), `deferrals: none`, the boundary "review the design in this spec, not
-the repository — check only that its `file:line` claims are true", and the
-four-axis output format read as below. Every finding is answered in the spec — as an edit
-when it is accepted, as a *Decisions* row when it is declined — and the spec's
-status line records how many were applied and how many declined, so the human
-reviewer can see the critic's hand before approving. Accept and decline under
-the `.agents/skills/quality-gate/SKILL.md` § *Apply Gate*: `gated_auto` at confidence 75 or
-above is applied; an anchor-75 finding is resolved first by reading the
-dependency it names; `manual` and `advisory` findings become *Decisions* rows
-for the human. Otherwise print one line
-saying the pass was skipped and why.
+- **A refusal ends the step.** When `/spec-review` ends in a refusal, relay it as
+  printed and stop there: print no build prompt.
+- **Not ready is shown, not hidden.** When the re-run of Step 3.5 prints
+  `not ready: <ids>`, Step 7 shows each open row with its options and prints that
+  line in place of the build prompt. The user settles an `RV` row by naming its
+  option letter, A or B.
+- **A settled `RV` row is a change request.** When the user settles an
+  `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
+  the record's report — and re-run Step 3.5. Option B changes nothing in the
+  spec's body.
+- **The review runs once per planning session.** The Step 7 loop re-runs
+  Step 3.5 only, unless the user types `/spec-review` again. A change request
+  large enough to doubt the review is a reason to run `/spec-review` again.
 
 ### 6. Render (MUST persist)
 
@@ -311,7 +307,8 @@ implementation surface moves.
   bar. Not a replacement for `/debug` (bugs) or `/prd` (greenfield projects).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);
-  `.agents/skills/visual-plan/scripts/plan_render.py` (render, Step 6); `critic` (Step 5).
+  `.agents/skills/visual-plan/scripts/plan_render.py` (render, Step 6); `/spec-review`
+  (Step 5, which dispatches `critic`).
 - **Precedes**: `/build`, which a fresh session starts with the build prompt
   this skill prints; that session, not this one, files the plan block and the
   slice tasks. `/auto-push` and `/yolo` still start from `/plan`; this skill is

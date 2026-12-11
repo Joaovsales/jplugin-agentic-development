@@ -24,8 +24,10 @@ cd "$REPO"
 # engine inline and reaches a reviewer only through
 # `/software-design-expert-review --scope tree`, whose repo survey is an
 # exception to the *subject* of items 2/3/6 -- a repo survey has no session to
-# describe -- never to stating them.
-DISPATCH_SITE_FILES="skills/quality-gate/SKILL.md skills/software-design-expert-review/SKILL.md skills/system-design-planning/SKILL.md skills/spec-review/SKILL.md"
+# describe -- never to stating them. `/system-design-planning` is NOT a
+# dispatch site since specs/spec-review.md AC10: its Step 5 invokes
+# `/spec-review`, which is.
+DISPATCH_SITE_FILES="skills/quality-gate/SKILL.md skills/software-design-expert-review/SKILL.md skills/spec-review/SKILL.md"
 
 REVIEW_PERSONAS="code-reviewer critic security-reviewer software-design-expert-review test-engineer"
 

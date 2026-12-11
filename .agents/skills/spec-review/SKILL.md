@@ -100,7 +100,8 @@ The prompt is built under `.agents/references/review-dispatch-contract.md` and c
      never open `specs/*.review.md`, `tasks/checkpoint.md` or `tasks/history.md`, which hold earlier findings and
      the author's account of the session; an `open` § Decisions row whose ID begins `RV` and the `> Review:` line
      are this review's bookkeeping, not part of the design; a `settled` row whose ID begins `RV` is a decision like
-     any other";
+     any other". For a spec outside `specs/`, add its record's path — the spec's path with `.md` replaced by
+     `.review.md` — to the files the boundary names;
   7. § *Emission format* of `finding-model.md`, pasted verbatim (step 2);
 - the four lens files to read, in this order: `.agents/skills/spec-review/references/lens-comprehension.md`,
   `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`;
@@ -143,6 +144,8 @@ design: none
 
 Written outside the worktree, beside the saved report. Record the harness's dispatch id and the path of the
 reviewer's own transcript (on Claude Code, `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`).
+The saved report is the reviewer's final message verbatim, taken from that transcript rather than retyped: a
+reviewer that hands its report back through a tool call carries it in that call's `message` input.
 
 ```json
 {"review": {"dispatch": "dispatched",

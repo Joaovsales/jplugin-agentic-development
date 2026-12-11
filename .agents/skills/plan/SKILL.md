@@ -224,6 +224,31 @@ the build prompt — is what this step prints; `.agents/skills/slice/SKILL.md`
 § *Required output* says what each line means. `/plan` does not size slices,
 write a plan block, render a page or print a build prompt itself.
 
+### 3.5. Review the Spec
+
+Invoke `/spec-review specs/<feature-name>.md`, then re-run Step 3, so the
+reviewer reads § Build Order and `/slice` reads the rows the review left.
+`/spec-review` dispatches one reviewer that never saw this conversation,
+answers every finding in the spec and prints its closing lines. A MUST-FIX it
+did not apply, a finding it put to the user, or a review that did not run is an
+`open` § Decisions row whose ID begins `RV`, and Step 3's readiness gate then
+prints `not ready: <ids>` instead of a build prompt.
+
+- **A refusal ends the step.** When `/spec-review` ends in a refusal, relay it
+  as printed and stop there: print no build prompt.
+- **Not ready is shown, not hidden.** When the re-run of Step 3 prints
+  `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
+  prints that line in place of the build prompt. The user settles an `RV` row
+  by naming its option letter, A or B, as the row's options cell lists them.
+- **A settled `RV` row is a change request.** When the user settles an
+  `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
+  the record's report, `specs/<feature-name>.review.md` — and re-run Step 3.
+  Option B changes nothing in the spec's body.
+- **The review runs once per planning session.** A later change request re-runs
+  Step 3 only, unless the user types `/spec-review` again. A change request large
+  enough to doubt the review is a reason to run `/spec-review` again: the
+  `> Review:` line states the run it recorded, not the text that changed after it.
+
 ### 4. Present
 
 Show the user the spec, the plan block `/slice` wrote and the visual plan's
