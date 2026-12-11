@@ -94,7 +94,11 @@ for direct scanner invocations.
 A local hook cannot stop an agent that edits the installed
 `.git/hooks/pre-push`, bypasses it with `--no-verify`, or controls local Git
 configuration (`core.hooksPath`, `url.*.insteadOf`) or `PATH`. These are residual
-trust boundaries, documented in the rules' known gaps.
+trust boundaries, documented in the rules' known gaps. Once a project installs
+the hook from the plugin rather than vendoring it
+(`specs/plugin-resolved-payload.md` § Decisions D4), the scanner and its rules
+are copied under `$(git rev-parse --git-path hooks)/jplugin/`, which the agent can
+write; that copy is a further residual boundary, accepted by the owner.
 
 `/wrap-up-session` treats a scan refusal like any pre-push gate refusal, and
 on an unattended run first files genuine findings as one `bug` task through
