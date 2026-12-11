@@ -14,7 +14,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 from gh_pr import GITHUB_URL_RE, GhError, ask, git, path, pull_query, read_pull, repo_slug, set_draft
 
-CACHED_SUITE = Path(__file__).resolve().parents[2] / "build" / "scripts" / "cached-suite.sh"
+SKILLS = Path(__file__).resolve().parents[2]
+CACHED_SUITE = SKILLS / "build" / "scripts" / "cached-suite.sh"
+sys.path.insert(0, str(SKILLS / "task-registry" / "scripts"))
+from registry.globs import SpecPathError, match_path, validate_pattern  # noqa: E402
+
+END_MARKER = "<!-- jplugin-agentic-development:end -->"
+DOCS_ONLY_LINE = re.compile(r"^Docs only:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 
 
 class BatchError(Exception):
@@ -177,11 +183,63 @@ def close_batch(base: str, integration: str, numbers: list[str], command: list[s
     return 0
 
 
+def docs_only_patterns(agents_md: str) -> list[str] | None:
+    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared.
+
+    A glob this program cannot interpret raises SpecPathError: it would match
+    nothing, and the skip would stay off without a word.
+    """
+    _, marker, project = agents_md.partition(END_MARKER)
+    found = DOCS_ONLY_LINE.findall(project if marker else agents_md)
+    if not found:
+        return None
+    globs = found[-1].split()
+    for glob in globs:
+        validate_pattern(glob.removeprefix("!"), "AGENTS.md `Docs only:`")
+    return globs
+
+
+def docs_only_skip(base: str) -> str | None:
+    """Why the suite can be skipped, or None when it must run (#525).
+
+    Every path changed since the merge base, committed or not, must match a
+    `Docs only:` glob declared in the merge base's own AGENTS.md, and no
+    `!`-prefixed exception. The declaration is read from the base, so a branch
+    cannot widen it for itself; a branch that changes it runs the suite.
+    """
+    merge_base = git("merge-base", base, "HEAD")
+    try:
+        declared = docs_only_patterns(git("show", f"{merge_base}:AGENTS.md"))
+    except GhError:
+        return None
+    if not declared:
+        return None
+    current = Path(git("rev-parse", "--show-toplevel")) / "AGENTS.md"
+    if not current.is_file() or docs_only_patterns(current.read_text(encoding="utf-8")) != declared:
+        return None
+    changed = sorted(set(
+        # --no-renames: a moved file counts at both paths, so code moved under docs/ is not docs.
+        git("-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", merge_base).splitlines()
+        + git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard").splitlines()
+    ) - {""})
+    include = [p for p in declared if not p.startswith("!")]
+    exclude = [p[1:] for p in declared if p.startswith("!")]
+    if not changed or not all(
+        any(match_path(p, f) for p in include) and not any(match_path(p, f) for p in exclude) for f in changed
+    ):
+        return None
+    head = git("rev-parse", "--short", "HEAD")
+    dirty = " plus uncommitted changes" if git("status", "--porcelain") else ""
+    return (f"suite skipped: all {len(changed)} changed path(s) in {merge_base[:7]}..{head}{dirty} "
+            f"match `Docs only: {' '.join(declared)}` in {merge_base[:7]}:AGENTS.md")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="action", required=True)
     mode = modes.add_parser("mode", help="print the suite policy for a worker or solo session")
     mode.add_argument("phase", choices=("baseline", "wrap-up"))
+    mode.add_argument("--base", help="wrap-up only: print docs-only when every change since this ref is declared docs")
     worker = modes.add_parser("worker-push", help="ensure any open worker PR is draft, then push")
     close = modes.add_parser("close", help="check the combined worker branches before publication")
     close.add_argument("--check-only", action="store_true")
@@ -195,6 +253,19 @@ def main(argv: list[str]) -> int:
     if args.action == "mode":
         if separator != len(argv):
             mode.error("takes only a phase")
+        if args.base and args.phase != "wrap-up":
+            mode.error("--base applies to wrap-up only")
+        if args.base:
+            # Scope that cannot be verified is not docs-only: say why, then use the usual policy.
+            try:
+                reason = docs_only_skip(args.base)
+            except (GhError, OSError, SpecPathError) as exc:
+                print(f"batch: docs-only not checked: {exc}", file=sys.stderr)
+                reason = None
+            if reason:
+                print(f"batch: {reason}", file=sys.stderr)
+                print("docs-only")
+                return 0
         selected = {"baseline": "skip", "wrap-up": "affected"}
         print(selected[args.phase] if os.environ.get("JPLUGIN_BATCH_ID") else "full")
         return 0

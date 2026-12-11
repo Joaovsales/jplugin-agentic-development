@@ -219,6 +219,75 @@ assert_true "worker: new PR creation requests draft status through the adapter" 
   "$PY" -c 'import json, sys; assert any(pull.get("title") == "Worker draft" and pull["draft"] for pull in json.load(open(sys.argv[1])))' \
   "$GH_MOCK_DIR/pulls.json"
 
+# #525: a branch whose every change matches the base's `Docs only:` globs skips
+# the suite before any slot is touched; anything else keeps the usual policy.
+DOCS="$(fixture_repo)"
+git -C "$DOCS" checkout -q -B master
+printf '# rules\n<!-- jplugin-agentic-development:end -->\nFull suite: bash run.sh\nDocs only: docs/** *.md !docs/tests/**\n' > "$DOCS/AGENTS.md"
+mkdir -p "$DOCS/docs/tests" "$DOCS/src"
+printf 'a\n' > "$DOCS/docs/guide.md"; printf 'x\n' > "$DOCS/src/app.py"
+git -C "$DOCS" add -A && git -C "$DOCS" commit -q -m base
+docs_mode() { (cd "$DOCS" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>"$DOCS.err"); }
+docs_branch() { git -C "$DOCS" checkout -q -f master && git -C "$DOCS" clean -qfd && git -C "$DOCS" checkout -q -B "$1"; }
+
+docs_branch docs-only
+printf 'b\n' >> "$DOCS/docs/guide.md"; printf 'c\n' > "$DOCS/README.md"
+git -C "$DOCS" commit -qam docs && git -C "$DOCS" add README.md && git -C "$DOCS" commit -qm readme
+# A held suite slot must not matter: the skip never asks cached-suite for one.
+STORE="$(git -C "$DOCS" rev-parse --path-format=absolute --git-common-dir)/cached-suite"
+mkdir -p "$STORE/lock" && printf '%s 0\n' "$$" > "$STORE/lock/owner"
+assert_eq docs-only "$(docs_mode)" "docs-only: every changed path matches the declaration"
+assert_file_contains "$DOCS.err" "suite skipped: all 2 changed path(s)" "docs-only: the reason counts the paths"
+assert_file_contains "$DOCS.err" ":AGENTS.md" "docs-only: the reason names the base's declaration"
+assert_eq "lock" "$(ls -A "$STORE")" "docs-only: the skip writes no suite record"
+assert_eq "$$ 0" "$(cat "$STORE/lock/owner")" "docs-only: the skip leaves the held slot alone"
+rm -rf "$STORE"
+printf 'd\n' > "$DOCS/docs/new.md"
+assert_eq docs-only "$(docs_mode)" "docs-only: an untracked docs file keeps the skip"
+assert_file_contains "$DOCS.err" "plus uncommitted changes" "docs-only: the reason says the tree is dirty"
+printf 'y\n' > "$DOCS/src/new.py"
+assert_eq full "$(docs_mode)" "docs-only: an untracked code file runs the suite"
+
+docs_branch mixed
+printf 'b\n' >> "$DOCS/docs/guide.md"; printf 'y\n' >> "$DOCS/src/app.py"
+git -C "$DOCS" commit -qam mixed
+assert_eq full "$(docs_mode)" "docs-only: a mixed change runs the suite"
+
+docs_branch excluded
+printf 't\n' > "$DOCS/docs/tests/case.md"
+git -C "$DOCS" add -A && git -C "$DOCS" commit -qm excluded
+assert_eq full "$(docs_mode)" "docs-only: a path under a ! exception runs the suite"
+
+docs_branch widened
+# Only the declaration changes, and AGENTS.md itself matches `*.md`: the
+# comparison with the base's line is the only thing that runs the suite.
+sed -i 's|^Docs only: .*|Docs only: docs/** *.md|' "$DOCS/AGENTS.md"
+git -C "$DOCS" commit -qam widen
+assert_eq full "$(docs_mode)" "docs-only: a branch that changes the declaration runs the suite"
+
+docs_branch moved
+git -C "$DOCS" mv src/app.py docs/app.md && git -C "$DOCS" commit -qm move
+assert_eq full "$(docs_mode)" "docs-only: code moved under a docs glob runs the suite"
+
+docs_branch unknown-base
+assert_eq full "$(cd "$DOCS" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base no-such-ref 2>"$DOCS.err")" \
+  "docs-only: a base that cannot be resolved keeps the usual policy"
+assert_file_contains "$DOCS.err" "docs-only not checked" "docs-only: the unverified scope is named"
+
+docs_branch undeclared
+git -C "$DOCS" checkout -q master && sed -i '/^Docs only:/d' "$DOCS/AGENTS.md" && git -C "$DOCS" commit -qam undeclare
+git -C "$DOCS" checkout -q -B undeclared-docs
+printf 'b\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq full "$(docs_mode)" "docs-only: no declaration keeps the full suite"
+assert_eq affected "$(cd "$DOCS" && JPLUGIN_BATCH_ID=sample "$PY" "$BATCH" mode wrap-up --base master 2>/dev/null)" "docs-only: no declaration keeps the batch policy"
+git -C "$DOCS" checkout -q master && printf 'Docs only: docs/{a,b}/**\n' >> "$DOCS/AGENTS.md" && git -C "$DOCS" commit -qam unreadable
+git -C "$DOCS" checkout -q -B unreadable-docs
+printf 'c\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq full "$(docs_mode)" "docs-only: an unreadable glob keeps the full suite"
+assert_file_contains "$DOCS.err" "docs-only not checked" "docs-only: an unreadable glob is refused out loud"
+run "$PY" "$BATCH" mode baseline --base master
+assert_exit 2 "docs-only: --base is refused for the build baseline"
+
 BUILD="$REPO/.agents/skills/build/SKILL.md"
 WRAP="$REPO/.agents/skills/wrap-up-session/SKILL.md"
 GUIDE="$REPO/.agents/skills/wrap-up-session/references/batch-close.md"
@@ -228,6 +297,7 @@ for file in "$REPO/AGENTS.md" "$REPO/.agents/skills/build/references/harness-dis
 done
 assert_file_contains "$BUILD" "batch.py mode baseline" "workflow: build uses the tested baseline selector"
 assert_file_contains "$WRAP" "batch.py mode wrap-up" "workflow: wrap-up uses the tested affected selector"
+assert_file_contains "$WRAP" "mode wrap-up --base" "workflow: wrap-up asks for the docs-only skip"
 assert_file_contains "$WRAP" "draft before pushing" "workflow: a reused worker PR stays draft during push"
 assert_file_contains "$GUIDE" "batch.py close master batch/" "workflow: coordinator command is documented"
 assert_file_contains "$GUIDE" "batch.py close --check-only" "workflow: red-run bisection uses the diagnostic command"
