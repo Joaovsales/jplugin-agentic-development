@@ -275,7 +275,7 @@ The workflow's own agents are the canonical, model-agnostic personas in the temp
 
 ### The install layout and the one-time migration
 
-On Pi the jplugin root is `~/.agents`: `skills/`, `references/`, `hooks/` and `git-hooks/`, all filled by
+On Pi the jplugin root is `~/.agents`: `skills/`, `references/`, `hooks/`, `git-hooks/` and `agents/`, all filled by
 `scripts/install-codex.sh` (run it again after every `git pull` of the template). A skill names its
 files from the directory it was loaded from, `<this skill>/scripts/x.py`, and the shared references
 as `<this skill>/../../references/…`, so nothing it runs comes from the project. A project that an

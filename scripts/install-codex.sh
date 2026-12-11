@@ -75,11 +75,11 @@ printf 'installed canonical skills in %s\n' "$AGENTS_HOME/skills"
 # The rest of the jplugin root beside skills/: skills name these files from their
 # own directory (`<this skill>/../../references/…`), so no project copies them
 # (specs/plugin-resolved-payload.md).
-for part in references hooks git-hooks; do
+for part in references hooks git-hooks agents; do
   mkdir -p "$AGENTS_HOME/$part"
   cp -r "$REPO_DIR/.agents/$part/." "$AGENTS_HOME/$part/"
 done
-printf 'installed references, hooks and git-hooks in %s\n' "$AGENTS_HOME"
+printf 'installed references, hooks, git-hooks and agents in %s\n' "$AGENTS_HOME"
 printf 'rendered canonical agents in %s\n' "$CODEX_HOME/agents"
 # Pi discovers personas at user scope too; install them where Pi is set up.
 PI_AGENT_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"

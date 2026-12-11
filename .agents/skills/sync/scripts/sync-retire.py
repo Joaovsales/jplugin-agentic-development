@@ -821,8 +821,8 @@ def _live_plan(template: Template, roots: Sequence[str], patterns: Optional[List
             skipped_roots=skipped,
         )
     retire, kept, unmatched = split_by_allowlist(project_only, patterns)
-    # A pattern naming a file the template still ships protects it from being
-    # overwritten (`--keep-filter`); that is a live entry, not a stale one.
+    # A pattern naming a file the template still ships keeps a vendored copy of
+    # it from being retired; that is a live entry, not a stale one.
     unmatched = [p for p in unmatched if not any(match_path(p, t) for t in known)]
     # A pattern under a skipped root matched nothing because nothing under that
     # root was scanned -- not because it went stale. The two need different
@@ -1097,10 +1097,9 @@ def _prune_upwards(repo: str, relative_dir: str, roots: Sequence[str]) -> None:
 def keep_filter(repo: str, paths: Sequence[str]) -> List[Tuple[bool, str]]:
     """Mark each path as kept by the project (`True`) or open to sync (`False`).
 
-    The one reading of `.claude/sync-keep` outside retirement: /sync Step 5
-    (overwrite) and the session-start drift check both call it, so a path is
-    "the project's own" by the same matcher everywhere. No file means nothing is
-    kept.
+    The one reading of `.claude/sync-keep` outside retirement: the session-start
+    vendored-harness check calls it, so a path is "the project's own" by the same
+    matcher as Step 6.4's retirement. No file means nothing is kept.
     """
     patterns = read_keep_patterns(repo, None) or []
     return [(any(match_path(pat, path) for pat in patterns), path) for path in paths]

@@ -29,7 +29,7 @@ bash scripts/install-codex.sh
 ```
 
 The adapter installs the harness under `~/.agents` — `skills/`, `references/`,
-`hooks/` and `git-hooks/` — and, when `~/.pi/agent/` exists, the canonical personas
+`hooks/`, `git-hooks/` and `agents/` — and, when `~/.pi/agent/` exists, the canonical personas
 into Pi's user-scope `~/.pi/agent/agents/`. It converts the same Markdown
 agents into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
 `~/.codex/hooks.json`. The preview reports planned changes without writing.
@@ -201,6 +201,7 @@ root with the same shape:
 <jplugin root>/references/      finding-model.md, review-dispatch-contract.md, model-routing.md, …
 <jplugin root>/hooks/           session-start.sh, pre-compact.sh, session-stop.sh
 <jplugin root>/git-hooks/pre-push
+<jplugin root>/agents/          the canonical personas
 ```
 
 | Harness | jplugin root |
@@ -216,7 +217,10 @@ project keeps only the `AGENTS.md` managed block, the `CLAUDE.md` pointer, `.cla
 its own skills and agents, and its `.claude/sync-keep` entries. A release reaches every project
 when the install updates; `/sync` is needed only when the managed block or the settings change.
 The pre-push hook reads its scanner from a copy beside it under the hooks directory, which the
-session-start hook refreshes when it differs from the install.
+session-start hook refreshes when it differs from the install. On Claude Code the
+template's `.claude/settings.json` allows `Read(~/.claude/plugins/cache/jplugin-agentic-development/**)`,
+so a skill reads its own references without a prompt per file; with `CLAUDE_CONFIG_DIR` set,
+add the same rule for `$CLAUDE_CONFIG_DIR/plugins/cache/…` to your user settings.
 
 **One-time migration for a project that vendored the harness.** An earlier `/sync` checked
 `.agents/skills/`, `.agents/agents/`, `.agents/references/`, `.agents/hooks/`, `.agents/git-hooks/`

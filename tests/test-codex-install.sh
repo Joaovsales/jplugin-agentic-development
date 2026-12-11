@@ -91,6 +91,8 @@ assert_files_identical "$REPO/.agents/hooks/session-start.sh" "$R/hooks/session-
   "install: lifecycle hooks sit beside skills/"
 assert_files_identical "$REPO/.agents/git-hooks/pre-push" "$R/git-hooks/pre-push" \
   "install: the git hook sits beside skills/"
+assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$R/agents/code-reviewer.md" \
+  "install: the canonical personas sit beside skills/, where <jplugin root>/agents names them"
 assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-contract.md" \
   "install: <this skill>/../../references resolves from an installed skill"
 assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
@@ -214,11 +216,13 @@ VPROJECT="$(fixture_repo)"
 mkdir -p "$VPROJECT/.agents/references" "$VPROJECT/.agents/skills/mine"
 printf 'an older release\n' > "$VPROJECT/.agents/references/finding-model.md"
 printf 'own\n' > "$VPROJECT/.agents/skills/mine/SKILL.md"
+mkdir -p "$VPROJECT/.agents/agents"
+printf 'an older persona\n' > "$VPROJECT/.agents/agents/code-reviewer.md"
 git -C "$VPROJECT" add -A && git -C "$VPROJECT" commit -qm init
 VHOOK="$(cd "$VPROJECT" && printf '%s\n' '{"source":"startup"}' | HOME="$HOME_DIR" CODEX_HOME="$CODEX_HOME" \
   "$TEST_PYTHON" "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py")"
-assert_contains "$VHOOK" "VENDORED HARNESS FILES — 1 file(s)" \
-  "hook: on Codex a vendored copy is checked against the install"
+assert_contains "$VHOOK" "VENDORED HARNESS FILES — 2 file(s)" \
+  "hook: on Codex a vendored copy, a persona included, is checked against the install"
 assert_contains "$VHOOK" "$R" "hook: the vendored line names the ~/.agents install"
 
 # A known unmarked renderer output is offered for adoption, never adopted by a
