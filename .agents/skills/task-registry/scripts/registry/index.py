@@ -1,4 +1,10 @@
-"""The local task index — `tasks/todo.md` as a map, not a database.
+"""The local task index — `tasks/todo.md` and `tasks/plans/*.md` as a map, not a database.
+
+The index is one view over two places: `tasks/todo.md` holds the rows that
+belong to no plan, and each plan file beside it under `plans/` holds its own
+feature row and the rows a session added while that plan was active
+(specs/per-session-task-files.md, Decision 6). :func:`load_task_index` reads
+them together; an edit lands in the file that holds the row.
 
 A row carries six things and nothing else: status box, title, stable ID, provider
 link, one-line summary, optional dependency marker. Acceptance criteria, issue
@@ -11,11 +17,12 @@ this capability existed must parse, be reported, and never be silently rewritten
 
 from __future__ import annotations
 
+import glob
 import os
 import re
 import sys
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from .model import DEFAULT_KIND, ExternalRef, Task, TaskModelError
 from .providers import provider_for_url, reference_label
@@ -494,12 +501,81 @@ class IndexUnreadable(ValueError):
     """The index carries rows that could not be parsed, so it cannot be acted on."""
 
 
-def load_index_strict(
-    path: str, relative_path: Optional[str] = None, report_skipped: bool = False
-) -> TaskIndex:
-    """Load an index a caller intends to *act* on, refusing a half-parsed one.
+def plans_dir(index_relative: str) -> str:
+    """Where the plan files live: `plans/` beside the index (`tasks/todo.md` -> `tasks/plans`)."""
+    return os.path.join(os.path.dirname(index_relative), "plans")
 
-    :func:`load_index` stays permissive because inspecting a malformed index is
+
+class TaskIndexSet:
+    """The index as one view over `tasks/todo.md` and every plan file.
+
+    Callers ask for a row by id and for the file that owns it; none of them
+    learns how many files there are. New rows go to :attr:`target`: the plan
+    file the caller named, else `tasks/todo.md`.
+    """
+
+    def __init__(self, files: Sequence[TaskIndex], target: TaskIndex) -> None:
+        self.files = list(files)
+        self.target = target
+        self.rows: List[IndexRow] = [row for index in self.files for row in index.rows]
+        self.problems: List[Problem] = [problem for index in self.files for problem in index.problems]
+        self._owners = {}
+        for index in self.files:
+            for row in index.rows:
+                if not row.task.id:
+                    continue
+                first = self._owners.get(row.task.id)
+                if first is None:
+                    self._owners[row.task.id] = index
+                elif first is not index:
+                    self.problems.append(Problem(
+                        index.relative_path, row.line,
+                        f"task id {row.task.id} is also in {first.relative_path}; keep one row", row.raw,
+                    ))
+
+    def owner(self, task_id: str) -> Optional[TaskIndex]:
+        """The file holding `task_id`'s row, or None when no file does."""
+        return self._owners.get(task_id)
+
+    def by_id(self, task_id: str) -> Optional[IndexRow]:
+        owner = self.owner(task_id)
+        return owner.by_id(task_id) if owner else None
+
+    def writer_for(self, task_id: str) -> TaskIndex:
+        """The file an update of `task_id` edits: its owner, else the target a new row goes to."""
+        return self.owner(task_id) or self.target
+
+
+def load_task_index(
+    path_of: Callable[[str], str], index_relative: str, plan: Optional[str] = None
+) -> TaskIndexSet:
+    """`tasks/todo.md` and every `plans/*.md` beside it, as one permissive index.
+
+    `path_of` turns a repository-relative path into the one to open (the
+    configuration's confined join). `plan` names the plan file new rows go to;
+    it must be one of the plan files, or the row it receives would be read
+    back from nowhere.
+    """
+    directory = plans_dir(index_relative)
+    root_dir = path_of(directory) if directory else None
+    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(root_dir, "*.md"))) if root_dir else []
+    primary = load_index(path_of(index_relative), index_relative)
+    plans = [load_index(path_of(os.path.join(directory, name)), os.path.join(directory, name)) for name in names]
+    target = primary
+    if plan is not None:
+        wanted = os.path.normpath(plan)
+        target = next((index for index in plans if os.path.normpath(index.relative_path) == wanted), None)
+        if target is None:
+            raise IndexUnreadable(
+                f"--plan {plan}: not a plan file; name one of {directory}/*.md that exists"
+            )
+    return TaskIndexSet([primary, *plans], target)
+
+
+def refuse_problems(index, report_skipped: bool = False):
+    """`index` (a :class:`TaskIndex` or :class:`TaskIndexSet`) a caller intends to *act* on, refusing a half-parsed one.
+
+    :func:`load_task_index` stays permissive because inspecting a malformed index is
     how a reader learns what to fix -- `show` reads through it and reports the
     unparsed rows under `degraded:` rather than denying every task over one bad
     row. Anything that *acts* must refuse instead: a row that failed to parse is
@@ -516,7 +592,6 @@ def load_index_strict(
     `rows` so the rest still publish, and named on stderr when `report_skipped`
     is set -- by the one load per command, so a row is named once.
     """
-    index = load_index(path, relative_path)
     refused = [problem for problem in index.problems if not problem.skipped]
     if refused:
         raise IndexUnreadable(

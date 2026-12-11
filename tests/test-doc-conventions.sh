@@ -1384,7 +1384,7 @@ for token in '`receipt: inline review — <reason>`' \
 done
 
 assert_file_contains .agents/skills/slice/references/plan-block.md '## Legacy block' "legacy: plan-block.md holds the one definition"
-assert_prose_contains .agents/skills/slice/references/plan-block.md 'when no open `## Plan:` block in `tasks/todo.md` classifies as legacy' "legacy: plan-block.md names the sunset condition"
+assert_prose_contains .agents/skills/slice/references/plan-block.md 'when no open plan file in `tasks/plans/` classifies as legacy' "legacy: plan-block.md names the sunset condition"
 assert_prose_contains "$BUILD_SKILL" 'slice/references/plan-block.md` § *Legacy block*' "slice close: legacy is defined by pointing at plan-block.md § Legacy block"
 assert_prose_contains "$BUILD_SKILL" 'slice/references/plan-block.md' \
   "slice close: legacy is defined by pointing at plan-block.md"
@@ -1398,7 +1398,7 @@ assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.
   'only when `done: yes`' "closure-actions: Closes #N only when slice.py link prints done: yes"
 assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.md \
   'A PR that lands some of the slices writes `Refs <ref>` instead' "closure-actions: a partial PR writes Refs <ref>"
-assert_file_matches .agents/skills/task-registry/scripts/registry/upsert.py '^    load_index_strict\(config\.path' \
+assert_file_matches .agents/skills/task-registry/scripts/registry/upsert.py '^    _load_index\(config, plan, report_skipped=True\)' \
   "upsert: the refusal-only index load keeps no unused binding"
 for ref in design-stack-gates harness-dispatch; do
   assert_file_contains "$BUILD_SKILL" "references/$ref.md" \
@@ -1445,7 +1445,7 @@ assert_prose_contains "$BUILD_SKILL" 'omit `--approve`' "one-issue: build pre-fl
 preflight_build="$(awk '/^## Pre-Flight Checks/{f=1} /^## Phase 1 /{f=0} f' "$BUILD_SKILL" | tr -s '[:space:]' ' ')"
 assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` mean there is nothing to do' \
   "one-issue: build pre-flight skips a legacy block"
-assert_contains "$preflight_build" 'slice.py link --index tasks/todo.md --spec specs/<feature>.md' \
+assert_contains "$preflight_build" 'slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md' \
   "one-issue: build pre-flight classifies the block with slice.py link"
 for f in "$BUILD_SKILL" .agents/skills/wrap-up-session/references/closure-actions.md "$YOLO_SKILL"; do
   assert_file_contains "$f" 'slice.py link' "link: $f names slice.py link"
@@ -1480,11 +1480,11 @@ who="$(tr -s '[:space:]' ' ' < "$BUILD_SKILL")"
 assert_precedes "$who" 'A sub-agent costs more than it looks' 'Delegate only when it buys something' \
   "delegation: the rule states a sub-agent's cost before when delegation is worth it"
 
-# [AMBIGUITY] lines are written to tasks/todo.md the moment a dispatch returns,
+# [AMBIGUITY] lines are written to the plan file the moment a dispatch returns,
 # and Phase 4.5 reads them from there: a compaction (auto, manual, or idle while
 # a background suite runs) summarises agent output in context away.
-assert_prose_contains "$BUILD_SKILL" 'copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`' \
-  "ambiguity: a returning dispatch's [AMBIGUITY] lines are persisted to tasks/todo.md"
+assert_prose_contains "$BUILD_SKILL" 'copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file' \
+  "ambiguity: a returning dispatch's [AMBIGUITY] lines are persisted to the plan file"
 assert_precedes "$flat_build" 'starts with `[AMBIGUITY]` verbatim' 'Step 2 — Per-Slice Spec Compliance Check' \
   "ambiguity: the persist rule sits with the dispatch, before the compliance check"
 assert_prose_contains "$BUILD_SKILL" 'above any `> [AMBIGUITY]` lines already there' \
@@ -1492,8 +1492,8 @@ assert_prose_contains "$BUILD_SKILL" 'above any `> [AMBIGUITY]` lines already th
 ambiguity_phase="$(section_body "$BUILD_SKILL" "## Phase 4.5 —" '^##')"
 assert_contains "$ambiguity_phase" 'for lines starting with `> [AMBIGUITY]`' \
   "ambiguity: Phase 4.5 greps the persisted lines"
-assert_contains "$ambiguity_phase" 'tasks/todo.md' \
-  "ambiguity: Phase 4.5 reads tasks/todo.md"
+assert_contains "$ambiguity_phase" 'tasks/plans/<feature>.md' \
+  "ambiguity: Phase 4.5 reads the plan file"
 assert_file_not_matches "$BUILD_SKILL" 'Grep every agent output captured this build' \
   "ambiguity: Phase 4.5 no longer greps agent output held in context"
 assert_prose_contains "$BUILD_SKILL" '`> [AMBIGUITY] …` line after the last `>` line (else the rows)' \

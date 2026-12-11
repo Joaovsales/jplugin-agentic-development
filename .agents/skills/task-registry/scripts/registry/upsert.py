@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Tuple
 
-from .index import IndexRefresh, load_index_strict, render_row
+from .index import IndexRefresh, load_task_index, refuse_problems, render_row
 from .model import DEFAULT_KIND, Task, is_valid_id, slugify_id
 from .providers.base import ProviderError, ProviderUnavailable, preserve_labels
 from .routines import is_escalated
@@ -201,9 +201,17 @@ def _persist(target, task: Task, existing: Optional[Task]) -> Task:
     return target.update_task(task)
 
 
-def _sync_index(config, task: Task, *, refresh: Optional[IndexRefresh] = None) -> str:
-    """Add or refresh the one compact row that points at this task."""
-    index = load_index_strict(config.path(config.index_path), config.index_path)
+def _load_index(config, plan: Optional[str] = None, report_skipped: bool = False):
+    """The whole index (`tasks/todo.md` and every plan file), refused when any row is malformed."""
+    return refuse_problems(load_task_index(config.path, config.index_path, plan), report_skipped)
+
+
+def _sync_index(config, task: Task, *, refresh: Optional[IndexRefresh] = None, plan: Optional[str] = None) -> str:
+    """Add or refresh the one compact row that points at this task, in the file that holds it.
+
+    A new row goes to `plan` when the caller named the active plan file, else to `tasks/todo.md`.
+    """
+    index = _load_index(config, plan).writer_for(task.id)
     if refresh is not None:
         return index.apply_refresh(task.id, refresh)
     row = index.by_id(task.id)
@@ -222,14 +230,20 @@ def upsert_task_result(registry, task: Task, apply: bool) -> UpsertResult:
     return _upsert_task_result(registry, task, apply, preserve_existing=True)
 
 
-def upsert_task(registry, task: Task, apply: bool, *, keep_summary: bool = False) -> Tuple[List[str], int]:
-    """Compatible human-oriented wrapper, including legacy reopen behavior."""
-    result = _upsert_task_result(registry, task, apply, preserve_existing=False, keep_summary=keep_summary)
+def upsert_task(
+    registry, task: Task, apply: bool, *, keep_summary: bool = False, plan: Optional[str] = None
+) -> Tuple[List[str], int]:
+    """Compatible human-oriented wrapper, including legacy reopen behavior.
+
+    `plan` names the active plan file a new row is added to (`upsert --plan`).
+    """
+    result = _upsert_task_result(registry, task, apply, preserve_existing=False, keep_summary=keep_summary, plan=plan)
     return list(result.lines), result.code
 
 
 def _upsert_task_result(
-    registry, task: Task, apply: bool, preserve_existing: bool, *, keep_summary: bool = False
+    registry, task: Task, apply: bool, preserve_existing: bool, *, keep_summary: bool = False,
+    plan: Optional[str] = None,
 ) -> UpsertResult:
     if not is_valid_id(task.id):
         line = f"upsert: {task.id!r} is not a valid task id"
@@ -242,12 +256,12 @@ def _upsert_task_result(
     # is skipped on the external path, the other runs after `_persist`. Loading
     # here is what makes the guarantee unconditional -- and makes the dry run
     # refuse identically, so the preview describes the run `--apply` performs.
-    load_index_strict(config.path(config.index_path), config.index_path, report_skipped=True)
+    _load_index(config, plan, report_skipped=True)
     try:
         status = provider.discover()
         destination = resolve_destination(provider.name, gate, status.available)
         target = provider if destination == EXTERNAL else _local_provider(config, gate)
-        index = load_index_strict(config.path(config.index_path), config.index_path)
+        index = _load_index(config, plan)
         row = index.by_id(task.id)
         published = row.task.external if row else None
         lookup = published if destination == EXTERNAL else None
@@ -275,7 +289,7 @@ def _upsert_task_result(
         if target.name == LOCAL and existing is not None and merged.kind == DEFAULT_KIND:
             # The local writer carries its stored kind when given the default.
             projected = merged.with_(kind=existing.kind)
-        refresh = index.plan_refresh(row, projected, keep_summary=keep_summary)
+        refresh = index.writer_for(task.id).plan_refresh(row, projected, keep_summary=keep_summary)
 
     if not apply:
         # The applied line reports what happened ("created"); the preview reports
@@ -311,7 +325,7 @@ def _upsert_task_result(
     if preserve_existing:
         return _structured_success(config, target, destination, action, written)
 
-    lines = [f"upsert: {action} {written.id} ({destination}); {_sync_index(config, written, refresh=refresh)}"]
+    lines = [f"upsert: {action} {written.id} ({destination}); {_sync_index(config, written, refresh=refresh, plan=plan)}"]
     if destination == LOCAL_PENDING:
         lines.append(
             f"upsert: external publication pending — {provider.name} "

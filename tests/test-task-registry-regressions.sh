@@ -655,4 +655,47 @@ assert_contains "$offline_pub" "created" "Local: the offline write actually crea
 fi
 end_case
 
+# --- plan files: one index over tasks/todo.md and tasks/plans/*.md (specs/per-session-task-files.md AC 7) ---
+if begin_case "12. index: plan files are part of the index"; then
+F_PLAN="$(registry_project)"
+mkdir -p "$F_PLAN/tasks/plans"
+printf '# Tracking\n\n```ini\n[tracker]\nprovider = local\n```\n' > "$F_PLAN/docs/task-tracking.md"
+printf '# Todo\n\n- [ ] Loose row <!-- task-id: loose.row -->\n' > "$F_PLAN/tasks/todo.md"
+printf '%s\n' '## Plan: alpha' '> Spec: specs/alpha.md' '- [ ] alpha <!-- task-id: plan.alpha -->' '' \
+  '### Slice 1/1 — Only' '- [ ] Only — the one slice' > "$F_PLAN/tasks/plans/alpha.md"
+todo_before="$(cat "$F_PLAN/tasks/todo.md")"
+plan_out="$(reg upsert plan.alpha --repo "$F_PLAN" --title 'alpha' --apply 2>&1)"
+assert_eq "0" "$?" "Plan files: upsert of a feature row held in a plan file exits 0"
+assert_contains "$plan_out" "row refreshed" "Plan files: the feature row in its plan file is found, not appended"
+assert_eq "$todo_before" "$(cat "$F_PLAN/tasks/todo.md")" "Plan files: tasks/todo.md gains no row"
+assert_eq "1" "$(grep -c 'task-id: plan.alpha' "$F_PLAN/tasks/plans/alpha.md")" \
+  "Plan files: the plan file still holds exactly one feature row"
+assert_contains "$(cat "$F_PLAN/tasks/plans/alpha.md")" "tasks/details/" \
+  "Plan files: the link lands on the row in the plan file"
+
+reg upsert alpha.deferral --repo "$F_PLAN" --title 'Deferred while alpha was active' \
+  --plan tasks/plans/alpha.md --apply >/dev/null 2>&1
+assert_eq "0" "$?" "Plan files: upsert --plan adds a new row"
+assert_contains "$(cat "$F_PLAN/tasks/plans/alpha.md")" "task-id: alpha.deferral" \
+  "Plan files: upsert --plan appends the new row to the named plan file"
+assert_eq "$todo_before" "$(cat "$F_PLAN/tasks/todo.md")" "Plan files: upsert --plan leaves tasks/todo.md alone"
+
+reg upsert loose.second --repo "$F_PLAN" --title 'No plan named' --apply >/dev/null 2>&1
+assert_contains "$(cat "$F_PLAN/tasks/todo.md")" "task-id: loose.second" \
+  "Plan files: a new row with no --plan still goes to tasks/todo.md"
+
+show_out="$(reg show alpha.deferral --repo "$F_PLAN" 2>&1)"
+assert_contains "$show_out" "Deferred while alpha was active" "Plan files: show reads a row held in a plan file"
+
+bad_plan="$(reg upsert x.y --repo "$F_PLAN" --title x --plan tasks/elsewhere.md 2>&1)"
+assert_eq "1" "$?" "Plan files: --plan naming no plan file is refused"
+assert_contains "$bad_plan" "not a plan file" "Plan files: the --plan refusal says why"
+
+printf -- '- [ ] Copied row <!-- task-id: loose.row -->\n' >> "$F_PLAN/tasks/plans/alpha.md"
+dup_out="$(reg upsert loose.row --repo "$F_PLAN" --title 'Loose row' 2>&1)"
+assert_eq "1" "$?" "Plan files: an id in two files refuses the index"
+assert_contains "$dup_out" "also in tasks/todo.md" "Plan files: the duplicate-id refusal names the other file"
+fi
+end_case
+
 finish

@@ -44,6 +44,18 @@ implementation_paths:
   - tests/test-task-files-migration.sh
   - tests/test-active-plan.sh
   - tests/test-doc-conventions.sh
+  - AGENTS.md
+  - README.md
+  - .agents/agents/planner.md
+  - .claude/agents/planner.md
+  - .agents/agents/critic.md
+  - .claude/agents/critic.md
+  - .agents/skills/plan/SKILL.md
+  - .agents/skills/system-design-planning/SKILL.md
+  - .agents/skills/quality-gate/SKILL.md
+  - .agents/skills/auto-push/SKILL.md
+  - .agents/skills/wrap-up-session/references/routine-prompts/plan.md
+  - tests/fixtures/slice/**
 ---
 
 # Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md
@@ -243,7 +255,7 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: the 
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Plan files | `/slice` writes `tasks/plans/<feature>.md`; `slice.py ready`/`link` take `--plan`/`--plans`; `/task-registry` reads one index over `tasks/todo.md` and every plan file and adds rows with `upsert --plan` | `.agents/skills/slice/SKILL.md`, `.agents/skills/slice/references/plan-block.md`, `.agents/skills/slice/references/build-prompt.md`, `.agents/skills/slice/scripts/slice.py`, `.agents/skills/build/SKILL.md`, `.agents/skills/task-registry/scripts/registry/config.py`, `.agents/skills/task-registry/scripts/registry/index.py`, `.agents/skills/task-registry/scripts/registry/upsert.py`, `.agents/skills/task-registry/scripts/registry/detail.py`, `.agents/skills/task-registry/scripts/registry/escalation.py`, `.agents/skills/task-registry/scripts/task-registry.py`, `.agents/skills/task-registry/SKILL.md`, `.agents/skills/wrap-up-session/references/closure-actions.md`, `tests/test-slice.sh`, `tests/test-task-registry-regressions.sh`, `tests/test-doc-conventions.sh`, `tasks/plans/**` | — | 2, 7 | `bash tests/test-slice.sh && bash tests/test-task-registry-regressions.sh` | 17 files · 6 systems · 2 ACs |
+| 1 | Plan files | `/slice` writes `tasks/plans/<feature>.md`; `slice.py ready`/`link` take `--plan`/`--plans`; `/task-registry` reads one index over `tasks/todo.md` and every plan file and adds rows with `upsert --plan` | `.agents/skills/slice/SKILL.md`, `.agents/skills/slice/references/plan-block.md`, `.agents/skills/slice/references/build-prompt.md`, `.agents/skills/slice/scripts/slice.py`, `.agents/skills/build/SKILL.md`, `.agents/skills/task-registry/scripts/registry/config.py`, `.agents/skills/task-registry/scripts/registry/index.py`, `.agents/skills/task-registry/scripts/registry/upsert.py`, `.agents/skills/task-registry/scripts/registry/detail.py`, `.agents/skills/task-registry/scripts/registry/escalation.py`, `.agents/skills/task-registry/scripts/task-registry.py`, `.agents/skills/task-registry/SKILL.md`, `.agents/skills/wrap-up-session/references/closure-actions.md`, `tests/test-slice.sh`, `tests/test-task-registry-regressions.sh`, `tests/test-doc-conventions.sh`, `tests/fixtures/slice/**`, `tasks/plans/**`, `AGENTS.md`, `README.md`, `.agents/agents/planner.md`, `.claude/agents/planner.md`, `.agents/agents/critic.md`, `.claude/agents/critic.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `.agents/skills/quality-gate/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/wrap-up-session/references/routine-prompts/plan.md` | — | 2, 7 | `bash tests/test-slice.sh && bash tests/test-task-registry-regressions.sh` | 30 files · 12 systems · 2 ACs |
 | 2 | Active plan rule | one `active_plan.py` rule read by the session banner, the pre-compact hook, session-viz, `/yolo`, `/checkpoint` and `spec-reconcile.py` | `.agents/skills/slice/scripts/active_plan.py`, `.agents/hooks/session-start.sh`, `.agents/hooks/pre-compact.sh`, `mods/session-viz/hooks/plan.tsx`, `mods/session-viz/hooks/plan.test.ts`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/checkpoint/SKILL.md`, `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, `tests/test-active-plan.sh`, `tests/test-session-start.sh`, `tests/test-pre-compact.sh`, `tests/test-living-spec-reconciliation.sh` | 1 | 3 | `bash tests/test-active-plan.sh && bash tests/test-session-start.sh && bash tests/test-pre-compact.sh && bash tests/test-living-spec-reconciliation.sh` | 12 files · 6 systems · 1 AC |
 | 3 | Session files | `/wrap-up-session` writes `tasks/sessions/<date>-<branch-slug>-<a>.md`, the pre-push gate reads it and the old location, and two full-cycle branches merge clean | `.agents/skills/wrap-up-session/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md`, `.agents/git-hooks/pre-push`, `tests/test-pre-push-gate.sh`, `tests/test-routine-step-ledger.sh`, `tests/test-gitattributes.sh`, `tests/test-task-files-merge.sh`, `tasks/sessions/**` | 1 | 1, 4 | `bash tests/test-pre-push-gate.sh && bash tests/test-routine-step-ledger.sh && bash tests/test-gitattributes.sh && bash tests/test-task-files-merge.sh` | 8 files · 4 systems · 2 ACs |
 | 4 | Migration | `migrate_task_files.py` moves every plan block and summary out of `tasks/todo.md`, this repository is migrated, `/tidy` and `/sync` read the new layout | `.agents/skills/slice/scripts/migrate_task_files.py`, `.agents/skills/tidy/SKILL.md`, `.agents/skills/sync/SKILL.md`, `tasks/todo.md`, `tests/test-task-files-migration.sh` | 1, 3 | 5, 6 | `bash tests/test-task-files-migration.sh` | 5 files · 4 systems · 2 ACs |

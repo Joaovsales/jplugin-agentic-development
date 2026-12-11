@@ -60,7 +60,7 @@ section lands in the commit message instead.
 ## Issue linkage
 
 A plan block links one feature issue. Run
-`python3 .agents/skills/slice/scripts/slice.py link --index tasks/todo.md --spec <spec>`
+`python3 .agents/skills/slice/scripts/slice.py link --plan tasks/plans/<feature>.md --spec <spec>`
 and act on it: `issue <ref>` or `linked <id> <ref>` names the feature issue, and the
 body carries one `Closes <ref>` for the feature issue (the `<ref>` the line prints, `#N` or `owner/repo#N`, copied verbatim) only when `done: yes`; `unlinked <id>` (a local task has no keyword) writes none. A PR
 that lands some of the slices writes `Refs <ref>` instead (`done: no`), so a

@@ -26,6 +26,7 @@ shared with `wrap-up-session/scripts/spec-reconcile.py` rather than duplicated.
 from __future__ import annotations
 
 import argparse
+import glob
 import os
 import re
 import subprocess
@@ -419,7 +420,7 @@ class PlanBlock:
     rows: List[IndexRow]  # the index's parsed rows, read when the block is built
     index_problems: Tuple[Problem, ...]  # unparsed rows whose line falls inside this block
     spec_path: str  # the path its `> Spec:` line names
-    peer_lines: Tuple[int, ...] = ()  # start lines of the other blocks naming the same spec
+    peers: Tuple[str, ...] = ()  # `<path>:<line>` of the other blocks naming the same spec
 
     def has_open_row(self) -> bool:
         """Whether any task row inside the block is still open."""
@@ -574,10 +575,10 @@ class PlanBlock:
                     f"{self.index_path}:{line_number}: `> Issue:` ref no provider can turn into a closing reference "
                     "(a URL, `owner/repo#N`, `#N` or a bare number)"
                 )
-        if self.peer_lines:
+        if self.peers:
             problems.append(
                 f"{self.index_path}:{self.start_line}: more than one plan block names {self.spec_path} "
-                f"(also at line {', '.join(map(str, self.peer_lines))}); keep one"
+                f"(also at {', '.join(self.peers)}); keep one"
             )
         filed_per_row = self.slices_filed_per_row()
         for row in self.rows:
@@ -595,16 +596,16 @@ def _is_finished(block: PlanBlock) -> bool:
         return False
 
 
-def _plan_blocks(index_path: str) -> List[PlanBlock]:
-    """Every `## Plan:` block of `index_path` that names a spec, in file order; the one place a PlanBlock is built.
+def _file_blocks(index_path: str) -> List[PlanBlock]:
+    """Every `## Plan:` block of one file that names a spec, in file order; the one place a PlanBlock is built.
 
-    Reads and parses the index once and hands every block the same rows and the
+    Reads and parses the file once and hands every block the same rows and the
     unparsed rows that fall inside it. Raises SliceError when the file is absent;
     a malformed row refuses only the block that holds it (`_refuse_link_problems`),
-    so one bad row in the shared index does not deny every other spec.
+    so one bad row in a shared file does not deny every other spec.
     """
     if not os.path.isfile(index_path):
-        raise SliceError(f"no such index file: {index_path}")
+        raise SliceError(f"no such plan file: {index_path}")
     prose = _without_fences(read_text(index_path)).splitlines()
     index = load_index(index_path, index_path)
     starts = [line_number for line_number, line in enumerate(prose) if PLAN_HEADING_RE.match(line)]
@@ -617,6 +618,19 @@ def _plan_blocks(index_path: str) -> List[PlanBlock]:
         headings = _slice_headings(prose, start + 1, end)
         inside = tuple(problem for problem in index.problems if start < problem.line <= end)
         blocks.append(PlanBlock(prose, start + 1, end, name, headings, index_path, index.rows, inside, spec.group("path")))
+    return blocks
+
+
+def plan_files(directory: str) -> List[str]:
+    """Every plan file of `directory` (`tasks/plans/*.md`), sorted; SliceError when it is no directory."""
+    if not os.path.isdir(directory):
+        raise SliceError(f"no such plan directory: {directory}")
+    return sorted(glob.glob(os.path.join(directory, "*.md")))
+
+
+def _plan_blocks(paths: Sequence[str]) -> List[PlanBlock]:
+    """Every block of every file in `paths`, each carrying the other blocks, in any file, that name its spec."""
+    blocks = [block for path in paths for block in _file_blocks(path)]
     named = [_normalize_spec_path(block.spec_path) for block in blocks]
     finished = [_is_finished(block) for block in blocks]
     # Blocks sharing a spec are history while all are finished; one still open makes every sharer a problem.
@@ -624,19 +638,20 @@ def _plan_blocks(index_path: str) -> List[PlanBlock]:
         [i for i, other_spec in enumerate(named) if other_spec == spec] for spec in named
     ]
     return [
-        replace(block, peer_lines=tuple(blocks[i].start_line for i in group if blocks[i] is not block))
+        replace(block, peers=tuple(
+            f"{blocks[i].index_path}:{blocks[i].start_line}" for i in group if blocks[i] is not block
+        ))
         if not all(finished[i] for i in group)
         else block
         for block, group in zip(blocks, sharing)
     ]
 
 
-def _plan_block_or_none(index_path: str, spec_path: str) -> Optional[PlanBlock]:
-    """The first `## Plan:` block of `index_path` naming `spec_path`, or None when the file or block is absent."""
-    if not os.path.isfile(index_path):
-        return None
+def _plan_block_or_none(paths: Sequence[str], spec_path: str) -> Optional[PlanBlock]:
+    """The first `## Plan:` block in `paths` naming `spec_path`, or None when no file holds one (absent files skipped)."""
+    present = [path for path in paths if os.path.isfile(path)]
     target = _normalize_spec_path(spec_path)
-    return next((b for b in _plan_blocks(index_path) if _normalize_spec_path(b.spec_path) == target), None)
+    return next((b for b in _plan_blocks(present) if _normalize_spec_path(b.spec_path) == target), None)
 
 
 def _refuse_link_problems(block: PlanBlock) -> PlanBlock:
@@ -652,13 +667,14 @@ def _refuse_link_problems(block: PlanBlock) -> PlanBlock:
     return block
 
 
-def _load_plan_block(index_path: str, spec_path: str) -> PlanBlock:
-    """`_plan_block_or_none`, refusing with SliceError when the file or block is absent or its feature link is malformed."""
-    block = _plan_block_or_none(index_path, spec_path)
+def _load_plan_block(paths: Sequence[str], spec_path: str) -> PlanBlock:
+    """`_plan_block_or_none`, refusing with SliceError when a file or the block is absent or its feature link is malformed."""
+    missing = [path for path in paths if not os.path.isfile(path)]
+    if missing:
+        raise SliceError(f"no such plan file: {missing[0]}")
+    block = _plan_block_or_none(paths, spec_path)
     if block is None:
-        if not os.path.isfile(index_path):
-            raise SliceError(f"no such index file: {index_path}")
-        raise SliceError(f"{index_path} has no `## Plan:` block naming {spec_path!r}")
+        raise SliceError(f"{', '.join(paths) or 'the plan directory'} has no `## Plan:` block naming {spec_path!r}")
     return _refuse_link_problems(block)
 
 
@@ -676,7 +692,7 @@ def _plan_block_problems(index_path: str, spec_path: str, slices: Dict[int, Slic
     Propose step 1 validates before the block is written, so a missing index
     or block is nothing to report here; `ready` requires the block and refuses.
     """
-    block = _plan_block_or_none(index_path, spec_path)
+    block = _plan_block_or_none([index_path], spec_path)
     if block is None:
         return []
     return [problem.render() for problem in block.index_problems] + block.feature_link_problems() + block.tdd_surface_problems(slices)
@@ -777,12 +793,12 @@ def _implicit_slice_ready(args: argparse.Namespace, block: PlanBlock) -> int:
 def cmd_ready(args: argparse.Namespace) -> int:
     """Exit 0 with the ready set on stdout; 2 when the index, block or spec cannot be read."""
     try:
-        block = _load_plan_block(args.index, args.spec)
+        block = _load_plan_block([args.plan], args.spec)
         if not block.headings:
             return _implicit_slice_ready(args, block)
         slices = {row.number: row for row in parse_build_order(read_text(args.spec), args.spec)}
         done = block.done_by_slice()
-        _refuse_plan_drift(slices, done, args.spec, args.index)
+        _refuse_plan_drift(slices, done, args.spec, args.plan)
         problems = block.tdd_surface_problems(slices)
         if problems:
             raise SliceError("; ".join(problems))
@@ -797,15 +813,17 @@ def cmd_ready(args: argparse.Namespace) -> int:
 
 
 def cmd_link(args: argparse.Namespace) -> int:
-    """Print `link: <state>` and `done: <yes|no>`; exit 0, or 2 when the index or block cannot be read.
+    """Print `link: <state>` and `done: <yes|no>`; exit 0, or 2 when a plan file or block cannot be read.
 
-    Without `--spec`, one `<spec> link: <state> done: <yes|no>` line per plan block that names a spec;
+    Reads one `--plan` file or every file of `--plans <dir>`. Without `--spec`, one
+    `<spec> link: <state> done: <yes|no>` line per plan block that names a spec;
     every block is read before any line prints, so a refusal leaves stdout empty.
     """
     try:
+        paths = [args.plan] if args.plan else plan_files(args.plans)
         if args.spec is None:
             lines, refusals = [], []
-            for block in _plan_blocks(args.index):
+            for block in _plan_blocks(paths):
                 try:
                     _refuse_link_problems(block)
                     lines.append(f"{block.spec_path} link: {block.link_state()} done: {'yes' if block.is_done() else 'no'}")
@@ -816,7 +834,7 @@ def cmd_link(args: argparse.Namespace) -> int:
             for line in lines:
                 print(line)
             return 0
-        block = _load_plan_block(args.index, args.spec)
+        block = _load_plan_block(paths, args.spec)
         state, done = block.link_state(), block.is_done()
     except (SliceError, IndexUnreadable, OSError) as exc:
         print(f"slice: {exc}", file=sys.stderr)
@@ -891,11 +909,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     ready_parser = sub.add_parser("ready", help="List the slices ready to dispatch right now.")
-    ready_parser.add_argument("--index", required=True, help="path to tasks/todo.md")
+    ready_parser.add_argument("--plan", required=True, help="path to the plan file, tasks/plans/<feature>.md")
     ready_parser.add_argument("--spec", required=True, help="path to the spec")
 
     link_parser = sub.add_parser("link", help="Print how the plan block links its feature, and whether every slice is done.")
-    link_parser.add_argument("--index", required=True, help="path to tasks/todo.md")
+    where = link_parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--plan", help="path to one plan file, tasks/plans/<feature>.md")
+    where.add_argument("--plans", help="the plan directory, tasks/plans/: every *.md in it is read")
     link_parser.add_argument("--spec", help="path to the spec; omitted, every plan block that names a spec is listed")
 
     readiness_parser = sub.add_parser(
