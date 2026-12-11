@@ -316,6 +316,55 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/routine-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/routine-apply.log" 2>&1 </dev/null
   assert_eq "0" "$?" "routine sync: the workflow's apply step succeeds with builder installed"
   assert_file_absent "$SYNC_BOX/routine-outputs" "routine sync: the apply step does not flag another builder migration"
+
+  # .claude/sync-keep (#489, #492): the workflow honours it as /sync does. An
+  # existing kept file is not overwritten and is named in the PR body; a kept
+  # file the project lacks is still installed; everything else is updated.
+  KEEPER="$SYNC_BOX/keeper"
+  mkdir -p "$KEEPER/.claude" "$KEEPER/.agents/skills/eval"
+  cp AGENTS.md "$KEEPER/AGENTS.md"; printf '@AGENTS.md\n' > "$KEEPER/CLAUDE.md"
+  printf '%s\n' '.agents/skills/eval/SKILL.md' '.agents/skills/grilling/*.md' > "$KEEPER/.claude/sync-keep"
+  printf 'project eval\n' > "$KEEPER/.agents/skills/eval/SKILL.md"
+  printf 'stale\n' > "$KEEPER/.agents/skills/eval/LICENSE.pstack"
+  mkdir -p "$KEEPER/.agents/skills/grilling"
+  cp .agents/skills/grilling/LICENSE.mattpocock "$KEEPER/.agents/skills/grilling/LICENSE.mattpocock"
+  printf '%s\n' '.agents/skills/grilling/LICENSE.*' >> "$KEEPER/.claude/sync-keep"
+  mkdir -p "$KEEPER/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$KEEPER/.tpl-sync/"
+  mkdir -p "$KEEPER/.tpl-sync/.agents/skills/eval/odd name"
+  printf 'spaced\n' > "$KEEPER/.tpl-sync/.agents/skills/eval/odd name/file.md"
+  ( cd "$KEEPER" && GITHUB_OUTPUT="$SYNC_BOX/keep-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/keep-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "sync-keep: the workflow's apply step succeeds"
+  assert_eq "project eval" "$(cat "$KEEPER/.agents/skills/eval/SKILL.md")" \
+    "sync-keep: an existing kept file is not overwritten"
+  assert_file_contains "$SYNC_BOX/keep-outputs" 'kept= `.agents/skills/eval/SKILL.md`' \
+    "sync-keep: the apply step names the kept file for the PR body"
+  assert_files_identical .agents/skills/grilling/SKILL.md "$KEEPER/.agents/skills/grilling/SKILL.md" \
+    "sync-keep: a kept file the project lacks is still installed"
+  assert_files_identical .agents/skills/eval/LICENSE.pstack "$KEEPER/.agents/skills/eval/LICENSE.pstack" \
+    "sync-keep: a file the project does not keep is updated"
+  assert_file_contains "$KEEPER/.agents/skills/eval/odd name/file.md" "spaced" \
+    "sync-keep: a template path with a space is mirrored"
+  assert_not_contains "$(cat "$SYNC_BOX/keep-outputs")" "LICENSE.mattpocock" \
+    "sync-keep: a kept file identical to the template is not named in the PR body"
+
+  # A kept builder persona and build skill are the project's own: the sync
+  # neither claims to replace them nor treats every run as the builder migration.
+  OWNER="$SYNC_BOX/owner"
+  mkdir -p "$OWNER/.claude" "$OWNER/.agents/agents" "$OWNER/.agents/skills/build"
+  cp AGENTS.md "$OWNER/AGENTS.md"; printf '@AGENTS.md\n' > "$OWNER/CLAUDE.md"
+  printf '%s\n' '.agents/agents/builder.md' '.agents/skills/build/SKILL.md' > "$OWNER/.claude/sync-keep"
+  printf 'my builder\n' > "$OWNER/.agents/agents/builder.md"
+  printf 'my build\n' > "$OWNER/.agents/skills/build/SKILL.md"
+  mkdir -p "$OWNER/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$OWNER/.tpl-sync/"
+  ( cd "$OWNER" && GITHUB_OUTPUT="$SYNC_BOX/owner-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/owner-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "sync-keep: the apply step succeeds with a kept builder"
+  assert_not_contains "$(cat "$SYNC_BOX/owner-outputs")" "persona_transition=true" \
+    "sync-keep: a kept build skill never makes the sync a builder migration"
+  assert_not_contains "$(cat "$SYNC_BOX/owner-outputs")" "builder_replacements=" \
+    "sync-keep: a kept builder persona is never reported as replaced"
+  assert_eq "my builder" "$(cat "$OWNER/.agents/agents/builder.md")" "sync-keep: the kept builder persona is untouched"
 else
   fail "previous-to-current sync: the apply step could be read from sync-template.yml"
 fi
@@ -323,6 +372,8 @@ assert_file_matches "$WORKFLOW" "^ *if: .*inputs\.auto_merge.*steps\.apply\.outp
   "sync-template.yml: auto-merge is withheld on the sync that brings builder"
 assert_file_contains "$WORKFLOW" "steps.apply.outputs.persona_transition == 'true' && 'chore/sync-jplugin-builder-migration' || 'chore/sync-jplugin-agentic-development'" \
   "sync-template.yml: the migration gets its own PR branch, away from routine auto-merge"
+assert_prose_contains "$WORKFLOW" 'Kept by project (`.claude/sync-keep`)' \
+  "sync-template.yml: the PR body lists the files the project kept"
 assert_prose_contains "$WORKFLOW" 'The migration PR requires a manual merge' \
   "sync-template.yml: the PR body says why auto-merge was withheld"
 assert_prose_contains "$WORKFLOW" 'This PR replaces project-local builder personas at' \
