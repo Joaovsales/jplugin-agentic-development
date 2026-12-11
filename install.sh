@@ -32,7 +32,10 @@
 # ~/.claude/skills/. The only deletions this script can perform are of entries
 # there whose name the template ships now or once shipped, and of the copies an
 # earlier version of it wrote (step 4) — each list shown first, each deleted only
-# after you answer y. Anything else under ~/.claude/ is never touched.
+# after you answer y. Anything else under ~/.claude/ is never touched. Under
+# ~/.agents/ it removes, without asking, only unchanged copies of files the
+# template no longer ships, listing them first (scripts/prune-superseded.sh);
+# retired personas in ~/.agents/agents/ are only named.
 
 set -euo pipefail
 
@@ -477,9 +480,14 @@ step "Installing shared workflow → ~/.agents/"
 mkdir -p "$HOME/.agents"
 cp -r "$REPO_DIR/.agents/"* "$HOME/.agents/"
 ok "copied" "~/.agents/ ($(find "$HOME/.agents/skills" -name 'SKILL.md' | wc -l | tr -d ' ') skills)"
-# The copy is additive, so a skill the template retired (or renamed) stays
-# beside its replacement for Pi and Codex. Named, never deleted: ~/.agents/ may
-# hold the user's own skills too.
+# The copy never deletes, so a file the template moved or removed would stay at
+# its old path for good (#475). Only unchanged template copies are removed.
+# Personas are left out: projects not yet synced still dispatch a retired one,
+# so the notice below names them instead.
+bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents" .agents --keep .agents/agents
+# A retired skill whose files were all unchanged is gone after the prune. One
+# with an edited file stays beside its replacement for Pi and Codex. Named, never
+# deleted: ~/.agents/ may hold the user's own skills too.
 stale_agents="$(retired_template_skill_names "$REPO_DIR" 2>/dev/null | while IFS= read -r name; do
   if [ -n "$name" ] && [ -d "$HOME/.agents/skills/$name" ] && [ ! -d "$REPO_DIR/.agents/skills/$name" ]; then echo "$name"; fi
 done; true)"
