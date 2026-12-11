@@ -54,7 +54,10 @@ criterion; record such a check as `BLOCKED`, never `PASS`.
 Include these grounded instructions, with no placeholders:
 
 - **Launch:** Exact start command, isolation inputs, readiness signal, and
-  teardown ownership. A short-lived CLI launches each drive in an isolated PTY.
+  teardown ownership. Launch reaches a usable state from an empty data
+  directory, migrations and seed data included. Ready means usable, not that a
+  process answers: a database health check can pass while its init scripts are
+  still running. A short-lived CLI launches each drive in an isolated PTY.
 - **Doctor:** One read-only check proving this is the expected healthy instance,
   build, port, data directory, and auth context.
 - **Drive:** Exact commands and stable handles found in this repository. Prefer
@@ -84,7 +87,10 @@ user-visible summary, followed by exactly these four H2 sections in order:
 4. `Gotchas`
 
 List every documented user entry point and its distinct observable proof. Do not
-claim an untested entry point passed because a more convenient route worked.
+claim an untested entry point passed because a more convenient route worked. If
+the seed data lacks a precondition a journey needs, the journey reports a failure
+and the reason goes in that feature's `Gotchas`. Never weaken the journey to make
+it pass.
 
 ## 4. Prove the generated contract
 
@@ -100,6 +106,10 @@ Run one complete walkthrough using the generated instructions:
 Record the command sequence, selected feature and entry point, evidence paths,
 doctor result, cleanup result, and surviving-artifact check. A failed or unrun
 walkthrough leaves the generated skill a draft and must not be reported complete.
+If the walkthrough ran in a stand-in for the real target (a container in place of
+a fresh VM, a local stack in place of a remote one), list every setup step the
+stand-in did that the target will not. Those steps stay unverified until a run on
+the real target covers them.
 
 ## 5. Hand off maintenance
 
@@ -116,5 +126,5 @@ source-and-live audit. Suggest a schedule only when asked.
 ## Provenance
 
 Adapted from pstack's `create-verification-skill` in `cursor/plugins`, revision
-`68836ddaf5697224520f1847d90cdb90ca8babaa`. The upstream MIT notice is bundled
+`8b41f6814e682e6c9614ab8537724a0dc72bdc3a`. The upstream MIT notice is bundled
 as `LICENSE.pstack`; repository-level provenance is in `THIRD_PARTY_NOTICES.md`.

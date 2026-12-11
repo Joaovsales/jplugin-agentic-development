@@ -41,7 +41,7 @@ check() {
 # Static distribution and least-privilege workflow contract.
 assert_file_contains ".github/upstreams.json" '"id": "pstack-verification-skills"' \
   "registry: identifies the pstack import"
-assert_file_contains ".github/upstreams.json" '68836ddaf5697224520f1847d90cdb90ca8babaa' \
+assert_file_contains ".github/upstreams.json" '8b41f6814e682e6c9614ab8537724a0dc72bdc3a' \
   "registry: pins the reviewed pstack baseline"
 assert_file_contains ".github/upstreams.json" 'pstack/skills/create-verification-skill' \
   "registry: scopes creator provenance"

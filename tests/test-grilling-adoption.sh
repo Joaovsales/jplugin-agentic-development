@@ -29,7 +29,7 @@ DOMAIN="$SKILLS/brainstorm/references/domain-modeling.md"
 WRITING="$SKILLS/writing-skills/SKILL.md"
 UPSTREAMS=".github/upstreams.json"
 NOTICES="THIRD_PARTY_NOTICES.md"
-BASELINE="c55ee46073ed923f86ce59a5eb3b6d895095d1b7"
+BASELINE="5bcbabacf49c8158152a05ce361e0b5b846dd888"
 UPSTREAM_BLOB="https://github.com/mattpocock/skills/blob/$BASELINE"
 MIT_LICENSE_BLOB="f1dd2c09108dde1a5f56097cee8461b3ea834499"
 under_test .agents/skills >/dev/null

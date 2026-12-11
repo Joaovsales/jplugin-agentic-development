@@ -5,13 +5,13 @@
 The adapted `create-verification-skill` and `maintain-verification-skill` content
 in this repository comes from the pstack plugin in
 [cursor/plugins](https://github.com/cursor/plugins), pinned at revision
-`68836ddaf5697224520f1847d90cdb90ca8babaa`.
+`8b41f6814e682e6c9614ab8537724a0dc72bdc3a`.
 
 Original source files:
 
-- [`pstack/skills/create-verification-skill/SKILL.md`](https://github.com/cursor/plugins/blob/68836ddaf5697224520f1847d90cdb90ca8babaa/pstack/skills/create-verification-skill/SKILL.md)
-- [`pstack/skills/maintain-verification-skill/SKILL.md`](https://github.com/cursor/plugins/blob/68836ddaf5697224520f1847d90cdb90ca8babaa/pstack/skills/maintain-verification-skill/SKILL.md)
-- [`pstack/skills/create-verification-skill/references/feature-map-example/`](https://github.com/cursor/plugins/tree/68836ddaf5697224520f1847d90cdb90ca8babaa/pstack/skills/create-verification-skill/references/feature-map-example)
+- [`pstack/skills/create-verification-skill/SKILL.md`](https://github.com/cursor/plugins/blob/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/create-verification-skill/SKILL.md)
+- [`pstack/skills/maintain-verification-skill/SKILL.md`](https://github.com/cursor/plugins/blob/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/maintain-verification-skill/SKILL.md)
+- [`pstack/skills/create-verification-skill/references/feature-map-example/`](https://github.com/cursor/plugins/tree/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/create-verification-skill/references/feature-map-example)
 
 ## pstack how and why skills
 
@@ -31,11 +31,11 @@ Original source files:
 
 The adapted `eval` skill in this repository comes from the pstack plugin in
 [cursor/plugins](https://github.com/cursor/plugins), pinned at revision
-`68836ddaf5697224520f1847d90cdb90ca8babaa`.
+`8b41f6814e682e6c9614ab8537724a0dc72bdc3a`.
 
 Original source file:
 
-- [`pstack/skills/poteto-mode/playbooks/eval.md`](https://github.com/cursor/plugins/blob/68836ddaf5697224520f1847d90cdb90ca8babaa/pstack/skills/poteto-mode/playbooks/eval.md)
+- [`pstack/skills/poteto-mode/playbooks/eval.md`](https://github.com/cursor/plugins/blob/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/poteto-mode/playbooks/eval.md)
 
 The upstream pstack material is licensed as follows:
 
@@ -66,14 +66,14 @@ The upstream pstack material is licensed as follows:
 The adapted `grilling` and `grill-me` skills and the domain-modeling layer in
 `brainstorm/references/domain-modeling.md` in this repository come from
 [mattpocock/skills](https://github.com/mattpocock/skills), pinned at revision
-`c55ee46073ed923f86ce59a5eb3b6d895095d1b7`.
+`5bcbabacf49c8158152a05ce361e0b5b846dd888`.
 
 Original source files:
 
-- [`LICENSE`](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/LICENSE)
-- [`skills/productivity/grilling/SKILL.md`](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/grilling/SKILL.md)
-- [`skills/productivity/grill-me/SKILL.md`](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/grill-me/SKILL.md)
-- [`skills/engineering/domain-modeling/SKILL.md`](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/engineering/domain-modeling/SKILL.md)
+- [`LICENSE`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/LICENSE)
+- [`skills/productivity/grilling/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/productivity/grilling/SKILL.md)
+- [`skills/productivity/grill-me/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/productivity/grill-me/SKILL.md)
+- [`skills/engineering/domain-modeling/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/engineering/domain-modeling/SKILL.md)
 
 The upstream mattpocock/skills material is licensed as follows:
 
