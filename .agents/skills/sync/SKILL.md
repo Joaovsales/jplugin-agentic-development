@@ -530,6 +530,28 @@ If `tasks/solutions/` exists alongside old files, name the leftover files and
 suggest re-running the migration or archiving them manually. Silent when there
 is nothing to flag.
 
+### Step 6.5.1 — Old Task-File Layout Check
+
+The synced skills keep each plan in `tasks/plans/<feature>.md` and each session
+summary in `tasks/sessions/`. A `tasks/todo.md` that still holds `## Plan:` blocks
+or `## Session Summary` headings is the old layout. Detect it and print the one
+command; never run it, as Step 6.5 never migrates the learning store for the user:
+
+```bash
+grep -qE '^#{1,2} +Plan:|^## +Session Summary' tasks/todo.md 2>/dev/null && echo "old layout: tasks/todo.md"
+```
+
+On a hit:
+
+> ⚠ `tasks/todo.md` still holds plan blocks or session summaries. Commit any
+> change to it, then run
+> `python3 <this skill>/../slice/scripts/migrate_task_files.py` and commit the
+> result as one commit. It moves every plan block to `tasks/plans/`, keeps every
+> open row, and writes the pre-migration sha on the file's first line so
+> `git show <sha>:tasks/todo.md` recovers what it deleted.
+
+Silent once the project is migrated.
+
 ### Step 6.6 — Project-File Migration
 
 Before the single instruction file, a project's own rules lived in

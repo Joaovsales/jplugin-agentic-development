@@ -186,7 +186,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/eval-holdout.md`.
-Plan: `## Plan: Variant-lift holdout and two-baseline promotion` in `tasks/todo.md`, 1 slices, ready set <1>.
+Plan: `## Plan: Variant-lift holdout and two-baseline promotion` in `tasks/plans/eval-holdout.md`, 1 slices, ready set <1>.
 Files: .agents/skills/eval/SKILL.md, .agents/skills/eval/scripts/variant-holdout.py, tests/test-eval-variant-holdout.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

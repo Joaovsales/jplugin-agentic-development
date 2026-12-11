@@ -7,12 +7,13 @@ import type { Draw } from './state'
 
 const phase = atom({ plugin: 'session-viz', key: 'phase' } as const, INITIAL_PHASE)
 
-const TODO = 'tasks/todo.md'
+/** `slice.py`, whose `active` command owns the active-plan rule every reader shares (specs/per-session-task-files.md). */
+const SLICE = '.agents/skills/slice/scripts/slice.py'
 
 /** The tools that change the file their `file_path` names. */
 const WRITERS = /^(?:Edit|Write|MultiEdit)$/
-/** A path ending `tasks/todo.md`, either slash. */
-const TODO_PATH = /tasks[\\/]todo\.md$/
+/** A plan file, `tasks/plans/<feature>.md`, either slash. */
+const PLAN_PATH = /tasks[\\/]plans[\\/][^\\/]+\.md$/
 
 /** `## Plan: <feature>` — opens a block; any later line starting `## ` ends it. */
 const PLAN_HEAD = /^## Plan:\s*(.*)$/
@@ -47,7 +48,7 @@ function toProgress(block: Block): PlanProgress {
   }
 }
 
-/** The active `## Plan:` block of a todo file (D9): the recorded spec's, else the last with an open row, else the last; null with none. */
+/** The `## Plan:` block of a plan file (D9): the recorded spec's, else the last with an open row, else the last; null with none. A plan file holds one. */
 export function parsePlan(text: string, spec?: string): PlanProgress | null {
   const blocks: Block[] = []
   let block: Block | undefined
@@ -90,13 +91,55 @@ export function parsePlan(text: string, spec?: string): PlanProgress | null {
   return chosen === undefined ? null : toProgress(chosen)
 }
 
-/** Reads tasks/todo.md, parses it against the recorded spec and stores the result; a missing file stores null. */
+/** One toast slot, so a refusal repeated on every re-read replaces itself. */
+const TOAST = 'session-viz-plan'
+
+/**
+ * Where `slice.py` is: the project's own harness, else the template checkout that holds this mod
+ * (`mods/session-viz/` two levels under it). Null when neither has one: no harness, no plan to draw.
+ */
+async function sliceScript($: EngineInterface, root: string): Promise<string | null> {
+  for (const path of [`${root}/${SLICE}`, `${$.plugin.root}/../../${SLICE}`]) {
+    if (await $.fs.exists(path).catch(() => false)) return path
+  }
+  return null
+}
+
+/**
+ * The plan file to draw: `slice.py active --display`, the one rule every reader shares, plus the pane's own
+ * fallback to the newest plan. Null when there is none, or when no harness or interpreter runs here; a refusal of
+ * slice.py is toasted, never drawn as "no plan".
+ */
+async function planFile($: EngineInterface, spec?: string): Promise<string | null> {
+  const root = await $.session.root()
+  const script = await sliceScript($, root)
+  if (script === null) return null
+  const args = [script, 'active', '--display', '--repo', root, '--plans', `${root}/tasks/plans`, ...(spec === undefined ? [] : ['--spec', spec])]
+  // The hooks try `python3`, then `python`; so does the pane.
+  const ran =
+    (await $.process.run(['python3', ...args]).catch(() => null)) ??
+    (await $.process.run(['python', ...args]).catch(() => null))
+  // Neither interpreter could start: this host runs no processes for the pane.
+  if (ran === null) return null
+  if (ran.exitCode !== 0) {
+    $.ui.toast(`session-viz: active plan unknown — ${ran.stderr.trim().split('\n')[0] ?? ''}`, { place: 'bar', key: TOAST })
+    return null
+  }
+  const path = ran.stdout.trim()
+  return path === '' ? null : path
+}
+
+/** Reads the active plan file, parses it against the recorded spec and stores the result; no plan file stores null. */
 async function reload($: EngineInterface): Promise<void> {
   const { spec } = await read($, phase)
-  const parsed = await $.fs.read(TODO).then(
-    text => parsePlan(text, spec),
-    () => null,
-  )
+  const path = await planFile($, spec)
+  const parsed =
+    path === null
+      ? null
+      : await $.fs.read(path).then(
+          text => parsePlan(text, spec),
+          () => null,
+        )
   await updateStatus($, 'plan', () => parsed)
 }
 
@@ -108,7 +151,7 @@ export function registerPlan(on: On): void {
     return result
   })
 
-  on('tool.call', { tool: WRITERS, file_path: TODO_PATH }, async ($, e, next) => {
+  on('tool.call', { tool: WRITERS, file_path: PLAN_PATH }, async ($, e, next) => {
     const ran = await next(e)
     await reload($)
 

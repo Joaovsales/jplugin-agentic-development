@@ -12,7 +12,7 @@ from typing import Optional, Tuple
 
 from . import config as registry_config
 from .config import ConfigError, confine
-from .index import load_index_strict
+from .index import load_task_index, refuse_problems
 from .model import METADATA_BEGIN, METADATA_END, Task
 from .providers.base import ProviderError, ProviderUnavailable, has_label
 from .redaction import redactor_for
@@ -163,8 +163,8 @@ def _authoritative_parent(registry, raw: str) -> Task:
         raise EscalationError(f"{provider.name} is unavailable: {status.detail}")
     reference = provider.resolve_reference(raw)
     if reference is None:
-        index_path = registry.config.path(registry.config.index_path)
-        row = load_index_strict(index_path, registry.config.index_path).by_id(raw)
+        config = registry.config
+        row = refuse_problems(load_task_index(config.path, config.index_path)).by_id(raw)
         reference = row.task.external if row else None
     if reference is None:
         matches = [task for task in provider.list_tasks() if task.id == raw]

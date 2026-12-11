@@ -67,7 +67,7 @@ spec § Build Order ──► slice.py ready ──► [x] header + done blocker
 | Component | Owns (source of truth for) | Reads |
 |-----------|----------------------------|-------|
 | `specs/<feature>.md` | Helix activation, acceptance criteria, reference/prototype digest and Build Order | Design brief and approved concept |
-| `tasks/todo.md` | Slice task status and handovers | Spec and registry task IDs |
+| `tasks/plans/<feature>.md` | Slice task status and handovers | Spec and registry task IDs |
 | `tasks/helix/<feature>/run.json`, **NEW** | Run activation, owner grants and final integrated review | Spec digest and host role-tagged owner turns |
 | Git common dir `helix-worker-attempts/`, **NEW** | Local attempt identity, chosen backend and result acceptance; operational state, never a gate receipt | Run/slice IDs and backend observations |
 | `tasks/helix/<feature>/barriers/<id>.json`, **NEW** | Exact merged-set integration result for one combined candidate | Integrated commits, affected tests and quality receipt |
@@ -175,7 +175,7 @@ helix.py close --spec PATH --index PATH --slice N -> ready_to_commit | refused
 helix.py verify --spec PATH --index PATH --slice N -> valid | missing | stale | invalid
 helix.py barrier --spec PATH --index PATH --slices IDS --evidence PATH -> recorded | refused
 helix.py verify-barrier --spec PATH --index PATH --slices IDS -> valid | missing | stale | invalid
-slice.py ready --index PATH --spec PATH -> ready set | refusal
+slice.py ready --plan PATH --spec PATH -> ready set | refusal
 ```
 
 | Aspect | Contract |
@@ -421,7 +421,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/helix-checkpoint-loop.md`.
-Plan: `## Plan: helix-checkpoint-loop` in `tasks/todo.md`, 19 slices, ready set 1.
+Plan: `## Plan: helix-checkpoint-loop` in `tasks/plans/helix-checkpoint-loop.md`, 19 slices, ready set 1.
 Files: .agents/skills/helix/**, .agents/skills/prototype/**, .agents/skills/go/SKILL.md, .agents/skills/task-registry/lanes/helix.md, .agents/skills/slice/**, .agents/skills/build/**, .agents/skills/wrap-up-session/**, .agents/skills/quality-gate/**, .agents/hooks/session-stop.sh, .claude-plugin/plugin.json, README.md, specs/lane-catalogue.md, tests/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing. This bootstrap starts on U1; record a provisional bootstrap ID and base SHA before slice 1 and branch as § Review units specifies.

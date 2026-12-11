@@ -64,7 +64,7 @@ for tree in $TREES; do
     "Chain: $tree/system-design-planning renders through plan_render.py"
   assert_file_contains "$f" "### 9. Hand off" \
     "Chain: $tree/system-design-planning hands off to /build"
-  assert_file_contains "$f" "tasks/todo.md" \
+  assert_file_contains "$f" "tasks/plans/<feature>.md" \
     "Chain: $tree/system-design-planning writes the plan /build reads"
 done
 

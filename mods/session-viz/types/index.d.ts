@@ -78,7 +78,7 @@ export type SliceRow = {
   handover: boolean
 }
 
-/** The active `## Plan:` block of `tasks/todo.md`. */
+/** The `## Plan:` block of the active plan file, `tasks/plans/<feature>.md`. */
 export type PlanProgress = {
   feature: string
   spec?: string

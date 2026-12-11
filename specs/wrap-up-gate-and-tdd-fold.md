@@ -107,8 +107,8 @@ report durable rather than a line that scrolls past.
 
 Let `C` = commits in `<remote-sha>..<local-sha>` that modify at least one
 non-documentation file. Let `S` = the set of commit ranges parsed from every
-`## Session Summary — [date] [start..end]` line in `tasks/todo.md` at
-`<local-sha>`.
+`## Session Summary — [date] [start..end]` line in `tasks/sessions/*.md` and,
+for one release, `tasks/todo.md` at `<local-sha>`.
 
 A commit in `C` is **covered** when it is either:
 1. contained in the union of `S` (membership via `git rev-list start..end`, plus

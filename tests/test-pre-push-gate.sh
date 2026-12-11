@@ -157,6 +157,49 @@ run_hook "$D" "$(sha "$D")" "$BASE"
 assert_eq "0" "$HOOK_RC" "Bracketed date: exits zero"
 assert_eq "" "$OUT" "Bracketed date: neither reported as unparseable nor a gap"
 
+# ── A summary in its session file covers the range (specs/per-session-task-files.md AC 4) ──
+# commit_session <dir> <file> <heading> — the wrap-up commit writes its own
+# tasks/sessions/<file> and leaves tasks/todo.md alone.
+commit_session() {
+  mkdir -p "$1/tasks/sessions"
+  printf '%s\n- Completed: 1 task\n' "$3" > "$1/tasks/sessions/$2"
+  git -C "$1" add -A
+  git -C "$1" commit -qm "chore: wrap up"
+}
+D="$(new_repo sessionfile)"
+BASE="$(sha "$D")"
+commit_code "$D" src.py
+CODE="$(sha "$D")"
+commit_session "$D" "2026-12-11-feat-x-$(short "$D" "$BASE").md" \
+  "## Session Summary — [2026-12-11] [$(short "$D" "$BASE")..$(short "$D" "$CODE")]"
+TODO_BEFORE="$(git -C "$D" show "$BASE:tasks/todo.md")"
+run_hook "$D" "$(sha "$D")" "$BASE"
+assert_eq "0" "$HOOK_RC" "Session file: exits zero"
+assert_eq "" "$OUT" "Session file: a summary in tasks/sessions/ covers the range"
+assert_no_ledger "$D" "Session file: writes no ledger entry"
+assert_eq "$TODO_BEFORE" "$(cat "$D/tasks/todo.md")" "Session file: the wrap-up commit left tasks/todo.md alone"
+
+# The session file is as attacker-controllable as tasks/todo.md was: the same hex check refuses it.
+D="$(new_repo sessionhostile)"
+BASE="$(sha "$D")"
+commit_code "$D" src.py
+CODE="$(short "$D")"
+commit_session "$D" "2026-12-11-x-abc1234.md" "## Session Summary — [2026-12-11] [--upload-pack=touch /tmp/pwned..HEAD]"
+run_hook "$D" "$(sha "$D")" "$BASE"
+assert_eq "0" "$HOOK_RC" "Session file, hostile: exits zero"
+assert_contains "$OUT" "unparseable" "Session file, hostile: rejected as unparseable"
+assert_contains "$OUT" "$CODE" "Session file, hostile: does not widen coverage"
+
+# A repo that has moved to session files and dropped tasks/todo.md still uses the workflow.
+D="$(new_repo sessionsonly)"
+git -C "$D" rm -q tasks/todo.md && git -C "$D" commit -qm "no index"
+BASE="$(sha "$D")"
+commit_code "$D" src.py
+mkdir -p "$D/tasks/sessions" && printf '# placeholder\n' > "$D/tasks/sessions/README.md"
+git -C "$D" add -A && git -C "$D" commit -qm "docs: sessions dir"
+run_hook "$D" "$(sha "$D")" "$BASE"
+assert_contains "$OUT" "WRAP-UP GAP" "Sessions only: a repo with tasks/sessions/ and no tasks/todo.md is still gated"
+
 # ── Docs-only push: silent, no ledger ────────────────────────────────────────
 D="$(new_repo docsonly)"
 BASE="$(sha "$D")"

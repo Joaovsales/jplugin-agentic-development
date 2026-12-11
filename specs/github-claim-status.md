@@ -95,7 +95,7 @@ Sizing: 1 slice. Ceiling: per `slice/references/sizing.md`. Over: none.
 ## Plan
 
 Invoke `/build` for `specs/github-claim-status.md`.
-Plan: `## Plan: GitHub claim status` in `tasks/todo.md`, 1 slice, ready set 1.
+Plan: `## Plan: GitHub claim status` in `tasks/plans/github-claim-status.md`, 1 slice, ready set 1.
 Files: `.agents/skills/task-registry/scripts/task-registry.py`, `.agents/skills/task-registry/scripts/registry/config.py`, `.agents/skills/task-registry/scripts/registry/providers/github.py`, `.agents/skills/task-registry/templates/task-tracking.md`, `tests/test-routine-selectors.sh`, `tests/fixtures/task-registry/gh`, `docs/task-tracking.md`.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

@@ -13,7 +13,10 @@ precompact() {
 tmp1="$(fixture_repo)"
 git -C "$tmp1" checkout -q -b feature-x
 mkdir -p "$tmp1/tasks"
-printf '> Spec: specs/demo.md\n\n[~] TDD: in-progress thing -> do it\n[ ] TDD: pending thing -> later\n' > "$tmp1/tasks/todo.md"
+printf '[~] TDD: in-progress thing -> do it\n[ ] TDD: pending thing -> later\n' > "$tmp1/tasks/todo.md"
+mkdir -p "$tmp1/tasks/plans"
+printf '## Plan: demo\n> Spec: specs/demo.md\n\n### Slice 1/1 — only\n- [ ] only — the plan slice\n' > "$tmp1/tasks/plans/demo.md"
+printf '## Plan: old\n> Spec: specs/old.md\n\n### Slice 1/1 — only\n- [x] only — closed\n' > "$tmp1/tasks/plans/old.md"
 echo scratch > "$tmp1/scratch.txt"
 precompact "$tmp1" auto
 cp1="$tmp1/tasks/checkpoint.md"
@@ -23,7 +26,10 @@ assert_file_contains "$cp1" "feature-x" "P1: checkpoint records git branch"
 assert_file_contains "$cp1" "Checkpoint —" "P1: checkpoint has timestamp header"
 assert_file_contains "$cp1" "in-progress thing" "P1: checkpoint records [~] item"
 assert_file_contains "$cp1" "pending thing" "P1: checkpoint records [ ] item"
-assert_file_contains "$cp1" "specs/demo.md" "P1: checkpoint records active spec"
+assert_file_contains "$cp1" "specs/demo.md" "P1: checkpoint records the active plan's spec"
+assert_file_not_matches "$cp1" 'specs/old\.md' "P1: a closed plan's spec is never the active spec"
+assert_file_contains "$cp1" "tasks/plans/demo.md" "P1: checkpoint names the active plan file"
+assert_file_contains "$cp1" "only — the plan slice" "P1: checkpoint records the active plan's open rows"
 assert_file_contains "$cp1" "tasks/solutions" "M3: resume steps point at the typed store"
 assert_file_not_matches "$cp1" 'tasks/memory\.md' "M3: checkpoint no longer references tasks/memory.md"
 
@@ -33,5 +39,14 @@ precompact "$tmp2" manual
 cp2="$tmp2/tasks/checkpoint.md"
 assert_exit 0 "P1: pre-compact exits 0 when tasks/todo.md absent"
 assert_file_contains "$cp2" "no tasks/todo.md" "P1: git-only checkpoint notes missing todo"
+
+# --- Case 3: slice.py refuses -> the checkpoint says so, never "(none)" ---
+tmp3="$(fixture_dir)/not-a-repo"
+mkdir -p "$tmp3/tasks/plans"
+printf '## Plan: demo\n> Spec: specs/demo.md\n\n### Slice 1/1 — only\n- [ ] only — open\n' > "$tmp3/tasks/plans/demo.md"
+printf '## Plan: other\n\n### Slice 1/1 — only\n- [ ] only — open\n' > "$tmp3/tasks/plans/other.md"
+precompact "$tmp3" auto
+assert_exit 0 "P1: pre-compact exits 0 when the active plan cannot be decided"
+assert_file_contains "$tmp3/tasks/checkpoint.md" "(unknown: slice:" "P1: a refusal is written into the checkpoint, not swallowed into no plan"
 
 finish

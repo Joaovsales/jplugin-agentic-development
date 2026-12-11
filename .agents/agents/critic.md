@@ -21,7 +21,7 @@ is "what AC is this missing?" — so the AC list is your primary input, not cont
 were not told, and that gap belongs in your output.
 
 **Fetch yourself**: the spec in full, not only the excerpt handed to you; the
-plan block in `tasks/todo.md`; the callers of anything a finding turns on; and any
+plan file in `tasks/plans/`; the callers of anything a finding turns on; and any
 client of a changed contract — tests, frontend, docs — since a contract break is
 invisible from the producing side alone; and the load the change runs under, stated
 as `Load assumed:` per `<jplugin root>/references/finding-model.md` § *Expected load*.

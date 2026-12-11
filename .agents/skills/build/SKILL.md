@@ -1,12 +1,12 @@
 ---
 name: build
-description: Execute the task plan from tasks/todo.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
+description: Execute the task plan in tasks/plans/<feature>.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
 argument-hint: ""
 ---
 
 # /build — Autonomous Build Orchestrator
 
-Execute the full plan from `tasks/todo.md` autonomously using TDD.
+Execute the full plan from `tasks/plans/<feature>.md` autonomously using TDD.
 Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
 
 ## Model Routing
@@ -51,7 +51,7 @@ Pairs with `/wrap-up-session` § *Worktree integration*, which merges and remove
   is watching to notice a stray checkout
 - Another agent session is active in this clone
 - The plan regenerates committed fixtures or snapshots
-- `tasks/todo.md` has more than 6 open tasks (long enough to straddle a merge)
+- the plan file has more than 6 open tasks (long enough to straddle a merge)
 
 **Otherwise stay in the clone** and say so in one line. A short supervised build
 does not earn the setup cost.
@@ -77,7 +77,7 @@ progress and drift further before finding out. Merge `main` in frequently.
 
 ## Pre-Flight Checks
 
-1. Verify `tasks/todo.md` exists and has pending `[ ]` tasks
+1. Verify the plan file `tasks/plans/<feature>.md` exists and has pending `[ ]` tasks
    - If empty or missing: **STOP** — run `/plan` first
 2. Read the spec from `specs/` that matches the current plan
    - If no spec found: **STOP** — run `/plan` first
@@ -135,7 +135,7 @@ the wrapper printed.
 
 This session exists because a human started it with the build prompt, which
 is the authorization the planning session did not have. Run
-`python3 <this skill>/../slice/scripts/slice.py link --index tasks/todo.md --spec specs/<feature>.md`
+`python3 <this skill>/../slice/scripts/slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md`
 and act on the first word of its `link:` line (`issue <ref>`, `linked <id> <ref>`,
 `unlinked <id>`, `legacy` or `none`; `<ref>` is `owner/repo#N` for a URL or a
 qualified ref, `#N` for a bare number; a feature row linked only to a local task reads `unlinked`). A malformed link (two feature links, a feature row with no
@@ -161,7 +161,7 @@ plan written before this spec still builds.
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
-Process every open slice in `tasks/todo.md` without pausing for user confirmation between slices. The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
+Process every open slice in the plan file without pausing for user confirmation between slices. The `- [ ]` row under each `### Slice n/N` heading (written by `/slice`) is the
 **slice header**: the registry's row for that slice, not a task of its own.
 Mark it `[x]` at Slice Close and never dispatch a coder against it. For an
 older plan block see *Legacy block* at the end of this phase.
@@ -176,7 +176,7 @@ the step it serves.
 Get the ready set instead of guessing independence from prose:
 
 ```bash
-python3 <this skill>/../slice/scripts/slice.py ready --index tasks/todo.md --spec <spec>
+python3 <this skill>/../slice/scripts/slice.py ready --plan tasks/plans/<feature>.md --spec <spec>
 ```
 
 This prints each ready slice with its surface and every intersecting pair; a
@@ -282,7 +282,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
-**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a `builder`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`, as a
+**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a `builder`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
@@ -468,7 +468,7 @@ when they hit a question whose answer changes the implementation:
 
 After Phase 4 passes:
 
-1. **Grep this build's `## Plan:` block in `tasks/todo.md`** for lines starting with `> [AMBIGUITY]` (Step 1), never context.
+1. **Grep this build's plan file `tasks/plans/<feature>.md`** for lines starting with `> [AMBIGUITY]` (Step 1), never context.
 2. If zero hits: skip this phase silently.
 3. If one or more hits: surface them to the user as a single batch in this format:
 
@@ -503,7 +503,7 @@ blocked stated first, before what passed.
 1. `git status --short`
 2. `git log --oneline <base>..HEAD`
 3. `ls specs/ | grep <feature>`
-4. `grep -cE '^\s*(- )?\[x\]' tasks/todo.md` vs `grep -cE '^\s*(- )?\[ \]' tasks/todo.md` —
+4. `grep -cE '^\s*(- )?\[x\]' tasks/plans/<feature>.md` vs `grep -cE '^\s*(- )?\[ \]' tasks/plans/<feature>.md` —
    then confirm every `[x]` slice header has its `> Handover:` and an `> Outcome:` with `slice_result=True`
 5. `python3 <this skill>/scripts/run_ledger.py record …` — the run's record, per `references/run-ledger.md`.
    One idempotent `record`: `/wrap-up-session` § *The Pull Request* re-runs it with `--pr`, from `--base "$(git merge-base <base-branch> HEAD)"` (§ *The base* there).
@@ -524,7 +524,7 @@ Slices (one `> Outcome:` per slice, verbatim):
 
 Files on disk (persistence proof):
   Spec: /absolute/path/to/specs/<feature-name>.md
-  Plan: /absolute/path/to/tasks/todo.md
+  Plan: /absolute/path/to/tasks/plans/<feature>.md
   Source changes: [git diff --stat summary]
 
 Git state:

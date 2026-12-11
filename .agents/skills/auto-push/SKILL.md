@@ -191,7 +191,7 @@ When the pipeline completes (success or stop), emit:
 Outcome: <SHIPPED | STOPPED-AT-<phase> — <reason>>
 Branch: <branch>
 Spec: specs/<file>.md
-Plan: tasks/todo.md
+Plan: tasks/plans/<feature>.md
 Commits: <short-sha-range>
 Tests: <PASS | FAIL — details>
 Pushed: <yes | no — reason>

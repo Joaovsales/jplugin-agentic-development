@@ -246,7 +246,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/perf-audit-and-debug.md`.
-Plan: `## Plan: perf lane — Audit mode and Debug mode` in `tasks/todo.md`, 7 slices, ready set <1>.
+Plan: `## Plan: perf lane — Audit mode and Debug mode` in `tasks/plans/perf-audit-and-debug.md`, 7 slices, ready set <1>.
 Files: .agents/skills/perf/**, .agents/skills/task-registry/lanes/perf.md, .agents/skills/go/SKILL.md, .agents/skills/quality-gate/SKILL.md, specs/lane-catalogue.md, specs/go-front-door.md, README.md, tests/test-perf.sh, tests/test-go-lanes.sh, tests/test-lane-catalogue.sh, tests/fixtures/perf/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

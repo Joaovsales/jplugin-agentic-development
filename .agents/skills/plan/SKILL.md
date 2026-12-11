@@ -219,7 +219,7 @@ behavior, not merely the files this session touched.
 ### 3. Slice
 
 Invoke `/slice specs/<feature-name>.md [--issue #N]`. Its Required output —
-§ Build Order, the plan block in `tasks/todo.md`, the rendered visual plan and
+§ Build Order, the plan file `tasks/plans/<feature>.md`, the rendered visual plan and
 the build prompt — is what this step prints; `<this skill>/../slice/SKILL.md`
 § *Required output* says what each line means. `/plan` does not size slices,
 write a plan block, render a page or print a build prompt itself.

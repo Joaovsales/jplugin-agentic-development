@@ -108,6 +108,25 @@ if [ "${CCW_SESSION_GUARD:-1}" != "0" ]; then
   touch "$GUARD_FILE" 2>/dev/null || true
 fi
 
+# ── Active plan ──────────────────────────────────────────────────────────────
+# One rule for every reader, owned by `slice.py active`: the open plan file whose
+# last commit is newest (specs/per-session-task-files.md § Edge Cases). A refusal
+# is printed, never swallowed into "no plan".
+# slice.py ships beside this hook, in the template checkout or the plugin install.
+SLICE_PY="$(dirname "${BASH_SOURCE[0]}")/../skills/slice/scripts/slice.py"
+ACTIVE_PLAN=""
+ACTIVE_PLAN_ERROR=""
+if [ -d tasks/plans ] && [ -f "$SLICE_PY" ]; then
+  PLAN_PY="$(command -v python3 || command -v python || true)"
+  if [ -n "$PLAN_PY" ]; then
+    # stdout is the path or nothing; on a refusal it carries the message instead.
+    if ! ACTIVE_PLAN=$("$PLAN_PY" "$SLICE_PY" active 2>&1); then
+      ACTIVE_PLAN_ERROR=$ACTIVE_PLAN
+      ACTIVE_PLAN=""
+    fi
+  fi
+fi
+
 if [ "$HOOK_SOURCE" = "compact" ]; then
   echo ""
   echo "$DIVIDER"
@@ -119,11 +138,19 @@ if [ "$HOOK_SOURCE" = "compact" ]; then
     echo "  • tasks/checkpoint.md (state flushed by PreCompact hook):"
     head -1 tasks/checkpoint.md | sed 's/^/      /'
   fi
-  if [ -f "tasks/todo.md" ]; then
-    ACTIVE=$(grep -E '^[[:space:]]*\[~\]' tasks/todo.md 2>/dev/null | head -1 || true)
-    [ -z "$ACTIVE" ] && ACTIVE=$(grep -E '^[[:space:]]*\[ \]' tasks/todo.md 2>/dev/null | head -1 || true)
+  # The first `[~]`, else the first `[ ]`, row across tasks/todo.md and the
+  # active plan file, in that order (specs/per-session-task-files.md).
+  TASK_FILES=""
+  [ -f "tasks/todo.md" ] && TASK_FILES="tasks/todo.md"
+  [ -n "$ACTIVE_PLAN" ] && TASK_FILES="$TASK_FILES $ACTIVE_PLAN"
+  if [ -n "$TASK_FILES" ]; then
+    # shellcheck disable=SC2086  # two known paths, neither holding a space
+    ACTIVE=$(cat $TASK_FILES 2>/dev/null | grep -E '^[[:space:]]*(- )?\[~\]' | head -1 || true)
+    # shellcheck disable=SC2086
+    [ -z "$ACTIVE" ] && ACTIVE=$(cat $TASK_FILES 2>/dev/null | grep -E '^[[:space:]]*(- )?\[ \]' | head -1 || true)
     echo "  • Active task: ${ACTIVE:-<none pending>}"
   fi
+  [ -n "$ACTIVE_PLAN" ] && echo "  • Active plan: $ACTIVE_PLAN"
   echo "  • tasks/solutions/ — grep frontmatter (problem_type, module, tags) for relevant learnings"
   echo ""
   echo "$DIVIDER"
@@ -222,6 +249,11 @@ if [ -f "$TODO_FILE" ]; then
 else
   echo ""
   echo "📋  No tasks/todo.md found."
+fi
+if [ -n "$ACTIVE_PLAN" ]; then
+  echo "📐  ACTIVE PLAN  $ACTIVE_PLAN"
+elif [ -n "$ACTIVE_PLAN_ERROR" ]; then
+  echo "⚠  active plan unknown: $ACTIVE_PLAN_ERROR"
 fi
 
 # ── Wrap-Up Debt ─────────────────────────────────────────────────────────────

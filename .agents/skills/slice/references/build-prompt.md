@@ -18,7 +18,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/<feature>.md`.
-Plan: `## Plan: <feature>` in `tasks/todo.md`, <N> slices, ready set <1, 2>.
+Plan: `## Plan: <feature>` in `tasks/plans/<feature>.md`, <N> slices, ready set <1, 2>.
 Files: <implementation_paths, comma-separated>.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

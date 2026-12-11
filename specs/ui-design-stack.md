@@ -256,7 +256,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/ui-design-stack.md`.
-Plan: `## Plan: ui-design-stack` in `tasks/todo.md`, 9 slices, ready set 1.
+Plan: `## Plan: ui-design-stack` in `tasks/plans/ui-design-stack.md`, 9 slices, ready set 1.
 Files: .agents/skills/design-stack/**, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/verify-evidence/**, .agents/skills/wrap-up-session/SKILL.md, .agents/agents/builder.md, .agents/agents/frontend-design-validator.md, .claude/agents/builder.md, .claude/agents/frontend-design-validator.md, README.md, tests/test-design-stack-install.sh, tests/test-design-stack-catalog.sh, tests/test-design-stack-brief.sh, tests/test-design-stack-workflow.sh, tests/test-design-stack-evidence.sh, tests/test-design-stack-3d.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

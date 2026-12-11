@@ -225,7 +225,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/unattended-scan.md`.
-Plan: `## Plan: Unattended scan` in `tasks/todo.md`, 2 slices, ready set <1>.
+Plan: `## Plan: Unattended scan` in `tasks/plans/unattended-scan.md`, 2 slices, ready set <1>.
 Files: .agents/skills/wrap-up-session/scripts/unattended_scan.py, .agents/skills/wrap-up-session/scripts/unattended-scan-rules.json, .agents/git-hooks/pre-push, .agents/skills/wrap-up-session/SKILL.md, .agents/skills/wrap-up-session/references/routines.md, tests/test-unattended-scan.sh, tests/test-pre-push-gate.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
