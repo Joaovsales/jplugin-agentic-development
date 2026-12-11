@@ -353,4 +353,106 @@ assert_file_contains "$SKILL" "| Finding | Lens | Severity | Confidence | Class 
 assert_file_contains "$SKILL" "> Run: <n> · critic · dispatch <id>" "SKILL.md: § Review record shows the run line"
 assert_file_matches "$REPO_ROOT/README.md" '^\| `/spec-review` \|' "README: the skills table carries the /spec-review row"
 
+# ===========================================================================
+printf '\n--- lens files (AC6) ---\n'
+# ===========================================================================
+
+REFS="$SKILL_DIR/references"
+for lens in comprehension zoom-out readiness design; do
+  f="$REFS/lens-$lens.md"
+  assert_file_matches "$f" "^# Lens: \`$lens\`" "lens $lens: opens '# Lens: ' with its name in backticks"
+  assert_file_matches "$f" '^\*\*Question\*\*' "lens $lens: carries a **Question** line"
+  assert_file_contains "$f" "Tag every finding from this lens \`(lens: $lens)\`." "lens $lens: tells the reviewer its tag"
+done
+
+f="$REFS/lens-comprehension.md"
+assert_file_contains "$f" "What this proposes:" "comprehension: has the reviewer write What this proposes"
+assert_file_contains "$f" "How the existing system works, per this spec:" "comprehension: has the reviewer write How the existing system works, per this spec"
+assert_prose_contains "$f" "Until both paraphrases below are written, open nothing beyond the spec, \`AGENTS.md\` and \`tasks/concepts.md\`" \
+  "comprehension: nothing beyond the spec, AGENTS.md and concepts.md is opened before the paraphrases"
+assert_prose_contains "$f" "A section you cannot paraphrase is a MUST-FIX" "comprehension: an unparaphrasable section is a MUST-FIX"
+assert_prose_contains "$f" "Flag a term only when it is specific to this project and defined neither in the spec" \
+  "comprehension: a term is flagged only when project-specific and undefined"
+assert_prose_contains "$f" "nor in \`tasks/concepts.md\`" "comprehension: the glossary counts as a definition"
+
+f="$REFS/lens-zoom-out.md"
+assert_prose_contains "$f" "Before any reuse finding, search the tree" "zoom-out: searches the tree before any reuse finding"
+assert_prose_contains "$f" "\`AGENTS.md\` § *Code Economy* is the standard. Walk its seven rungs" "zoom-out: judges against the seven Code Economy rungs"
+for rung in "Necessity (YAGNI)" "Existing code" "Standard library" "Native platform" "Existing dependency" "One line" "Minimal viable code"; do
+  assert_file_contains "$f" "**$rung**" "zoom-out: names the rung $rung"
+done
+
+f="$REFS/lens-readiness.md"
+assert_prose_contains "$f" "Every path and symbol the spec says exists" "readiness: checks every path and symbol against the tree"
+assert_prose_contains "$f" "the code contradicts is a MUST-FIX" "readiness: a statement the code contradicts is a MUST-FIX"
+assert_prose_contains "$f" "A choice left to the builder" "readiness: reports a choice left to the builder"
+assert_prose_contains "$f" "A slice whose Surface cannot deliver its criteria" "readiness: reports a Surface that cannot deliver its criteria"
+assert_prose_contains "$f" "A slice whose Verify does not run a test its criteria name" "readiness: reports a Verify that runs no named test"
+assert_prose_contains "$f" "Do not report a path the spec marks \`NEW\`" "readiness: a NEW path is not reported"
+assert_prose_contains "$f" "or lists only as a path to create" "readiness: a path to create is not reported"
+
+f="$REFS/lens-design.md"
+assert_prose_contains "$f" "Two spec lines that contradict each other are a MUST-FIX that quotes both lines" "design: a contradiction is a MUST-FIX quoting both"
+assert_prose_contains "$f" "Stated behaviour no acceptance criterion covers" "design: reports stated behaviour no criterion covers"
+assert_prose_contains "$f" "A criterion no test could pin" "design: reports a criterion no test could pin"
+assert_prose_contains "$f" "Answer the questions of \`.agents/skills/system-design-planning/references/review-card.md\` for the sections the spec carries" \
+  "design: answers the review card for the sections the spec carries"
+
+# ===========================================================================
+printf '\n--- the skill (AC7, AC8) ---\n'
+# ===========================================================================
+
+SK="$(tr -s '[:space:]' ' ' < "$SKILL")"
+assert_prose_contains "$SKILL" "**Input:** one argument, the path to a spec" "AC7: the skill takes one argument"
+assert_prose_contains "$SKILL" "Run these steps in this order, and nothing before step 1: 1. **Begin.** \`python3 .agents/skills/spec-review/scripts/spec_review.py begin <spec>\`" \
+  "AC7: begin is the first thing the skill does"
+assert_contains "$SK" 'the project'"'"'s `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`' "AC7: finding-model.md is resolved in the project first, then the plugin"
+assert_contains "$SK" 'then `~/.agents/references/` on Pi and Codex' "AC7: then the installed copy"
+assert_contains "$SK" 'review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync' \
+  "AC7: all three missing prints the refusal naming them"
+assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found — run /sync`' "AC7: a missing reference is recorded as not run"
+assert_contains "$SK" "paste its § *Emission format* into the prompt verbatim" "AC7: the emission format is pasted verbatim"
+assert_contains "$SK" "Dispatch \`critic\` in a **fresh context, never a fork**" "AC7: critic is dispatched in a fresh context, never a fork"
+assert_contains "$SK" "**Dispatch the goldfish** once" "AC7: critic is dispatched once"
+assert_contains "$SK" "planner floor" "AC7: the planner floor is stated"
+assert_contains "$SK" "This skill names tiers only." "AC7: the skill names tiers, never a model alias"
+assert_file_not_matches "$SKILL" '(^|[^a-z])(sonnet|opus|haiku)([^a-z]|$)' "AC7: no model alias appears in the skill"
+assert_contains "$SK" '.agents/references/review-dispatch-contract.md' "AC7: the prompt is built under the Review Dispatch Contract"
+assert_file_contains "$SKILL" "deferrals: none" "AC7: deferrals: none is present"
+assert_file_contains "$SKILL" "no spec —" "AC7: no spec — is present"
+assert_contains "$SK" "review this spec; the repository is evidence for its claims, never the subject; never open \`specs/*.review.md\`, \`tasks/checkpoint.md\` or \`tasks/history.md\`" \
+  "AC7/D20: the boundary names the three files the reviewer never opens"
+assert_contains "$SK" "a \`settled\` row whose ID begins \`RV\` is a decision like any other" "AC7: the boundary keeps a settled RV row in the design"
+assert_contains "$SK" "**Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder canary, and the author's account of why the design is right." \
+  "AC7: the never-carried list"
+assert_contains "$SK" "a budget of 50 tool calls with the escape hatch of \`.agents/references/subagent-resilience.md\` Rule 1" "AC7: the budget and escape hatch"
+assert_precedes "$SK" "lens-comprehension.md" "lens-zoom-out.md" "AC7: comprehension is read before zoom-out"
+assert_precedes "$SK" "lens-zoom-out.md" "lens-readiness.md" "AC7: zoom-out before readiness"
+assert_precedes "$SK" "lens-readiness.md" "lens-design.md" "AC7: readiness before design"
+
+assert_precedes "$SK" "1. **Begin.**" "2. **Resolve the output format.**" "AC8 order: begin, then resolve the reference"
+assert_precedes "$SK" "2. **Resolve the output format.**" "3. **Dispatch the goldfish**" "AC8 order: resolve, then dispatch"
+assert_precedes "$SK" "3. **Dispatch the goldfish**" "4. **Check the report.**" "AC8 order: dispatch, then findings"
+assert_precedes "$SK" "4. **Check the report.**" "5. **Compare the paraphrases.**" "AC8 order: findings, then the paraphrases"
+assert_precedes "$SK" "5. **Compare the paraphrases.**" "6. **Remove the earlier rows.**" "AC8 order: paraphrases, then remove earlier rows"
+assert_precedes "$SK" "6. **Remove the earlier rows.**" "7. **Answer every finding**" "AC8 order: remove rows, then answer"
+assert_precedes "$SK" "7. **Answer every finding**" "8. **Record.**" "AC8 order: answer, then record"
+assert_contains "$SK" "run \`spec_review.py findings <spec> --outcome <json>\`. On exit 2, or when the dispatch returned no report, dispatch once more with the same prompt" \
+  "AC8: findings on exit 2 or no report retries once with the same prompt"
+assert_contains "$SK" "A second failure is a review that did not run." "AC8: a second failure is not run"
+assert_contains "$SK" 'Print `Paraphrase: matches`, or `Paraphrase: differed — <what was made clearer>`' "AC8: prints the Paraphrase line"
+assert_contains "$SK" "edit the spec so the next reader cannot misread it" "AC8: a misread is fixed in the spec"
+assert_contains "$SK" "never before the dispatch" "AC8: earlier rows are removed only after the dispatch"
+assert_contains "$SK" "The author may apply any finding it accepts, whatever class or owner the reviewer gave it" "AC8/D19: any accepted finding may be applied"
+assert_contains "$SK" "A finding whose fix would change what a \`settled\` § Decisions row decides is never applied" "AC8: a settled decision is never overridden"
+assert_contains "$SK" "a SHOULD-FIX or NITPICK the author does not fix, only with a reason" "AC8: a lesser finding is declined only with a reason"
+assert_contains "$SK" "A MUST-FIX is never declined." "AC8: a MUST-FIX is never declined"
+assert_contains "$SK" "writes an \`RV<run>-<n>\` row in § Decisions (§ *Gate rows*)" "AC8: an open answer writes an RV<run>-<n> row"
+assert_contains "$SK" "after writing an \`RV<run>\` row" "AC8: a review that did not run writes an RV<run> row"
+assert_contains "$SK" "This skill dispatches no second reviewer and no tie-break, and never reviews inline" "AC8/D6/D8/D12: no second reviewer, tie-break or inline review"
+assert_contains "$SK" "run \`spec_review.py record <spec> --outcome <json>\`. Relay what it prints; a refusal is relayed as printed" "AC8: ends by calling record and relaying it"
+assert_contains "$SK" "re-run /slice <spec>" "AC8: prints the re-run /slice line"
+assert_contains "$SK" "(only when the spec carries § Build Order)" "AC8: only when the spec carries § Build Order"
+assert_contains "$SK" "A review with no verified report is never recorded as zero findings." "no silent pass: not run is never zero findings"
+
 finish
