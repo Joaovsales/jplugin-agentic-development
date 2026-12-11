@@ -35,9 +35,7 @@ Claude Code follows the `@AGENTS.md` import; Pi and Codex read `AGENTS.md` nativ
 The `session-start.sh` hook checks the `workflow` remote once per 24h and prints a
 one-line `🔄 TEMPLATE DRIFT` notice at session start when the managed block, the
 `CLAUDE.md` pointer or `.claude/settings.json` differ from
-`workflow/<default-branch>`. Differing files that match `.claude/sync-keep`
-are the project's own: they are counted separately in a `kept by project` line
-and never trigger the notice. It does **not** modify files — it only nudges
+`workflow/<default-branch>`. It does **not** modify files — it only nudges
 you to run `/sync`.
 
 A second line, `📦 VENDORED HARNESS FILES`, names a project that still carries
@@ -105,7 +103,7 @@ CLAUDE.md             → Pointer: the single line @AGENTS.md, written by the sa
 .agents/hooks/        → RETIRED — the plugin's hooks/hooks.json runs the installed lifecycle scripts
 .agents/git-hooks/    → RETIRED — the pre-push hook installs from the jplugin root (see below)
 .claude/agents/       → RETIRED — the plugin names these as its agents (Claude Code only)
-.claude/browsers/     → RETIRED — the browser runbooks /verify-evidence reads ship with the plugin
+.claude/browsers/     → RETIRED — the browser runbooks ship with the install
 .claude/skills/       → RETIRED — the jplugin plugin reads its own skills; kept so /sync retires downstream copies
 .claude/hooks/        → RETIRED — the scripts run from the plugin; kept so /sync retires downstream copies
 ```
@@ -133,8 +131,8 @@ and wired nowhere.
 - `CLAUDE.local.md` — personal per-project overrides (gitignored)
 - `tasks/` — project-specific task state
 - `specs/` — project-specific feature specs
-- `.claude/sync-keep` — the paths the project owns: the drift check lists a
-  match as `kept` instead of drift, and Step 6.4 never retires it. One glob list, one matcher
+- `.claude/sync-keep` — the paths the project owns: the vendored-harness line
+  never names a match, and Step 6.4 never retires it. One glob list, one matcher
   (`sync-retire.py --keep-filter`) for both. It
   needs no exclusion mechanism of its own, and the reason is structural rather than a list
   to keep in step: every syncable root under `.claude/` is a *subdirectory*,
