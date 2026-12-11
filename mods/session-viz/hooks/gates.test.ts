@@ -54,16 +54,19 @@ function world(on: On) {
   on('agent.list', () => ({ value: [] }))
   on('agent.spawn', ($, e) => ({ model: 'claude-sonnet-5-5', agentId: `agent-${e.description}` }))
   on('session.start', ($, e) => ({ cwd: e.cwd }))
-  on('session.repo', () => ({ value: { root: 'C:/repo', remote: null, internal: false, name: null } }))
-  on('session.cwd', () => ({ value: 'C:/repo' }))
+  on('session.repo', () => ({ value: { root: '/repo', remote: null, internal: false, name: null } }))
+  on('session.cwd', () => ({ value: '/repo' }))
   on('fs.read', ($, e) => {
-    const path = e.path.replace(/\\/g, '/')
-    if (path === 'C:/repo/.git') return { deny: 'EISDIR' }
-    if (path === 'C:/repo/.git/HEAD') return { value: disk.head }
-    if (path === 'C:/repo/.git/quality-receipts/branch-feat-x.json' && disk.pointer) {
+    // The harness resolves the path it is given: `/repo` reaches here as-is on POSIX and as `C:\\repo` on Windows,
+    // so the drive and separators are dropped before matching. (`C:/repo` is relative on POSIX and resolved
+    // against the plugin directory, which is why the fixture root is `/repo`; #530.)
+    const path = e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+    if (path === '/repo/.git') return { deny: 'EISDIR' }
+    if (path === '/repo/.git/HEAD') return { value: disk.head }
+    if (path === '/repo/.git/quality-receipts/branch-feat-x.json' && disk.pointer) {
       return { value: JSON.stringify({ fingerprint: disk.fingerprint }) }
     }
-    if (path === `C:/repo/.git/quality-receipts/${disk.fingerprint}.json` && disk.receiptFile) {
+    if (path === `/repo/.git/quality-receipts/${disk.fingerprint}.json` && disk.receiptFile) {
       return typeof disk.receipt === 'string' ? { value: disk.receipt } : { value: JSON.stringify(disk.receipt) }
     }
     return { deny: 'ENOENT: no such file' }
@@ -123,7 +126,7 @@ test('findings: a reviewer answer gives MUST-FIX 2 · NITPICK 1, the ambiguity w
 test('receipt: a STOP receipt toasts once per fingerprint, HOLD is silent, a main-loop Receipt line toasts once per turn, Gates reads the receipt', async ($, on) => {
   const w = world(on)
 
-  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await w.clock.settle()
   expect(w.toasts).toEqual([STOP_TOAST])
 
@@ -176,7 +179,7 @@ test('receipt: a STOP receipt toasts once per fingerprint, HOLD is silent, a mai
 test('receipt: no pointer reads as no receipt yet, a malformed receipt as unreadable', async ($, on) => {
   const w = world(on)
   w.disk.pointer = false
-  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await w.clock.settle()
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /^no receipt yet$/ })).toBeDefined()
@@ -194,7 +197,7 @@ test('receipt: no pointer reads as no receipt yet, a malformed receipt as unread
 
 test('receipt: a branch with no pointer replaces the last branch\'s receipt, a dangling pointer is unreadable, a detached HEAD keeps what is shown', async ($, on) => {
   const w = world(on)
-  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await w.clock.settle()
 
   const receiptLine = async (): Promise<string> => {
