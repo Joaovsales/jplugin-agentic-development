@@ -46,7 +46,7 @@ produce no file.
 Runs in the main context at the session model. Recon (Step 2) delegates to the
 scout tier — `haiku` on Claude Code, `scout` on Pi. The Step 5 `critic` is
 ceiling with a planner floor: pass no `model` unless the session model is below
-planner tier. See `.agents/references/model-routing.md`.
+planner tier. See `<this skill>/../../references/model-routing.md`.
 On Codex, dispatch the managed `explorer` role for read-only recon. For the
 `critic`, resolve the parent tier against its planner floor before dispatch;
 inherit when the parent meets the floor, and request the policy's planner
@@ -58,7 +58,7 @@ lives in `config/agent-policy.toml`.
 ### 1. Intake
 
 - `#N` or a registry task ID → read it through
-  `python3 .agents/skills/task-registry/scripts/task-registry.py show <ref>`,
+  `python3 <this skill>/../task-registry/scripts/task-registry.py show <ref>`,
   never a tracker CLI. Title, body, criteria and labels are the problem statement.
 - Free text → the text is the problem statement.
 - A spec already on disk — `/plan` escalating after its own Step 1, or a
@@ -85,7 +85,7 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
   and `[PROTECTION]` when present.
 
 When more than three modules are involved, dispatch one scout per module with a
-tool-call budget — `.agents/references/subagent-resilience.md`.
+tool-call budget — `<this skill>/../../references/subagent-resilience.md`.
 
 Output: a *current-state* ASCII sketch. A path or symbol you did not read is
 written `NEW` or `UNVERIFIED`, never presented as fact.
@@ -166,7 +166,7 @@ Rules that make the spec reviewable rather than readable:
 - An `open` decision or a question that `Blocks` a slice keeps `/slice` from
   printing a build prompt: settle it, or it stays the reviewer's blocker.
 - Build order is `/slice`'s job (Step 3.5), not this one's — sizing and
-  ordering rules live in `.agents/skills/slice/references/sizing.md`.
+  ordering rules live in `<this skill>/../slice/references/sizing.md`.
 
 **Write it to be read:** remove repetition, empty qualifiers and workflow
 narration from the spec — it states the design, not how the session reached
@@ -179,7 +179,7 @@ Required output: `✓ Spec written: /absolute/path/specs/<feature>.md`
 
 Invoke `/slice specs/<feature>.md --issue #N`. Its Required output —
 § Build Order, the plan block in `tasks/todo.md`, the rendered page and the
-build prompt — is what this step prints; `.agents/skills/slice/SKILL.md`
+build prompt — is what this step prints; `<this skill>/../slice/SKILL.md`
 § *Required output* says what each line means. This skill does not size
 slices, write a plan block, or print a build prompt itself. Step 6 renders the
 page again, because Steps 4 and 5 edit the spec after this call.
@@ -199,7 +199,7 @@ prompt verbatim. When all three are missing, stop before dispatch:
 `review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`. Never dispatch a reviewer with no output format.
 
 When any slice changes a persisted schema or an external contract, dispatch
-`critic` under `.agents/references/review-dispatch-contract.md`. Item 1 has no empty
+`critic` under `<this skill>/../../references/review-dispatch-contract.md`. Item 1 has no empty
 form, so the spec itself is the diff: `git diff --no-index /dev/null
 specs/<feature>.md`, inline when small, else truncated-plus-path per
 *Large-Artifact Handoff*. Then the spec path and its acceptance criteria
@@ -210,7 +210,7 @@ four-axis output format read as below. Every finding is answered in the spec —
 when it is accepted, as a *Decisions* row when it is declined — and the spec's
 status line records how many were applied and how many declined, so the human
 reviewer can see the critic's hand before approving. Accept and decline under
-the `.agents/skills/quality-gate/SKILL.md` § *Apply Gate*: `gated_auto` at confidence 75 or
+the `<this skill>/../quality-gate/SKILL.md` § *Apply Gate*: `gated_auto` at confidence 75 or
 above is applied; an anchor-75 finding is resolved first by reading the
 dependency it names; `manual` and `advisory` findings become *Decisions* rows
 for the human. Otherwise print one line
@@ -222,7 +222,7 @@ Render the page from the spec itself — no content model, no copy of the
 sections, nothing written to the scratchpad:
 
 ```bash
-python3 .agents/skills/visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
+python3 <this skill>/../visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
 ```
 
 Diagrams and tables are written as ordinary markdown; what the renderer types
@@ -264,7 +264,7 @@ print:
 > Spec and plan are ready to be built. Start a fresh session with this prompt:
 
 followed by the build prompt `/slice` printed in Step 3.5, verbatim — see
-`.agents/skills/slice/references/build-prompt.md`. The reviewer approves by
+`<this skill>/../slice/references/build-prompt.md`. The reviewer approves by
 starting that session, not by a word typed into this one; this session
 files nothing and builds nothing either way.
 
@@ -276,7 +276,7 @@ has no link) — this planning session filed nothing. `/build` then runs the
 plan block `/slice` wrote top to bottom, building each slice itself or
 delegating it (`/build` § *Who implements a slice*): the `- [ ]` row under each `### Slice` heading is a slice header,
 closed when the slice's criteria pass, never dispatched to a coder directly —
-see `.agents/skills/slice/SKILL.md` for the plan block's grammar. `/build`
+see `<this skill>/../slice/SKILL.md` for the plan block's grammar. `/build`
 does not read the filed task body, so the spec and the plan block are
 self-sufficient: each slice's Delivers and acceptance criteria come from
 § Build Order. When an implementation
@@ -311,7 +311,7 @@ implementation surface moves.
   bar. Not a replacement for `/debug` (bugs) or `/prd` (greenfield projects).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);
-  `.agents/skills/visual-plan/scripts/plan_render.py` (render, Step 6); `critic` (Step 5).
+  `<this skill>/../visual-plan/scripts/plan_render.py` (render, Step 6); `critic` (Step 5).
 - **Precedes**: `/build`, which a fresh session starts with the build prompt
   this skill prints; that session, not this one, files the plan block and the
   slice tasks. `/auto-push` and `/yolo` still start from `/plan`; this skill is

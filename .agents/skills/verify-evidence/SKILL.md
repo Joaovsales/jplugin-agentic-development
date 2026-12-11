@@ -271,7 +271,7 @@ AC, no "before" shot. DOM-FUNCTIONAL entries need none, though one is allowed
 when the backend can take it. `tasks/e2e-artifacts/` is gitignored; the PNGs
 reach the PR through the `e2e-evidence` branch at `/wrap-up-session`, never
 through the feature branch. `python3
-.agents/skills/verify-evidence/scripts/e2e_evidence.py check [--log <path>]
+<this skill>/scripts/e2e_evidence.py check [--log <path>]
 [--sha <short-sha>]` refuses every VISUAL PASS whose line or file is missing,
 naming the entry and AC; it is silent and exits 0 when all are present.
 
@@ -356,4 +356,4 @@ verification and returns through the existing debug/build repair loop.
 - **Default mode required by**: `/build` (after each task and in Phase 4), `/debug` (Phase 3), `/wrap-up-session` (§ *Full suite*)
 - **`--scope e2e` invoked by**: `/build` Phase 4 (user-facing ACs), `/wrap-up-session` § *E2E coverage*
 - **Project recipe maintained by**: `/maintain-verification-skill --scope changed`
-- **`--scope deployment` invoked by**: `.agents/skills/wrap-up-session/references/closure-actions.md` § *Deployment verification*
+- **`--scope deployment` invoked by**: `<this skill>/../wrap-up-session/references/closure-actions.md` § *Deployment verification*

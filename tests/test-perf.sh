@@ -274,10 +274,10 @@ assert_file_matches "$REPO/README.md" '^\| `/perf` \|' "README: a row for /perf"
 # ============================================================================
 begin_case quality-gate
 phase3="$(cat "$(under_test .agents/skills/quality-gate/references/lens-security.md)")"
-assert_contains "$phase3" "python3 .agents/skills/perf/scripts/scan.py --format findings" "quality-gate: the security lens runs scan.py"
+assert_contains "$phase3" "python3 <this skill>/../perf/scripts/scan.py --format findings" "quality-gate: the security lens runs scan.py"
 assert_contains "$phase3" "the gate's own file list" "quality-gate: the scan covers the gate's own file list"
 assert_contains "$(printf '%s' "$phase3" | tr '\n' ' ' | tr -s ' ')" "a scale finding at \`confidence: 50\`" \
   "quality-gate: each candidate starts at confidence 50"
-assert_contains "$phase3" ".agents/skills/perf/references/non-pessimization.md" "quality-gate: cites the non-pessimization checklist"
+assert_contains "$phase3" "<this skill>/../perf/references/non-pessimization.md" "quality-gate: cites the non-pessimization checklist"
 
 finish

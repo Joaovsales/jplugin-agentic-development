@@ -76,6 +76,11 @@ class LedgerRegressions(unittest.TestCase):
         target.mkdir(parents=True, exist_ok=True)
         for source in SCRIPT.parent.glob("*.py"):
             shutil.copyfile(source, target / source.name)
+        # The skill names its files from its own directory; the model writes the
+        # resolved path, which is what this substitution stands in for.
+        skill_dir = self.box / ".agents/skills/receive-review"
+        skill_dir.mkdir(parents=True, exist_ok=True)
+        block = block.replace("<this skill>", str(skill_dir))
         prefix = 'git() { printf "%s\\n" review; }; python3() { "$LEDGER_PY" "$@"; };\n'
         return subprocess.run(["bash", "-c", prefix + block], cwd=self.box,
                               env={**os.environ, "LEDGER_PY": sys.executable},

@@ -18,7 +18,7 @@ invokes (`/plan`'s build prompt, which a human crosses by starting a fresh
 session, `/debug`'s root-cause prelude, `/system-design-planning`'s
 **approved**). Every code-changing lane passes through exactly one of them by
 construction. For an ownerless lane the plan handover is honoured as
-`.agents/skills/wrap-up-session/references/routines.md` § *Crossing the plan handover* says.
+`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* says.
 
 A **lane** is one markdown file in the task-registry skill's `lanes/` directory
 (specs/lane-catalogue.md). The same file is the routine the scheduler runs on a
@@ -49,7 +49,7 @@ line: the request was not routed, so there is no route to print.
 registry understands, ask the deterministic router before reading the lanes:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py workflow '#N'
+python3 <this skill>/../task-registry/scripts/task-registry.py workflow '#N'
 ```
 
 | Result | Route |
@@ -62,7 +62,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py workflow '#N'
 **Otherwise read the lane catalogue** and pick exactly one lane:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py lanes
+python3 <this skill>/../task-registry/scripts/task-registry.py lanes
 ```
 
 It prints one block per lane: the lane's kind, its `cues:` — the goal phrases
@@ -96,7 +96,7 @@ confirms a candidate, so nothing is lost.
 **Resolve the lane before writing anything.** Fetch the chosen lane's playbook:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py lanes <lane>
+python3 <this skill>/../task-registry/scripts/task-registry.py lanes <lane>
 ```
 
 It exits 2, naming the skill, when a chain step is not installed under
@@ -156,7 +156,7 @@ does not open with a skill) is done in place. A step whose case does not apply
 reason, which is the step ledger's own convention. At the planner step of an
 ownerless lane (`improve`, `refactor`, `babysit`) the session stops at the
 build prompt, per § *Crossing the plan handover* of
-`.agents/skills/wrap-up-session/references/routines.md`: append
+`<this skill>/../wrap-up-session/references/routines.md`: append
 ` — handed over: build prompt` to each remaining line after the planner step
 instead of running it, and the fresh session started with the prompt runs
 them. Resuming interrupted work

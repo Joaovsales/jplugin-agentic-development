@@ -13,7 +13,7 @@ projects do not need this setup.
 
 ## Setup and status
 
-Run `python3 .agents/skills/design-stack/scripts/design_stack.py setup` once on
+Run `python3 <this skill>/scripts/design_stack.py setup` once on
 the user's machine. A verified release contains Taste skills, Impeccable commands,
 awesome-design-md references, img2threejs and HyperFrames. Setup reads the current release
 offline if it already exists. `status` is also offline. If the first setup cannot
@@ -48,7 +48,7 @@ adds the source.
 
 ## Update
 
-Run `python3 .agents/skills/design-stack/scripts/design_stack.py update` only
+Run `python3 <this skill>/scripts/design_stack.py update` only
 after an explicit update request. The adapter stages all five sources, compares
 their revisions, runs the installers on a changed set, validates entrypoints,
 and atomically promotes the release pointer. A failed or timed-out update reports
@@ -60,7 +60,7 @@ rules change only through an owner-selected project refresh.
 
 ## Browse and choose
 
-Run `python3 .agents/skills/design-stack/scripts/design_stack.py catalog` to show
+Run `python3 <this skill>/scripts/design_stack.py catalog` to show
 every entry in the current verified release. `catalog --json` prints stable IDs,
 kinds, source revisions, fit descriptions and local source paths for tooling.
 This scan is local and read-only: a new installed Taste skill, archetype, or

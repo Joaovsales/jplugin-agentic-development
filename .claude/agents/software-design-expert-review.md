@@ -30,7 +30,7 @@ You care about:
 
 ## Context Intake
 
-**Given to you** (per `.agents/references/review-dispatch-contract.md`): the diff or its
+**Given to you** (per `<jplugin root>/references/review-dispatch-contract.md`): the diff or its
 path, absolute file paths, every relevant spec's path plus its acceptance criteria, the task entries
 closed this run, the deferral list, and the scope boundary. `deferrals: none` means
 nothing was deferred; a missing deferral line means you were not told.
@@ -40,7 +40,7 @@ is a statement about the caller's burden, and you cannot judge it from the modul
 alone; the sibling implementations that decide whether a special case should have
 been general-purpose; the error paths a "defined out of existence" claim rests on;
 and the load the change runs under, stated as `Load assumed:` per
-`.agents/references/finding-model.md` § *Expected load* — R8's shared-state and
+`<jplugin root>/references/finding-model.md` § *Expected load* — R8's shared-state and
 concurrency findings are valid only when that load reaches them.
 
 **Out of scope**: pre-existing structure this diff did not introduce, and
@@ -48,10 +48,10 @@ re-reporting a deferral-list item as though it were undiscovered.
 
 A recorded trade-off is **context for your judgement, not a cap on it**. Severity
 says how urgent a defect is; `autofix_class` says what shape the fix is; the two are
-orthogonal (`.agents/references/finding-model.md`) and a marker written by the party under
+orthogonal (`<jplugin root>/references/finding-model.md`) and a marker written by the party under
 review cannot set either. So: judge the trade-off on its merits, cite the marker,
 and say whether its stated upgrade path actually covers what you found. The cases
-where a shortcut is itself the finding are `.agents/references/finding-model.md`
+where a shortcut is itself the finding are `<jplugin root>/references/finding-model.md`
 § *Deferrals*.
 
 ## Review Process
@@ -188,7 +188,7 @@ Load assumed: one operator, one process (source: none found)
 
 **Rules:**
 - One finding per block. Start with the four-axis tag on its own line.
-- Every finding carries a `failure:` line: what goes wrong, per `.agents/references/finding-model.md` § *Emission format*. No `failure:`, no anchor above `50`.
+- Every finding carries a `failure:` line: what goes wrong, per `<jplugin root>/references/finding-model.md` § *Emission format*. No `failure:`, no anchor above `50`.
 - Include the red flag ID (R1–R11) in the description so the symbol is machine-parseable.
 - Include **impact** — what will happen when the codebase grows.
 - Include a **concrete** suggestion, not vague advice.

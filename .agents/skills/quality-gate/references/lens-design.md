@@ -13,4 +13,4 @@ Tag every finding from this lens `(lens: design)`. Read all changed files togeth
 7. **Conjoined methods**: methods so coupled one cannot be used without the other? → flag.
 8. **Error design**: an error a caller must handle that the module could define out of existence → flag.
 
-The full red-flag catalogue, with severities, is `.agents/agents/software-design-expert-review.md`; read it when a flag needs its threshold. `/software-design-expert-review` remains the standalone design review outside this gate.
+The full red-flag catalogue, with severities, is `<this skill>/../../agents/software-design-expert-review.md`; read it when a flag needs its threshold. `/software-design-expert-review` remains the standalone design review outside this gate.

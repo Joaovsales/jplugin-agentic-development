@@ -45,7 +45,7 @@ blocking. Then run `/memory-maintain` (it self-gates).
 - Mark completed items `[x]` in `tasks/todo.md`; detect duplicate `## Plan:`
   headings, orphan unchecked tasks and stale plan blocks.
 - Read one task's full record only when a decision turns on it
-  (`python3 .agents/skills/task-registry/scripts/task-registry.py show <task-reference>`),
+  (`python3 <this skill>/../task-registry/scripts/task-registry.py show <task-reference>`),
   and paste none into the summary or commit message. External writes
   (`upsert --apply`) are a separate, explicitly authorized step.
 - **On a `routine/` branch**: write the routine's step list, each skipped step
@@ -84,7 +84,7 @@ any gate runs, so each spec edit ships with the change it documents. The
 procedure is `references/spec-reconcile.md`.
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover --base <base-branch> --json
+python3 <this skill>/scripts/spec-reconcile.py discover --base <base-branch> --json
 ```
 
 Take the change set once, before any spec is written. Give each candidate
@@ -107,7 +107,7 @@ If any acceptance criterion or bug fix in the session is user-facing:
 For every user-facing AC in specs touched this session — or, with none touched,
 in the session diff and task evidence, so a user-facing bug fix still enters:
 
-1. Check `tasks/e2e-log.md` for a `/verify-evidence --scope e2e` entry matching the spec and current commit short-sha, then run `python3 .agents/skills/verify-evidence/scripts/e2e_evidence.py check --sha <short-sha>`: an entry it names (a VISUAL PASS without its PNG) counts as missing
+1. Check `tasks/e2e-log.md` for a `/verify-evidence --scope e2e` entry matching the spec and current commit short-sha, then run `python3 <this skill>/../verify-evidence/scripts/e2e_evidence.py check --sha <short-sha>`: an entry it names (a VISUAL PASS without its PNG) counts as missing
 2. If missing, ask: "AC [ID] is user-facing but has no e2e walkthrough. Run /verify-evidence --scope e2e now, or acknowledge the gap? (run/acknowledge)"
 3. On `run`: invoke `/verify-evidence --scope e2e`, then re-check
 4. On `acknowledge`: record the gap as a knowledge-track document in `tasks/solutions/process/` (tags: `[e2e-gap]`)
@@ -124,7 +124,7 @@ From here on, wrap-up drives `closure.py`, the pure state machine behind the
 loop, and performs exactly the action it names, once per naming:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/closure.py step \
+python3 <this skill>/scripts/closure.py step \
   --state "$(git rev-parse --path-format=absolute --git-common-dir)/closure/<sanitized branch>.json" \
   --observe '<json observation of the last action>'
 # stdout: action <name> [key=value ...]  |  terminal <complete|partial|stopped> ...
@@ -143,7 +143,7 @@ is `references/closure-actions.md` § *Action map* (rationale:
 Taxonomy*, Layer 3). Wrap-up dispatches no `code-reviewer`, `critic`,
 `security-reviewer` or `software-design-expert-review` and runs no
 `/security-scan`; it reuses the gate's receipt:
-`python3 .agents/skills/quality-gate/scripts/receipt.py check`.
+`python3 <this skill>/../quality-gate/scripts/receipt.py check`.
 
 | Result | Action |
 |--------|--------|
@@ -171,11 +171,11 @@ reports `approve: declined`, and the HOLD ends through § *Terminal PR assertion
 
 ### Full suite
 
-Select the pre-push check with `python3 .agents/skills/wrap-up-session/scripts/batch.py mode wrap-up --base <base-branch>`.
+Select the pre-push check with `python3 <this skill>/scripts/batch.py mode wrap-up --base <base-branch>`.
 For `docs-only`, run no suite; the PR body's `## Closure` section reports its stderr `suite skipped:` line (`references/closure-actions.md` § *Docs-only skip*).
-For `affected`, follow `.agents/skills/wrap-up-session/references/batch-close.md` § *Worker wrap-up*.
+For `affected`, follow `<this skill>/references/batch-close.md` § *Worker wrap-up*.
 For `full`, run lint/typecheck, unit, integration and e2e through
-`.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>`.
+`<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>`.
 Use the `Full suite:` line below the `AGENTS.md` end marker verbatim, or the
 exact command the solo `/build` baseline ran. A cached green result prints
 `cached-suite: reused green run`. Verify and report the command's result.
@@ -202,7 +202,7 @@ The `commit-push` action; hooks stay enabled for every commit the loop makes.
 1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A batch worker ran only affected tests, so it leaves the document `verified` for the coordinator (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
-2. Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
+2. Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
 3. Report `push: ok`; `push: non-ff` with the branch, which the engine routes to
    `references/closure-actions.md` § *Conflict repair*, never a rebase; or
    `push: denied`. Other failures: `references/closure-actions.md` § *Push failures*
@@ -217,7 +217,7 @@ The `pr-sync` action owns PR creation. The PR adapter creates new batch PRs as d
 
 The body carries the `Quality receipt: <verdict> · <fp8> · policy <v>` line (or the record-only equivalent), a
 `## Closure` section for CI, mergeability and deployment outcomes, and the stdout
-of `python3 .agents/skills/wrap-up-session/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the
+of `python3 <this skill>/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the
 `## Visual evidence` section; its stderr `evidence:` line goes in the report),
 run before the PR is created and on every re-sync — a publish failure never
 blocks the PR. On a `routine/` branch the flags, title and issue linkage come
@@ -226,9 +226,9 @@ from `references/routines.md` § *Draft and linkage*, with the executed step lis
 **No PR for this branch**: draft the body with its `## Handovers` section
 (`references/closure-actions.md` § *Handovers*), run `pr_linkage.py check
 --body-file <draft>` and repair what it lists (§ *PR re-sync* there), then run
-`python3 .agents/skills/wrap-up-session/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*).
+`python3 <this skill>/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*).
 
-**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" [--pr <n>]` — no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. The derivation, and why a build's own call plus this one stay one run, are `.agents/skills/build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; the totals stay `unknown` until a `decide` runs (#457).
+**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" [--pr <n>]` — no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; the totals stay `unknown` until a `decide` runs (#457).
 
 ### Worktree integration
 
@@ -249,7 +249,7 @@ unattended runs only**; an **interactive** run is exempt, because a human is
 watching. Detection: `references/routines.md` § *Unattended detection*. Then:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/gh_pr.py view "$(git branch --show-current)" --json number,url -q .url
+python3 <this skill>/scripts/gh_pr.py view "$(git branch --show-current)" --json number,url -q .url
 ```
 
 | Result | Action |

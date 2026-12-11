@@ -39,6 +39,11 @@ Every dispatch of `code-reviewer`, `critic`, `security-reviewer`,
 | 6 | The boundary — review issues **introduced** by this session; pre-existing patterns are out of scope | today this is stated to the orchestrator and never to the agent |
 | 7 | The output format — four axes, `evidence` required at `75` or above, `failure:` on every finding | a persona drifts from the gate that consumes it |
 
+The brief also states the jplugin root, the absolute path two levels above the
+dispatching skill's directory, so the persona can read the shared references it
+cites as `<jplugin root>/references/…`: the persona is loaded from the install,
+not from the project, and has no skill directory of its own.
+
 Item 2 is plural because a session is. One shared module can belong to several
 features, so a change routinely touches more than one spec — and a reviewer handed
 one of three measures the other two's changes against nothing but its own priors,

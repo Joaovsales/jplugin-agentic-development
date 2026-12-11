@@ -8,7 +8,7 @@ one synthetic run on one machine; it is **lab data, never field data**, and
 
 ## Backend order
 
-The same order `/verify-evidence` uses (`.agents/skills/verify-evidence/SKILL.md`
+The same order `/verify-evidence` uses (`<this skill>/../verify-evidence/SKILL.md`
 § *Backend resolution*); first available wins, and a missing backend is never
 an error — fall through:
 

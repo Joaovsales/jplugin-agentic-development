@@ -43,18 +43,18 @@ every session; a `tasks/todo.md` that has absorbed nine closed plan blocks canno
 All commands take `--repo <path>` (default: cwd) and print a bounded summary.
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py doctor
-python3 .agents/skills/task-registry/scripts/task-registry.py show recipe.morph-live-grid
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert <task-id> --apply \
+python3 <this skill>/scripts/task-registry.py doctor
+python3 <this skill>/scripts/task-registry.py show recipe.morph-live-grid
+python3 <this skill>/scripts/task-registry.py upsert <task-id> --apply \
   --title '...' --kind research --spec specs/x.md \
   --summary '...' --evidence 'inspected: ...' --criterion '...'
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
+python3 <this skill>/scripts/task-registry.py upsert --apply \
   --derive-id spec-reconciliation --spec specs/x.md --title '...' --kind research
-python3 .agents/skills/task-registry/scripts/task-registry.py escalate '#42' \
+python3 <this skill>/scripts/task-registry.py escalate '#42' \
   --reason execution-blocked --reproduction-state unverified \
   --run-at 2026-09-12T15:00:00Z --repro-command 'make test' \
   --observed 'runner cannot load its fixture' --evidence tasks/routine-runs/run.md
-python3 .agents/skills/task-registry/scripts/task-registry.py closes '#141' --apply --approve
+python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 ```
 
 | Command | Reads | Local writes | External writes |
@@ -125,7 +125,7 @@ unparsed:      #91 names #83 as a dependency in prose, with no `depends-on:` met
 ### `workflow` — which routine owns one issue
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py workflow '#42'
+python3 <this skill>/scripts/task-registry.py workflow '#42'
 ```
 
 Answers the question `select` answers in bulk, for one issue a human names:
@@ -137,8 +137,8 @@ so "nobody owns it" and "somebody already claimed it" stop looking alike.
 ### `lanes` — every lane, or one lane's playbook
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py lanes
-python3 .agents/skills/task-registry/scripts/task-registry.py lanes fix
+python3 <this skill>/scripts/task-registry.py lanes
+python3 <this skill>/scripts/task-registry.py lanes fix
 ```
 
 A **lane** is one markdown file under `lanes/` — the routine the scheduler runs

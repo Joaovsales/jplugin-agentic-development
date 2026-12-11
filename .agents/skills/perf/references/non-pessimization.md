@@ -3,11 +3,11 @@
 Not optimisation: removing work that never needed to happen. A reviewer reads
 the hot paths — the critical paths an audit measured, or the files a quality
 gate covers — for the patterns below and reports each as a four-axis finding
-(`.agents/references/finding-model.md` § *Emission format*) with `file:line`.
+(`<this skill>/../../references/finding-model.md` § *Emission format*) with `file:line`.
 
 ## Candidates the scanner proposes
 
-`python3 .agents/skills/perf/scripts/scan.py <paths>` lists the patterns a
+`python3 <this skill>/../perf/scripts/scan.py <paths>` lists the patterns a
 machine can spot. Each is a pattern match at confidence 50 until read:
 
 | Pattern | What it flags | Confirm by reading |

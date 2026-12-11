@@ -24,9 +24,9 @@ Two modes. The `perf` lane's step 1 picks one from the goal's words:
 ## Noise control — the one rule both modes share
 
 ```bash
-python3 .agents/skills/perf/scripts/measure.py run --runs 10 -- <command ...>
-python3 .agents/skills/perf/scripts/measure.py summarize --unit ms --command '<what produced them>' <sample ...>
-python3 .agents/skills/perf/scripts/measure.py compare <baseline.json> <after.json> --expected <X> --format markdown
+python3 <this skill>/scripts/measure.py run --runs 10 -- <command ...>
+python3 <this skill>/scripts/measure.py summarize --unit ms --command '<what produced them>' <sample ...>
+python3 <this skill>/scripts/measure.py compare <baseline.json> <after.json> --expected <X> --format markdown
 ```
 
 - `run` times a command with no shell (pass a pipeline as `bash -c '…'`),
@@ -67,7 +67,7 @@ back.
    likely source: waste, cache misses, serial work that could be parallel,
    waterfalls, N+1 queries, oversized payloads.
 4. **Review the hot paths for wasted work** — run
-   `python3 .agents/skills/perf/scripts/scan.py <files on the hot paths>` and
+   `python3 <this skill>/scripts/scan.py <files on the hot paths>` and
    read every candidate it prints, then walk the rest of
    `references/non-pessimization.md` by hand. Each candidate starts at
    confidence 50; reading the loop and finding it on a measured path makes it
@@ -77,8 +77,8 @@ back.
    `perf-audit/1` schema (`references/audit-schema.md`), then:
 
    ```bash
-   python3 .agents/skills/perf/scripts/audit.py validate tasks/perf/<file>.json --repo .
-   python3 .agents/skills/perf/scripts/audit.py render tasks/perf/<file>.json --repo . > tasks/perf/<file>.md
+   python3 <this skill>/scripts/audit.py validate tasks/perf/<file>.json --repo .
+   python3 <this skill>/scripts/audit.py render tasks/perf/<file>.json --repo . > tasks/perf/<file>.md
    ```
 
    `validate` refuses a single-run or hand-typed number, a path without an
@@ -89,8 +89,8 @@ back.
 6. **File one task per finding** through the registry:
 
    ```bash
-   python3 .agents/skills/perf/scripts/audit.py file tasks/perf/<file>.json --repo .           # dry run
-   python3 .agents/skills/perf/scripts/audit.py file tasks/perf/<file>.json --repo . --apply   # write
+   python3 <this skill>/scripts/audit.py file tasks/perf/<file>.json --repo .           # dry run
+   python3 <this skill>/scripts/audit.py file tasks/perf/<file>.json --repo . --apply   # write
    ```
 
    Each task is `--kind task --label performance` plus `now` (impact 3) or
@@ -121,7 +121,7 @@ Audit mode changes no product code and opens no PR.
 
 ## Integration
 
-- **Lane**: `perf` (`.agents/skills/task-registry/lanes/perf.md`) names this
+- **Lane**: `perf` (`<this skill>/../task-registry/lanes/perf.md`) names this
   skill as its first skill step in both modes.
 - **Quality gate**: `/quality-gate` Phase 3 runs `scan.py` over its file list;
   the candidates are scale findings at confidence 50.

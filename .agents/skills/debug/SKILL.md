@@ -64,7 +64,7 @@ reproduction is inconclusive, cannot start for a practical environment reason,
 or later verification cannot safely run, invoke this command exactly once:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py escalate "#N" \
+python3 <this skill>/../task-registry/scripts/task-registry.py escalate "#N" \
   --reason <inconclusive|execution-blocked|verification-blocked> \
   --reproduction-state <not-reproduced|unverified|reproduced> \
   --run-at <timezone-aware-timestamp> --repro-command '<exact command>' \
@@ -171,7 +171,7 @@ wrote it: where Phase 1 disproved a step, the row states the criterion the
 replacing step satisfies. `/debug` then runs the rows through `/tdd` itself
 (Prove-It: each row's test fails first, then the fix makes it pass) and ticks
 each row when its test passes; `/build` is not involved. A legacy block's `TDD`
-rows run the same way (`.agents/skills/slice/references/plan-block.md` § *Legacy block*).
+rows run the same way (`<this skill>/../slice/references/plan-block.md` § *Legacy block*).
 
 ### When a fix fails twice
 
@@ -184,7 +184,7 @@ for the user, not a harder bug.
 ## Phase 3 — Verify
 
 Run the reproduction test, then the affected tests, through
-`.agents/skills/build/scripts/cached-suite.sh -- <command>` as a background task, and wait for
+`<this skill>/../build/scripts/cached-suite.sh -- <command>` as a background task, and wait for
 its completion notification (`AGENTS.md` § Workflow step 4). The fix is verified when the
 reproduction passes and the affected tests stay green. The full suite runs once, at
 `/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
@@ -201,7 +201,7 @@ Create or update a bug-track document using the
 `title`, `date`, `problem_type`, `module`, `tags`, `symptoms`, `root_cause`,
 `resolution`; status and the regression-test name go in the body. The status is
 `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
-batch's coordinator does it once the batch merges, `.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). If a document
+batch's coordinator does it once the batch merges, `<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). If a document
 for this bug already exists (found in Pre-Flight), update it in place — never
 create a sibling. Create `tasks/solutions/bugs/` if absent.
 

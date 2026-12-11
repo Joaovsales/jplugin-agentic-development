@@ -31,7 +31,7 @@ stronger one only when the cheaper one has shown it cannot.
 **When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
 either escalate one tier — the same work on a model stronger than the one that failed,
 `ceiling (builder floor)` on Claude Code because Builder and Reviewer both resolve to `sonnet` there
-(`.agents/references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
+(`<this skill>/../../references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
 instead of escalating when the failure points at the spec or the design rather than the model,
 when the escalated attempt also failed twice, or when no stronger model exists: a fix this
 session made itself already ran on the session model, which the floor resolves to above
@@ -60,7 +60,7 @@ does not earn the setup cost.
 skill instructing it is what authorises that tool. Otherwise:
 
 ```bash
-.agents/skills/build/scripts/bootstrap-worktree.sh <branch>
+<this skill>/scripts/bootstrap-worktree.sh <branch>
 ```
 
 Do not use a bare `git worktree add`. A fresh worktree has no `node_modules` and
@@ -82,18 +82,18 @@ progress and drift further before finding out. Merge `main` in frequently.
 2. Read the spec from `specs/` that matches the current plan
    - If no spec found: **STOP** — run `/plan` first
    - For UI work, run the UI brief and concept-approval checks in
-     `.agents/skills/build/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval* before any source edit.
+     `<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval* before any source edit.
 3. **Link the feature issue** when `slice.py link` prints `unlinked <id>` — see
    *Pre-Flight: Link the Feature Issue* below. Do this before the green baseline.
 4. Grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) for learnings relevant to the plan's target area
 5. Load `tasks/project-context.md` if it exists (architecture, protection list, conventions)
 6. Identify the project's test runner (check `package.json`, `Makefile`, `pyproject.toml`, etc.)
 7. Record the **base SHA** (`git rev-parse HEAD`). Select the baseline with
-   `python3 .agents/skills/wrap-up-session/scripts/batch.py mode baseline`.
+   `python3 <this skill>/../wrap-up-session/scripts/batch.py mode baseline`.
    A worker launched with `JPLUGIN_BATCH_ID` gets `skip`. Continue to affected
    tests and leave the full suite to the coordinator. A solo session gets
    `full` and establishes a **green baseline** once through
-   `.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>`.
+   `<this skill>/scripts/cached-suite.sh -- <full-suite command>`.
    Use the `Full suite: <command>` line below the `AGENTS.md` end marker
    verbatim, or the runner step 6 identified. A green run of the same command
    and tree is reused. `/yolo` and `/auto-push` leave the baseline to this step.
@@ -135,7 +135,7 @@ the wrapper printed.
 
 This session exists because a human started it with the build prompt, which
 is the authorization the planning session did not have. Run
-`python3 .agents/skills/slice/scripts/slice.py link --index tasks/todo.md --spec specs/<feature>.md`
+`python3 <this skill>/../slice/scripts/slice.py link --index tasks/todo.md --spec specs/<feature>.md`
 and act on the first word of its `link:` line (`issue <ref>`, `linked <id> <ref>`,
 `unlinked <id>`, `legacy` or `none`; `<ref>` is `owner/repo#N` for a URL or a
 qualified ref, `#N` for a bare number; a feature row linked only to a local task reads `unlinked`). A malformed link (two feature links, a feature row with no
@@ -144,12 +144,12 @@ one upsert, of the `<id>` the line printed, never one re-derived from the spec;
 `issue`, `linked`, `legacy` and `none` mean there is nothing to do:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert <id> --spec specs/<feature>.md --title "<feature>" --apply --approve
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spec specs/<feature>.md --title "<feature>" --apply --approve
 ```
 
 `--approve` is passed when the build prompt authorized the build; `/yolo` and
 an unattended lane run
-(`.agents/skills/wrap-up-session/references/routines.md` § *Crossing the plan
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
 handover*) omit `--approve`, so the write lands like every other unattended
 write on a project that requires approval. A result of `local-pending` prints
 `feature issue pending: <reason>`; a failure prints
@@ -176,7 +176,7 @@ the step it serves.
 Get the ready set instead of guessing independence from prose:
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py ready --index tasks/todo.md --spec <spec>
+python3 <this skill>/../slice/scripts/slice.py ready --index tasks/todo.md --spec <spec>
 ```
 
 This prints each ready slice with its surface and every intersecting pair; a
@@ -198,7 +198,7 @@ the next batch.
 2. Before dispatching, give every sub-agent a tool-call budget with an explicit
    "stop and write partial work" escape hatch, and arm a stall monitor. A hung agent
    returns nothing, so null-check fallbacks never fire and the batch never finishes.
-   See `.agents/references/subagent-resilience.md`.
+   See `<this skill>/../../references/subagent-resilience.md`.
 3. Take each result as it lands. When one fails in a way that makes the others' work moot (the
    spec or a shared assumption is wrong, the base is broken, `GATE_TAMPERED`), stop the rest of
    the batch (`TaskStop` on Claude Code) before any cleanup. Leave their headers `[ ]` and give
@@ -215,17 +215,17 @@ the next batch.
 starts on an empty context, re-reads the spec and code this session already holds, and its tokens add to the session's
 bill, so for one slice at a time it buys nothing. Delegate only when it buys something — **parallelism**: two or more
 ready slices are disjoint, one sub-agent per slice (above); or **context**: doing the slice here would crowd out what the
-rest of the build needs, as in a build run in the session that planned it (`.agents/skills/wrap-up-session/references/routines.md`
+rest of the build needs, as in a build run in the session that planned it (`<this skill>/../wrap-up-session/references/routines.md`
 § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair (an intersecting pair with no
 blocker between them), runs one at a time in table order through Steps 1–3 below, in the main tree. Verification stays
 central either way. Where the harness has no sub-agents, disjoint slices run one at a time inline and the build says so in
 one line. A slice whose heading carries `> Candidates: <N>` runs N Builders through `candidates.py` — `open`, one Step 1
 dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between them:
-`.agents/skills/build/references/candidates.md`. The fresh-context reviewer in `/quality-gate` stays a dispatch: it buys
+`<this skill>/references/candidates.md`. The fresh-context reviewer in `/quality-gate` stays a dispatch: it buys
 independence from the author's context, not capability.
 
 Before each slice starts (once per parallel batch), record the **gate base**:
-`python3 .agents/skills/quality-gate/scripts/gate-integrity.py --snapshot` (`.agents/skills/build/references/gate-integrity.md`).
+`python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot` (`<this skill>/references/gate-integrity.md`).
 Then write it to disk: at the end of each started slice's section, built here or delegated,
 append `> Dispatched: attempt <k> · gate base <tree> · <UTC time>`, adding `· worktree <path>`
 for a dispatch with worktree isolation. `<k>` counts that slice's `Dispatched` lines, this one
@@ -249,7 +249,7 @@ before an issue upsert or claim, `/task-registry show <task-id>` (resilience Rul
 
 Before either path, read the whole `> Handover:` blockquote (every `>` line) of each slice this one is blocked by,
 and for UI work recheck the design approval receipt and the concept digest
-(`.agents/skills/build/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
+(`<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
 the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
 rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
 auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
@@ -265,11 +265,11 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
 - The `> Handover:` blockquote (every `>` line) of each slice this one is blocked by, verbatim
 - For frontend implementation and `frontend-design-validator`: the context in
-  `.agents/skills/build/references/design-stack-gates.md` § *Delegation context*
-- The tool-call budget and escape hatch from `.agents/references/subagent-resilience.md` Rule
+  `<this skill>/references/design-stack-gates.md` § *Delegation context*
+- The tool-call budget and escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
   1, and the instruction to list unfinished acceptance criteria under
   `## Not finished`
-- The blocked exit, `.agents/skills/build/references/harness-dispatch.md` § *Blocked exit*:
+- The blocked exit, `<this skill>/references/harness-dispatch.md` § *Blocked exit*:
   `[BLOCKED] <reason> | tried: <…> | needs: <…>` — BLOCKED is an acceptable result; a deleted or weakened test is not
 
 **Role-based context injection from `tasks/project-context.md`** (if it exists):
@@ -313,7 +313,7 @@ Slice Close fires when the slice's work returns with every acceptance criterion 
 the slice green through `/tdd`:
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>
+python3 <this skill>/../slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>
 ```
 
 This matches `git diff --name-only <base>..HEAD` against the slice's
@@ -324,8 +324,8 @@ batch; exit 2 is bad input. Then record the slice's three outcomes — the scrip
 runs the affected-test command itself, once, centrally:
 
 ```bash
-python3 .agents/skills/build/scripts/slice_outcome.py --agent <true|false|unknown> \
-  -- .agents/skills/build/scripts/cached-suite.sh -- <affected-test command>
+python3 <this skill>/scripts/slice_outcome.py --agent <true|false|unknown> \
+  -- <this skill>/scripts/cached-suite.sh -- <affected-test command>
 ```
 
 `--agent` is the implementer's claim — the dispatch's report, or this session's own when it built the slice: `true` = every criterion reported green, `false` = any under
@@ -334,7 +334,7 @@ script's own run; a sub-agent's quoted test output never closes a slice. Only ex
 (`slice_result=True SUCCEEDED`) closes it: exit 1 (`VERIFICATION_FAILED`, `AGENT_FAILED`) goes back
 to Step 3; exit 3 (`Unknown`) leaves the header `[ ]` until the check can run.
 
-Then `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>` runs
+Then `python3 <this skill>/../quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>` runs
 against the slice's gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
 Exit 1 (`GATE_TAMPERED`) stops the slice: the header stays `[ ]`, the handover records `unfinished: GATE_TAMPERED <paths>`.
 Exit 3 goes on `> Surface:` as `gate integrity: not checked — <reason>`, never as clean (`references/gate-integrity.md`).
@@ -366,7 +366,7 @@ The slice boundary is the checkpoint, in this order: run `slice_outcome.py`
 (the affected-test command against the base SHA, once, centrally); write the
 handover; on exit 0 only, mark the header `[x]`; log `✓ slice <n> — <one-line summary>`.
 **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the
-shared flush (`bash .agents/hooks/pre-compact.sh </dev/null`) — no prompt, no
+shared flush (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no
 commit — so a context compaction or `/refresh` loses at most one slice of
 work. Then call
 `slice.py ready` again and start the next batch immediately, with no user prompt.
@@ -380,7 +380,7 @@ Never call `gh` or a tracker API directly; any status write goes through
 ### Legacy block
 
 A block `slice.py link` classifies as `legacy` is defined in
-`.agents/skills/slice/references/plan-block.md` § *Legacy block*. Its `TDD:`
+`<this skill>/../slice/references/plan-block.md` § *Legacy block*. Its `TDD:`
 rows run through `/tdd` and, when unfinished, go under `## Not finished`; each
 row is marked `[x]` as it passes; Slice Close fires when
 its last `TDD:` row passes, and an unfinished slice writes `unfinished: <rows>`;
@@ -408,7 +408,7 @@ before Phase 2 and the quality gate so any map edits receive both checks.
 ## Phase 2 — Affected-Test Validation
 
 UI tasks with 3D or video deliverables run the design-stack gates in
-`.agents/skills/build/references/design-stack-gates.md` § *Phase 2: 3D and video gates*
+`<this skill>/references/design-stack-gates.md` § *Phase 2: 3D and video gates*
 before the steps below.
 
 When the ready set is exhausted, validate the work in closed slices:
@@ -505,7 +505,7 @@ blocked stated first, before what passed.
 3. `ls specs/ | grep <feature>`
 4. `grep -cE '^\s*(- )?\[x\]' tasks/todo.md` vs `grep -cE '^\s*(- )?\[ \]' tasks/todo.md` —
    then confirm every `[x]` slice header has its `> Handover:` and an `> Outcome:` with `slice_result=True`
-5. `python3 .agents/skills/build/scripts/run_ledger.py record …` — the run's record, per `references/run-ledger.md`.
+5. `python3 <this skill>/scripts/run_ledger.py record …` — the run's record, per `references/run-ledger.md`.
    One idempotent `record`: `/wrap-up-session` § *The Pull Request* re-runs it with `--pr`, from `--base "$(git merge-base <base-branch> HEAD)"` (§ *The base* there).
 
 ```
@@ -553,7 +553,7 @@ Next: /wrap-up-session
 
 ### Sub-Agent Failure (hangs, silent stops, compaction conflicts)
 
-A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`.agents/references/subagent-resilience.md`
+A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`<this skill>/../../references/subagent-resilience.md`
 § *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
 
 - **Implementation or test failure**: § *When a fix fails twice*.
@@ -567,8 +567,8 @@ Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, 
 **Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
 and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user
 chose. `critic` is the one exception: it carries a **planner floor**, so pass the planner alias when the session model
-is below planner tier and omit `model` otherwise. See `.agents/references/model-routing.md`.
+is below planner tier and omit `model` otherwise. See `<this skill>/../../references/model-routing.md`.
 
 ### Pi and Codex Dispatch
 
-See `.agents/skills/build/references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch*.
+See `<this skill>/references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch*.

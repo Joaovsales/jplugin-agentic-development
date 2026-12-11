@@ -26,7 +26,7 @@ reads its failures.
 
 ## Position in the routine contract
 
-The contract in `.agents/skills/wrap-up-session/references/routines.md` knows two
+The contract in `<this skill>/../wrap-up-session/references/routines.md` knows two
 shapes: a **producer** verifies and files, editing nothing; a **consumer** selects
 an issue and fixes it. `/tidy` is deliberately
 **neither a producer nor a consumer**, and says so:
@@ -43,9 +43,9 @@ an issue and fixes it. `/tidy` is deliberately
 
 `tidy` is registered as a producer-shaped routine on the branch
 `routine/tidy/<YYYYMMDD>-sweep` (formatted by `routine_branch.py format tidy
-<YYYYMMDD> sweep`) in `.agents/skills/wrap-up-session/references/routines.md`
+<YYYYMMDD> sweep`) in `<this skill>/../wrap-up-session/references/routines.md`
 § *`tidy` — steps*; the scheduler prompt is
-`.agents/skills/wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
+`<this skill>/../wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
 skill, then `/wrap-up-session`. Cadence and the `TASK_REGISTRY_TRUSTED_CONFIG=1`
 environment are the scheduler's, not this file's.
 
@@ -74,7 +74,7 @@ environment are the scheduler's, not this file's.
    push. `--report` may run anywhere.
 3. **Record `HEAD`** — the short sha is stamped into every `discovered:` evidence
    line, the report header, and the session record.
-4. **Doctor** — `python3 .agents/skills/task-registry/scripts/task-registry.py doctor`
+4. **Doctor** — `python3 <this skill>/../task-registry/scripts/task-registry.py doctor`
    records which provider resolved and whether unattended writes are permitted:
    that is the destination every Tier 2 finding will take (§ *Filing*).
 5. **Ledger rows** — one `[ ]` row per check below under a `## Tidy: <YYYY-MM-DD>`
@@ -176,14 +176,14 @@ Every finding lands in exactly one tier, and the tier decides what the pass may 
 ## Filing a Tier 2 finding
 
 Read the **dedupe set** first, exactly as
-`.agents/skills/sweep/SKILL.md` § *2. Read the backlog* defines it; an
+`<this skill>/../sweep/SKILL.md` § *2. Read the backlog* defines it; an
 escalated task is hands-off — its existing reference goes in the session record.
 
 One `upsert` per verified finding, mirroring `/sweep` § *5. File* so the consumers'
 selectors and the dedupe rules apply unchanged:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --derive-id tidy --source <primary file> --fold-title \
   --title '<short title>' \
   --kind task --label documentation --label next \

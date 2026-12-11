@@ -9,7 +9,7 @@ harness: universal
 
 # /auto-push — Approve-Once, Ship-Hands-Free
 
-> **Dispatching sub-agents?** Apply `.agents/references/subagent-resilience.md` § *Dispatch checklist* first.
+> **Dispatching sub-agents?** Apply `<this skill>/../../references/subagent-resilience.md` § *Dispatch checklist* first.
 
 A supervised cousin of `/yolo`. The user describes a feature; you produce a spec and plan; you **wait for an explicit `y` approval**; then the rest of the pipeline (build → review → tests → commit → push → deploy) runs autonomously with no further prompts.
 
@@ -29,7 +29,7 @@ clone and rewrites files under a live edit. The user approved a plan; they
 should get that plan, not whatever the tree became.
 
 **How:** prefer the harness-native `EnterWorktree` tool; this instruction is what
-authorises it. Otherwise `.agents/skills/build/scripts/bootstrap-worktree.sh <branch>`.
+authorises it. Otherwise `<this skill>/../build/scripts/bootstrap-worktree.sh <branch>`.
 
 Never a bare `git worktree add` — no `node_modules`, no `.env*`, and a suite
 gated on an env file will skip those tests and report green. Pushing on a false
@@ -45,7 +45,7 @@ this one.
 Sub-agent delegations follow the Model Routing table in `/build` (planner tier for planning/architecture, build tier for coding agents, review tier for reviewers, scout tier for exploration).
 
 - **Claude Code** — pass `model` explicitly on every Agent tool call per that table.
-- **Pi** — no per-call model params for routine routing (exceptions: `.agents/references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).
+- **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).
 
 ---
 
@@ -77,7 +77,7 @@ Before starting:
 
 1. **Branch safety**: Run `git rev-parse --abbrev-ref HEAD`. Confirm we are NOT on `main`, `master`, or `develop`. If we are: STOP and ask the user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If unrelated uncommitted changes exist, surface them and ask user how to handle before starting.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 
 If any pre-flight check fails, STOP. Do not proceed past unresolved guards.
 
@@ -128,9 +128,9 @@ Invoke `/wrap-up-session` with these overrides:
 | `/wrap-up-session` section | Auto-push override |
 |---|---|
 | § *E2E coverage* | If a user-facing AC lacks an e2e walkthrough, **do not prompt the user**. Run `/verify-evidence --scope e2e` automatically. The approval covered "ship it"; e2e verification is part of shipping. |
-| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `.agents/references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD is a STOP: report it and do NOT push partial work — the approval did not cover skipping safety gates. |
+| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `<this skill>/../../references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD is a STOP: report it and do NOT push partial work — the approval did not cover skipping safety gates. |
 | § *Commit and push* | Run normally. Push to the feature branch. |
-| `.agents/skills/wrap-up-session/references/closure-actions.md` § *Deployment verification* | Run normally if configured. |
+| `<this skill>/../wrap-up-session/references/closure-actions.md` § *Deployment verification* | Run normally if configured. |
 | § *Terminal PR assertion* — unattended | **This run is unattended.** Declare it, so the assertion runs: the branch is an ordinary feature branch, and nothing in its name tells wrap-up a human stopped watching. |
 
 Everything else runs as `/wrap-up-session` defines it: the quality receipt check, the full suite, learnings capture.

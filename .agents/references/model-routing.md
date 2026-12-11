@@ -116,7 +116,7 @@ Canonical persona definitions live in `.agents/agents/` (model-agnostic — neve
 | Agent | Model | Best For |
 |-------|-------|---------|
 | `planner` | `opus` | Spec writing, task breakdown, architecture decisions |
-| `builder` | `sonnet` | Implementing, fixing or diagnosing a delegated slice; the brief names the work type (`.agents/agents/builder.md` lists them) |
+| `builder` | `sonnet` | Implementing, fixing or diagnosing a delegated slice; the brief names the work type (`<jplugin root>/agents/builder.md` lists them) |
 | `frontend-design-validator` | `sonnet` | Validate UI against design specs |
 | `code-reviewer` | *ceiling* | Post-implementation quality review; `/quality-gate`'s one fresh-context reviewer |
 | `security-reviewer` | *ceiling* | OWASP checks, auth flows, injection vectors |
@@ -161,9 +161,9 @@ configuration that shadows a managed role before relying on its tier.
   per its floor above.
 - **Pi**: never pass per-call model params for routine routing;
   `subagents.agentOverrides` resolves them. The one exception is the per-run
-  `model` that `.agents/skills/build/SKILL.md` § *When a fix fails twice*
+  `model` that `<jplugin root>/skills/build/SKILL.md` § *When a fix fails twice*
   passes to run an escalated fix one tier up; the mechanics are
-  `.agents/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter
+  `<jplugin root>/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter
   routing (Model Routing)*. Ceiling-tier agents
   carry `"model": "inherit"` — the Pi spelling of "pass nothing", which resolves the parent session model. Omitting an agent
   from `agentOverrides` falls through to `subagents.defaultModel` — a fixed

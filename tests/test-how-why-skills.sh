@@ -54,7 +54,7 @@ for skill in how why; do
 done
 
 # The one explainer is the strongest model available (Ceiling: no model passed).
-assert_file_contains "$HOW/SKILL.md" ".agents/references/model-routing.md" \
+assert_file_contains "$HOW/SKILL.md" "<this skill>/../../references/model-routing.md" \
   "HowWhy: how routes its dispatch through the model-routing tiers"
 assert_prose_contains "$HOW/SKILL.md" 'the `general-purpose` agent on Claude Code, and pass no `model`' \
   "HowWhy: how explainer runs at Ceiling tier"

@@ -60,7 +60,7 @@ section lands in the commit message instead.
 ## Issue linkage
 
 A plan block links one feature issue. Run
-`python3 .agents/skills/slice/scripts/slice.py link --index tasks/todo.md --spec <spec>`
+`python3 <this skill>/../slice/scripts/slice.py link --index tasks/todo.md --spec <spec>`
 and act on it: `issue <ref>` or `linked <id> <ref>` names the feature issue, and the
 body carries one `Closes <ref>` for the feature issue (the `<ref>` the line prints, `#N` or `owner/repo#N`, copied verbatim) only when `done: yes`; `unlinked <id>` (a local task has no keyword) writes none. A PR
 that lands some of the slices writes `Refs <ref>` instead (`done: no`), so a
@@ -94,7 +94,7 @@ rewrite: repeat the keyword before it, and report `linkage repaired` on the
 creation; the check it runs on the draft body is:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/pr_linkage.py check --body-file <draft>
+python3 <this skill>/../wrap-up-session/scripts/pr_linkage.py check --body-file <draft>
 ```
 
 **A PR already exists** → reconcile the body against the branch before reporting done:
@@ -103,7 +103,7 @@ python3 .agents/skills/wrap-up-session/scripts/pr_linkage.py check --body-file <
    comes back **whether or not anything else looks stale** — an open PR whose
    only defect is a keyword that reaches one reference is exactly the case
    this catches, and it would otherwise take the "already accurate" path:
-   `python3 .agents/skills/wrap-up-session/scripts/gh_pr.py view <n> --json body -q .body | python3 .agents/skills/wrap-up-session/scripts/pr_linkage.py check`.
+   `python3 <this skill>/../wrap-up-session/scripts/gh_pr.py view <n> --json body -q .body | python3 <this skill>/../wrap-up-session/scripts/pr_linkage.py check`.
    Then list every factual claim —
    counts (files changed, tests, assertions) and every item marked deferred,
    known-gap, unresolved, or not-yet-done.
@@ -180,7 +180,7 @@ spent without a passing push.
 
 **Every repair commit adds a `## Session Summary — <date> [<a>..<b>] —
 closure repair <n>` line to `tasks/todo.md` in that same commit.**
-`.agents/git-hooks/pre-push`'s `introduces_summary` check recognizes that
+`<this skill>/../../git-hooks/pre-push`'s `introduces_summary` check recognizes that
 line and counts the commit covered, so a CI repair never turns into an entry
 in `tasks/wrap-up-debt.md`.
 
@@ -242,7 +242,7 @@ not-applicable reason, and the `Quality receipt:` line from `/wrap-up-session` �
 unchanged:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/gh_pr.py edit <n> --body-file <redrafted body>
+python3 <this skill>/../wrap-up-session/scripts/gh_pr.py edit <n> --body-file <redrafted body>
 ```
 
 Report `record: recorded` on success, `record: record-failed` when `gh`
@@ -258,7 +258,7 @@ open (`pr_open: true`). Use the action's `pr` value when present. If resuming a
 record-only closure in `partial`, use the saved `pr` from the closure state.
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/gh_pr.py ready <n> --undo
+python3 <this skill>/../wrap-up-session/scripts/gh_pr.py ready <n> --undo
 ```
 
 Report `partial: drafted` on success, `partial: draft-failed` when `gh`
@@ -274,7 +274,7 @@ user asked for a direct merge):
 2. Switch to the parent worktree, `git pull --ff-only`
 3. `git merge --no-ff <branch>`
 4. Run the **full** suite on the merged result, through
-   `.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>` — this is
+   `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` — this is
    the first time these two lines of history have coexisted, so a green run on
    either side proves nothing about the merge; the merged tree is new, so the
    cache runs it for real

@@ -165,13 +165,13 @@ For multi-item feedback:
 ### Record the rework run
 
 When a reviewer asks for changes on an open PR whose branch has a run in
-`tasks/runs/` (`.agents/skills/build/references/run-ledger.md`), mark that run and
+`tasks/runs/` (`<this skill>/../build/references/run-ledger.md`), mark that run and
 record this round as its rework. Before the first change:
 
 ```bash
 branch="$(git branch --show-current)"
-if parent="$(python3 .agents/skills/build/scripts/run_ledger.py last --branch "$branch" 2>&1)"; then
-  python3 .agents/skills/build/scripts/run_ledger.py decide --run-id "$parent" --result changes_requested || exit "$?"
+if parent="$(python3 <this skill>/../build/scripts/run_ledger.py last --branch "$branch" 2>&1)"; then
+  python3 <this skill>/../build/scripts/run_ledger.py decide --run-id "$parent" --result changes_requested || exit "$?"
 elif [ "$parent" = "last: no run on branch $branch in tasks/runs" ]; then
   parent=""
 else
@@ -184,7 +184,7 @@ After the round is committed, with `<start>` the HEAD before its first change:
 
 ```bash
 if [ -n "$parent" ]; then
-  python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base <start> --parent "$parent" || exit "$?"
+  python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base <start> --parent "$parent" || exit "$?"
 fi
 ```
 

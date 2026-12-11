@@ -12,7 +12,7 @@ A **producer**: it reads the open backlog so it does not duplicate, runs
 extensive verification, and files issues. It never edits product code and never
 fixes what it finds — the `fix` and `improve` consumer routines do that later, cold,
 from the issue body this skill writes. Contract: `specs/sweep-routines.md` and
-`.agents/skills/wrap-up-session/references/routines.md` § *Producers*.
+`<this skill>/../wrap-up-session/references/routines.md` § *Producers*.
 
 `--routine <name>` picks the lens. Steps 3 and 4 differ per lens and live in
 `references/lens-janitor.md`, `references/lens-architect.md` and
@@ -28,10 +28,10 @@ from the issue body this skill writes. Contract: `specs/sweep-routines.md` and
 skill is universal across projects and carries no dispatch; the skill runs every
 engine inline. The cost is stated, not hidden: every finding this run files has a
 **single witness**. Verification-promotion (reading one more line,
-`.agents/references/finding-model.md` § *Resolving an anchor-75 finding*) is how a
+`<this skill>/../../references/finding-model.md` § *Resolving an anchor-75 finding*) is how a
 `75` becomes a `100`.
 
-The engine's output format is `.agents/references/finding-model.md` § *Emission format*,
+The engine's output format is `<this skill>/../../references/finding-model.md` § *Emission format*,
 read at run time with the resolution order the dispatching skills use — the project's
 `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`, then
 `~/.agents/references/`. When all three are missing the sweep stops before filing anything:
@@ -46,7 +46,7 @@ tracker CLI or REST API for task state — the coupling guard in
 ### 1. Doctor
 
 Run `task-registry doctor` (`python3
-.agents/skills/task-registry/scripts/task-registry.py doctor`) and record which
+<this skill>/../task-registry/scripts/task-registry.py doctor`) and record which
 provider resolved and whether unattended writes are permitted — that is the
 destination every finding will take (§ *Filing*). Idempotent with the producer
 spine's step 1, so running it again here costs nothing and protects a hand-run
@@ -110,7 +110,7 @@ finding.
 One `task-registry upsert --apply` per verified finding:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --derive-id sweep --source <primary file> --fold-title \
   --title '<short title>' \
   --kind bug --label now \

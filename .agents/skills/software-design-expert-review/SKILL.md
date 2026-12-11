@@ -53,15 +53,15 @@ and the reviewer is told so.
 
 ## Phase 2 — Dispatch APOSD Reviewer Agent
 
-For each changed file (or grouped batch if <5 files), dispatch the `software-design-expert-review` agent (Ceiling tier — pass no `model` at all, so it inherits the session model; see `.agents/references/model-routing.md`) in a single tool call. Pass the seven items in `.agents/references/review-dispatch-contract.md`, which for this gate means:
+For each changed file (or grouped batch if <5 files), dispatch the `software-design-expert-review` agent (Ceiling tier — pass no `model` at all, so it inherits the session model; see `<this skill>/../../references/model-routing.md`) in a single tool call. Pass the seven items in `<this skill>/../../references/review-dispatch-contract.md`, which for this gate means:
 - The git diff for the file(s)
 - Absolute paths of the files
 - Every spec relevant to this session: each one's path and its acceptance criteria
   verbatim, or `no spec — <reason>`
 - The `tasks/todo.md` entries closed this run
-- The `[AMBIGUITY]` lines and any `TODO(shortcut):` markers in these files, or `deferrals: none` — an accepted trade-off is not a red flag, and R1–R11 have no way to tell the difference from the diff alone; the cases where a marker is itself the finding are `.agents/references/finding-model.md` § *Deferrals*
+- The `[AMBIGUITY]` lines and any `TODO(shortcut):` markers in these files, or `deferrals: none` — an accepted trade-off is not a red flag, and R1–R11 have no way to tell the difference from the diff alone; the cases where a marker is itself the finding are `<this skill>/../../references/finding-model.md` § *Deferrals*
 - The boundary: review issues **introduced** by this diff; pre-existing structure inside a changed file is out of scope
-- The instruction: "Review ONLY these changed files. Emit every finding in the canonical four-axis format `[SEVERITY | confidence | autofix_class | owner] file:line — description`, with an `evidence:` line quoting the motivating source line for any finding at anchor `75` or `100`, and a `failure:` line on every finding naming the change or read the defect makes harder. Open with `Load assumed:` per `.agents/references/finding-model.md` § *Expected load*."
+- The instruction: "Review ONLY these changed files. Emit every finding in the canonical four-axis format `[SEVERITY | confidence | autofix_class | owner] file:line — description`, with an `evidence:` line quoting the motivating source line for any finding at anchor `75` or `100`, and a `failure:` line on every finding naming the change or read the defect makes harder. Open with `Load assumed:` per `<this skill>/../../references/finding-model.md` § *Expected load*."
 
 **Item 7 is read, not remembered.** Before dispatching, resolve `finding-model.md` in
 order — the project's `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`
@@ -88,7 +88,7 @@ and still gated exactly as dispatched ones are.
 ### Agent Failure Handling
 - If the agent errors or returns unparseable output: log the failure, label review status `degraded`, and proceed to Phase 3 with a warning.
 - If the agent returns findings with no `confidence`, treat each as `50` /
-  `autofix_class: manual` per `.agents/references/finding-model.md` — reported, never
+  `autofix_class: manual` per `<this skill>/../../references/finding-model.md` — reported, never
   discarded. Do not re-dispatch to chase the format.
 
 ---
@@ -113,7 +113,7 @@ Deduplicate identical findings (same file:line + same root cause):
   `gated_auto`). Synthesis never widens.
 - Keep the anchor the best `evidence` earns. Two batches naming the same
   `file:line` merge into one finding; agreement promotes nothing
-  (`.agents/references/finding-model.md` § *Resolving an anchor-75 finding*).
+  (`<this skill>/../../references/finding-model.md` § *Resolving an anchor-75 finding*).
 
 ---
 
@@ -190,7 +190,7 @@ though nothing else was found.
 
 ## References
 
-- `.agents/skills/software-design-expert-learn/references/principles.md` — Full APOSD principles catalog
+- `<this skill>/../software-design-expert-learn/references/principles.md` — Full APOSD principles catalog
 - `.claude/agents/software-design-expert-review.md` — The agent prompt and red flag definitions
 
 ## Confidence Note for Builders

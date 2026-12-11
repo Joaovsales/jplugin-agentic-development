@@ -110,7 +110,7 @@ for tree in .agents; do
     f="$tree/$site"
     # Prose, not literal: the citation is a sentence and wraps. A wrap-fragile
     # needle here would fail on reflow and teach the next author to delete it.
-    assert_prose_contains "$f" '.agents/references/review-dispatch-contract.md`' \
+    assert_prose_contains "$f" '/references/review-dispatch-contract.md`' \
       "ReviewContext: $f cites the Review Dispatch Contract"
     assert_file_contains "$f" 'deferrals: none' \
       "ReviewContext: $f passes an explicit empty marker for deferrals"
@@ -160,7 +160,7 @@ for tree in .agents/agents .claude/agents; do
       "ReviewContext: $f states what it will be handed"
     assert_file_contains "$f" 'Fetch yourself' \
       "ReviewContext: $f says what to fetch itself"
-    assert_prose_contains "$f" '.agents/references/review-dispatch-contract.md`' \
+    assert_prose_contains "$f" '/references/review-dispatch-contract.md`' \
       "ReviewContext: $f points at the contract it is the receiving end of"
     assert_file_contains "$f" 'deferrals: none' \
       "ReviewContext: $f knows an empty deferral list from a missing one"

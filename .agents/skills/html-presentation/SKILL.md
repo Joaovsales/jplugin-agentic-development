@@ -47,7 +47,7 @@ If you cannot state the single takeaway of the document in one sentence, stop an
    Use the provided generator. It accepts a structured JSON input and emits a self-contained HTML file:
 
    ```bash
-   python3 .agents/skills/html-presentation/scripts/generate-presentation.py \
+   python3 <this skill>/scripts/generate-presentation.py \
        --input presentation.json \
        --mode report \
        --output presentation.html
@@ -56,7 +56,7 @@ If you cannot state the single takeaway of the document in one sentence, stop an
    Or pipe a markdown file directly (the script will infer sections):
 
    ```bash
-   python3 .agents/skills/html-presentation/scripts/generate-presentation.py \
+   python3 <this skill>/scripts/generate-presentation.py \
        --markdown review.md \
        --mode report \
        --title "Session Design Review" \

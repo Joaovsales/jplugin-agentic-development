@@ -17,8 +17,8 @@ Sub-agent delegations follow the Model Routing table in `/build` (planner tier f
   agents (`code-reviewer`, `security-reviewer`, `software-design-expert-review`,
   `critic`), which take no `model` so they inherit the session model. `critic` carries a
   **planner floor**: pass the planner alias if the session model is below planner tier.
-  See `.agents/references/model-routing.md`.
-- **Pi** — no per-call model params for routine routing (exceptions: `.agents/references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` (requires the `pi-subagents` extension). Use `scout` for codebase exploration.
+  See `<this skill>/../../references/model-routing.md`.
+- **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` (requires the `pi-subagents` extension). Use `scout` for codebase exploration.
 - **Codex** — use the managed `explorer` role for read-only codebase
   exploration and the managed `planner` role for planning. Resolve `critic`'s
   planner floor against the parent tier before dispatch; inherit when the
@@ -79,7 +79,7 @@ Wait for complete answers before proceeding.
 ### 1.5. Escalate When the Design Bar Is Met
 
 Before writing the spec, check whether a settled answer meets the bar in
-`.agents/skills/system-design-planning/SKILL.md` § When to Use. When it
+`<this skill>/../system-design-planning/SKILL.md` § When to Use. When it
 does, print `Escalating to /system-design-planning: <criterion>` and invoke
 `/system-design-planning` with the decisions gathered so far — it does not
 re-ask them.
@@ -220,7 +220,7 @@ behavior, not merely the files this session touched.
 
 Invoke `/slice specs/<feature-name>.md [--issue #N]`. Its Required output —
 § Build Order, the plan block in `tasks/todo.md`, the rendered visual plan and
-the build prompt — is what this step prints; `.agents/skills/slice/SKILL.md`
+the build prompt — is what this step prints; `<this skill>/../slice/SKILL.md`
 § *Required output* says what each line means. `/plan` does not size slices,
 write a plan block, render a page or print a build prompt itself.
 
@@ -247,7 +247,7 @@ AC5: ok
 S4: questioned — <note>
 ```
 
-Compare its hash with `python3 .agents/skills/visual-plan/scripts/plan_render.py --hash specs/<feature>.md`
+Compare its hash with `python3 <this skill>/../visual-plan/scripts/plan_render.py --hash specs/<feature>.md`
 first. A mismatch is refused, naming both hashes — `review is of <block hash>,
 the spec is now <current hash>: re-render the plan and review again` — and
 nothing is applied. On a match, apply every line:
@@ -293,6 +293,6 @@ Spec and plan are ready to be built. Start a fresh session with this prompt:
 ```
 
 followed by the build prompt, verbatim from § Build Order (see
-`.agents/skills/slice/references/build-prompt.md` for the template). `/plan`
+`<this skill>/../slice/references/build-prompt.md` for the template). `/plan`
 files nothing and never invokes `/build`; both happen only in the session
 that prompt starts.
