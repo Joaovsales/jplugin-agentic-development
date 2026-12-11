@@ -542,6 +542,14 @@ assert_not_contains "$(cat "$box/out.log")" "runs on every git init" \
   "spaced checkout: installer no longer claims a hook runs on git init"
 assert_file_absent "$h/.git-templates/hooks/post-init" \
   "spaced checkout: no dead post-init hook is written into the template dir"
+assert_file_exists "$h/.git-templates/hooks/jplugin/unattended_scan.py" \
+  "spaced checkout: the template dir seeds the unattended scanner beside the hook"
+assert_file_exists "$h/.git-templates/hooks/jplugin/unattended-scan-rules.json" \
+  "spaced checkout: the template dir seeds the scanner's rules"
+fresh="$box/fresh clone"
+HOME="$h" git init -q "$fresh"
+assert_file_exists "$fresh/.git/hooks/jplugin/unattended_scan.py" \
+  "spaced checkout: a repository created afterwards has the installed scanner"
 
 # Re-install over an earlier install: the installer-owned copy is replaced wholesale
 # and a dead hook left by an earlier version is removed (the upgrade path).

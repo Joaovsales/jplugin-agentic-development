@@ -68,9 +68,8 @@ changes to it. Exit 1 (a high hit) or 2
 runs before the `SKIP_PREPUSH` kill switch, so an environment variable cannot
 silence it; `git push --no-verify` remains the human override.
 
-The hook anchors its scanner/rule snapshot to a SHA from the push remote,
-never a locally resolved ref. The diff range is derived separately from that
-anchor. For an existing ref it uses
+The hook anchors the diff range to a SHA from the push remote, never a locally
+resolved ref. For an existing ref it uses
 the remote SHA Git supplies on pre-push stdin after server negotiation. For a new
 ref (all-zero remote SHA), it makes one `git ls-remote -- <push remote URL>` query
 for fully qualified `refs/heads/master`, `refs/heads/main` and
@@ -81,24 +80,29 @@ could-not-run failure (exit 2); no local ref is a fallback. Fetch the remote to
 obtain a missing anchor object before retrying. For new refs, the range starts
 at `git merge-base <anchor sha> <local sha>`; if there is no shared history, the
 wider anchor comparison remains. The protected-file integrity check uses this
-same range. The snapshot always stays at the server anchor, including when
-that anchor is newer than the branch's fork point.
+same range.
 
-The hook extracts scanner and built-ins with `git show <anchor sha>:<path>` into
-a temporary directory and runs isolated Python. Committed scanner/rule edits
-in the range are independently high-severity hits in the hook. A remote anchor
-without scanner/rules refuses the push: initial installation must reach the
-remote through a human push first. An empty built-in rule set is refused, even
-for direct scanner invocations.
+The hook runs the scanner and built-ins from the copy beside it,
+`$(git rev-parse --git-path hooks)/jplugin/`, with isolated Python. The install
+step writes that copy (`<jplugin root>/git-hooks/pre-push --install <hooks dir>`,
+run by `/sync`, `install.sh` and its git template directory), and the session
+banner refreshes it when it differs from the install, so a plugin update reaches
+it with no `/sync` (`specs/plugin-resolved-payload.md` § Decisions D4). It used
+to read them from the anchor commit with `git show`; a project that vendors no
+`.agents/` has nothing there to read. A missing copy refuses the push as
+could-not-run. Committed scanner/rule edits in the range, where the repository
+carries them (this template, a project still vendoring), are independently
+high-severity hits in the hook. An empty built-in rule set is refused, even for
+direct scanner invocations.
 
 A local hook cannot stop an agent that edits the installed
 `.git/hooks/pre-push`, bypasses it with `--no-verify`, or controls local Git
 configuration (`core.hooksPath`, `url.*.insteadOf`) or `PATH`. These are residual
-trust boundaries, documented in the rules' known gaps. Once a project installs
-the hook from the plugin rather than vendoring it
-(`specs/plugin-resolved-payload.md` § Decisions D4), the scanner and its rules
-are copied under `$(git rev-parse --git-path hooks)/jplugin/`, which the agent can
-write; that copy is a further residual boundary, accepted by the owner.
+trust boundaries, documented in the rules' known gaps. **Known gap (accepted
+by the owner, `specs/plugin-resolved-payload.md` D4):** the scanner and rules
+copy under the hooks directory is local, so an agent can overwrite it as it can
+overwrite `.git/hooks/pre-push`. The anchor-commit read it replaced gave a
+scanner the pusher could not change; that guarantee is gone.
 
 `/wrap-up-session` treats a scan refusal like any pre-push gate refusal, and
 on an unattended run first files genuine findings as one `bug` task through
@@ -175,7 +179,7 @@ restore remote access, fetch the push remote to obtain the anchor, and retry.
 | 5 | Does `SKIP_PREPUSH=1` skip the scan? | No — the scan runs before the kill switch | assumed | An unattended agent can set an environment variable; `--no-verify` stays the human override and is a documented gap |
 | 6 | A scan that cannot run | Blocks the push (exit 2) | assumed | No silent failures: an unattended push that was not scanned must not look like one that was |
 | 7 | Who opens the finding? | `/wrap-up-session`, through `/task-registry upsert --apply`; the hook never writes to a tracker | coordinator review decision | The hook reads the remote base for new refs; filing remains wrap-up's responsibility |
-| 8 | Where does snapshot/range trust come from? | Negotiated remote SHA for updates; fully qualified remote base refs queried with `ls-remote` for new refs; require the anchor commit locally and never fall back to local refs; new-ref ranges start at its merge base with the pushed commit while snapshots stay at the anchor | coordinator review decisions (N1, N2) | Local tracking refs and branch names are writable by the pusher |
+| 8 | Where does snapshot/range trust come from? | Negotiated remote SHA for updates; fully qualified remote base refs queried with `ls-remote` for new refs; require the anchor commit locally and never fall back to local refs; new-ref ranges start at its merge base with the pushed commit. The scanner snapshot that stayed at the anchor is superseded: it runs from the hooks-directory copy (`specs/plugin-resolved-payload.md` D4) | coordinator review decisions (N1, N2) | Local tracking refs and branch names are writable by the pusher |
 
 ## Acceptance Criteria
 

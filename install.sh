@@ -773,10 +773,11 @@ step "Setting up git template dir → $GIT_TEMPLATE_DIR"
 mkdir -p "$GIT_TEMPLATE_DIR/hooks"
 
 # pre-push hook: package.json gate scripts (config.prepush, default typecheck + lint)
-# before every git push (harness-agnostic)
-cp "$REPO_DIR/.agents/git-hooks/pre-push" "$GIT_TEMPLATE_DIR/hooks/pre-push"
-chmod +x "$GIT_TEMPLATE_DIR/hooks/pre-push"
-ok "installed" "pre-push hook (package.json gates + wrap-up gate)"
+# before every git push (harness-agnostic), with the unattended scanner and its
+# rules in hooks/jplugin/ beside it, so a fresh clone is scanned too
+bash "$REPO_DIR/.agents/git-hooks/pre-push" --install "$GIT_TEMPLATE_DIR/hooks" \
+  || { echo "  ERROR: could not install the pre-push hook into $GIT_TEMPLATE_DIR/hooks" >&2; exit 1; }
+ok "installed" "pre-push hook (package.json gates + wrap-up gate + unattended scanner)"
 
 # A git template applies only to repositories created *after* installation, so
 # every already-cloned repo — including this one — would never receive the hook.
@@ -785,9 +786,8 @@ ok "installed" "pre-push hook (package.json gates + wrap-up gate)"
 # hooks is the one resolver that works from a linked worktree (where .git is a
 # file), honours core.hooksPath, and is shared by every worktree of the repo.
 if CURRENT_HOOKS_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null)"; then
-  mkdir -p "$CURRENT_HOOKS_DIR"
-  cp "$REPO_DIR/.agents/git-hooks/pre-push" "$CURRENT_HOOKS_DIR/pre-push"
-  chmod +x "$CURRENT_HOOKS_DIR/pre-push"
+  bash "$REPO_DIR/.agents/git-hooks/pre-push" --install "$CURRENT_HOOKS_DIR" \
+    || { echo "  ERROR: could not install the pre-push hook into $CURRENT_HOOKS_DIR" >&2; exit 1; }
   ok "installed" "pre-push hook → $CURRENT_HOOKS_DIR (existing repo)"
 fi
 

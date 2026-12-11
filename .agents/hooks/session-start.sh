@@ -355,6 +355,28 @@ if [ "$ADOPTING" = "1" ] && ! grep -qF -- "$BLOCK_BEGIN" AGENTS.md 2>/dev/null; 
   echo ""
   echo "⚠  AGENTS.md has no jplugin-agentic-development managed block — run /sync"
 fi
+# ── Installed Pre-Push Refresh ───────────────────────────────────────────────
+# The pre-push hook reads its scanner from the copy beside it
+# (`<hooks>/jplugin/`, specs/plugin-resolved-payload.md D4). A plugin update
+# reaches the hook here, with no /sync: when this repository runs the workflow's
+# hook and it differs from the install this script belongs to, it is
+# reinstalled. A project's own pre-push (no unattended scan) is never touched,
+# and a repository with no hook is left to /sync and install.sh. Silent when
+# current or refreshed; one line when the copy cannot be written.
+JPLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
+SCAN_DIR="$JPLUGIN_ROOT/skills/wrap-up-session/scripts"
+if [ "$ADOPTING" = "1" ] && [ -f "$JPLUGIN_ROOT/git-hooks/pre-push" ] \
+   && HOOKS_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null)" \
+   && grep -qF "unattended_scan" "$HOOKS_DIR/pre-push" 2>/dev/null; then
+  if ! cmp -s "$JPLUGIN_ROOT/git-hooks/pre-push" "$HOOKS_DIR/pre-push" \
+     || ! cmp -s "$SCAN_DIR/unattended_scan.py" "$HOOKS_DIR/jplugin/unattended_scan.py" \
+     || ! cmp -s "$SCAN_DIR/unattended-scan-rules.json" "$HOOKS_DIR/jplugin/unattended-scan-rules.json"; then
+    if ! bash "$JPLUGIN_ROOT/git-hooks/pre-push" --install "$HOOKS_DIR" >/dev/null 2>&1; then
+      echo ""
+      echo "⚠  pre-push hook in $HOOKS_DIR differs from the install and could not be refreshed — run $JPLUGIN_ROOT/git-hooks/pre-push --install \"$HOOKS_DIR\""
+    fi
+  fi
+fi
 # Once CLAUDE.md is the pointer nothing imports .claude/project.md any more. A sync
 # through the CI mirror writes the pointer without migrating, so the file sits
 # there loaded by nothing until a hand-run /sync (Step 6.6) moves it.

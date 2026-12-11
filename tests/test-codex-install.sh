@@ -33,7 +33,7 @@ BOX="$(fixture_dir)"
 HOME_DIR="$BOX/home"
 CODEX_HOME="$HOME_DIR/.codex"
 PROJECT="$BOX/project"
-mkdir -p "$HOME_DIR/.agents/skills/personal" "$CODEX_HOME/agents" "$PROJECT"
+mkdir -p "$HOME_DIR/.agents/skills/personal" "$CODEX_HOME/agents" "$PROJECT" "$HOME_DIR/.pi/agent"
 printf 'personal skill\n' > "$HOME_DIR/.agents/skills/personal/SKILL.md"
 printf 'name = "personal-agent"\ndescription = "Keep me"\ndeveloper_instructions = "Do not remove me"\n' \
   > "$CODEX_HOME/agents/personal-agent.toml"
@@ -81,6 +81,28 @@ assert_files_identical "$REPO/.agents/graphify.pin" "$CODEX_HOME/hooks/graphify.
   "install: copied SessionStart banner receives the canonical graphify pin"
 assert_contains "$(cat "$BOX/install.log")" "Review installed hooks with /hooks" \
   "install: hook trust remains an explicit user action"
+
+# specs/plugin-resolved-payload.md AC6: the install is a whole jplugin root, so a
+# skill reaches its siblings and the shared references with no project copy.
+R="$HOME_DIR/.agents"
+assert_files_identical "$REPO/.agents/references/finding-model.md" "$R/references/finding-model.md" \
+  "install: shared references sit beside skills/"
+assert_files_identical "$REPO/.agents/hooks/session-start.sh" "$R/hooks/session-start.sh" \
+  "install: lifecycle hooks sit beside skills/"
+assert_files_identical "$REPO/.agents/git-hooks/pre-push" "$R/git-hooks/pre-push" \
+  "install: the git hook sits beside skills/"
+assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-contract.md" \
+  "install: <this skill>/../../references resolves from an installed skill"
+assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
+run bash -c 'cd "$1" && python3 "$2/skills/slice/scripts/slice.py" --help' _ "$PROJECT" "$R"
+assert_exit 0 "install: an installed script runs from a project with no .agents/"
+assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$HOME_DIR/.pi/agent/agents/code-reviewer.md" \
+  "install: canonical personas reach Pi's user-scope agents directory"
+assert_file_absent "$HOME_DIR/.pi/agent/agents/README.md" "install: the personas README is not a Pi agent"
+assert_file_contains "$CODEX_HOME/agents/code-reviewer.toml" "$R/references/review-dispatch-contract.md" \
+  "install: a Codex agent names the shared references by the installed root"
+assert_file_not_matches "$CODEX_HOME/agents/code-reviewer.toml" '<jplugin root>' \
+  "install: no Codex agent is left with the placeholder"
 
 # The Codex adapter registers no git alias, so the README sends Codex users to the
 # checkout script itself. Prove that path delivers the neutral seed.

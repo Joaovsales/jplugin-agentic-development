@@ -700,6 +700,31 @@ printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "
 startup "$ADOPT_PLUGIN" "${BANNER[@]}"
 assert_contains "$output" "has no jplugin-agentic-development managed block" \
   "Banner: adopting (plugin enabled) with no AGENTS.md at all -> the missing-block line"
+# --- Installed pre-push refresh (specs/plugin-resolved-payload.md D4) --------
+# A plugin update reaches the hook copy with no /sync: an adopting repository
+# that runs the workflow's pre-push gets the install's hook and scanner.
+SCAN_SRC="$LIVE_CHECKOUT/.agents/skills/wrap-up-session/scripts"
+STALE_HOOK="$(fixture_repo)"
+mkdir -p "$STALE_HOOK/.claude"
+printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$STALE_HOOK/.claude/settings.json"
+printf '#!/bin/sh\n# an older copy that ran unattended_scan from the repository\n' > "$STALE_HOOK/.git/hooks/pre-push"
+startup "$STALE_HOOK" "${BANNER[@]}"
+assert_files_identical "$LIVE_CHECKOUT/.agents/git-hooks/pre-push" "$STALE_HOOK/.git/hooks/pre-push" \
+  "Pre-push refresh: a stale workflow hook is replaced by the install's"
+assert_files_identical "$SCAN_SRC/unattended_scan.py" "$STALE_HOOK/.git/hooks/jplugin/unattended_scan.py" \
+  "Pre-push refresh: the scanner lands beside it"
+assert_files_identical "$SCAN_SRC/unattended-scan-rules.json" "$STALE_HOOK/.git/hooks/jplugin/unattended-scan-rules.json" \
+  "Pre-push refresh: the rules land beside it"
+assert_not_contains "$output" "pre-push" "Pre-push refresh: a refresh prints nothing"
+OWN_HOOK="$(fixture_repo)"
+mkdir -p "$OWN_HOOK/.claude"
+printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$OWN_HOOK/.claude/settings.json"
+printf '#!/bin/sh\nnpm test\n' > "$OWN_HOOK/.git/hooks/pre-push"
+startup "$OWN_HOOK" "${BANNER[@]}"
+assert_eq "$(printf '#!/bin/sh\nnpm test')" "$(cat "$OWN_HOOK/.git/hooks/pre-push")" \
+  "Pre-push refresh: a project's own pre-push is never replaced"
+assert_file_absent "$OWN_HOOK/.git/hooks/jplugin" "Pre-push refresh: ... and gets no scanner copy"
+
 # Orphaned project.md: CLAUDE.md is the pointer, so nothing imports it (a CI-only
 # sync leaves exactly this state); the line is printed until /sync moves it.
 ORPHAN="$(fixture_repo)"

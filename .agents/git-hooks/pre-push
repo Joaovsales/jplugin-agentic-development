@@ -5,8 +5,25 @@
 # Harness-agnostic: works for manual pushes, Claude Code, Pi, and CI.
 #
 # Kill switch: SKIP_PREPUSH=1 git push (everything but the unattended scan)
+#
+# Install: `pre-push --install <hooks-dir>`, run from the jplugin install
+# (`<jplugin root>/git-hooks/pre-push`), copies this hook and the scanner with
+# its rules into <hooks-dir> and <hooks-dir>/jplugin/. The hook reads the
+# scanner there, so a project that vendors no `.agents/` is still scanned.
 
 set -uo pipefail
+
+if [ "${1:-}" = "--install" ]; then
+  _dest="${2:?usage: pre-push --install <hooks-dir>}"
+  _self="$(cd "$(dirname "$0")" && pwd)"
+  _scripts="${_self%/*}/skills/wrap-up-session/scripts"
+  mkdir -p "$_dest/jplugin" \
+    && cp "$_self/pre-push" "$_dest/pre-push" \
+    && cp "$_scripts/unattended_scan.py" "$_scripts/unattended-scan-rules.json" "$_dest/jplugin/" \
+    && chmod +x "$_dest/pre-push" \
+    || { echo "pre-push --install: could not install into $_dest" >&2; exit 1; }
+  exit 0
+fi
 
 # git hands the pushed refs over stdin once; all per-ref checks share them.
 PUSH_REFS=$(cat)
@@ -21,8 +38,14 @@ PUSH_REMOTE_URL="${2:-}"
 # the human override. Exit 1 (a high hit) and 2 (the scan could not run) both
 # block: an unattended push that was not scanned must not look like one that was.
 # New refs query the remote base; findings are filed by /wrap-up-session.
+# The scanner and its rules run from the copy `--install` put beside this hook
+# (specs/plugin-resolved-payload.md, Decision 4). That copy is local, so an agent
+# can overwrite it as it can overwrite this hook: a known gap,
+# specs/unattended-scan.md § Known gaps. Where the repository carries them too
+# (this template, a project still vendoring), a push that edits them is flagged.
 SCANNER=".agents/skills/wrap-up-session/scripts/unattended_scan.py"
 SCAN_RULES=".agents/skills/wrap-up-session/scripts/unattended-scan-rules.json"
+INSTALLED_SCAN="$(cd "$(dirname "$0")" && pwd)/jplugin"
 
 unattended_scan() {
   _local_ref="$1"; _local_sha="$2"; _remote_ref="$3"; _remote_sha="$4"
@@ -80,18 +103,14 @@ EOF
       *) echo "BLOCKED: unattended scan could not inspect scanner/rule changes." >&2; return 1 ;;
     esac
   done
-  _snapshot=$(mktemp -d) || return 1
-  if ! git show "$_anchor:$SCANNER" > "$_snapshot/unattended_scan.py" ||
-     ! git show "$_anchor:$SCAN_RULES" > "$_snapshot/unattended-scan-rules.json"; then
-    rm -rf "$_snapshot"
-    echo "BLOCKED: unattended scan could not run — trusted baseline lacks scanner/rules." >&2
+  if [ ! -f "$INSTALLED_SCAN/unattended_scan.py" ] || [ ! -f "$INSTALLED_SCAN/unattended-scan-rules.json" ]; then
+    echo "BLOCKED: unattended scan could not run — no installed scanner in $INSTALLED_SCAN; run <jplugin root>/git-hooks/pre-push --install \"\$(git rev-parse --path-format=absolute --git-path hooks)\"." >&2
     return 1
   fi
   # Isolated Python also keeps the pushing tree off the import path.
-  python3 -I "$_snapshot/unattended_scan.py" scan --base "$_base" --head "$_local_sha" \
+  python3 -I "$INSTALLED_SCAN/unattended_scan.py" scan --base "$_base" --head "$_local_sha" \
     --transcript "${UNATTENDED_SCAN_TRANSCRIPT:-auto}" >&2
   _scan_status=$?
-  rm -rf "$_snapshot"
   [ "$_integrity" = "0" ] || _scan_status=1
   case "$_scan_status" in
     0) return 0 ;;
