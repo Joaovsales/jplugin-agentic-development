@@ -265,6 +265,8 @@ readiness: none"
     '[{"finding": 1, "answer": "open"}, {"finding": 2, "answer": "declined"}, {"finding": 3, "answer": "applied"}]'
   record_refused norow "no open row RV1-3" "an open answer with no row is refused" \
     '[{"finding": 1, "answer": "open"}, {"finding": 2, "answer": "applied"}, {"finding": 3, "answer": "open"}]'
+  record_refused unexplained "open rows no open answer of run 1 explains: RV1-1" "an open row whose finding was applied is refused" \
+    '[{"finding": 1, "answer": "applied"}, {"finding": 2, "answer": "applied"}, {"finding": 3, "answer": "applied"}]'
   printf '{"not_run": "the reviewer returned no report"}\n' > "$DIR/notrun.json"
   assert_refused 2 "no open row RV1" "record ($SHAPE): a not-run review with no row is refused" -- \
     sr record "$SPEC" --outcome "$DIR/notrun.json"
@@ -482,7 +484,7 @@ done
 assert_eq "6" "$(printf '%s\n' "$SOURCE" | grep -c '^path ')" "upstreams: the five adapted files plus LICENSE, and nothing else"
 assert_contains "$NOTICE_BODY" "google/elephant-goldfish-model" "notices: the entry names the upstream repository"
 assert_contains "$NOTICE_BODY" "pinned at revision \`$EGM_REV\`" "notices: the entry names the revision"
-assert_contains "$NOTICE_BODY" "the files below were modified" "notices: the entry states the files were modified"
+assert_contains "$NOTICE_BODY" "five source files below other than \`LICENSE\` were modified" "notices: the entry states the files were modified"
 assert_contains "$NOTICE_BODY" "Licensed under the Apache License, Version 2.0" "notices: the entry carries the Apache-2.0 notice"
 PROVENANCE="$(awk '/^## Provenance/{p=1;next} p&&/^## /{exit} p' "$SKILL" | tr -s '[:space:]' ' ')"
 assert_contains "$PROVENANCE" "google/elephant-goldfish-model" "SKILL.md § Provenance names the upstream"
@@ -499,7 +501,7 @@ VOCAB="$(awk '/^## Project vocabulary/{p=1;next} p&&/^## /{exit} p' "$CONCEPTS")
 TERMS="$(printf '%s\n' "$VOCAB" | grep -oE '^- \*\*[^*]+\*\*' | sed 's/^- \*\*//; s/\*\*$//')"
 assert_contains "$TERMS" "goldfish" "concepts: defines goldfish under Project vocabulary"
 assert_contains "$TERMS" "review record" "concepts: defines review record under Project vocabulary"
-assert_eq "$(printf '%s\n' "$TERMS" | LC_ALL=C sort -f)" "$TERMS" "concepts: Project vocabulary stays in alphabetical order"
+assert_eq "$(printf '%s\n' "$TERMS" | sort -f)" "$TERMS" "concepts: Project vocabulary stays in alphabetical order"
 ROUND_NOW="$(grep -E '^- \*\*round\*\*' "$CONCEPTS" | tr -d '\r')"
 ROUND_BASE="$(git -C "$REPO_ROOT" show fa4ee00:tasks/concepts.md 2>/dev/null | grep -E '^- \*\*round\*\*' | tr -d '\r')"
 if [ -n "$ROUND_BASE" ]; then

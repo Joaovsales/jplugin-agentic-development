@@ -25,7 +25,6 @@ default, or another skill's own set (`/spec-review` reads four).
 
 from __future__ import annotations
 
-import functools
 import hashlib
 import json
 import os
@@ -50,7 +49,6 @@ class EvidenceError(ValueError):
     """A review the receipt refuses; the message names what does not hold."""
 
 
-@functools.lru_cache(maxsize=None)
 def _lens_patterns(lenses: Sequence[str]):
     """(lens-line pattern, lens-tag pattern) for one lens set."""
     alternatives = "|".join(re.escape(lens) for lens in lenses)

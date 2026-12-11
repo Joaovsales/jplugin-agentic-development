@@ -133,14 +133,15 @@ The upstream Archify material is licensed as follows:
 
 ## Elephant-Goldfish Model
 
-The four lens files of the `spec-review` skill
-(`.agents/skills/spec-review/references/lens-comprehension.md`, `lens-zoom-out.md`,
-`lens-readiness.md` and `lens-design.md`) adapt the document-review protocol of
+Three lens files of the `spec-review` skill
+(`.agents/skills/spec-review/references/lens-comprehension.md`, `lens-zoom-out.md`
+and `lens-readiness.md`) adapt the document-review protocol of
 [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model),
-pinned at revision `70406c4d22cc7ea8299637c2c5b44625c48b3f08`. No upstream file is
-copied into this repository: the files below were modified — rewritten into this
-workflow's lens format, finding model and spec sections — and the `design` lens is
-local.
+pinned at revision `70406c4d22cc7ea8299637c2c5b44625c48b3f08`; the fourth,
+`lens-design.md`, is local. No upstream file is copied into this repository: the
+five source files below other than `LICENSE` were modified — rewritten into this
+workflow's lens format, finding model and spec sections. `LICENSE` is listed for
+its terms.
 
 Original source files:
 

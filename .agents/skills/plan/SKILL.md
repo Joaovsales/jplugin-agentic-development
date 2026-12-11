@@ -238,7 +238,7 @@ prints `not ready: <ids>` instead of a build prompt.
   as printed and stop there: print no build prompt.
 - **Not ready is shown, not hidden.** When the re-run of Step 3 prints
   `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
-  prints that line in place of the build prompt. The user settles an `RV` row
+  prints that line in place of the build prompt (§ 6, *Not ready*). The user settles an `RV` row
   by naming its option letter, A or B, as the row's options cell lists them.
 - **A settled `RV` row is a change request.** When the user settles an
   `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
@@ -311,7 +311,13 @@ If no: note the divergence in the spec as a conscious decision and proceed.
 
 ### 6. Hand Over
 
-The session's last message is:
+**Not ready.** When the last run of Step 3 printed `not ready: <ids>`, the
+session's last message is that line, verbatim, after each open row with its
+options; no build prompt is printed, including one an earlier `/slice` run
+wrote. Once the user settles every row, Step 3 runs again and this step starts
+over.
+
+Otherwise the session's last message is:
 
 ```
 Spec and plan are ready to be built. Start a fresh session with this prompt:

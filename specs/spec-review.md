@@ -340,6 +340,7 @@ rewritten or removed, and a later reviewer reads it as part of the design.
 | a MUST-FIX answered `declined` | `record`: a MUST-FIX is `applied` or `open` |
 | `declined` with no reason | `record` |
 | an `open` answer with no row | `record`: § Decisions holds `RV<run>-<n>` and its status is `open` |
+| an `open` row of this run that no `open` answer explains | `record`: every `open` `RV<run>-<n>` row's finding is answered `open`, and an `open` `RV<run>` row only accompanies a `not run` review |
 | a `not run` review with no row | `record`: § Decisions holds `RV<run>` and its status is `open` |
 | an `open` `RV` row of an earlier run left in the spec | `record` names it and refuses |
 | a § Decisions table the parser no longer reads | `record` relays the parser's `<spec>:<line>: <reason>` |

@@ -202,7 +202,7 @@ the `> Origin:` line keeps recording the human review of Step 7.
   printed and stop there: print no build prompt.
 - **Not ready is shown, not hidden.** When the re-run of Step 3.5 prints
   `not ready: <ids>`, Step 7 shows each open row with its options and prints that
-  line in place of the build prompt. The user settles an `RV` row by naming its
+  line in place of the build prompt (Step 7, *Not ready*). The user settles an `RV` row by naming its
   option letter, A or B.
 - **A settled `RV` row is a change request.** When the user settles an
   `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
@@ -254,8 +254,12 @@ Print both paths and this request, then stop:
 
 On findings: edit the spec, re-run Steps 3.5, 4 and 6 to the same paths,
 reprint the paths and the build prompt. Every finding is answered in the
-spec, not in chat. Loop until the reviewer has nothing left to say, then
-print:
+spec, not in chat. Loop until the reviewer has nothing left to say.
+
+**Not ready.** When the last run of Step 3.5 printed `not ready: <ids>`, print
+each open row with its options and then that line, verbatim, and no build
+prompt, including one an earlier `/slice` run printed. Once the user settles
+every row, re-run Step 3.5 and this step starts over. Otherwise print:
 
 > Spec and plan are ready to be built. Start a fresh session with this prompt:
 

@@ -1169,6 +1169,16 @@ for pair in "PLAN_35:/plan Step 3.5:Step 3" "SDP_5:/system-design-planning Step 
 done
 assert_contains "$SDP_5" "for every spec" "spec-review: /system-design-planning reviews every spec, not only schema or contract changes"
 assert_contains "$SDP_5" "This skill dispatches no reviewer itself" "spec-review: /system-design-planning dispatches no reviewer itself"
+# The hand-over step itself carries the not ready: branch, so a planner that
+# reads only that step never prints a build prompt the gate refused.
+PLAN_6="$(awk '/^### 6\. Hand Over/{p=1;next} /^#{2,3} /{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_7="$(awk '/^### 7\. Review Loop/{p=1;next} /^#{2,3} /{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+for pair in "plan Step 6:$PLAN_6" "system-design-planning Step 7:$SDP_7"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "**Not ready.**" "spec-review: /$label carries the not ready: branch"
+  assert_contains "$body" "including one an earlier \`/slice\` run" "spec-review: /$label prints no stale build prompt"
+  assert_precedes "$body" "**Not ready.**" "Spec and plan are ready to be built" "spec-review: /$label checks not ready: before the ready message"
+done
 assert_contains "$SDP_5" "\`Review status:\` field of the \`> Origin:\` line keeps recording the human review" \
   "spec-review: the Origin line's Review status stays the human review"
 assert_not_contains "$SDP_5" "review-dispatch-contract.md" "spec-review: /system-design-planning Step 5 no longer builds a dispatch prompt"

@@ -224,6 +224,12 @@ def _check_answers(answers: object, findings: List[Dict], run: int, decisions: D
     missing = [str(n) for n in by_number if n not in given]
     if missing:
         raise Refused(f"spec-review refused: finding {', '.join(missing)} has no answer")
+    unexplained = [rid for rid, status in decisions.items()
+                   if status == "open" and (m := RV_ID.match(rid)) and int(m.group(1)) == run
+                   and (m.group(2) is None or given.get(int(m.group(2)), {}).get("answer") != "open")]
+    if unexplained:
+        raise Refused(f"spec-review refused: § Decisions holds open rows no open answer of run {run} explains: "
+                      f"{', '.join(unexplained)} — remove them or answer their findings open")
     return given
 
 
@@ -245,7 +251,7 @@ def _plural(count: int, word: str) -> str:
     return f"{count} {word}" + ("" if count == 1 else "s")
 
 
-def _record_text(spec: str, run: int, header: str, findings: List[Dict], given: Dict[int, Dict], output: str) -> str:
+def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]], given: Dict[int, Dict], output: str) -> str:
     lines = [f"# Review record: {_spec_label(spec)}", f"> Run: {run} · {header}"]
     if findings is None:
         return "\n".join(lines) + "\n"
