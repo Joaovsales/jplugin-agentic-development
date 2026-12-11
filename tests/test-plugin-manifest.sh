@@ -118,14 +118,14 @@ assert_eq "<missing>" "$(json_get "$SETTINGS" "env")" \
 # `git clone --branch <sha>` fails, so a /sync that wrote the checked-out sha as
 # `ref` left every downstream project with a marketplace that never registers.
 # Claude Code pins a plugin by its manifest version and refreshes only when it
-# changes; the runbook has to say so or nobody bumps it.
+# changes; the runbook has to say so, or a release that skips the bump looks fine.
 SYNC_SKILL=".agents/skills/sync/SKILL.md"
 assert_not_contains "$(cat "$SYNC_SKILL")" '["ref"]' \
   "sync Step 5: writes no ref into the project's marketplace source"
 assert_file_contains "$SYNC_SKILL" '`version` pins' \
   "sync Step 5: names plugin.json version as the pin"
-assert_file_contains README.md 'bump `version`' \
-  "README § Keeping It Up to Date: tells the maintainer to bump version on release"
+assert_file_contains README.md 'has to reach master with a higher version' \
+  "README § Keeping It Up to Date: says every skill change ships with a higher version"
 
 # --- 8. the verify skill is verify-evidence (spec § Decisions, S2) -----------
 # Claude Code ships a bundled skill named `verify`; once no un-namespaced copy
@@ -158,44 +158,17 @@ assert_sweep_empty "one tree: no skill body, agent persona or PI_SETUP.md hardco
 assert_eq "1" "$(grep -cF 'is typed `/jplugin:name`' AGENTS.md)" \
   "one tree: AGENTS.md states the namespace mapping exactly once"
 
-# --- 10. a payload change bumps version (specs/plugin-staleness-check.md D5-D7) --
+# --- 10. a payload change reaches master with a higher version (#417) ---------
 # `claude plugin update` compares versions only (measured, spec § Why a bump is
 # required): a merge that changes the payload without a bump never reaches any
-# install. 1.1.0 shipped with #177 and six payload merges followed unbumped.
-# The base is $PLUGIN_VERSION_BASE, else HEAD^1 when HEAD is already on
-# origin/master (a push to master), else the merge base with origin/master (a
-# pull_request merge checkout, or a local branch). CI checks out fetch-depth 0.
-# Every directory a skill or hook reads through ${CLAUDE_PLUGIN_ROOT} is payload;
-# the coverage assertion after the fixtures keeps this list from falling behind.
-PAYLOAD_PATHS=(.agents/skills .agents/hooks .agents/references hooks)
-version_base() {  # version_base -> the commit this tree's version is compared with
-  if [ -n "${PLUGIN_VERSION_BASE:-}" ]; then printf '%s\n' "$PLUGIN_VERSION_BASE"; return 0; fi
-  git rev-parse -q --verify 'refs/remotes/origin/master^{commit}' >/dev/null 2>&1 || return 1
-  if git merge-base --is-ancestor HEAD origin/master 2>/dev/null; then
-    git rev-parse -q --verify 'HEAD^1^{commit}'
-  else
-    git merge-base HEAD origin/master
-  fi
-}
+# install. scripts/release-plugin-version.sh raises the version after a push to
+# master (.github/workflows/release-plugin-version.yml), so no pull request bumps
+# it by hand and no two pull requests contend for the next number.
+RELEASE="$PWD/scripts/release-plugin-version.sh"
+RELEASE_WORKFLOW=".github/workflows/release-plugin-version.yml"
 json_version() { "$TEST_PYTHON" -c 'import json, sys; print(json.load(sys.stdin).get("version", ""))' 2>/dev/null || true; }
-version_greater() {  # version_greater <new> <old>
-  "$TEST_PYTHON" -c 'import sys; v = lambda s: tuple(int(p) for p in s.split(".")); sys.exit(0 if v(sys.argv[1]) > v(sys.argv[2]) else 1)' "$1" "$2" 2>/dev/null
-}
-version_verdict() {  # version_verdict -> "ok: ...", "fail: ..." or "skip: ..." for the repository in cwd
-  local base old new
-  if ! base=$(version_base 2>/dev/null) || [ -z "$base" ]; then
-    echo "skip: no base resolves (no origin/master, no PLUGIN_VERSION_BASE)"; return
-  fi
-  if git diff --quiet "$base" -- "${PAYLOAD_PATHS[@]}" 2>/dev/null; then
-    echo "ok: payload unchanged since ${base:0:7}"; return
-  fi
-  old=$(git show "$base:$PLUGIN" 2>/dev/null | json_version)
-  new=$(json_version < "$PLUGIN")
-  if version_greater "$new" "$old"; then echo "ok: $old -> $new"; return; fi
-  # A merge of master moves the base forward and can consume the number a bump
-  # took, so the two versions print equal; name the base's version as the floor.
-  echo "fail: payload changed since ${base:0:7} but $PLUGIN is '$new' — the base already carries $old, so raise the version above $old: run scripts/bump-plugin-version.sh after merging master (README § Releasing skills)"
-}
+read -r -a PAYLOAD_PATHS <<< "$(sed -n 's/^PAYLOAD_PATHS=(\(.*\))$/\1/p' "$RELEASE")"
+assert_eq "4" "${#PAYLOAD_PATHS[@]}" "release: the payload list is read from the release script (non-vacuity)"
 
 F="$(fixture_repo)"
 mkdir -p "$F/.claude-plugin" "$F/.agents/skills/x"
@@ -204,59 +177,40 @@ fixture_commit() {  # fixture_commit <version> <skill-text> -> commits both in $
   printf '%s\n' "$2" > "$F/.agents/skills/x/SKILL.md"
   git -C "$F" add -A && git -C "$F" commit -qm "$2"
 }
-verdict_in_fixture() { ( cd "$F" && version_verdict ); }
+release_in_fixture() { ( cd "$F" && PYTHON="$TEST_PYTHON" bash "$RELEASE" 2>&1 ); }
 fixture_commit 1.0.0 v1 >/dev/null
-git -C "$F" update-ref refs/remotes/origin/master HEAD
-git -C "$F" checkout -qb feature
+assert_eq "" "$(release_in_fixture)" "release: nothing changed since the version was set, so it stays silent"
 printf 'docs\n' > "$F/NOTES.md"
 git -C "$F" add NOTES.md && git -C "$F" commit -qm docs
-assert_contains "$(verdict_in_fixture)" "ok: payload unchanged" \
-  "version guard: a change outside the payload needs no bump"
-fixture_commit 1.0.0 v2 >/dev/null
-assert_contains "$(verdict_in_fixture)" "fail: payload changed" \
-  "version guard: a branch that changes the payload without a bump fails"
-assert_contains "$(verdict_in_fixture)" "the base already carries 1.0.0, so raise the version above 1.0.0" \
-  "version guard: the failure names the base's version and the version to rise above"
-fixture_commit 1.0.1 v3 >/dev/null
-assert_contains "$(verdict_in_fixture)" "ok: 1.0.0 -> 1.0.1" \
-  "version guard: the same branch with the version increased passes"
-fixture_commit 0.9.0 v4 >/dev/null
-assert_contains "$(verdict_in_fixture)" "fail: payload changed" \
-  "version guard: a decreased version fails"
-assert_contains "$(verdict_in_fixture)" "is '0.9.0' — the base already carries 1.0.0, so raise the version above 1.0.0" \
-  "version guard: with base and tree versions distinct, the floor named is the base's (1.0.0), not the tree's"
-git -C "$F" update-ref refs/remotes/origin/master HEAD
-fixture_commit 0.9.0 v5 >/dev/null
-git -C "$F" update-ref refs/remotes/origin/master HEAD
-assert_contains "$(verdict_in_fixture)" "fail: payload changed" \
-  "version guard: on a push to master, HEAD^1 is the base and an unbumped payload commit fails"
-assert_contains "$( cd "$F" && PLUGIN_VERSION_BASE=HEAD version_verdict )" "ok: payload unchanged" \
-  "version guard: PLUGIN_VERSION_BASE overrides the base"
-git -C "$F" update-ref -d refs/remotes/origin/master
-assert_contains "$(verdict_in_fixture)" "skip: no base resolves" \
-  "version guard: no origin/master and no PLUGIN_VERSION_BASE skips"
+assert_eq "" "$(release_in_fixture)" "release: a change outside the payload needs no bump"
+printf 'v2\n' > "$F/.agents/skills/x/SKILL.md"
+git -C "$F" commit -qam v2
+assert_eq "1.0.1" "$(release_in_fixture)" "release: a payload change since the version was set bumps the patch"
+assert_eq "1.0.1" "$(json_version < "$F/$PLUGIN")" "release: the bump is written to plugin.json"
+git -C "$F" commit -qam "chore(release): plugin 1.0.1"
+assert_eq "" "$(release_in_fixture)" "release: once the bump is committed the next run is silent"
+printf '{"name": "jplugin", "description": "renamed", "version": "1.0.1"}\n' > "$F/$PLUGIN"
+printf 'v3\n' > "$F/.agents/skills/x/SKILL.md"
+git -C "$F" commit -qam "describe and change a skill"
+assert_eq "1.0.2" "$(release_in_fixture)" \
+  "release: a plugin.json edit that leaves the version alone does not count as setting it"
+git -C "$F" checkout -q -- "$PLUGIN"
+fixture_commit 2.0.0 v4 >/dev/null
+assert_eq "" "$(release_in_fixture)" "release: a pull request that raised the version itself is left alone"
+printf 'v5\n' > "$F/.agents/skills/x/SKILL.md"; git -C "$F" commit -qam v5
+printf 'v6\n' > "$F/.agents/skills/x/SKILL.md"; git -C "$F" commit -qam v6
+assert_eq "2.0.1" "$(release_in_fixture)" "release: several payload merges in one push get one bump"
 
-# scripts/bump-plugin-version.sh is the remedy the fail message names: one patch
-# above max(origin/master, tree), and a no-op once the tree is already above.
-BUMP="$PWD/scripts/bump-plugin-version.sh"
-bump_in_fixture() { ( cd "$F" && PYTHON="$TEST_PYTHON" bash "$BUMP" 2>&1 ); }
-assert_contains "$(bump_in_fixture)" "origin/master does not resolve" \
-  "bump helper: refuses without origin/master"
-fixture_commit 1.0.0 v6 >/dev/null
-git -C "$F" update-ref refs/remotes/origin/master HEAD
-git -C "$F" checkout -q HEAD~1 -- "$PLUGIN"
-assert_contains "$(bump_in_fixture)" "$PLUGIN: 0.9.0 -> 1.0.1 (origin/master carries 1.0.0)" \
-  "bump helper: a tree below origin/master (a merge consumed its bump) rises one above master"
-assert_contains "$(bump_in_fixture)" "already above origin/master's 1.0.0 — unchanged" \
-  "bump helper: a second run is a no-op"
-assert_eq "1.0.1" "$(json_version < "$F/$PLUGIN")" "bump helper: the second run left the version at 1.0.1"
-git -C "$F" checkout -q HEAD -- "$PLUGIN"
-assert_contains "$(bump_in_fixture)" "$PLUGIN: 1.0.0 -> 1.0.1" \
-  "bump helper: a tree equal to origin/master rises one patch"
+assert_file_contains "$RELEASE_WORKFLOW" "branches: [master]" "release workflow: runs on pushes to master"
+assert_file_contains "$RELEASE_WORKFLOW" "bash scripts/release-plugin-version.sh" "release workflow: the script decides"
+assert_file_contains "$RELEASE_WORKFLOW" "cancel-in-progress: false" "release workflow: runs are serialized, never cancelled"
+assert_file_matches "$RELEASE_WORKFLOW" 'uses: actions/checkout@[0-9a-f]{40}([[:space:]]|$)' \
+  "release workflow: the checkout action is pinned to a commit"
+assert_file_absent "scripts/bump-plugin-version.sh" "release: the hand-bump helper is gone"
 
 RUNTIME_READS="$(git grep -hoE '\$\{?CLAUDE_PLUGIN_ROOT\}?/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?' -- "${PAYLOAD_PATHS[@]}" 2>/dev/null \
   | sed -E 's#^\$\{?CLAUDE_PLUGIN_ROOT\}?/##' | sort -u)"
-assert_contains "$RUNTIME_READS" ".agents/references" "version guard: the runtime-read scan finds the plugin-root reads (non-vacuity)"
+assert_contains "$RUNTIME_READS" ".agents/references" "release: the runtime-read scan finds the plugin-root reads (non-vacuity)"
 UNCOVERED=""
 for read_path in $RUNTIME_READS; do
   covered=no
@@ -265,28 +219,23 @@ for read_path in $RUNTIME_READS; do
   done
   if [ "$covered" = no ]; then UNCOVERED="$UNCOVERED $read_path"; fi
 done
-assert_eq "" "$UNCOVERED" "version guard: every \${CLAUDE_PLUGIN_ROOT} read lies under PAYLOAD_PATHS"
+assert_eq "" "$UNCOVERED" "release: every \${CLAUDE_PLUGIN_ROOT} read lies under PAYLOAD_PATHS"
 
-REPO_VERDICT="$(version_verdict)"
-case "$REPO_VERDICT" in skip:*) printf '  note %s\n' "version guard skipped on this checkout — $REPO_VERDICT" ;; esac
-assert_not_contains "$REPO_VERDICT" "fail:" "version guard: this tree's payload changes carry a version bump — $REPO_VERDICT"
 
-# README § Releasing skills is named by the hook's stale-plugin note and by the
-# fail message above, so its lead is a contract; what the section says is pinned
-# by the tokens a reader acts on — the command, the measured claim, the enforcing
-# test — not by a reflow-sensitive sentence.
+# README § Releasing skills is named by the hook's stale-plugin note, so its lead
+# is a contract; what the section says is pinned by the tokens a reader acts on —
+# the command, the measured claim, the workflow that bumps — not by a
+# reflow-sensitive sentence.
 RELEASING="$(section_body README.md '**Releasing skills' '^$')"
 assert_contains "$RELEASING" '`claude plugin update`' \
   "README § Releasing skills: names claude plugin update, the command that ignores an unbumped commit"
 assert_contains "$RELEASING" 'measured on Claude Code' \
   "README § Releasing skills: ... as a measured behaviour, not a belief"
-assert_contains "$RELEASING" 'tests/test-plugin-manifest.sh' \
-  "README § Releasing skills: names the suite as the enforcement"
-assert_contains "$RELEASING" '`scripts/bump-plugin-version.sh`' \
-  "README § Releasing skills: names the bump helper as the way to raise the version"
-assert_contains "$RELEASING" 'changes the payload, run it after every merge of master' \
-  "README § Releasing skills: says to run the bump helper after merging master, on a payload branch only"
-assert_contains "$RELEASING" 'no synced project receives it' \
-  "README § Releasing skills: marks the bump helper as a maintainer tool /sync never ships"
+assert_contains "$RELEASING" '`.github/workflows/release-plugin-version.yml`' \
+  "README § Releasing skills: names the workflow that raises the version on master"
+assert_contains "$RELEASING" 'never bumps the version' \
+  "README § Releasing skills: says a pull request leaves the version alone"
+assert_not_contains "$RELEASING" 'bump-plugin-version' \
+  "README § Releasing skills: no longer names the removed hand-bump helper"
 
 finish
