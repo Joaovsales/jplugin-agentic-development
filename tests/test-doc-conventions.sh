@@ -1177,6 +1177,28 @@ SDP_INTEGRATION="$(awk '/^## Integration/{p=1} /^## Key Principles/{p=0} p' "$SD
 assert_contains "$SDP_ROUTING" "/spec-review" "spec-review: /system-design-planning § Model Routing names the skill"
 assert_contains "$SDP_INTEGRATION" "/spec-review" "spec-review: /system-design-planning § Integration names the skill"
 
+# --- spec-review: unattended callers (AC12) ---
+# No caller crosses a `not ready:` line: routines.md states the rule, and each
+# skill that overrides /plan names it beside its override. /yolo's Step 1
+# override answers open rows itself, so it states it never answers an RV row.
+ROUTINES_MD=".agents/skills/wrap-up-session/references/routines.md"
+CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' "$ROUTINES_MD" | tr -s '[:space:]' ' ')"
+assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: routines.md § Crossing the plan handover states the not ready: rule"
+assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: routines.md says no override answers an RV row"
+assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: routines.md says an unattended run builds nothing on not ready:"
+YOLO_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/yolo/SKILL.md" | tr -s '[:space:]' ' ')"
+AUTOPUSH_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/auto-push/SKILL.md" | tr -s '[:space:]' ' ')"
+SIMPLER_OV="$(awk '/^### Overrides/{p=1;next} /^## /{p=0} p' ".agents/skills/make-it-simpler/SKILL.md" | tr -s '[:space:]' ' ')"
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "make-it-simpler:$SIMPLER_OV"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "not ready:" "spec-review: /$label names the not ready: line beside its /plan override"
+  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at the routines.md rule"
+done
+assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
+assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
+assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
+assert_contains "$SIMPLER_OV" "it builds nothing" "spec-review: /make-it-simpler builds nothing on not ready:"
+
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example
 # specs/upsert-depends-on.md, so these target the actual invocation and
