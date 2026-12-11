@@ -66,6 +66,7 @@ if [ "$MODE" = --preview ]; then exit 0; fi
 
 mkdir -p "$AGENTS_HOME/skills" "$CODEX_HOME/hooks"
 cp -r "$REPO_DIR/.agents/skills/." "$AGENTS_HOME/skills/"
+bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$AGENTS_HOME/skills" .agents/skills
 printf 'installed canonical skills in %s\n' "$AGENTS_HOME/skills"
 printf 'rendered canonical agents in %s\n' "$CODEX_HOME/agents"
 
