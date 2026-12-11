@@ -36,7 +36,7 @@ command and environment is still reusable.
 - Linux uses `MemAvailable` from `/proc/meminfo`; tests can substitute the
   source with `CACHED_SUITE_MEMINFO`. An additional slot requires a usable
   peak RSS from a previous run of the same command and environment (its green
-  records, and the last completed run, red or green, in `peak-<command>`), and
+  records, and the highest completed run, red or green, in `peak-<command>`), and
   available memory at least as large as that peak, plus the margin, plus what
   every live slot may still grow into: its published peak minus its current
   process-tree RSS (#533). Every slot, slot 1 included, publishes its peak in
@@ -70,7 +70,7 @@ the queue makes no ordering guarantee.
 | 2 | Sample aggregate Linux process-tree RSS and store it with green evidence | settled | The suite can run several test processes at once. |
 | 3 | Use bounded backoff in the wrapper | settled | Skills can wait on their own background task across worktrees. |
 | 4 | Reserve each live slot's remaining growth, not its whole peak, and slot 1's too | settled (#533) | `MemAvailable` already excludes what a slot holds; a suite that grew by 3 GiB after a second slot was admitted against slot 1's start-of-run footprint overcommitted memory. |
-| 5 | Record every completed run's peak, red or green | settled (#533) | A heavier suite fails as often as it passes; budgeting only from green runs left a 2.39 GiB record against a 3.5 GiB suite. |
+| 5 | Record every completed run's peak, red or green, and never lower it | settled (#533) | A heavier suite fails as often as it passes; budgeting only from green runs left a 2.39 GiB record against a 3.5 GiB suite. A red run that stopped early (an import error) would otherwise erase the heavy evidence. |
 
 ## Acceptance Criteria
 

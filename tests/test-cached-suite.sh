@@ -131,6 +131,12 @@ assert_file_contains "$SCRIPT" 'command -v gh' "environment: the key includes wh
 # --- lock (AC 2): atomic claim, manual recovery -----------------------------
 cat > "$BOX/slow.sh" <<'EOF'
 printf 'started\n' >> "$BOX/starts-$1"
+case "$1" in memory-big*)  # holds about 300 MiB of resident memory until released
+  exec python3 -c 'import os, sys, time
+block = b"\x01" * (300 << 20)
+open(sys.argv[1], "w").close()
+while not os.path.exists(sys.argv[2]): time.sleep(0.1)' "$BOX/started-$1" "$BOX/release-$1" ;;
+esac
 : > "$BOX/started-$1"
 i=0
 while [ ! -f "$BOX/release-$1" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
@@ -228,6 +234,17 @@ fi
 if [ "$(uname -s)" = Linux ]; then
   export CACHED_SUITE_SLOTS=2 CACHED_SUITE_MARGIN_KIB=100 CACHED_SUITE_MEMINFO="$BOX/meminfo"
   printf 'MemAvailable: 999999 kB\n' > "$CACHED_SUITE_MEMINFO"
+  cmd_hash() {  # cmd_hash <args...>: the wrapper's key for a command on this host
+    { printf 'Linux\n'; "${TEST_PYTHON:-python3}" --version 2>/dev/null || printf 'none\n'
+      if command -v gh >/dev/null 2>&1; then printf 'gh present\n'; else printf 'gh absent\n'; fi
+      printf '%s\0' "$@"; } | git -C "$FIX" hash-object --stdin
+  }
+  seed_peak() {  # seed_peak <slow.sh tag> <KiB>: the measured peak a holder publishes in its claim
+    printf 'fixture time UTC\npeak-rss-kib %s\n' "$2" > "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/slow.sh" "$1")"
+  }
+
+  # The holder is measured, so only the command's own missing evidence refuses it.
+  seed_peak memory-holder 1
   launch memory-holder; HOLDER=$SUITE_PID
   bounded "$BOX/started-memory-holder" || fail "memory: holder did not start"
   STARTS_BEFORE="$(runs)"
@@ -267,15 +284,6 @@ if [ "$(uname -s)" = Linux ]; then
       grep -Eq '^peak-rss-kib [1-9][0-9]*$' "$COMMON"/cached-suite/*-"$FAST_HASH"
   fi
   printf 'tree changed\n' >> "$FIX/file.txt"
-  cmd_hash() {  # cmd_hash <args...>: the wrapper's key for a command on this host
-    { printf 'Linux\n'; "${TEST_PYTHON:-python3}" --version 2>/dev/null || printf 'none\n'
-      if command -v gh >/dev/null 2>&1; then printf 'gh present\n'; else printf 'gh absent\n'; fi
-      printf '%s\0' "$@"; } | git -C "$FIX" hash-object --stdin
-  }
-  seed_peak() {  # seed_peak <slow.sh tag> <KiB>: the measured peak a holder publishes in its claim
-    printf 'fixture time UTC\npeak-rss-kib %s\n' "$2" > "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/slow.sh" "$1")"
-  }
-
   # #533: slot 1 with no recorded peak may still grow by any amount, so it
   # admits no extra slot however much memory looks free.
   rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
@@ -310,6 +318,25 @@ if [ "$(uname -s)" = Linux ]; then
   wait "$HOLDER"
   rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
   printf 'tree changed again\n' >> "$FIX/file.txt"   # the green slot-2 run above is not reused below
+
+  # #533: what slot 1 already holds is not reserved twice. The holder keeps
+  # about 300 MiB resident, so its remaining growth is its peak minus that.
+  seed_peak memory-big 2000000
+  launch memory-big; HOLDER=$SUITE_PID
+  bounded "$BOX/started-memory-big" || fail "growth: resident holder did not start"
+  printf 'MemAvailable: 2300000 kB\n' > "$CACHED_SUITE_MEMINFO"   # below 2000000 + 500000 + margin
+  launch memory-known; WAITER=$SUITE_PID
+  assert_true "growth: slot 1's resident memory is subtracted from its reservation" -- bounded "$BOX/started-memory-known"
+  : > "$BOX/release-memory-known"; : > "$BOX/release-memory-big"
+  wait "$WAITER"; wait "$HOLDER"
+  rm -f "$BOX/started-memory-known" "$BOX/release-memory-known"
+  printf 'tree changed a third time\n' >> "$FIX/file.txt"
+
+  # A red run that stopped early never lowers the recorded peak.
+  printf 'fixture time UTC\npeak-rss-kib 900000\n' > "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/count.sh" fail)"
+  (cd "$FIX" && bash "$SCRIPT" -- bash "$BOX/count.sh" fail >/dev/null 2>&1)
+  assert_file_contains "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/count.sh" fail)" "peak-rss-kib 900000" \
+    "peak: a lighter run never lowers the recorded peak"
 
   seed_peak memory-holder-2 1
   launch memory-holder-2; HOLDER=$SUITE_PID

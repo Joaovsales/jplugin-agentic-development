@@ -193,14 +193,15 @@ take_slot() {
   exit 3
 }
 
-# tree_rss <pid>: resident KiB of every descendant of <pid>, not counting <pid>.
+# tree_rss <root> [<excluded>]: resident KiB of every descendant of <root>,
+# not counting <root>, nor <excluded> and its own descendants.
 tree_rss() {
-  ps -e -o pid=,ppid=,rss= | awk -v root="$1" '
+  ps -e -o pid=,ppid=,rss= | awk -v root="$1" -v excluded="${2:-}" '
     { parent[$1] = $2; rss[$1] = $3 }
     END {
       for (pid in parent) {
         p = pid
-        while (p && p != root) p = parent[p]
+        while (p && p != excluded && p != root) p = parent[p]
         if (pid != root && p == root) total += rss[pid]
       }
       printf "%.0f\n", total
@@ -237,8 +238,8 @@ scan_growth() {
 }
 
 # Older green records have only the timestamp. Compare against the largest
-# measured run of this command — its green records and the last completed run
-# (`peak-<command>`) — so a lighter tree cannot lower its budget.
+# measured run of this command — its green records and the highest completed
+# run (`peak-<command>`) — so a lighter tree cannot lower its budget.
 previous_peak() {
   local peak=0 record recorded label
   for record in "$STORE/"*-"$COMMAND_HASH"; do
@@ -310,16 +311,7 @@ wait_for_slot() {
 sample_rss() {
   local sampler=$BASHPID sample peak=0
   while kill -0 "$$" 2>/dev/null; do
-    sample="$(ps -e -o pid=,ppid=,rss= | awk -v root="$$" -v sampler="$sampler" '
-      { parent[$1] = $2; rss[$1] = $3 }
-      END {
-        for (pid in parent) {
-          p = pid
-          while (p && p != sampler && p != root) p = parent[p]
-          if (pid != root && p == root) total += rss[pid]
-        }
-        printf "%.0f\n", total
-      }')" || return
+    sample="$(tree_rss "$$" "$sampler")" || return
     if (( sample > peak )); then
       peak=$sample
       printf '%s\n' "$peak" >> "$SCRATCH/peak"
@@ -380,10 +372,16 @@ write_record() {  # write_record <path>: a timestamp line, then the measured pea
   } > "$SCRATCH/record" && mv "$SCRATCH/record" "$1"
 }
 # Every completed run's peak budgets the next admission, red or green: a suite
-# that grew fails as often as it passes (#533). The name is not a tree hash, so
-# it is never read as a green run.
+# that grew fails as often as it passes (#533). The record only rises, so a red
+# run that stopped early (an import error) cannot erase a heavier one. The name
+# is not a tree hash, so it is never read as a green run.
 if [ -n "$peak" ]; then
-  write_record "$STORE/peak-$COMMAND_HASH"
+  stored=0
+  { read -r _ && read -r _ stored; } < "$STORE/peak-$COMMAND_HASH" 2>/dev/null || stored=0
+  [[ "$stored" =~ ^[0-9]+$ ]] || stored=0
+  if (( peak > stored )); then
+    write_record "$STORE/peak-$COMMAND_HASH"
+  fi
 fi
 if [ "$status" -eq 0 ]; then
   # A tree edited during the run was not the tree that was tested.
