@@ -29,8 +29,10 @@
 # Scope: every Markdown file under .agents/ and .claude/agents/, plus AGENTS.md
 # — the files the spec names as citing sites. File paths resolve from the repo
 # root first, then relative to the citing file's directory (a skill citing its
-# own references/x.md). Placeholders (`<`, `*`, `?` in the path) are skipped:
-# they are templates for the reader to fill, not pointers.
+# own references/x.md). `<this skill>/…` resolves from the citing skill's
+# directory and `<jplugin root>/…` from .agents/, the install root here. Other
+# placeholders (`<`, `*`, `?` in the path) are skipped: they are templates for
+# the reader to fill, not pointers.
 . "$(dirname "$0")/lib.sh"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,6 +41,7 @@ cd "$REPO"
 scan_citations() (
 cd "$1" || exit
 "$TEST_PYTHON" - <<'PY'
+import os
 import re
 from pathlib import Path
 
@@ -84,6 +87,13 @@ for f in files:
     text = f.read_text(encoding="utf-8", errors="replace")
     for m in CITE.finditer(text):
         target, heading = m.group(1), collapse(m.group(2))
+        # Harness text names a file from the install (specs/plugin-resolved-payload.md);
+        # in this tree the install root is .agents/ and a skill's directory holds it.
+        parts = f.parts
+        if target.startswith("<this skill>/") and parts[:2] == (".agents", "skills") and len(parts) > 3:
+            target = os.path.normpath("/".join(parts[:3]) + "/" + target[len("<this skill>/"):])
+        elif target.startswith("<jplugin root>/"):
+            target = ".agents/" + target[len("<jplugin root>/"):]
         if any(ch in target for ch in "<*?"):
             continue
         count += 1

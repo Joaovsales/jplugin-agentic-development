@@ -35,7 +35,7 @@ score = lines_saved × max(callers, 1) × (W if always_loaded else 1)
 
 - `callers` — tracked files, other than the candidate's own, whose text contains its path.
 - `always_loaded` — `AGENTS.md`, `CLAUDE.md`, the session banner
-  (`.agents/hooks/session-start.sh`), or a line inside a `SKILL.md`
+  (`<this skill>/../../hooks/session-start.sh`), or a line inside a `SKILL.md`
   frontmatter: prose every session pays for.
 - `W` — the always-loaded weight, **5** (D24). Revisit it when pick history
   shows always-loaded candidates dominating or never surfacing.

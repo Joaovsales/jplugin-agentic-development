@@ -31,9 +31,9 @@ field() { printf '%s\n' "$1" | sed -n "s/^$2:[[:space:]]*//p" | tr -d '\r'; }
 # --- 1. The shared contract, for every runbook -------------------------------
 # A runbook added later inherits the contract without a test edit; a runbook
 # that drifts from it fails here rather than being silently mis-routed.
-RUNBOOKS="$(ls .claude/browsers/*.md 2>/dev/null)"
-assert_contains "$RUNBOOKS" ".claude/browsers/lightpanda.md" "runbooks: lightpanda.md exists"
-assert_contains "$RUNBOOKS" ".claude/browsers/playwright-cli.md" "runbooks: playwright-cli.md exists"
+RUNBOOKS="$(ls .agents/references/browsers/*.md 2>/dev/null)"
+assert_contains "$RUNBOOKS" ".agents/references/browsers/lightpanda.md" "runbooks: lightpanda.md exists"
+assert_contains "$RUNBOOKS" ".agents/references/browsers/playwright-cli.md" "runbooks: playwright-cli.md exists"
 
 for book in $RUNBOOKS; do
   fm="$(frontmatter "$book")"
@@ -62,7 +62,7 @@ for book in $RUNBOOKS; do
 done
 
 # --- 2. Lightpanda: the DOM tier ---------------------------------------------
-RUNBOOK=".claude/browsers/lightpanda.md"
+RUNBOOK=".agents/references/browsers/lightpanda.md"
 FRONTMATTER="$(frontmatter "$RUNBOOK")"
 FIDELITY="$(field "$FRONTMATTER" fidelity)"
 assert_contains "$FRONTMATTER" "mcp_command:" "frontmatter: lightpanda declares mcp_command"
@@ -121,7 +121,7 @@ assert_prose_contains "$RUNBOOK" "stubbed" \
 # --- 7. Playwright CLI: the first-choice, file-capable full tier --------------
 # specs/visual-e2e-evidence.md AC 2. It is the only backend whose screenshot is
 # a file, so it is the only one a VISUAL PASS can rest on.
-PW=".claude/browsers/playwright-cli.md"
+PW=".agents/references/browsers/playwright-cli.md"
 PW_FM="$(frontmatter "$PW")"
 assert_eq "full" "$(field "$PW_FM" fidelity)" "playwright-cli: fidelity full"
 assert_eq "file" "$(field "$PW_FM" screenshot)" "playwright-cli: screenshot file"

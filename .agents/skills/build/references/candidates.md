@@ -22,7 +22,7 @@ Without that line the slice builds as before.
 ## The flow, in place of Step 1's single dispatch
 
 ```bash
-python3 .agents/skills/build/scripts/candidates.py open --slice <n> --count <N>
+python3 <this skill>/../build/scripts/candidates.py open --slice <n> --count <N>
 ```
 
 Creates N detached worktrees at the current `HEAD` through
@@ -36,7 +36,7 @@ Dispatch one Builder per path — the Step 1 delegation prompt, plus "work only
 inside `<path>`". Builders run in parallel; none runs the affected tests.
 
 ```bash
-python3 .agents/skills/build/scripts/candidates.py rank --spec <spec> --slice <n> \
+python3 <this skill>/../build/scripts/candidates.py rank --spec <spec> --slice <n> \
   --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" \
   --agent c1=<true|false|unknown> ... -- <affected-test command>
 ```
@@ -53,7 +53,7 @@ inside it, then ranks smallest key first:
 5. lower candidate number — the tiebreak that makes the order total.
 
 It prints one line per candidate with its reason, writes them into the run
-record (`.agents/skills/build/references/run-ledger.md` § *Candidates*),
+record (`<this skill>/../build/references/run-ledger.md` § *Candidates*),
 applies the winner's diff to the main tree, prints `candidates: applied c<k>`
 and removes every candidate worktree — also when it is terminated.
 
@@ -67,7 +67,7 @@ and removes every candidate worktree — also when it is terminated.
 ## Stopping between `open` and `rank`
 
 ```bash
-python3 .agents/skills/build/scripts/candidates.py discard --slice <n>
+python3 <this skill>/../build/scripts/candidates.py discard --slice <n>
 ```
 
 Removes the slice's candidate worktrees through git and prints `candidates:

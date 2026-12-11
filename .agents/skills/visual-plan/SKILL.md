@@ -54,7 +54,7 @@ edits from this skill.
 1. **Render** the spec:
 
    ```bash
-   python3 .agents/skills/visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
+   python3 <this skill>/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
    ```
 
    Known sections become typed components — Summary, Decisions, Acceptance
@@ -95,7 +95,7 @@ edits from this skill.
 
 ## Integration
 
-- **Calls**: `.agents/skills/visual-plan/scripts/plan_render.py` (shared with
+- **Calls**: `<this skill>/scripts/plan_render.py` (shared with
   `/slice` Step 6, which renders for every `/plan` run, and
   `/system-design-planning` Step 6).
 - **Follows**: `/plan` (consumes its `specs/<feature>.md` output). A `/plan`

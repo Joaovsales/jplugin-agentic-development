@@ -37,7 +37,7 @@ follow, and the engine enforces both rather than leaving them to the run:
 1. **Scan.** Run the engine once and record the command and its exit status:
 
    ```bash
-   python3 .agents/skills/eval/scripts/workflow-incidence.py scan
+   python3 <this skill>/../eval/scripts/workflow-incidence.py scan
    ```
 
    Run it from the repository root: it reads this repository's settled
@@ -74,7 +74,7 @@ follow, and the engine enforces both rather than leaving them to the run:
    6), advance the cursor to the last session the report examined:
 
    ```bash
-   python3 .agents/skills/eval/scripts/workflow-incidence.py advance
+   python3 <this skill>/../eval/scripts/workflow-incidence.py advance
    ```
 
    `advance` refuses a report scanned from a cursor that has since moved. A run

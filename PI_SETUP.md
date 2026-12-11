@@ -271,7 +271,18 @@ pi install npm:pi-subagents
 
 ### Agents: workflow personas + builtin gap-fillers
 
-The workflow's own agents live in `.agents/agents/` (canonical, model-agnostic) and are auto-discovered per project: `planner`, `builder`, `code-reviewer`, `security-reviewer`, `critic`, `frontend-design-validator`, `context-document-optimizer`, `software-design-expert-review`, `test-engineer`.
+The workflow's own agents are the canonical, model-agnostic personas in the template's `.agents/agents/`. `scripts/install-codex.sh` installs them at user scope, in `~/.pi/agent/agents/`, where pi-subagents discovers them for every project (agent scope `both`, its default): `planner`, `builder`, `code-reviewer`, `security-reviewer`, `critic`, `frontend-design-validator`, `context-document-optimizer`, `software-design-expert-review`, `test-engineer`. A project needs no copy; a project-scope `.agents/agents/` holds only the project's own personas.
+
+### The install layout and the one-time migration
+
+On Pi the jplugin root is `~/.agents`: `skills/`, `references/`, `hooks/`, `git-hooks/` and `agents/`, all filled by
+`scripts/install-codex.sh` (run it again after every `git pull` of the template). A skill names its
+files from the directory it was loaded from, `<this skill>/scripts/x.py`, and the shared references
+as `<this skill>/../../references/…`, so nothing it runs comes from the project. A project that an
+earlier `/sync` filled with `.agents/skills/`, `.agents/references/`, `.agents/hooks/` or
+`.agents/agents/` copies migrates once: run `install-codex.sh`, then `/sync`, which lists the
+vendored copies and removes them on confirmation (README § *Where the Harness Runs From*). Until
+then Pi sees each vendored skill beside the installed one.
 
 The extension's builtins fill roles the workflow does not define — keep these enabled:
 
@@ -298,7 +309,8 @@ Add a `subagents` block to `~/.pi/agent/settings.json` (agent name → model, pl
 > **Turn caps go in agent `.md` frontmatter, NOT in `agentOverrides`.** The pi-subagents
 > override parser (`parseBuiltinOverrideEntry`) silently ignores a `turnBudget` key in
 > `agentOverrides` — the config parses clean and the cap never fires. Add it to each
-> builder agent file instead (e.g. `.agents/agents/builder.md`):
+> builder agent file instead (e.g. `~/.pi/agent/agents/builder.md`; a re-run of the installer
+> overwrites it, so keep a project's own cap in a project-owned persona):
 > `turnBudget: '{"maxTurns": 80, "graceTurns": 5}'` (balanced quotes; the parser strips
 > them before `JSON.parse`). Enforcement verified live: a `maxTurns: 2` test run fired
 > the budget wrap-up after 2 assistant turns.

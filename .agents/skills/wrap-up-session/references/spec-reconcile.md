@@ -17,7 +17,7 @@ suite, so every spec edit passes through all of them.
 ## Discover candidates
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover \
+python3 <this skill>/../wrap-up-session/scripts/spec-reconcile.py discover \
   --base <base-branch> --json
 ```
 
@@ -26,7 +26,7 @@ python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover \
 candidate set grows by however far it lags. On 2026-10-25 a local `master` 192 commits
 behind `origin/master` turned a 10-commit branch into a 184-commit one and returned 22
 candidates that all belonged to earlier sessions. `git fetch` before resolving. The same
-fallback order is implemented by `resolve_base()` in `.agents/git-hooks/pre-push`, which
+fallback order is implemented by `resolve_base()` in `<this skill>/../../git-hooks/pre-push`, which
 feeds the coverage range and the debt ledger — keep the two in step. Full account:
 `tasks/solutions/bugs/a-stale-local-base-branch-inflates-every-range-the-harness-derives.md`.
 
@@ -35,7 +35,7 @@ without the matching step, which separates "the change set is wrong" from "the
 patterns are wrong":
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py changeset \
+python3 <this skill>/../wrap-up-session/scripts/spec-reconcile.py changeset \
   --base <base-branch>
 ```
 
@@ -114,7 +114,7 @@ before continuing — workflow code never calls the tracker itself:
 
 ```bash
 # --plan: the plan file the build prompt named; omit it when the session built none.
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --derive-id spec-reconciliation --spec <spec-path> [--plan tasks/plans/<feature>.md] \
   --title 'Reconcile <spec> with current <area> behavior' \
   --kind research \
@@ -156,7 +156,7 @@ keeping the work locally and reporting the pending publication loses neither.
 
 If the local record itself cannot be written, **STOP wrap-up: the documentation
 debt would otherwise be lost** — which is the one thing this step exists to
-prevent. End through `.agents/skills/wrap-up-session/SKILL.md` § *Terminal PR assertion*.
+prevent. End through `<this skill>/../wrap-up-session/SKILL.md` § *Terminal PR assertion*.
 
 The **PR description** lists every deferred reconciliation task, so a reviewer
 sees that the affected spec was deliberately left alone rather than missed.

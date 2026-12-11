@@ -8,12 +8,12 @@ one synthetic run on one machine; it is **lab data, never field data**, and
 
 ## Backend order
 
-The same order `/verify-evidence` uses (`.agents/skills/verify-evidence/SKILL.md`
+The same order `/verify-evidence` uses (`<this skill>/../verify-evidence/SKILL.md`
 § *Backend resolution*); first available wins, and a missing backend is never
 an error — fall through:
 
 1. **Playwright CLI** — `command -v playwright-cli`. A shell command, so every
-   harness drives it the same way; the runbook is `.claude/browsers/playwright-cli.md`.
+   harness drives it the same way; the runbook is `<jplugin root>/references/browsers/playwright-cli.md`.
 2. **Chrome DevTools** — the browser MCP tools exposed in the session; a
    DevTools performance trace (start trace, reload, stop trace) reports LCP,
    CLS and long tasks directly. MCP tools cost context on every turn they are

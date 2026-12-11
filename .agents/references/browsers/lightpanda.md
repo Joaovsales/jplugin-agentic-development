@@ -79,7 +79,7 @@ why it fails closed.
 
 That is why `/verify-evidence --scope e2e` classifies every AC before choosing a tier and
 **fails closed** — an AC whose wording is ambiguous is treated as VISUAL and
-refuses to run here. See `.agents/skills/verify-evidence/SKILL.md` § `--scope e2e`.
+refuses to run here. See `<jplugin root>/skills/verify-evidence/SKILL.md` § `--scope e2e`.
 
 It is also why every `tasks/e2e-log.md` entry records the backend and its
 fidelity. A PASS produced here is a narrower claim than a PASS from Chrome, and

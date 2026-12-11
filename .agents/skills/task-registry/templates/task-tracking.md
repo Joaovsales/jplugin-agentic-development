@@ -73,7 +73,7 @@ next = medium
 ; ---------------------------------------------------------------------------
 ; Scheduled routines. A routine selects issues by ONE label axis, runs a named
 ; step list, and ends at a pull request a human reviews. See
-; .agents/skills/wrap-up-session/references/routines.md for the full contract.
+; <this skill>/../wrap-up-session/references/routines.md for the full contract.
 [routines]
 ; Written before a routine creates its branch; an issue already carrying it is
 ; skipped as in-flight. Disjoint selectors stop two DIFFERENT routines claiming
@@ -137,7 +137,7 @@ simplify = simplify
 ;     is a new lane file with `routine:` set, not a configuration key
 ;
 ; Defaults shown, transcribed from the lane catalogue — one file per lane under
-; .agents/skills/task-registry/lanes/, the same files `/go` matches and records
+; <this skill>/../task-registry/lanes/, the same files `/go` matches and records
 ; from; `task-registry lanes` prints them. tests/test-lane-catalogue.sh pins
 ; this block equal to the catalogue. `plan` omits /build and /quality-gate on
 ; purpose: it produces a spec and no implementation, so requiring them would

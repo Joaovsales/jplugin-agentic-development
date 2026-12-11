@@ -82,12 +82,41 @@ assert_eq "session-viz" "$(json_get mods/session-viz/.claude-plugin/plugin.json 
 assert_eq "jplugin-agentic-development" "$(json_get "$MARKETPLACE" name)" \
   "marketplace.json: name is the GitHub slug, so the install id is jplugin@jplugin-agentic-development"
 
-# --- 4. agents and hooks stay project-level ---------------------------------
+# --- 4. personas ship with the plugin; hooks come from hooks/hooks.json ------
+# specs/plugin-resolved-payload.md Decision 6: `.claude/agents/` (the Claude Code
+# copy, with its model pins) is the plugin's agent directory, so a project needs
+# no copy. The key takes files, not a directory, so the list is pinned to the tree.
 PLUGIN_KEYS="$(json_keys "$PLUGIN")"
-for forbidden in commands agents hooks; do
+for forbidden in commands hooks; do
   assert_not_contains " $PLUGIN_KEYS " " $forbidden " \
-    "plugin.json: no '$forbidden' key — those stay project-level (spec § Decisions)"
+    "plugin.json: no '$forbidden' key (spec § Decisions)"
 done
+assert_eq "$(for f in .claude/agents/*.md; do printf './%s\n' "$f"; done)" \
+  "$("$TEST_PYTHON" -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["agents"]))' "$PLUGIN" 2>&1)" \
+  "plugin.json: agents names every .claude/agents/*.md persona, and nothing else"
+
+# --- 4b. a version bump changes what a project runs, with no commit in it ----
+# specs/plugin-resolved-payload.md AC4. Two installed versions of the plugin, a
+# project with no .agents/: the harness reports the skill's directory, the model
+# writes `<this skill>` as that directory, so the skill text and the script it
+# calls come from one version, and moving the install moves both.
+INSTALLS="$(fixture_dir)"; PROJECT="$(fixture_repo)"
+for v in 1.0.0 1.0.1; do
+  mkdir -p "$INSTALLS/$v/.agents/skills"
+  cp -r .agents/skills/slice "$INSTALLS/$v/.agents/skills/"
+  cp -r .agents/skills/task-registry "$INSTALLS/$v/.agents/skills/"
+done
+printf 'print("slice from 1.0.1")\n' > "$INSTALLS/1.0.1/.agents/skills/slice/scripts/slice.py"
+git -C "$PROJECT" commit -q --allow-empty -m init
+run_installed() {
+  _skill="$INSTALLS/$1/.agents/skills/slice"
+  _cmd="$(grep -m1 -o 'python3 <this skill>/scripts/slice.py validate' "$_skill/SKILL.md")"
+  ( cd "$PROJECT" && eval "${_cmd//<this skill>/$_skill} --help" )
+}
+assert_contains "$(run_installed 1.0.0)" "usage" "version bump: 1.0.0's /slice runs 1.0.0's slice.py"
+assert_eq "slice from 1.0.1" "$(run_installed 1.0.1)" "version bump: after the update the same text runs 1.0.1's script"
+assert_eq "" "$(git -C "$PROJECT" status --porcelain)" "version bump: the project needed no commit"
+assert_file_absent "$PROJECT/.agents" "version bump: the project vendors nothing"
 
 # --- 5. version is semver ---------------------------------------------------
 VERSION="$(json_get "$PLUGIN" version)"
@@ -210,7 +239,7 @@ assert_file_absent "scripts/bump-plugin-version.sh" "release: the hand-bump help
 
 RUNTIME_READS="$(git grep -hoE '\$\{?CLAUDE_PLUGIN_ROOT\}?/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?' -- "${PAYLOAD_PATHS[@]}" 2>/dev/null \
   | sed -E 's#^\$\{?CLAUDE_PLUGIN_ROOT\}?/##' | sort -u)"
-assert_contains "$RUNTIME_READS" ".agents/references" "release: the runtime-read scan finds the plugin-root reads (non-vacuity)"
+assert_contains "$RUNTIME_READS" ".agents/hooks" "release: the runtime-read scan finds the plugin-root reads (non-vacuity)"
 UNCOVERED=""
 for read_path in $RUNTIME_READS; do
   covered=no

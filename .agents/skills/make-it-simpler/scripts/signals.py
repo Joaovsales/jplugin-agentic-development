@@ -30,7 +30,7 @@ NEEDLE_MIN_CHARS = 20
 
 CITE = re.compile(r"`([^`\n]+\.md|/[a-z0-9-]+)` § \*([^*]+?)\*")
 HEADING = re.compile(r"^#{2,3} (.+?)\s*$|^\*\*([^*\n]+?)\.?\*\*", re.M)
-SCRIPT_REF = re.compile(r"`([^`\s]+\.(?:py|sh))`")
+SCRIPT_REF = re.compile(r"`((?:<this skill>|<jplugin root>)?[^`\s]+\.(?:py|sh))`")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]+")
 NEEDLE = re.compile(r'"([^"$\\\n]{%d,})"' % NEEDLE_MIN_CHARS)
 ENFORCING = re.compile(r"\b(must|never|always)\b", re.I)
@@ -61,9 +61,21 @@ def tracked_texts():
 
 
 def resolve(ref, citing, texts):
-    """The tracked path `ref` names, from the root or the citing file's dir."""
+    """The tracked path `ref` names, from the root or the citing file's dir.
+
+    Harness text names its files from the install (`<this skill>/…`,
+    `<jplugin root>/…`); in a tree that tracks the harness, as this template
+    does, the install root is `.agents/` and the citing skill's directory is
+    the one that holds the citing file."""
     if ref.startswith("/"):
         ref = f".agents/skills/{ref[1:]}/SKILL.md"
+    elif ref.startswith("<jplugin root>/"):
+        ref = ".agents/" + ref[len("<jplugin root>/"):]
+    elif ref.startswith("<this skill>/"):
+        parts = PurePosixPath(citing).parts
+        if parts[:2] != (".agents", "skills") or len(parts) < 4:
+            return None
+        ref = os.path.normpath("/".join(parts[:3]) + "/" + ref[len("<this skill>/"):])
     for candidate in (ref, str(PurePosixPath(citing).parent / ref)):
         if candidate in texts:
             return candidate

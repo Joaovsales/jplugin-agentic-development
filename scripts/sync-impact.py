@@ -22,14 +22,19 @@ def compare(base_ref, target_ref):
         git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
         for ref in (base_ref, target_ref)
     )
-    roots = set()
     blocks = []
     for commit in (base, target):
-        doc = RETIRE["read_template_doc"](".", commit, None)
-        live, retired = RETIRE["parse_syncable_roots"](doc, commit)
-        roots.update(root.rstrip("/") for root in live + retired)
         label = f"{commit}:AGENTS.md"
         blocks.append(MANAGED["extract_source_block"](label, git("show", label)))
+
+    # A RETIRED root's files run from the install, so a change under one reaches
+    # a project with the plugin, not with a sync. The target's block decides:
+    # it is the revision the project would sync to.
+    live, retired = RETIRE["parse_syncable_roots"](RETIRE["read_template_doc"](".", target, None), target)
+    synced, installed = ([root.rstrip("/") for root in roots] for roots in (live, retired))
+
+    def under(path, roots):
+        return any(path == root or path.startswith(root + "/") for root in roots)
 
     # See both sides of a move across the managed boundary, even on large diffs.
     changed = git("diff", "--name-only", "--no-renames", "-z", base, target, "--")
@@ -37,9 +42,9 @@ def compare(base_ref, target_ref):
     for path in sorted(filter(None, changed.split("\0"))):
         if path == "AGENTS.md" and blocks[0] == blocks[1]:
             impact["other"].append(path)
-        elif path in PROJECT_FILES or any(path == root or path.startswith(root + "/") for root in roots):
+        elif path in PROJECT_FILES or under(path, synced):
             impact["project_sync"].append(path)
-        elif path.startswith((".claude-plugin/", "hooks/")):
+        elif path.startswith((".claude-plugin/", "hooks/")) or under(path, installed):
             impact["plugin_only"].append(path)
         else:
             impact["other"].append(path)

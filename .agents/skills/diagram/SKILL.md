@@ -29,7 +29,7 @@ diagrams.
 ## Step 1 — Resolve the tool
 
 ```bash
-eval "$(bash .agents/skills/diagram/scripts/archify.sh resolve)"
+eval "$(bash <this skill>/scripts/archify.sh resolve)"
 ```
 
 The resolver prints `export` lines for `ARCHIFY_HOME`, `ARCHIFY_BIN` (the CLI
@@ -74,7 +74,7 @@ candidate that lacks any of this and names the element, and can also run
 alone:
 
 ```bash
-bash .agents/skills/diagram/scripts/archify.sh check-candidate <candidate.json> --repo-root <repo>
+bash <this skill>/scripts/archify.sh check-candidate <candidate.json> --repo-root <repo>
 ```
 
 A dirty worktree changes nothing about the pin: the candidate still pins
@@ -120,7 +120,7 @@ forwards it unchanged after the pre-finalize check whenever `--repo-root` is
 among the arguments:
 
 ```bash
-bash .agents/skills/diagram/scripts/archify.sh finalize <type> <candidate.json> <output.html> [--repo-root <repo>] --out-dir .archify/<slug>/review-<n> <upstream's other arguments>
+bash <this skill>/scripts/archify.sh finalize <type> <candidate.json> <output.html> [--repo-root <repo>] --out-dir .archify/<slug>/review-<n> <upstream's other arguments>
 ```
 
 Pass `--repo-root` for a codebase and `--out-dir` always; every other

@@ -27,7 +27,7 @@ First match wins:
 
 | `<arg>` | Mode |
 |---|---|
-| `#N` or a registry id | that task. On a `routine/simplify/` branch it is unattended lane step 1; anywhere else it is interactive and grilled — `.agents/skills/wrap-up-session/references/routines.md` § *Unattended detection* decides |
+| `#N` or a registry id | that task. On a `routine/simplify/` branch it is unattended lane step 1; anywhere else it is interactive and grilled — `<this skill>/../wrap-up-session/references/routines.md` § *Unattended detection* decides |
 | a tracked path prefix | interactive, candidates narrowed to it (`rank --path`) |
 | any other text | interactive; the text is the focus the top 3 are chosen against (how `/go` passes a goal) |
 | nothing | interactive over the whole tree |
@@ -38,7 +38,7 @@ steps a–b only, interactively, and the operator commits the index rows.
 ### Rank, review, classify, size
 
 ```bash
-python3 .agents/skills/make-it-simpler/scripts/signals.py rank [--path <p>]...
+python3 <this skill>/scripts/signals.py rank [--path <p>]...
 ```
 
 A non-zero exit stops the run loudly before anything is filed. Deep-review the
@@ -46,7 +46,7 @@ top candidates: read each file, confirm or drop every **cue** (`lens.md`), and
 estimate the lines saved and the callers touched.
 
 - **Significant** when the change meets the bar in `/system-design-planning` § *When to Use / When Not*; otherwise **minor**. The bar is cited, never restated.
-- **Size** against `.agents/skills/slice/references/sizing.md`. An unattended build is at most 3 slices and one area — one skill with its `references/`, or one script with its tests; a `duplicate-rule` move is one area under `references/safe-moves.md` § *Cross-area deduplication*.
+- **Size** against `<this skill>/../slice/references/sizing.md`. An unattended build is at most 3 slices and one area — one skill with its `references/`, or one script with its tests; a `duplicate-rule` move is one area under `references/safe-moves.md` § *Cross-area deduplication*.
 
 ### Offer the top 3
 
@@ -83,12 +83,12 @@ always-loaded delta.
 a. Rank, deep review, classify and size (§ *Rank, review, classify, size*) over the whole tree.
 b. File. For each confirmed candidate run `task-registry show <derived-id>` first and skip a `done` or `cancelled` id — `upsert` would reopen it. Then:
    ```bash
-   python3 .agents/skills/task-registry/scripts/task-registry.py upsert \
+   python3 <this skill>/../task-registry/scripts/task-registry.py upsert \
      --derive-id simplify --source <path> --fold-title --title '<signal> in <path>' \
      --kind task --label simplify --evidence '<file:line> — <quote>' --criterion '<checkable>' --apply
    ```
    Minor and within the cap files `--kind task`; significant or over the cap files `--kind decision` (its `design-decision` label hands it to the `plan` routine). Only the `simplify` label is ever passed.
-c. Spine 1–3 (`.agents/skills/wrap-up-session/references/routines.md` § *The shared spine*): `select --routine simplify`, `claim`, branch `routine/simplify/<n>-<slug>`. The `tasks/todo.md` index rows step b wrote are the branch's first commit.
+c. Spine 1–3 (`<this skill>/../wrap-up-session/references/routines.md` § *The shared spine*): `select --routine simplify`, `claim`, branch `routine/simplify/<n>-<slug>`. The `tasks/todo.md` index rows step b wrote are the branch's first commit.
 d. Lane step 1 is `/make-it-simpler <ref>`: § *Scope stop*, then § *Write the spec and run the lane*, ending in a ready PR.
 
 The run has three ends, and the clone is clean after each (`git status --porcelain` empty):

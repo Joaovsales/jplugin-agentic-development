@@ -3,7 +3,15 @@ status: draft
 issue: 509
 implementation_paths:
   - .agents/skills/**/SKILL.md
+  - .agents/skills/**/references/**/*.md
   - .agents/skills/**/references/*.md
+  - .agents/skills/**/templates/**
+  - .agents/skills/task-registry/lanes/*.md
+  - .agents/references/*.md
+  - .agents/references/browsers/*.md
+  - .claude/browsers/*.md
+  - codex/hooks/session_start.py
+  - tests/test-browser-runbook.sh
   - .agents/agents/*.md
   - .claude/agents/*.md
   - AGENTS.md
@@ -23,6 +31,9 @@ implementation_paths:
   - scripts/render-codex.py
   - specs/unattended-scan.md
   - tests/test-skill-paths.sh
+  - tests/test-skill-references.sh
+  - .claude/settings.json
+  - hooks/hooks.json
   - tests/test-syncable-paths.sh
   - tests/test-plugin-manifest.sh
   - tests/test-session-start.sh
@@ -32,6 +43,21 @@ implementation_paths:
   - tests/test-install-sh.sh
   - tests/test-pre-push-gate.sh
   - tasks/e2e-log.md
+  - scripts/sync-impact.py
+  - tests/test-sync-impact.sh
+  - tests/test-doc-conventions.sh
+  - tests/test-citations.sh
+  - tests/test-lane-catalogue.sh
+  - tests/test-routine-skills.sh
+  - tests/test-how-why-skills.sh
+  - tests/test-perf.sh
+  - tests/test-plan-render.sh
+  - tests/test-publish-evidence.sh
+  - tests/test-review-context.sh
+  - tests/test-skill-invocation-chain.sh
+  - tests/test-make-it-simpler.sh
+  - tests/run-ledger-regressions.py
+  - specs/plugin-resolved-payload.md
 ---
 
 # Spec: Run harness files from the install, not from the project
@@ -122,7 +148,16 @@ These relative paths are the same in every row of the table above, so no resolve
   `~/.agents/skills`, so a vendored copy shows up as a duplicate. Removing vendored copies fixes
   this. Until then, each copy runs its own siblings, so it stays consistent with itself.
 - **The template repo itself.** `R` is the repo's `.agents`, so the template's own tests and
-  sessions keep working unchanged.
+  sessions keep working unchanged. A plain session runs the session-start hook from the cached
+  release, so the hook takes the checkout's `.agents` as `R` whenever `.claude-plugin/plugin.json`
+  names this plugin: the edited tree is never called a vendored copy, and the release's
+  pre-push hook never replaces the tree's.
+- **A hook run from a copy.** Codex runs `session-start.sh` from `~/.codex/hooks`, where its own
+  location does not name `R`. The installer records `R` beside the adapter
+  (`~/.codex/hooks/jplugin-root`), and the adapter passes it as `JPLUGIN_ROOT`.
+- **Browser runbooks.** The Playwright and Lightpanda runbooks move from `.claude/browsers/` to
+  `R/references/browsers/`, so every harness's install carries them; `.claude/browsers/` is a
+  retired root like the others.
 - **The pre-push git hook** runs without a model, so it cannot interpret a relative path. It is
   installed from `R` together with the scanner and the rules it needs (Decision 4).
 - **Scripts that read project files.** Scripts keep taking the project from the working
@@ -169,9 +204,11 @@ These relative paths are the same in every row of the table above, so no resolve
    `/wrap-up-session` on Claude Code from the plugin. Any project-relative call would fail there,
    because the path does not exist, so a completed run shows that every script ran from the
    install. The walkthrough, with the commands it ran, is recorded in `tasks/e2e-log.md`.
-3. On Codex and on Pi, the same fixture runs the same three skills from `~/.agents` after
-   `install-codex.sh`. Where a harness cannot be driven in CI, the walkthrough is recorded in
-   `tasks/e2e-log.md`.
+3. On Codex and on Pi, `install-codex.sh` lays out the same jplugin root under `~/.agents`, and
+   the copied session banner checks a project against it (`tests/test-codex-install.sh`). The
+   model-side walkthrough, the fixture running the three skills from `~/.agents`, is deferred to
+   `spec-reconciliation.specs-plugin-resolved-payload-md`: neither CLI could be driven where this
+   was built, and the owner chose to merge before it ran.
 4. Raising the plugin version and updating the install changes what the fixture runs, with no
    commit in the fixture.
 5. `/sync` copies no harness-owned file. It lists the vendored copies and removes them on
@@ -215,6 +252,31 @@ These relative paths are the same in every row of the table above, so no resolve
   "still vendoring" note.
 - The `AGENTS.md` managed block (Decision 7).
 - The tests in § *Tests per criterion*.
+
+## Build Order
+
+Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: about 70 text files across every skill, because the rewrite is one mechanical rule applied by a script and reviewed as one diff; splitting it by skill would leave mixed path forms between slices. Slice 3: more than two systems, because `/sync`, its CI mirror, the banner and the docs describe one change in what a project receives.
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | Skill-relative paths | Skill, reference, lane and persona text names harness files from `<this skill>` and `<jplugin root>`; the two scripts resolve from the install root; `tests/test-skill-paths.sh` enforces it | `.agents/skills/**/SKILL.md`, `.agents/skills/**/references/*.md`, `.agents/skills/**/references/**/*.md`, `.agents/skills/**/templates/**`, `.agents/skills/task-registry/lanes/*.md`, `.agents/references/*.md`, `.agents/agents/*.md`, `.claude/agents/*.md`, `.agents/skills/**/scripts/*.py`, `.agents/skills/**/scripts/**/*.py`, `AGENTS.md`, `tests/test-skill-paths.sh`, `tests/test-skill-references.sh`, `tests/test-citations.sh`, `tests/test-doc-conventions.sh`, `tests/test-lane-catalogue.sh`, `tests/test-routine-skills.sh`, `tests/test-how-why-skills.sh`, `tests/test-perf.sh`, `tests/test-plan-render.sh`, `tests/test-publish-evidence.sh`, `tests/test-review-context.sh`, `tests/test-skill-invocation-chain.sh`, `tests/test-make-it-simpler.sh`, `tests/run-ledger-regressions.py` | — | 1 | `bash tests/test-skill-paths.sh && bash tests/test-skill-references.sh` | ~75 files · 6 systems · 1 AC |
+| 2 | Install layout | `install-codex.sh` installs the full layout and the personas, the plugin names its agents, the pre-push hook runs an installed scanner, and a version bump changes what a fixture runs | `scripts/install-codex.sh`, `scripts/render-codex.py`, `.claude-plugin/plugin.json`, `.agents/git-hooks/pre-push`, `install.sh`, `.agents/hooks/session-start.sh`, `specs/unattended-scan.md`, `tests/test-codex-install.sh`, `tests/test-pre-push-gate.sh`, `tests/test-install-sh.sh`, `tests/test-plugin-manifest.sh`, `tests/test-session-start.sh` | 1 | 4, 6, 7 | `bash tests/test-codex-install.sh && bash tests/test-pre-push-gate.sh && bash tests/test-install-sh.sh && bash tests/test-plugin-manifest.sh` | 11 files · 5 systems · 3 ACs |
+| 3 | Stop vendoring | `/sync` and its CI mirror write only the managed block, pointer and settings and list vendored copies; the banner names a project still vendoring; the managed block and docs describe the layout | `.agents/skills/sync/SKILL.md`, `.agents/skills/sync/scripts/sync-retire.py`, `.github/workflows/sync-template.yml`, `AGENTS.md`, `.claude/settings.json`, `.agents/hooks/session-start.sh`, `README.md`, `PI_SETUP.md`, `scripts/sync-impact.py`, `.agents/git-hooks/pre-push`, `.agents/skills/verify-evidence/SKILL.md`, `.agents/skills/perf/references/web-lab.md`, `tests/test-sync-keep.sh`, `tests/test-sync-retirement-*.sh`, `tests/test-syncable-paths.sh`, `tests/test-session-start.sh`, `tests/test-sync-impact.sh`, `tests/test-doc-conventions.sh`, `tests/test-pre-push-gate.sh`, `tests/test-skill-paths.sh`, `tests/test-skill-references.sh`, `specs/plugin-resolved-payload.md` | 2 | 5, 8, 9 | `bash tests/test-sync-keep.sh && bash tests/test-syncable-paths.sh && bash tests/test-session-start.sh && for t in tests/test-sync-retirement-*.sh; do bash "$t" \|\| exit 1; done` | 12+ files · 6 systems · 3 ACs |
+| 4 | Harness walkthroughs | A fixture with no `.agents/` runs `/build`, `/quality-gate` and `/wrap-up-session` from the install on Claude Code, Codex and Pi, recorded in the e2e log | `tasks/e2e-log.md` | 3 | 2, 3 | `python3 .agents/skills/verify-evidence/scripts/e2e_evidence.py --help` | 1 file · 1 system · 2 ACs |
+
+Build prompt:
+
+```
+Invoke `/build` for `specs/plugin-resolved-payload.md`.
+Plan: `## Plan: Run harness files from the install` in `tasks/todo.md`, 4 slices, ready set 1.
+Files: .agents/skills/**/SKILL.md, .agents/skills/**/references/**/*.md, .agents/skills/**/templates/**, .agents/skills/task-registry/lanes/*.md, .agents/references/*.md, .agents/agents/*.md, .claude/agents/*.md, AGENTS.md, .agents/skills/sync/SKILL.md, .agents/skills/sync/scripts/sync-retire.py, .github/workflows/sync-template.yml, .agents/hooks/session-start.sh, .agents/git-hooks/pre-push, scripts/install-codex.sh, README.md, PI_SETUP.md, .agents/skills/**/scripts/*.py, .agents/skills/**/scripts/**/*.py, .agents/hooks/*.sh, .claude-plugin/plugin.json, install.sh, scripts/render-codex.py, specs/unattended-scan.md, tests/test-skill-paths.sh, tests/test-skill-references.sh, .claude/settings.json, hooks/hooks.json, tests/test-syncable-paths.sh, tests/test-plugin-manifest.sh, tests/test-session-start.sh, tests/test-sync-keep.sh, tests/test-sync-retirement-*.sh, tests/test-codex-install.sh, tests/test-install-sh.sh, tests/test-pre-push-gate.sh, tasks/e2e-log.md.
+Instructions:
+1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
+2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
+Constraints: skill text names its own files `<this skill>/…`, with no resolver script or environment variable (D1, D2); the pre-push scanner copy under the hooks directory is a recorded known gap (D4); a project customises through a project-owned file, never a patched harness copy (D5); personas cite `<jplugin root>/references/…` and every dispatch brief states the root (D6); `sync-template.yml` never deletes (D8).
+```
 
 ## Proposed slicing (input to /slice, not a Build Order)
 

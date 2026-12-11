@@ -6,7 +6,7 @@ argument-hint: "[--scope <path> ...] [--parent <fingerprint>]"
 
 # /quality-gate — Post-Build Quality Review
 
-> **Dispatching sub-agents?** Apply `.agents/references/subagent-resilience.md` § *Dispatch checklist* first.
+> **Dispatching sub-agents?** Apply `<this skill>/../../references/subagent-resilience.md` § *Dispatch checklist* first.
 
 After all build tasks are complete, Phase 0's mechanical gate-integrity check
 runs, then one fresh-context reviewer reads the diff through five lenses, the
@@ -25,7 +25,7 @@ Determine files to review — **the gate's own file list**, which every phase us
    no `--base`, so the gate and wrap-up agree on one base:
 
    ```bash
-   python3 .agents/skills/quality-gate/scripts/receipt.py fingerprint
+   python3 <this skill>/scripts/receipt.py fingerprint
    # <merge-base> <tree> <fingerprint>
    git diff --name-only <merge-base> -- . ':(exclude)tasks/**'
    git ls-files --others --exclude-standard -- . ':(exclude)tasks/**'
@@ -38,7 +38,7 @@ Skip: generated files, lock files, migration files, test fixtures.
 ## Finding Model
 
 Every finding this gate produces or consumes carries the four axes of
-`.agents/references/finding-model.md` § *Four axes*, written in its
+`<this skill>/../../references/finding-model.md` § *Four axes*, written in its
 § *Emission format*, anchored by its § *Confidence anchors* and gated by its
 § *Gates*. That file is the one home of the anchors and the gates. Read it
 before Phase 1, on every harness, in the lookup order *Claude Code Enhancements*
@@ -67,7 +67,7 @@ the run come out clean.
 **Mandate**: "Did this change edit the checks that judge it?" — mechanical, no reviewer.
 
 ```bash
-python3 .agents/skills/quality-gate/scripts/gate-integrity.py --base <merge-base> [--spec <spec>]
+python3 <this skill>/scripts/gate-integrity.py --base <merge-base> [--spec <spec>]
 ```
 
 `<merge-base>` is the one from *Scope*; pass the spec when the change has one,
@@ -100,7 +100,7 @@ five lenses, one output.
 ### 1.1 Mint the nonce
 
 ```bash
-python3 .agents/skills/quality-gate/scripts/receipt.py nonce
+python3 <this skill>/scripts/receipt.py nonce
 # review-nonce: <32 hex>
 # builder-canary: <32 hex>
 ```
@@ -116,7 +116,7 @@ reviewer: it inherits the builder's conversation, which is exactly the prior the
 review exists to keep out. The prompt carries:
 
 - `review-nonce: <value>`, and the instruction to echo it as the output's first line;
-- the seven items of `.agents/references/review-dispatch-contract.md` § *The seven items*:
+- the seven items of `<this skill>/../../references/review-dispatch-contract.md` § *The seven items*:
   the diff, every relevant spec's path plus its acceptance criteria verbatim (or
   `no spec — <reason>`), the closed `tasks/todo.md` entries, the `[AMBIGUITY]`
   batch (the plan file's `> [AMBIGUITY]` lines in `tasks/plans/<feature>.md` when a build
@@ -125,7 +125,7 @@ review exists to keep out. The prompt carries:
   `finding-model.md`, pasted verbatim;
 - **the gate's own file list** from *Scope*, and the test files that cover it;
 - the five lens files to read, in this order:
-  `.agents/skills/quality-gate/references/lens-structure.md`, `lens-deslop.md`,
+  `<this skill>/references/lens-structure.md`, `lens-deslop.md`,
   `lens-security.md`, `lens-design.md`, `lens-tests.md`.
 
 Share intent, withhold conclusions: no finding, verdict or worry of yours goes
@@ -222,7 +222,7 @@ after every fix has landed.
 
 Run the project's `Affected tests:` command (below the `AGENTS.md` end marker,
 `{base}` replaced by the merge-base from *Scope*) through the cache:
-`.agents/skills/build/scripts/cached-suite.sh -- <affected-test command>`. With
+`<this skill>/../build/scripts/cached-suite.sh -- <affected-test command>`. With
 no declaration, run the test files that cover the gate's file list. Record
 `{"command": "<command>", "exit": <status>, "tree": "<tree>"}`, where `"tree"`
 is the second field `receipt.py fingerprint` prints immediately before the run.
@@ -243,7 +243,7 @@ it describes), then mint the receipt:
 
 ```bash
 outcome="$(git rev-parse --path-format=absolute --git-common-dir)/quality-receipts/outcome.json"
-python3 .agents/skills/quality-gate/scripts/receipt.py write --outcome "$outcome" [--parent <fingerprint>]
+python3 <this skill>/scripts/receipt.py write --outcome "$outcome" [--parent <fingerprint>]
 ```
 
 | Outcome field | Value |
@@ -274,12 +274,12 @@ the tie-break with `subagent_type: critic`. Both are Ceiling tier: pass no
 The Agent tool's result names the agent id; the transcript is
 `subagents/agent-<id>.jsonl` under the session's project directory.
 
-**Item 7 is read, not remembered.** Before dispatching, resolve `finding-model.md` in
-order — the project's `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`
-on Claude Code (the skill body and the reference then come from the same plugin version),
-then `~/.agents/references/` on Pi and Codex — and paste its § *Emission format* into the
-prompt verbatim. When all three are missing, stop before dispatch:
-`review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`. Never dispatch a reviewer with no output format.
+**Item 7 is read, not remembered.** Before dispatching, read
+`<this skill>/../../references/finding-model.md`, the copy installed with this skill, so
+the skill body and the reference come from one release on every harness, and paste its
+§ *Emission format* into the prompt verbatim. A project's vendored `.agents/references/`
+is never read. When the file is missing, stop before dispatch:
+`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`. Never dispatch a reviewer with no output format.
 
 ---
 

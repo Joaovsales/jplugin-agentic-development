@@ -9,7 +9,7 @@ harness: universal
 
 # /yolo — Fully Autonomous Plan → Build → Wrap-Up Loop
 
-> **Dispatching sub-agents?** Apply `.agents/references/subagent-resilience.md` § *Dispatch checklist* first.
+> **Dispatching sub-agents?** Apply `<this skill>/../../references/subagent-resilience.md` § *Dispatch checklist* first.
 
 You-Only-Live-Once mode. The user gives you an idea; you take it from spec through merge with **no user prompts in between**. Modeled after the Ralph Loop pattern: a single prompt drives repeated `plan → build → wrap-up` iterations, with state persisted on disk (not in context) so each phase starts cold and finishes verifiable.
 
@@ -20,7 +20,7 @@ You-Only-Live-Once mode. The user gives you an idea; you take it from spec throu
 Sub-agent delegations follow the Model Routing table in `/build` (planner tier for planning/architecture, build tier for coding agents, review tier for reviewers, scout tier for exploration).
 
 - **Claude Code** — pass `model` explicitly on every Agent tool call per that table.
-- **Pi** — no per-call model params for routine routing (exceptions: `.agents/references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).
+- **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).
 
 ---
 
@@ -49,7 +49,7 @@ files underneath a running edit. Supervised, you notice. Here you do not, and
 the loop keeps building against a tree that silently became something else.
 
 **How:** prefer the harness-native `EnterWorktree` tool; this instruction is what
-authorises it. Otherwise `.agents/skills/build/scripts/bootstrap-worktree.sh <branch>`.
+authorises it. Otherwise `<this skill>/../build/scripts/bootstrap-worktree.sh <branch>`.
 
 Never a bare `git worktree add` — no `node_modules`, no `.env*`, and a suite
 gated on an env file will skip those tests and report green. An unattended loop
@@ -76,7 +76,7 @@ Before entering the loop:
 
 1. **Branch safety**: Confirm we are NOT on `main`, `master`, or `develop`. If we are: STOP and ask user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If uncommitted changes exist that aren't from this session, STOP and ask user how to handle them.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 4. **Idea capture**: Write the user's idea verbatim to `tasks/yolo-idea.md` (overwrite any previous). This is the source-of-truth prompt that survives context resets.
 5. **Initialize log**: Create `tasks/yolo-log.md` if missing, with this header:
    ```markdown
@@ -166,9 +166,9 @@ Invoke `/wrap-up-session` with one override:
 | `/wrap-up-session` section | Yolo override |
 |---|---|
 | § *E2E coverage* | If a user-facing AC lacks an e2e walkthrough, **do not prompt the user**. Run `/verify-evidence --scope e2e` automatically. If verify fails: log gap and continue. |
-| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `.agents/references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD marks this iteration FAIL and **does not push**; the circuit breaker handles repeated failures. |
+| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `<this skill>/../../references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD marks this iteration FAIL and **does not push**; the circuit breaker handles repeated failures. |
 | § *Commit and push* | Run normally. Push to the feature branch. |
-| `.agents/skills/wrap-up-session/references/closure-actions.md` § *Deployment verification* | Run normally if configured. |
+| `<this skill>/../wrap-up-session/references/closure-actions.md` § *Deployment verification* | Run normally if configured. |
 | § *Terminal PR assertion* — unattended | **This run is unattended.** Declare it, so the assertion runs: the branch is an ordinary feature branch, and nothing in its name tells wrap-up a human stopped watching. |
 
 After Phase C: commits exist, push attempted (success or logged failure).

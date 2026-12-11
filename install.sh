@@ -686,11 +686,11 @@ fi
 # ── 6b. Pinned @playwright/cli + Chromium (optional) ─────────────────────────
 # Visual e2e evidence drives a real browser through playwright-cli. The package is
 # 0.x, so it is pinned (a minor bump can rename commands). The pin lives only in
-# `pinned_version` in .claude/browsers/playwright-cli.md and is read from there. Optional
+# `pinned_version` in .agents/references/browsers/playwright-cli.md and is read from there. Optional
 # like graphify: no npm, no readable pin, or a failed download prints a NOTE and never
 # changes the exit code, and there is no prompt. The npm install is skipped when the pinned version is already
 # present; `install-browser` still runs because it is idempotent upstream.
-PLAYWRIGHT_RUNBOOK="$REPO_DIR/.claude/browsers/playwright-cli.md"
+PLAYWRIGHT_RUNBOOK="$REPO_DIR/.agents/references/browsers/playwright-cli.md"
 PLAYWRIGHT_CLI_VERSION="$(sed -n "s/^pinned_version: *[\"']\{0,1\}\([^\"' ]*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$PLAYWRIGHT_RUNBOOK" 2> /dev/null | head -n 1 || true)"
 step "Installing @playwright/cli ${PLAYWRIGHT_CLI_VERSION:-(unpinned)} + Chromium (optional)"
 if [ -z "$PLAYWRIGHT_CLI_VERSION" ]; then
@@ -773,10 +773,11 @@ step "Setting up git template dir → $GIT_TEMPLATE_DIR"
 mkdir -p "$GIT_TEMPLATE_DIR/hooks"
 
 # pre-push hook: package.json gate scripts (config.prepush, default typecheck + lint)
-# before every git push (harness-agnostic)
-cp "$REPO_DIR/.agents/git-hooks/pre-push" "$GIT_TEMPLATE_DIR/hooks/pre-push"
-chmod +x "$GIT_TEMPLATE_DIR/hooks/pre-push"
-ok "installed" "pre-push hook (package.json gates + wrap-up gate)"
+# before every git push (harness-agnostic), with the unattended scanner and its
+# rules in hooks/jplugin/ beside it, so a fresh clone is scanned too
+bash "$REPO_DIR/.agents/git-hooks/pre-push" --install "$GIT_TEMPLATE_DIR/hooks" \
+  || { echo "  ERROR: could not install the pre-push hook into $GIT_TEMPLATE_DIR/hooks" >&2; exit 1; }
+ok "installed" "pre-push hook (package.json gates + wrap-up gate + unattended scanner)"
 
 # A git template applies only to repositories created *after* installation, so
 # every already-cloned repo — including this one — would never receive the hook.
@@ -785,9 +786,8 @@ ok "installed" "pre-push hook (package.json gates + wrap-up gate)"
 # hooks is the one resolver that works from a linked worktree (where .git is a
 # file), honours core.hooksPath, and is shared by every worktree of the repo.
 if CURRENT_HOOKS_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null)"; then
-  mkdir -p "$CURRENT_HOOKS_DIR"
-  cp "$REPO_DIR/.agents/git-hooks/pre-push" "$CURRENT_HOOKS_DIR/pre-push"
-  chmod +x "$CURRENT_HOOKS_DIR/pre-push"
+  bash "$REPO_DIR/.agents/git-hooks/pre-push" --install "$CURRENT_HOOKS_DIR" \
+    || { echo "  ERROR: could not install the pre-push hook into $CURRENT_HOOKS_DIR" >&2; exit 1; }
   ok "installed" "pre-push hook → $CURRENT_HOOKS_DIR (existing repo)"
 fi
 

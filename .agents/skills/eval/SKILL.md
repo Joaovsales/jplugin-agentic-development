@@ -127,7 +127,7 @@ tuning round, and the tuned variant.
    an unpushed variant never reaches a candidate.
 2. Write at least four distinct organic prompts to a JSON array and split them
    before spawning anyone:
-   `python3 .agents/skills/eval/scripts/variant-holdout.py split <prompts.json> --manifest <manifest.json>`.
+   `python3 <this skill>/scripts/variant-holdout.py split <prompts.json> --manifest <manifest.json>`.
    It refuses fewer than four, writes the manifest and prints the sets and
    `split: fingerprint <hex>` (`fingerprint` in JSON output). The orchestrator,
    before dispatching any tuning, records `Manifest fingerprint: <hex>` in the
@@ -144,7 +144,7 @@ tuning round, and the tuned variant.
    Builder); cross-vendor blinding is not available in-harness.
 5. Record one line per graded run — `{"prompt", "arm", "score", "cost_usd"}`,
    leaving `cost_usd` out when the run reported none — and run
-   `python3 .agents/skills/eval/scripts/variant-holdout.py verdict <manifest.json> <scores.jsonl> --expect <fingerprint>`.
+   `python3 <this skill>/scripts/variant-holdout.py verdict <manifest.json> <scores.jsonl> --expect <fingerprint>`.
    Pass the recorded header value unchanged. It refuses a manifest whose
    fingerprint differs, membership the split rule does not reproduce, and a
    scored prompt set that adds or drops a prompt. It prints both baselines' tuning and
@@ -171,7 +171,7 @@ file and line, never a silent zero.
 behaviour it changes is common enough to measure:
 
 ```
-python3 .agents/skills/eval/scripts/read-incidence.py --root ~/.claude/projects [--json] [--paths]
+python3 <this skill>/scripts/read-incidence.py --root ~/.claude/projects [--json] [--paths]
 ```
 
 walks past sessions and prints, per session and in aggregate, whole-file large
@@ -190,8 +190,8 @@ run under `--max-cost-usd`:
 
 ```
 claude plugin eval . --eval-dir evals/read-shunt --scaffold --runs <N> --max-cost-usd <ceiling> --keep-temp --json
-python3 .agents/skills/eval/scripts/arrange-plugin-eval-results.py <TEMP> <aggregate-result.json> --arm <name> --out <results-dir>
-python3 .agents/skills/eval/scripts/grade-read-shunt.py <results-dir> [--json]
+python3 <this skill>/scripts/arrange-plugin-eval-results.py <TEMP> <aggregate-result.json> --arm <name> --out <results-dir>
+python3 <this skill>/scripts/grade-read-shunt.py <results-dir> [--json]
 ```
 
 The runner's own results directory holds only `aggregate-result.json` and
@@ -236,7 +236,7 @@ Claude Code only: A off, B graph, optional C graph plus LSP, and D degraded;
 each case has N = 3 planned runs with matched seeds across arms.
 
 ```
-python3 .agents/skills/eval/scripts/grade-code-graph.py <results-dir> --control A --arm B --degraded D [--json]
+python3 <this skill>/scripts/grade-code-graph.py <results-dir> --control A --arm B --degraded D [--json]
 ```
 
 Keep the shared transcript/outcome layout. Beside each run, `metadata.json`
@@ -253,7 +253,7 @@ budget limits without changing the rule after seeing outcomes.
 ## Grading — transcripts, not self-report
 
 ```
-.agents/skills/eval/scripts/grade-skill-loads.sh <transcript-dir> [skill]
+<this skill>/scripts/grade-skill-loads.sh <transcript-dir> [skill]
 ```
 
 The transcript directory is the workflow's own, one `agent-<id>.jsonl` per

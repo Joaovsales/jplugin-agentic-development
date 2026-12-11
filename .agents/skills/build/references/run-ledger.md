@@ -2,7 +2,7 @@
 
 Every run that ships, build or not, leaves one record,
 `tasks/runs/<run-id>.json`, written only through
-`.agents/skills/build/scripts/run_ledger.py` (contract: `specs/run-ledger.md`).
+`<this skill>/../build/scripts/run_ledger.py` (contract: `specs/run-ledger.md`).
 The records are committed with the run's other `tasks/` files. No record holds
 a total: `run_ledger.py stats` derives first-pass rate, attempts per merged PR
 and cost and tokens per merged PR from the files each time it runs.
@@ -46,7 +46,7 @@ fork point, above, at both call sites.
 Once every slice has closed, record the run against the base from § *The base*:
 
 ```bash
-python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
+python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
   --base "$(git merge-base <base-branch> HEAD)" --spec specs/<feature>.md [--pr <n>] \
   --model planner=<model> --model builder=<model> --model reviewer=<model> \
   --slice "<n> attempts=<k> <Outcome line>" ... [--tokens <n>] [--cost <usd>] [--parent <run-id>]
@@ -81,7 +81,7 @@ either. So `/wrap-up-session` records the run too, after the
 pull request exists, with the same `record`:
 
 ```bash
-python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
+python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
   --base "$(git merge-base <base-branch> HEAD)" [--pr <n>] [--spec <path>]
 ```
 
@@ -105,7 +105,7 @@ parent `changes_requested` and records the rework with `--parent`; see its
 
 ## Candidates
 
-A slice built by several candidates (`.agents/skills/build/references/candidates.md`)
+A slice built by several candidates (`<this skill>/../build/references/candidates.md`)
 is recorded by `candidates.py rank` itself, into the same run record (the run
 id from `--branch` and `--base`, as `record` derives it): a `candidates`
 field, `{"<slice>": [ … ]}`, one entry per candidate with `candidate`, `rank`,
@@ -124,8 +124,8 @@ recording change above; until it lands, a run reaches its totals only when this
 `decide` runs (§ *A record is not a rate*):
 
 ```bash
-run="$(python3 .agents/skills/build/scripts/run_ledger.py last --branch <branch>)"
-python3 .agents/skills/build/scripts/run_ledger.py decide --run-id "$run" --result merged   # or --result closed
+run="$(python3 <this skill>/../build/scripts/run_ledger.py last --branch <branch>)"
+python3 <this skill>/../build/scripts/run_ledger.py decide --run-id "$run" --result merged   # or --result closed
 ```
 
 `merged` and `closed` are final: `decide` refuses to change them, since
@@ -159,7 +159,7 @@ number possible later; it never invents one now.
 ## Reading the ledger
 
 ```bash
-python3 .agents/skills/build/scripts/run_ledger.py stats
+python3 <this skill>/../build/scripts/run_ledger.py stats
 ```
 
 A PR is a chain of runs linked by `parent_run_id`. First pass is a PR merged

@@ -33,7 +33,7 @@ BOX="$(fixture_dir)"
 HOME_DIR="$BOX/home"
 CODEX_HOME="$HOME_DIR/.codex"
 PROJECT="$BOX/project"
-mkdir -p "$HOME_DIR/.agents/skills/personal" "$CODEX_HOME/agents" "$PROJECT"
+mkdir -p "$HOME_DIR/.agents/skills/personal" "$CODEX_HOME/agents" "$PROJECT" "$HOME_DIR/.pi/agent"
 printf 'personal skill\n' > "$HOME_DIR/.agents/skills/personal/SKILL.md"
 printf 'name = "personal-agent"\ndescription = "Keep me"\ndeveloper_instructions = "Do not remove me"\n' \
   > "$CODEX_HOME/agents/personal-agent.toml"
@@ -81,6 +81,30 @@ assert_files_identical "$REPO/.agents/graphify.pin" "$CODEX_HOME/hooks/graphify.
   "install: copied SessionStart banner receives the canonical graphify pin"
 assert_contains "$(cat "$BOX/install.log")" "Review installed hooks with /hooks" \
   "install: hook trust remains an explicit user action"
+
+# specs/plugin-resolved-payload.md AC6: the install is a whole jplugin root, so a
+# skill reaches its siblings and the shared references with no project copy.
+R="$HOME_DIR/.agents"
+assert_files_identical "$REPO/.agents/references/finding-model.md" "$R/references/finding-model.md" \
+  "install: shared references sit beside skills/"
+assert_files_identical "$REPO/.agents/hooks/session-start.sh" "$R/hooks/session-start.sh" \
+  "install: lifecycle hooks sit beside skills/"
+assert_files_identical "$REPO/.agents/git-hooks/pre-push" "$R/git-hooks/pre-push" \
+  "install: the git hook sits beside skills/"
+assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$R/agents/code-reviewer.md" \
+  "install: the canonical personas sit beside skills/, where <jplugin root>/agents names them"
+assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-contract.md" \
+  "install: <this skill>/../../references resolves from an installed skill"
+assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
+run bash -c 'cd "$1" && python3 "$2/skills/slice/scripts/slice.py" --help' _ "$PROJECT" "$R"
+assert_exit 0 "install: an installed script runs from a project with no .agents/"
+assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$HOME_DIR/.pi/agent/agents/code-reviewer.md" \
+  "install: canonical personas reach Pi's user-scope agents directory"
+assert_file_absent "$HOME_DIR/.pi/agent/agents/README.md" "install: the personas README is not a Pi agent"
+assert_file_contains "$CODEX_HOME/agents/code-reviewer.toml" "$R/references/review-dispatch-contract.md" \
+  "install: a Codex agent names the shared references by the installed root"
+assert_file_not_matches "$CODEX_HOME/agents/code-reviewer.toml" '<jplugin root>' \
+  "install: no Codex agent is left with the placeholder"
 
 # The Codex adapter registers no git alias, so the README sends Codex users to the
 # checkout script itself. Prove that path delivers the neutral seed.
@@ -182,6 +206,24 @@ else
 fi
 assert_contains "$HOOK_RESULT_AGAIN" '"hookEventName": "SessionStart"' \
   "hook: repeat invocation still emits context"
+
+# specs/plugin-resolved-payload.md AC8 on Codex: the banner runs from
+# ~/.codex/hooks, so it is told where the install is and checks a vendoring
+# project against ~/.agents, not against ~/.codex.
+assert_file_contains "$CODEX_HOME/hooks/jplugin-root" "$R" \
+  "install: the hook directory records the jplugin root"
+VPROJECT="$(fixture_repo)"
+mkdir -p "$VPROJECT/.agents/references" "$VPROJECT/.agents/skills/mine"
+printf 'an older release\n' > "$VPROJECT/.agents/references/finding-model.md"
+printf 'own\n' > "$VPROJECT/.agents/skills/mine/SKILL.md"
+mkdir -p "$VPROJECT/.agents/agents"
+printf 'an older persona\n' > "$VPROJECT/.agents/agents/code-reviewer.md"
+git -C "$VPROJECT" add -A && git -C "$VPROJECT" commit -qm init
+VHOOK="$(cd "$VPROJECT" && printf '%s\n' '{"source":"startup"}' | HOME="$HOME_DIR" CODEX_HOME="$CODEX_HOME" \
+  "$TEST_PYTHON" "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py")"
+assert_contains "$VHOOK" "VENDORED HARNESS FILES — 2 file(s)" \
+  "hook: on Codex a vendored copy, a persona included, is checked against the install"
+assert_contains "$VHOOK" "$R" "hook: the vendored line names the ~/.agents install"
 
 # A known unmarked renderer output is offered for adoption, never adopted by a
 # routine install. An explicit adoption keeps the original bytes in a backup.

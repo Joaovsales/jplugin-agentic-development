@@ -19,7 +19,7 @@ It replaces the moves that fake a green slice: deleting or weakening a test,
 mocking the thing under test, or editing outside the Surface. `/build` records
 the line as `> Blocked:` under the slice heading and dispatches nothing more for
 that slice; `slice.py ready` then names it `blocked:` and its dependents
-`waits:` (`.agents/skills/slice/references/plan-block.md`).
+`waits:` (`<this skill>/../slice/references/plan-block.md`).
 
 ## Codex: escalated fix (Model Routing)
 
@@ -48,7 +48,7 @@ attempt on the same model.
 
 - Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Workflow agents come from `.agents/agents/` (auto-discovered per project); the extension adds `scout`, `oracle`, `researcher`, `context-builder` for roles the workflow does not define.
 - Dispatch with natural language or the `subagent` tool — e.g. "Have builder implement this slice (frontend)" or `subagent({ agent: "builder", task: "..." })`. Use `scout` for recon before planning, `oracle` for a second opinion on risky decisions.
-- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `.agents/skills/build/SKILL.md` § *When a fix fails twice*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
+- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `<this skill>/../build/SKILL.md` § *When a fix fails twice*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
 - For 2+ independent tasks: ask for a parallel run ("run builder in parallel for slices A and B") and respect `globalConcurrencyLimit`.
 - If the extension is not installed, Phase 1 runs inline in the main context (single-agent).
 
@@ -71,5 +71,5 @@ harness supplies a separate shell for each command, include the assignment in
 the worker prompt and pass it to the build and wrap-up mode checks. Collect
 each draft PR number and its final head SHA, and have workers pause pushes
 until you finish the shared check. Run the close command in
-`.agents/skills/wrap-up-session/references/batch-close.md`. Its red-run procedure
+`<this skill>/../wrap-up-session/references/batch-close.md`. Its red-run procedure
 narrows the combination by branch and sends the evidence to the worker.

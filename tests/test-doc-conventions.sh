@@ -78,7 +78,7 @@ done
 for f in .agents/skills/visual-plan/SKILL.md; do
   for token in "name: visual-plan" "argument-hint:" "Skip when trivial" \
                "read-only" "specs/" ".plan.html" \
-               ".agents/skills/visual-plan/scripts/plan_render.py" "Open questions" \
+               "<this skill>/scripts/plan_render.py" "Open questions" \
                "<spec>:<line>: <reason>"; do
     assert_file_contains "$f" "$token" "visual-plan: $f contains '$token'"
   done
@@ -95,7 +95,7 @@ for f in .agents/skills/system-design-planning/SKILL.md; do
                "disable-model-invocation: false" \
                "Skipping system-design-planning:" \
                "task-registry.py show" \
-               ".agents/skills/visual-plan/scripts/plan_render.py" ".plan.html" \
+               "<this skill>/../visual-plan/scripts/plan_render.py" ".plan.html" \
                "references/review-card.md" "templates/architecture-spec-template.md" \
                "### Slice" "UNVERIFIED"; do
     assert_file_contains "$f" "$token" "system-design-planning: $f contains '$token'"
@@ -383,7 +383,7 @@ for heading in "Four axes" "Emission format" "Confidence anchors" "Gates"; do
   assert_contains "$QG_FM" "§ *$heading*" \
     "M2: quality-gate § Finding Model cites finding-model.md § $heading"
 done
-assert_contains "$QG_FM" ".agents/references/finding-model.md" \
+assert_contains "$QG_FM" "<this skill>/../../references/finding-model.md" \
   "M2: quality-gate § Finding Model names finding-model.md as the home"
 assert_contains "$QG_FM" "Read it before Phase 1" \
   "M2: quality-gate reads finding-model.md before Phase 1"
@@ -550,7 +550,7 @@ done
 printf 'depends on agent-reach\n' > "$SWEEP_CTL/agent-reach.md"
 assert_sweep_empty "lightpanda: agent-reach is not a dependency anywhere outside specs/" "$SWEEP_CTL/agent-reach.md" \
   -- grep -rl --exclude-dir=worktrees "agent-reach" -- \
-    .agents .claude/agents .claude/browsers AGENTS.md CLAUDE.md install.sh project-template
+    .agents .claude/agents AGENTS.md CLAUDE.md install.sh project-template
 
 # --- task-registry: the tracker abstraction ----------------------------------
 # The capability is worth nothing if a workflow skill can still reach a tracker
@@ -887,7 +887,7 @@ assert_contains "$flat_plan_block" "replaced section by section, in place" \
   "slice: plan-block.md states the in-place plan-block replacement rule"
 assert_contains "$flat_plan_block" "Never two blocks for one feature" \
   "slice: plan-block.md states the one-block-per-feature rule"
-assert_contains "$flat_slice" "grammar is \`.agents/skills/slice/references/plan-block.md\`" \
+assert_contains "$flat_slice" "grammar is \`<this skill>/references/plan-block.md\`" \
   "slice: SKILL.md cites plan-block.md for the grammar"
 assert_not_contains "$flat_slice" "Never two blocks for one feature" \
   "slice: SKILL.md does not restate the plan-block grammar"
@@ -1357,7 +1357,7 @@ assert_false "run ledger: /wrap-up-session adds no section for the record, keepi
 # /build names the opt-in line and the open -> dispatch -> rank flow with
 # discard on a stop; the references document the commands and the ledger field.
 for token in '`> Candidates: <N>`' 'candidates.py' '`open`' '`rank`' '`discard`' \
-             '.agents/skills/build/references/candidates.md'; do
+             '<this skill>/references/candidates.md'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "candidates: /build contains '$token'"
 done
 for token in 'candidates.py open --slice <n> --count <N>' 'candidates.py rank --spec' \
@@ -1425,7 +1425,7 @@ assert_file_not_matches "$BUILD_SKILL" "Tasks are independent when" \
 # specs/aposd-first-build.md AC4 (one-issue): /slice has no --file mode; /build
 # pre-flight makes the one feature upsert; every slice is dispatched.
 # An unattended lane run omits --approve alongside /yolo.
-assert_prose_contains "$BUILD_SKILL" "\`/yolo\` and an unattended lane run (\`.agents/skills/wrap-up-session/references/routines.md\` § *Crossing the plan handover*) omit \`--approve\`" \
+assert_prose_contains "$BUILD_SKILL" "\`/yolo\` and an unattended lane run (\`<this skill>/../wrap-up-session/references/routines.md\` § *Crossing the plan handover*) omit \`--approve\`" \
   "one-issue: pre-flight names an unattended lane run alongside /yolo"
 assert_file_not_matches "$SLICE_SKILL" '--file' \
   "one-issue: slice/SKILL.md has no --file mode"
@@ -2211,8 +2211,8 @@ assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Comm
   "debug status: /debug points at the section that marks the bug fixed"
 assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
   "debug status: /debug names the batch coordinator's later marking"
-assert_prose_contains .agents/skills/debug/SKILL.md '`.agents/skills/wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
-  "debug status: /debug's pointer to the coordinator step is a full repository path"
+assert_prose_contains .agents/skills/debug/SKILL.md '`<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
+  "debug status: /debug's pointer to the coordinator step is an install path"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
   "debug status: the template's Field Notes name the batch coordinator"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
@@ -2275,5 +2275,18 @@ assert_contains "$BUILD_STEP1" "immediately before the first source edit or the 
   "inline path: the UI recheck runs right before the first inline edit"
 assert_prose_contains .agents/skills/build/references/design-stack-gates.md "immediately before the first inline source edit, and again before any dispatch" \
   "inline path: the design-stack gate rechecks before inline edits as well as dispatch"
+
+# --- the install layout and the one-time migration (plugin-resolved-payload AC9) ---
+# A downstream project learns where the harness runs from, and how to stop
+# vendoring it, from these two files; nothing else explains either.
+for token in "## Where the Harness Runs From" "<jplugin root>/skills/<name>/" "<jplugin root>/git-hooks/pre-push" \
+             '`~/.agents`, filled by `scripts/install-codex.sh`' "One-time migration for a project that vendored the harness" \
+             "VENDORED HARNESS FILES" "removes them when you confirm"; do
+  assert_file_contains README.md "$token" "README: describes the install layout — '$token'"
+done
+for token in "~/.pi/agent/agents/" "### The install layout and the one-time migration" \
+             "On Pi the jplugin root is \`~/.agents\`" "lists the" ; do
+  assert_file_contains PI_SETUP.md "$token" "PI_SETUP: describes the install layout — '$token'"
+done
 
 finish

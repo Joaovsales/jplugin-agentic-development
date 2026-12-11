@@ -170,7 +170,7 @@ end
 ## Build order
 
 <!-- Left empty here. /slice fills this section's table when it sizes this
-     spec into session-sized slices — see .agents/skills/slice/SKILL.md. Its
+     spec into session-sized slices — see <this skill>/../slice/SKILL.md. Its
      table has no separate "contract exposed" column; that fact is stated in
      each slice's Delivers text instead. -->
 

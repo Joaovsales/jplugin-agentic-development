@@ -20,7 +20,7 @@ git diff --stat
 git log --oneline -5
 ```
 
-Read `tasks/todo.md` and the active plan file (`python3 .agents/skills/slice/scripts/slice.py active`
+Read `tasks/todo.md` and the active plan file (`python3 <this skill>/../slice/scripts/slice.py active`
 prints its path, or nothing when no plan is open; exit 2 names a refusal, such as tied open plans,
 which the checkpoint records as the refusal, never as no plan) to enumerate completed vs. remaining items.
 

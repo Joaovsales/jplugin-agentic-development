@@ -11,6 +11,18 @@ import sys
 from pathlib import Path
 
 
+def _install_root() -> dict[str, str]:
+    """The jplugin root the installer recorded beside this adapter.
+
+    The shell hook runs from ~/.codex/hooks, so its own location does not name
+    the install (~/.agents) whose skills and git hook it checks against.
+    """
+    recorded = Path(__file__).with_name("jplugin-root")
+    if not recorded.is_file():
+        return {}
+    return {"JPLUGIN_ROOT": recorded.read_text(encoding="utf-8").strip()}
+
+
 def main() -> int:
     hook = Path(__file__).with_name("jplugin-agentic-development-session-start.sh")
     # The shell hook's double-invocation guard is a Claude Code workaround: that
@@ -30,7 +42,7 @@ def main() -> int:
         input=sys.stdin.buffer.read(),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env={**os.environ, "CCW_SESSION_GUARD": "0"},
+        env={**os.environ, "CCW_SESSION_GUARD": "0", **_install_root()},
         check=False,
     )
     if result.stderr:

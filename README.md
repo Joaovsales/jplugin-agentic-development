@@ -28,7 +28,9 @@ bash scripts/install-codex.sh --preview
 bash scripts/install-codex.sh
 ```
 
-The adapter installs skills in `~/.agents/skills/`, converts canonical Markdown
+The adapter installs the harness under `~/.agents` — `skills/`, `references/`,
+`hooks/`, `git-hooks/` and `agents/` — and, when `~/.pi/agent/` exists, the canonical personas
+into Pi's user-scope `~/.pi/agent/agents/`. It converts the same Markdown
 agents into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
 `~/.codex/hooks.json`. The preview reports planned changes without writing.
 Named Scout agents get their model and effort from `config/agent-policy.toml`;
@@ -127,7 +129,7 @@ The **SessionStart hook** runs from the plugin (`hooks/hooks.json`) at the start
 - Current git branch and uncommitted change count
 - One warning line per problem, and nothing when there is none: template drift, an `AGENTS.md` without the managed block in an adopting project, a stale code graph
 
-**Keeping a customised template file.** List the paths your project owns in `.claude/sync-keep`, one glob per line (`*`, `?`, `**`). `/sync` and the reusable sync workflow (`sync-template.yml`) then never overwrite a matching file that already exists (`/sync` reports it as `kept by project` with how far it is from the template, so you can merge upstream changes by hand), never delete it, and the session-start check lists it as `kept` rather than as drift. A kept file that is missing from the project is still copied in.
+**Keeping a file of your own under `.agents/`.** List the paths your project owns in `.claude/sync-keep`, one glob per line (`*`, `?`, `**`). `/sync` never deletes a match, and the session banner never names it as a vendored copy. A customised copy of a harness file no longer runs, because the installed skill calls its own sibling: ship the change as a project-owned skill or file under a name the harness does not use (see *Where the Harness Runs From*).
 
 ### Layer 2 — Project scaffold (`git scaffold`)
 
@@ -188,6 +190,56 @@ CLI remains optional; a missing or broken graph always leaves ordinary search av
 
 ---
 
+## Where the Harness Runs From
+
+Skills, their scripts and references, the lifecycle hooks, the pre-push hook and the
+personas run from the **install**, never from the project. Every install has one jplugin
+root with the same shape:
+
+```
+<jplugin root>/skills/<name>/   SKILL.md, scripts/, references/, templates/
+<jplugin root>/references/      finding-model.md, review-dispatch-contract.md, model-routing.md, …
+<jplugin root>/hooks/           session-start.sh, pre-compact.sh, session-stop.sh
+<jplugin root>/git-hooks/pre-push
+<jplugin root>/agents/          the canonical personas
+```
+
+| Harness | jplugin root |
+|---|---|
+| Claude Code | the plugin's `.agents` (`${CLAUDE_PLUGIN_ROOT}/.agents`), personas from its `.claude/agents/` |
+| Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh`; Pi personas in `~/.pi/agent/agents/` |
+| this template repository | its own `.agents` |
+
+A skill names its files from the directory it was loaded from — `<this skill>/scripts/x.py`,
+`<this skill>/../<other>/…`, `<jplugin root>/references/…` — and the model writes the resolved
+absolute path, so the skill text and the scripts it runs always come from one release. A
+project keeps only the `AGENTS.md` managed block, the `CLAUDE.md` pointer, `.claude/settings.json`,
+its own skills and agents, and its `.claude/sync-keep` entries. A release reaches every project
+when the install updates; `/sync` is needed only when the managed block or the settings change.
+The pre-push hook reads its scanner from a copy beside it under the hooks directory, which the
+session-start hook refreshes when it differs from the install. On Claude Code the
+template's `.claude/settings.json` allows `Read(~/.claude/plugins/cache/jplugin-agentic-development/**)`,
+so a skill reads its own references without a prompt per file; with `CLAUDE_CONFIG_DIR` set,
+add the same rule for `$CLAUDE_CONFIG_DIR/plugins/cache/…` to your user settings.
+
+**One-time migration for a project that vendored the harness.** An earlier `/sync` checked
+`.agents/skills/`, `.agents/agents/`, `.agents/references/`, `.agents/hooks/`, `.agents/git-hooks/`
+and `.claude/agents/` into the project. Those copies run nowhere now, and Codex loads a vendored
+skill beside the installed one. To move off them, once per project:
+
+1. Update the install: `claude plugin update jplugin@jplugin-agentic-development` (Claude Code),
+   or `git pull && bash scripts/install-codex.sh` from the template checkout (Codex, Pi).
+2. Run `/sync`. It writes the managed block, the pointer and the settings, lists every vendored
+   copy whose bytes match a template release, and removes them when you confirm. It keeps the
+   project's own skills, any edited copy, and every `.claude/sync-keep` path.
+3. Move a change you made to a harness copy into a project-owned skill or file, then delete the
+   copy. Until the copies are gone, the session banner prints `📦 VENDORED HARNESS FILES`.
+4. Rewrite a project permission rule written for a vendored path, such as
+   `Bash(python3 .agents/skills/*)`; the template's settings already allow reading the plugin cache.
+
+The reusable `sync-template.yml` workflow never deletes: its PR writes the three files and names
+the vendored copies, and the local `/sync` removes them.
+
 ## Keeping It Up to Date
 
 Re-running `install.sh` is safe — it overwrites `~/.claude/` with the latest version:
@@ -222,11 +274,11 @@ last synced with the current candidate before opening a sync PR.
 python3 scripts/sync-impact.py "$LAST_SYNCED_TEMPLATE_SHA" origin/master
 ```
 
-`project_sync` lists paths to review for the next `/sync`. Several version bumps can be
-reviewed together and synced in one PR when the project can wait safely. Keep the full
-target SHA from the report in the PR for reproducibility. For urgent fixes or when a new
-plugin release needs scripts from the project checkout, apply the sync promptly.
-`plugin_only` shows manifest and plugin registration changes to review for a plugin update.
+`project_sync` lists the files the next `/sync` writes: the managed block, the pointer and the
+settings. Several version bumps can be reviewed together and synced in one PR when the project
+can wait safely. Keep the full target SHA from the report in the PR for reproducibility.
+`plugin_only` shows the manifest, the plugin's hook registration and every harness file under
+`.agents/` and `.claude/agents/`: those reach the project with a plugin update, not a sync.
 `other` shows changes outside these two surfaces. An empty `project_sync` means the two
 template revisions have no changed project sync paths. Project-local overrides and drift
 still need the `/sync` preview. Keep app CI decisions in the project, where the app's
@@ -377,7 +429,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/software-design-expert-review` | Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. A standalone design review; /quality-gate's design lens holds the same red-flag catalogue. |  |
 | `/start-qa` | Discover project config, restart app, and launch browser for manual QA testing. |  |
 | `/sweep` | Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit. |  |
-| `/sync` | Pull latest skills, hooks, agents, and config from the jplugin-agentic-development template repo. |  |
+| `/sync` | Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files. |  |
 | `/system-design-planning` | Turn an issue or a feature idea into an upstream architecture review — system design, component contracts, data models, constraints, and a dependency-ordered build plan — rendered as a self-contained HTML document, then ends with a build prompt for a fresh session. Nothing is filed and nothing is built in this session; the reviewer approves by starting the build session with that prompt. Use instead of /brainstorm + /plan when the change crosses a component boundary, adds or changes a persisted data model, or introduces or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |

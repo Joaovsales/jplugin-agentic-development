@@ -437,12 +437,23 @@ assert_contains "$prod" "producer" "AC4: the refusal says janitor is a producer"
 assert_contains "$prod" "[routines.skills]" "AC4: the refusal names the section"
 
 # --- missing skill: the chain names a skill absent from both roots -------------
+# The shipped skills are always on disk in the install, which the loader finds
+# from its own location, so only a project chain can name a missing one.
 p="$(new_project build quality-gate wrap-up-session)"
 write_config "$p" <<'EOF'
+
+[routines]
+kind_precedence = bug
+
+[routines.selectors]
+fix = bug
+
+[routines.skills]
+fix = /summon-the-kraken, /wrap-up-session
 EOF
 missing="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
 assert_eq "2" "$code" "AC4: a chain skill absent from disk exits 2"
-assert_contains "$missing" "/debug" "AC4: the refusal names the missing skill"
+assert_contains "$missing" "/summon-the-kraken" "AC4: the refusal names the missing skill"
 assert_contains "$missing" "fix" "AC4: the refusal names the lane"
 listing="$(reg lanes --repo "$p" 2>&1)"; code=$?
 assert_eq "0" "$code" "AC4: the table does not check disk — it is for matching, not running"

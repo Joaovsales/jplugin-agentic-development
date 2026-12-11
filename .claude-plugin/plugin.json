@@ -7,5 +7,16 @@
   },
   "repository": "https://github.com/Joaovsales/jplugin-agentic-development",
   "license": "MIT",
-  "skills": "./.agents/skills"
+  "skills": "./.agents/skills",
+  "agents": [
+    "./.claude/agents/builder.md",
+    "./.claude/agents/code-reviewer.md",
+    "./.claude/agents/context-document-optimizer.md",
+    "./.claude/agents/critic.md",
+    "./.claude/agents/frontend-design-validator.md",
+    "./.claude/agents/planner.md",
+    "./.claude/agents/security-reviewer.md",
+    "./.claude/agents/software-design-expert-review.md",
+    "./.claude/agents/test-engineer.md"
+  ]
 }

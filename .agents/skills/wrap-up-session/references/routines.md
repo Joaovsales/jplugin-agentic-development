@@ -45,7 +45,7 @@ PR because human review *is* the gate.
 | `tidy` | — (producer; **files** `documentation`, or `task` + `tech-debt`; commits Tier 0 repairs) | ready PR carrying the session record and the Tier 0 repair commits | `Refs #N` per filed issue | active |
 | `workflow` | — (producer; **files** `bug`, `task` + `tech-debt`, or `design-decision`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active — manual first, scheduled only after a reviewed manual run |
 
-Every row is a **lane** — one file under `.agents/skills/task-registry/lanes/`
+Every row is a **lane** — one file under `<this skill>/../task-registry/lanes/`
 whose frontmatter carries the selector, the producer flag and the deferral, and
 whose numbered steps are the routine's step 4. This table is a pinned mirror of
 those files (`tests/test-routines-contract.sh`); `task-registry lanes` prints the
@@ -72,7 +72,7 @@ Until both land, a `routine/build/...` branch parses and round-trips correctly
 but no scheduler fires it. The branch parser is general over routine names, so
 adding `build` never touches the regex — but it is not a documentation-only
 change either. A new routine is a new lane file with `routine:` set in
-`.agents/skills/task-registry/lanes/` (specs/lane-catalogue.md), plus
+`<this skill>/../task-registry/lanes/` (specs/lane-catalogue.md), plus
 `DEFAULT_KIND_PRECEDENCE` for any new selector label, this document's routine
 table, `routine_branch.CONTRACT_ROUTINES`, and the template's `[routines.skills]`
 block — each of the last three a mirror pinned to the catalogue by test. The
@@ -183,7 +183,7 @@ work. `feature/2024-refactor` correctly fails to match, but `fix/2024-refactor`
 **matches** and yields issue 2024 — a human branch that never opted in, silently
 linked to an unrelated issue. No human branch starts with `routine/`.
 
-Both directions live in `.agents/skills/wrap-up-session/scripts/routine_branch.py`:
+Both directions live in `<this skill>/../wrap-up-session/scripts/routine_branch.py`:
 `format_routine_branch(routine, issue, slug)` creates the branch and
 `parse_routine_branch(branch)` reads it back. Routines call the formatter rather
 than building the string, so the serialization has a round-trip test. A branch
@@ -213,7 +213,7 @@ closing keyword, and granting the token `issues: write` does not change that
 right after its merge call:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py closes "#$n" --apply --approve
+python3 <this skill>/../task-registry/scripts/task-registry.py closes "#$n" --apply --approve
 ```
 
 `task-registry closes` closes each issue the merged PR links and left open,
@@ -308,7 +308,7 @@ of this applies to it.
 Selector: `design-decision`. Terminal artifact: a **draft** PR whose body carries
 `Refs #N` and this step list.
 
-Step 4 is the lane file `plan.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 4 is the lane file `plan.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 plan` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
@@ -322,7 +322,7 @@ which is exactly the failure this ledger exists to prevent.
 Selector: `bug`, `tech-debt`. Terminal artifact: a ready PR whose body carries
 `Closes #N` and this step list.
 
-Step 4 is the lane file `fix.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 4 is the lane file `fix.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 fix` prints it. The rows are not restated here (specs/lane-catalogue.md).
 Its first step is `/debug <ref>`: `<ref>` is `#N` on a scheduled run and the goal
@@ -333,7 +333,7 @@ text when the interactive front door picked the lane — the only thing that dif
 Selector: `enhancement`, `documentation`. Terminal artifact: a ready PR whose body
 carries `Closes #N` and this step list.
 
-Step 4 is the lane file `improve.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 4 is the lane file `improve.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 improve` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
@@ -343,7 +343,7 @@ Selector: `simplify`. Terminal artifact: a ready PR whose body carries
 `Closes #N`, this step list, the before- and after-proof, `Behavior changes:`
 and `Simplified:`.
 
-Step 4 is the lane file `simplify.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 4 is the lane file `simplify.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 simplify` prints it. The rows are not restated here (specs/lane-catalogue.md).
 Unlike the other consumers, the scheduled entry is `/make-it-simpler
@@ -401,7 +401,7 @@ full pass, whose live pass drives every mapped feature under `/verify-evidence -
 e2e` rules. Files as `bug`. Terminal artifact: a ready, docs-only PR whose body
 carries `Refs #N` per filed issue and this step list.
 
-Step 3 is the lane file `janitor.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 3 is the lane file `janitor.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 janitor` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
@@ -412,7 +412,7 @@ red flags over the whole tree, not a diff. Files as `task` + `tech-debt`, or
 `design-decision` when the proposed fix is a choice between designs. Terminal
 artifact: as `janitor`.
 
-Step 3 is the lane file `architect.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 3 is the lane file `architect.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
@@ -432,28 +432,28 @@ Tier 0 commits by check name, and this step list. No `verify-<app>` skill is
 required; step 1 is `task-registry doctor` alone, and in a fresh checkout the
 `installed` and `worktrees` checks report *skipped* with a note, never clean.
 
-Step 3 is the lane file `tidy.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 3 is the lane file `tidy.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 tidy` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ### `workflow` — steps
 
 Lens: agent workflow efficiency and reliability. Engine:
-`workflow-incidence.py` (`.agents/skills/eval/scripts/`) over this
+`workflow-incidence.py` (`<this skill>/../eval/scripts/`) over this
 repository's completed sessions after a cursor — each user runs it over their
 own sessions, and evidence names sessions by id, never by project or path; the
 existing transcript parser and read-incidence row, never a second collector —
 bounded to 50 sessions, 20 minutes and a configured token budget, reporting
 what it left unexamined; the cursor
 advances only after the session record is written
-(`.agents/skills/sweep/references/lens-workflow.md`, specs/claude-mem-retention.md
+(`<this skill>/../sweep/references/lens-workflow.md`, specs/claude-mem-retention.md
 § *Proposed routine: workflow producer*). Files a reproduced reliability defect
 as `bug`, proven waste as `task` + `tech-debt`, and a tradeoff needing an owner
 as `design-decision`. Terminal artifact: as `janitor`. The first run is manual;
 an operator schedules it only after reviewing that run's finding quality — the
 repository ships no scheduler binding.
 
-Step 3 is the lane file `workflow.md` in `.agents/skills/task-registry/lanes/`: its numbered steps are this
+Step 3 is the lane file `workflow.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 workflow` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
@@ -498,7 +498,7 @@ A routine encodes the routine name and the issue number in the branch, under a
 reserved namespace, because wrap-up runs in a context that never saw the issue:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/routine_branch.py parse "$(git branch --show-current)"
+python3 <this skill>/../wrap-up-session/scripts/routine_branch.py parse "$(git branch --show-current)"
 ```
 
 Exit 0 prints `<routine> <issue>`. **Exit 3** means the branch is **outside the
@@ -568,7 +568,7 @@ access, run `git fetch <push remote>`, and retry. For a finding refusal, wrap-up
 files the findings once before § *Terminal PR assertion*:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert \
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert \
   --derive-id unattended-scan --source "<branch>" --kind bug \
   --title "Unattended scan refused <branch>" \
   --evidence "<one finding line, verbatim>" --evidence "<next finding line>" --apply
@@ -597,7 +597,7 @@ when either holds:
    would read it as a routine run.
 
    ```bash
-   python3 .agents/skills/wrap-up-session/scripts/routine_branch.py \
+   python3 <this skill>/../wrap-up-session/scripts/routine_branch.py \
      parse "$(git branch --show-current)"
    ```
 

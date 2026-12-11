@@ -2317,3 +2317,43 @@ Tier: CLI-FUNCTIONAL
 Command: `task-registry claim verify.refusal --routine fix --apply --report <path>` in an isolated local project and `bash tests/test-routine-selectors.sh` with the GitHub CLI fixture.
 Journey: Submit a local claim for a task carrying an excluded label. The CLI exits 1, stderr is empty, and the report matches stdout byte for byte. The GitHub cases pin the same refusal contract for an exclusion visible at lookup and one observed only on the pre-write read. Both cases leave the tracker untouched.
 Result: PASS
+
+## E2E Walkthrough — harness files run from the install — 2026-12-11
+
+Spec: `specs/plugin-resolved-payload.md` (AC2, AC3)
+Fixture: `tests/fixtures/build-eval/retrykit` staged as a fresh project with **no `.agents/`
+directory**, the design plan in `tasks/todo.md`, and the current managed block written by
+`sync-managed-block.py`. No remote.
+
+### AC2 — Claude Code from the plugin
+
+Tier: CLI-FUNCTIONAL
+Harness: Claude Code 2.1.345, headless, plugin from the branch checkout.
+Command: `claude -p --plugin-dir <checkout> --append-system-prompt "$(cat AGENTS.md)" --allowedTools "Bash Read Write Edit Glob Grep Skill Agent TodoWrite" --output-format stream-json --verbose "<build the spec with /jplugin:build, then /jplugin:quality-gate, then /jplugin:wrap-up-session; commit, do not push>"`.
+The cloud container's child sessions do not load a project's `CLAUDE.md`, so the managed
+block was passed with `--append-system-prompt`; in a normal session `CLAUDE.md` imports it.
+Journey: the session invoked `jplugin:build`, `jplugin:quality-gate` and
+`jplugin:wrap-up-session` and dispatched `jplugin:code-reviewer`. Of its 30 shell commands,
+25 named the install by absolute path — `slice.py ready/link/check`, `task-registry.py upsert`,
+`cached-suite.sh`, `gate-integrity.py --snapshot` and `--base`, `receipt.py fingerprint/write/check`,
+`review_evidence.py`, `perf/scripts/scan.py`, `spec-reconcile.py discover`, and reads of
+`<root>/references/review-dispatch-contract.md` and the quality-gate lens references. None
+named a project-relative `.agents/…` path, and the fixture still has no `.agents/`. Both slices
+closed, the suite went from 4 to 25 passing tests, the gate wrote a GO receipt and
+`receipt.py check` validated it. 14 turns, about $0.94.
+Note: with no remote the session moved its commits to a branch so the gate could diff against
+`master`; that is the fixture's shape, not part of this feature.
+Result: PASS
+
+### AC3 — Codex and Pi from `~/.agents`
+
+Tier: NOT RUN
+Neither the Codex CLI nor Pi is installed in the cloud container, and neither can be driven from
+CI here. The install side is covered by `tests/test-codex-install.sh`: after `install-codex.sh`
+the fixture has no `.agents/`, `~/.agents` holds `skills/`, `references/`, `hooks/` and `git-hooks/`
+identical to the template, `<this skill>/../../references/…` resolves from an installed skill, an
+installed `slice.py` runs, and Pi's personas land in `~/.pi/agent/agents/`. The model-side
+walkthrough (a Codex and a Pi session running `/build`, `/quality-gate` and `/wrap-up-session`
+from `~/.agents`) is a release gate to run on a machine with both CLIs.
+Result: PENDING — deferred by the owner on 2026-12-11 to
+`spec-reconciliation.specs-plugin-resolved-payload-md`; the PR merges without it.

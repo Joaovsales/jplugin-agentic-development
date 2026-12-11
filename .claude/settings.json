@@ -9,5 +9,10 @@
   },
   "enabledPlugins": {
     "jplugin@jplugin-agentic-development": true
+  },
+  "permissions": {
+    "allow": [
+      "Read(~/.claude/plugins/cache/jplugin-agentic-development/**)"
+    ]
   }
 }

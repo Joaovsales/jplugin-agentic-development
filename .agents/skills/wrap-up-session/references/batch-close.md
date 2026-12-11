@@ -13,7 +13,7 @@ files named by the gate. Report affected verification and give the
 coordinator the draft PR number and head SHA. Leave a `verified` bug document
 `verified`: the coordinator marks it `fixed` once the batch merges (§ *Marking the batch's bugs fixed*).
 
-Push with `python3 .agents/skills/wrap-up-session/scripts/batch.py worker-push`.
+Push with `python3 <this skill>/../wrap-up-session/scripts/batch.py worker-push`.
 It converts every open PR for the worker branch to draft before pushing. A failed lookup or
 conversion stops the push. Create a new PR through `gh_pr.py create` with
 the same batch ID in the environment. The adapter opens it as a draft.
@@ -28,7 +28,7 @@ origin to fetch and push to that repository. Pass the project's `Full suite:`
 command after `--`:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/batch.py close master batch/example 17 18 -- bash tests/run.sh
+python3 <this skill>/../wrap-up-session/scripts/batch.py close master batch/example 17 18 -- bash tests/run.sh
 ```
 
 The command fetches each PR head from `origin`, merges the pinned commits
@@ -83,7 +83,7 @@ same inputs. Test the first half of the integration order on a fresh diagnostic
 branch. For example, for the PRs above:
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/batch.py close --check-only master batch/example-probe 17 -- bash tests/run.sh
+python3 <this skill>/../wrap-up-session/scripts/batch.py close --check-only master batch/example-probe 17 -- bash tests/run.sh
 ```
 
 If that prefix passes, extend it into the second half. If it fails, halve

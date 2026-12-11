@@ -82,7 +82,7 @@ candidate, and must stay project-shaped.
 1. Grade each probe against **its own** target skill:
 
    ```
-   .agents/skills/eval/scripts/grade-skill-loads.sh <transcript-dir> debug
+   <this skill>/../eval/scripts/grade-skill-loads.sh <transcript-dir> debug
    ```
 
 2. Read the outputs. A `NONE` that did good work by hand is a different finding

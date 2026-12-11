@@ -514,7 +514,7 @@ VP_SKILL="$REPO_ROOT/.agents/skills/visual-plan/SKILL.md"
 SDP_SKILL="$REPO_ROOT/.agents/skills/system-design-planning/SKILL.md"
 for f in "$VP_SKILL" "$SDP_SKILL"; do
   name="$(basename "$(dirname "$f")")"
-  assert_file_contains "$f" 'python3 .agents/skills/visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html' "wiring: $name renders with plan_render.py"
+  assert_file_contains "$f" 'scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html' "wiring: $name renders with plan_render.py"
   assert_file_not_matches "$f" 'visual-render.py' "wiring: $name no longer calls the recap renderer"
   assert_file_not_matches "$f" 'content-model.json' "wiring: $name builds no content model"
   assert_file_not_matches "$f" '```text blocks' "wiring: $name no longer requires text fences for diagrams and tables"
@@ -526,7 +526,7 @@ assert_file_absent "$REPO_ROOT/.agents/skills/system-design-planning/templates/c
 # because only /plan Step 3 rendered. /plan Step 3 is the call alone.
 SLICE_SKILL="$REPO_ROOT/.agents/skills/slice/SKILL.md"
 SLICE_PROPOSE="$(awk '/^## Propose:/{on=1;next} /^## File:/{on=0} on' "$SLICE_SKILL")"
-assert_contains "$SLICE_PROPOSE" 'python3 .agents/skills/visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html' "wiring: /slice's propose phase renders the visual plan"
+assert_contains "$SLICE_PROPOSE" 'scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html' "wiring: /slice's propose phase renders the visual plan"
 assert_contains "$SLICE_PROPOSE" '✓ Visual written: /absolute/path/specs/<feature>.plan.html' "wiring: /slice prints the Visual written line"
 assert_contains "$SLICE_PROPOSE" '§ *Skip when trivial*' "wiring: /slice applies /visual-plan's skip gate by reference"
 assert_contains "$SLICE_PROPOSE" 'Skipping visual-plan: <reason>' "wiring: /slice prints the skip line when the gate skips"
