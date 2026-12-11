@@ -91,13 +91,14 @@ commit_at "$R" 1700000400 "no-spec plan"
 active "$R"
 assert_eq "tasks/plans/no-spec-abc1234.md" "$output" "active: a no-spec plan with an open slice is active"
 
-printf '\n--- open plans tied on the newest commit name none ---\n'
+printf '\n--- open plans tied on the newest commit are refused, never guessed ---\n'
 plan_file "$R/tasks/plans/tie-a.md" tie-a " "
 plan_file "$R/tasks/plans/tie-b.md" tie-b " "
 commit_at "$R" 1700000500 "one commit writes two open plans, as a migration does"
 active "$R"
-assert_exit 0 "active: a tie exits 0"
-assert_eq "" "$output" "active: open plans tied on the newest commit name no active plan"
+assert_exit 2 "active: a tie exits 2"
+assert_contains "$output" "2 open plans share the newest commit, so none is active: tie-a.md, tie-b.md" \
+  "active: the refusal names the tied plans"
 active "$R" --spec specs/tie-a.md
 assert_eq "tasks/plans/tie-a.md" "$output" "active --spec: the recorded spec still names one of the tied plans"
 active "$R" --display

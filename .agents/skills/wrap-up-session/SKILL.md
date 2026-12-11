@@ -89,7 +89,7 @@ python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover --base
 Pass `--session-spec` with the spec the build prompt named, so its plan stays active once
 closed. Take the change set once, before any spec is written. Give each candidate exactly one
 outcome — `updated`, `unchanged` or `deferred` — and record each `deferred` one through
-`plan=$(slice.py active --spec <spec>)` and `task-registry.py upsert --derive-id spec-reconciliation
+`plan=$(slice.py active --spec <session spec>)` and `task-registry.py upsert --derive-id spec-reconciliation
 --plan "$plan"`. If either fails (an `active` refusal included), STOP wrap-up and end through
 § *Terminal PR assertion*.
 

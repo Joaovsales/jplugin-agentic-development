@@ -53,7 +53,7 @@ _SLICE_SCRIPTS = os.path.normpath(
 if _SLICE_SCRIPTS not in sys.path:
     sys.path.insert(0, _SLICE_SCRIPTS)
 
-from slice import SliceError, active_plan  # noqa: E402  (path must be set up first)
+from slice import PlanTie, SliceError, active_plan  # noqa: E402  (path must be set up first)
 from registry.index import PLANS_DIR  # noqa: E402
 
 LEGACY_HEADING = "## Files Likely Involved"
@@ -286,13 +286,16 @@ def session_spec(repo: str, spec_dir: str, recorded: Optional[str] = None) -> Op
     The active plan is `/slice`'s one rule (`slice.py active`): the plan file of
     the spec the session `recorded` (the one its build prompt named), whatever its
     state; failing that, the open plan whose last commit is newest. A finished plan
-    with no recorded spec is never active, and discovery falls back to paths alone.
+    with no recorded spec is never active, and neither is one of several open plans
+    tied on the newest commit: discovery then falls back to paths alone.
     Exact parse, never inference: a plan carrying no association yields None, and
     guessing a spec from a similar filename is the one shortcut this association
     exists to remove.
     """
     try:
         plan = active_plan(os.path.join(repo, PLANS_DIR), repo, recorded)
+    except PlanTie:
+        return None
     except SliceError as exc:
         raise SpecPathError(f"tasks/plans: {exc}") from exc
     if plan is None:

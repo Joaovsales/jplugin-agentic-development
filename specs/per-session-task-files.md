@@ -163,8 +163,10 @@ error, as a duplicate within one file is today.
   recorded; failing that, the plan file with an open slice header row whose last
   commit is newest (`git log -1 --format=%ct -- <file>`), an uncommitted file
   counting as newest; failing that, none. Open plans tied on that newest commit
-  name none: one commit that wrote several, as the migration does, says nothing
-  about which the work is on, and the next commit to one of them breaks the tie.
+  are refused (exit 2, naming them), never guessed: one commit that wrote several,
+  as the migration does, says nothing about which the work is on, and the next
+  commit to one of them breaks the tie. `spec-reconcile.py` reads a tie as no
+  session spec and falls back to path-only discovery.
   A shallow clone cannot date its plan files, so with several open plans and no
   recorded spec the rule refuses (exit 2, naming `git fetch --unshallow`) and every
   reader reports the refusal.

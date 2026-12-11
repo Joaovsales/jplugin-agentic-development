@@ -478,6 +478,13 @@ assert_not_contains "$NOASSOC" 'session-spec' \
   'discover: a plan block without a `> Spec:` line contributes no session spec'
 assert_not_contains "$NOASSOC" '"spec": "specs/session.md"' \
   "discover: an unassociated plan never guesses a spec from a similar filename"
+# Two open plans tied on one commit name no active plan: discovery still runs, by path.
+cp "$E/tasks/plans/unassociated.md" "$E/tasks/plans/unassociated-2.md"
+git -C "$E" add tasks/plans && git -C "$E" commit -qm "two open plans in one commit"
+TIED="$("$PY" "$HELPER" discover --repo "$E" --base main --json 2>&1)"
+assert_eq "0" "$?" "discover: open plans tied on one commit do not stop discovery"
+assert_not_contains "$TIED" 'session-spec' "discover: a tie contributes no session spec"
+git -C "$E" reset -q --hard HEAD~1
 
 # Invalid metadata anywhere stops the run, non-zero, naming spec and value. A
 # discovery pass that skipped the broken spec would return a shorter list that

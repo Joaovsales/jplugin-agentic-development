@@ -73,6 +73,10 @@ BLOCKED_FIELDS_RE = re.compile(
 )
 
 
+class PlanTie(Exception):
+    """Several open plans share the newest commit: there is no single active plan to name."""
+
+
 class SliceError(Exception):
     """A spec's § Build Order, or a plan block, does not read as this format expects.
 
@@ -905,9 +909,10 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
 
     The plan file whose spec the session recorded; failing that, the plan file with
     an open slice whose last commit is newest, an uncommitted file counting as
-    newest; failing that, none. Open plans tied on the newest commit name none:
-    a commit that wrote several, as a migration does, says nothing about which one
-    the work is on. A closed plan is active only through the recorded spec.
+    newest; failing that, none. Open plans tied on the newest commit raise
+    PlanTie, never a guess: a commit that wrote several, as a migration does, says
+    nothing about which one the work is on. A closed plan is active only through
+    the recorded spec.
     `display` adds the one reader that goes further, session-viz's plan pane: with
     no active plan, the newest open or closed plan file, a tie going to the last path.
     """
@@ -929,6 +934,12 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
         tied = [path for path in open_files if recency[path] == newest]
         if len(tied) == 1:
             return tied[0]
+        if not display:
+            raise PlanTie(
+                f"{len(tied)} open plans share the newest commit, so none is active: "
+                f"{', '.join(os.path.basename(path) for path in tied)}; "
+                "commit to the one being worked on, close the others, or name it with --spec"
+            )
     if not display or not files:
         return None
     recency = _recency(repo, files)
@@ -936,10 +947,10 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
 
 
 def cmd_active(args: argparse.Namespace) -> int:
-    """Print the active plan file's path, or nothing when there is none; exit 2 when it cannot be decided."""
+    """Print the active plan file's path, or nothing when no plan is open; exit 2 when it cannot be decided."""
     try:
         found = active_plan(args.plans, args.repo or ".", args.spec, args.display)
-    except (SliceError, IndexUnreadable, OSError, ValueError) as exc:
+    except (PlanTie, SliceError, IndexUnreadable, OSError, ValueError) as exc:
         print(f"slice: {exc}", file=sys.stderr)
         return 2
     if found:
