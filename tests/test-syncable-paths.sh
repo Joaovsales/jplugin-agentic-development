@@ -209,8 +209,12 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   assert_file_absent "$PROJ/.agents/skills/plan" "CI apply: no template skill is copied in"
   assert_file_absent "$PROJ/.agents/references" "CI apply: no reference is copied in"
   assert_file_absent "$PROJ/.claude/agents" "CI apply: no persona is copied in"
-  assert_files_identical .claude/settings.json "$PROJ/.claude/settings.json" \
-    "CI apply: the settings are written"
+  assert_file_contains "$PROJ/.claude/settings.json" '"jplugin@jplugin-agentic-development": true' \
+    "CI apply: the plugin declaration is merged in"
+  assert_file_contains "$PROJ/.claude/settings.json" 'Read(~/.claude/plugins/cache/jplugin-agentic-development/**)' \
+    "CI apply: the template's allow rule is merged in"
+  assert_file_contains "$PROJ/.claude/settings.json" 'Bash(npm test:*)' \
+    "CI apply: the project's own allow rule survives, as in /sync Step 5"
   assert_eq "@AGENTS.md" "$(cat "$PROJ/CLAUDE.md")" "CI apply: CLAUDE.md is the pointer"
   assert_file_not_matches "$PROJ/AGENTS.md" "OLD RULES" "CI apply: the managed block is replaced"
   assert_file_absent "$PROJ/.tpl-sync" "CI apply: the template checkout is removed"
