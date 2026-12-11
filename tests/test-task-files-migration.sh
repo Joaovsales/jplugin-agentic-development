@@ -197,4 +197,56 @@ migrate "$B"
 assert_contains "$output" "nothing to migrate" "from: re-running the migration on the result changes nothing"
 assert_eq "" "$(git -C "$B" status --porcelain)" "from: the merged tree is unchanged by the re-run"
 
+printf '\n--- --from keeps what master changed after the branch was cut ---\n'
+# The branch was cut, then master closed a row and a plan slice and migrated.
+# The branch only moved the preamble row to [~]. Nothing master closed reopens.
+C="$(fixture_repo)"
+git -C "$C" symbolic-ref HEAD refs/heads/master
+mkdir -p "$C/tasks"
+cp "$OLD" "$C/tasks/todo.md"
+git -C "$C" add -A && git -C "$C" commit -qm "old layout"
+git -C "$C" checkout -q -b feat/flip
+sed -i 's/^- \[ \] Preamble row/- [~] Preamble row/' "$C/tasks/todo.md"
+printf '\n## Session Summary — [2026-12-02] [aaaa111..bbbb222]\n- Completed: flip\n' >> "$C/tasks/todo.md"
+git -C "$C" commit -qam "branch starts the preamble row"
+FLIP="$(fixture_dir)/flip-todo.md"; cp "$C/tasks/todo.md" "$FLIP"
+git -C "$C" checkout -q master
+sed -i -e 's/^- \[ \] Open tidy finding/- [x] Open tidy finding/' \
+  -e 's/^- \[ \] Second — still open/- [x] Second — still open/' "$C/tasks/todo.md"
+git -C "$C" commit -qam "master closes work"
+"$PY" "$MIGRATE" --repo "$C" >/dev/null
+git -C "$C" add -A && git -C "$C" commit -qm "migrate task files"
+ALPHA_ON_MASTER="$(cat "$C/tasks/plans/alpha.md")"
+git -C "$C" checkout -q feat/flip
+git -C "$C" merge -q --no-edit master >/dev/null 2>&1
+git -C "$C" checkout -q --theirs -- tasks/todo.md
+migrate "$C" --from "$FLIP"
+assert_exit 0 "from (fork point): exits 0"
+assert_eq "$ALPHA_ON_MASTER" "$(cat "$C/tasks/plans/alpha.md")" \
+  "from (fork point): a plan only master changed keeps master's version"
+assert_eq "1" "$(grep -c 'task-id: pre.row' "$C/tasks/todo.md")" \
+  "from (fork point): a row the branch re-boxed is not appended a second time"
+assert_not_contains "$(cat "$C/tasks/todo.md")" "Open tidy finding" \
+  "from (fork point): a row master closed is not reopened"
+
+printf '\n--- --from refuses a plan both sides changed ---\n'
+git -C "$C" merge --abort
+git -C "$C" checkout -q -- .
+sed -i 's/^- \[ \] Second — still open/- [~] Second — still open/' "$C/tasks/todo.md"
+git -C "$C" commit -qam "branch starts the second slice"
+cp "$C/tasks/todo.md" "$FLIP"
+git -C "$C" merge -q --no-edit master >/dev/null 2>&1
+git -C "$C" checkout -q --theirs -- tasks/todo.md
+migrate "$C" --from "$FLIP"
+assert_exit 1 "from (both sides): exits 1"
+assert_contains "$output" "tasks/plans/alpha.md: changed on both sides" "from (both sides): names the plan"
+assert_eq "$ALPHA_ON_MASTER" "$(cat "$C/tasks/plans/alpha.md")" "from (both sides): nothing is written"
+
+printf '\n--- --from after the merge commit is refused ---\n'
+git -C "$C" merge --abort
+git -C "$C" merge -q --no-edit -X theirs master >/dev/null 2>&1
+migrate "$C" --from "$FLIP"
+assert_exit 1 "from (committed): exits 1"
+assert_contains "$output" "run --from while the merge is in progress" "from (committed): says when to run it"
+
 finish

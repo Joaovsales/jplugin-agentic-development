@@ -93,12 +93,24 @@ export function parsePlan(text: string, spec?: string): PlanProgress | null {
 
 /**
  * The plan file to draw: `slice.py active --display`, the one rule every reader shares, plus the pane's own
- * fallback to the newest closed plan. Null when there is none, or when the rule cannot run here.
+ * fallback to the newest plan. Null when there is none or no interpreter starts here; a refusal of slice.py is
+ * toasted, never drawn as "no plan".
  */
+/** One toast slot, so a refusal repeated on every re-read replaces itself. */
+const TOAST = 'session-viz-plan'
+
 async function planFile($: EngineInterface, spec?: string): Promise<string | null> {
-  const argv = ['python3', SLICE, 'active', '--display', ...(spec === undefined ? [] : ['--spec', spec])]
-  const ran = await $.process.run(argv).catch(() => null)
-  if (ran === null || ran.exitCode !== 0) return null
+  const args = [SLICE, 'active', '--display', ...(spec === undefined ? [] : ['--spec', spec])]
+  // The hooks try `python3`, then `python`; so does the pane.
+  const ran =
+    (await $.process.run(['python3', ...args]).catch(() => null)) ??
+    (await $.process.run(['python', ...args]).catch(() => null))
+  // Neither interpreter could start: this host runs no processes for the pane, which then has no plan to draw.
+  if (ran === null) return null
+  if (ran.exitCode !== 0) {
+    $.ui.toast(`session-viz: active plan unknown — ${ran.stderr.trim().split('\n')[0] ?? ''}`, { place: 'bar', key: TOAST })
+    return null
+  }
   const path = ran.stdout.trim()
   return path === '' ? null : path
 }

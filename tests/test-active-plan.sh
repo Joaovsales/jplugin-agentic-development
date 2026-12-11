@@ -83,12 +83,28 @@ assert_exit 0 "active: every plan closed exits 0"
 assert_eq "" "$output" "active: every plan closed prints nothing"
 active "$R" --display
 assert_eq "tasks/plans/older.md" "$output" \
-  "active --display: with no active plan, the closed plan whose last commit is newest (ties by path)"
+  "active --display: with no active plan, the plan whose last commit is newest (ties by path)"
 
 printf '\n--- a plan with no spec still counts ---\n'
 printf '## Plan: no spec\n\n### Slice 1/1 — only\n- [ ] only — the slice\n' > "$R/tasks/plans/no-spec-abc1234.md"
 commit_at "$R" 1700000400 "no-spec plan"
 active "$R"
 assert_eq "tasks/plans/no-spec-abc1234.md" "$output" "active: a no-spec plan with an open slice is active"
+
+printf '\n--- open plans tied on the newest commit name none ---\n'
+plan_file "$R/tasks/plans/tie-a.md" tie-a " "
+plan_file "$R/tasks/plans/tie-b.md" tie-b " "
+commit_at "$R" 1700000500 "one commit writes two open plans, as a migration does"
+active "$R"
+assert_exit 0 "active: a tie exits 0"
+assert_eq "" "$output" "active: open plans tied on the newest commit name no active plan"
+active "$R" --spec specs/tie-a.md
+assert_eq "tasks/plans/tie-a.md" "$output" "active --spec: the recorded spec still names one of the tied plans"
+active "$R" --display
+assert_eq "tasks/plans/tie-b.md" "$output" "active --display: the pane still shows the newest plan, ties by path"
+plan_file "$R/tasks/plans/tie-a.md" tie-a "~"
+commit_at "$R" 1700000600 "work on one of them"
+active "$R"
+assert_eq "tasks/plans/tie-a.md" "$output" "active: the next commit to one tied plan makes it active"
 
 finish

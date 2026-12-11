@@ -1,7 +1,7 @@
 """The local task index — `tasks/todo.md` and `tasks/plans/*.md` as a map, not a database.
 
 The index is one view over two places: `tasks/todo.md` holds the rows that
-belong to no plan, and each plan file beside it under `plans/` holds its own
+belong to no plan, and each plan file under `tasks/plans/` holds its own
 feature row and the rows a session added while that plan was active
 (specs/per-session-task-files.md, Decision 6). :func:`load_task_index` reads
 them together; an edit lands in the file that holds the row.
@@ -501,9 +501,9 @@ class IndexUnreadable(ValueError):
     """The index carries rows that could not be parsed, so it cannot be acted on."""
 
 
-def plans_dir(index_relative: str) -> str:
-    """Where the plan files live: `plans/` beside the index (`tasks/todo.md` -> `tasks/plans`)."""
-    return os.path.join(os.path.dirname(index_relative), "plans")
+#: Where `/slice` writes plan files, wherever the configured index lives: slice.py,
+#: spec-reconcile.py, the hooks and session-viz all read this one directory.
+PLANS_DIR = os.path.join("tasks", "plans")
 
 
 class TaskIndexSet:
@@ -549,16 +549,15 @@ class TaskIndexSet:
 def load_task_index(
     path_of: Callable[[str], str], index_relative: str, plan: Optional[str] = None
 ) -> TaskIndexSet:
-    """`tasks/todo.md` and every `plans/*.md` beside it, as one permissive index.
+    """The configured index (`tasks/todo.md`) and every `tasks/plans/*.md`, as one permissive index.
 
     `path_of` turns a repository-relative path into the one to open (the
     configuration's confined join). `plan` names the plan file new rows go to;
     it must be one of the plan files, or the row it receives would be read
     back from nowhere.
     """
-    directory = plans_dir(index_relative)
-    root_dir = path_of(directory) if directory else None
-    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(root_dir, "*.md"))) if root_dir else []
+    directory = PLANS_DIR
+    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(path_of(directory), "*.md")))
     primary = load_index(path_of(index_relative), index_relative)
     plans = [load_index(path_of(os.path.join(directory, name)), os.path.join(directory, name)) for name in names]
     target = primary

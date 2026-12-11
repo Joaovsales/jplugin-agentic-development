@@ -162,21 +162,25 @@ error, as a duplicate within one file is today.
   all use one rule. The active plan is the plan file whose spec the session
   recorded; failing that, the plan file with an open slice header row whose last
   commit is newest (`git log -1 --format=%ct -- <file>`), an uncommitted file
-  counting as newest; failing that, none. File mtimes are never read, because a
-  clone or checkout sets them arbitrarily. A closed plan file is kept
+  counting as newest; failing that, none. Open plans tied on that newest commit
+  name none: one commit that wrote several, as the migration does, says nothing
+  about which the work is on, and the next commit to one of them breaks the tie.
+  File mtimes are never read, because a clone or checkout sets them arbitrarily. A closed plan file is kept
   (Decision 7). It can be active only through the first clause: at wrap-up after a
   finished build, the session's recorded spec still names its plan, so
   `spec-reconcile.py` keeps the spec link it has today. With no recorded spec a
   closed plan is never active, so `/yolo` resumes nothing and `spec-reconcile.py`
   falls back to its path-only discovery. Session-viz's plan pane is the one
   reader that goes further, as it does today: with no active plan it displays the
-  closed plan file whose last commit is newest.
+  plan file whose last commit is newest, a tie going to the last path.
 - **The session banner** shows the first `[~]`, else the first `[ ]`, row across
   `tasks/todo.md` and the active plan file, in that order.
 - **A branch cut before the migration** that merges after it conflicts on
-  `tasks/todo.md`. It resolves by taking master's file and running
-  `migrate_task_files.py --from <its own todo.md>`, which moves its plan block
-  and summary into new files and lifts its new open rows. Because the script is
+  `tasks/todo.md`. It resolves, while the merge is still in progress, by taking
+  master's file and running `migrate_task_files.py --from <its own todo.md>`,
+  which measures the branch against its fork point, moves its new or changed
+  plan blocks and its summary into files and lifts the open rows whose task id
+  master does not hold. A plan both sides changed is refused, never overwritten. Because the script is
   idempotent, re-running it on master afterwards changes nothing.
 - **A downstream project at upgrade time.** `/sync` detects a `tasks/todo.md`
   that still holds `## Plan:` blocks or `## Session Summary` headings and prints
@@ -212,7 +216,7 @@ error, as a duplicate within one file is today.
 3. The session banner, session-viz's plan pane, `/yolo`, the pre-compact hook and
    `spec-reconcile.py` pick the same active plan under § Edge Cases, on a fresh
    clone as well as on the working tree that wrote it. With no active plan,
-   session-viz alone displays the newest closed plan.
+   session-viz alone displays the newest plan file.
 4. The pre-push wrap-up gate accepts a summary in `tasks/sessions/`, accepts one
    in `tasks/todo.md` for one release, and refuses a non-hex fingerprint endpoint
    in either.

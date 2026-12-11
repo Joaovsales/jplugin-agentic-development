@@ -31,13 +31,17 @@ write_checkpoint() {
   timestamp=$(date -u +%FT%TZ 2>/dev/null || echo "unknown")
   branch=$(git branch --show-current 2>/dev/null || echo "unknown")
   status=$(git status --short 2>/dev/null || echo "")
-  local plan="" py SLICE_PY
+  local plan="" plan_error="" py SLICE_PY
   # slice.py ships beside this hook, in the template checkout or the plugin install.
   SLICE_PY="$(dirname "${BASH_SOURCE[0]}")/../skills/slice/scripts/slice.py"
   # The active plan is `slice.py active`'s one rule (specs/per-session-task-files.md).
   py=$(command -v python3 || command -v python || true)
   if [ -n "$py" ] && [ -d tasks/plans ] && [ -f "$SLICE_PY" ]; then
-    plan=$("$py" "$SLICE_PY" active 2>/dev/null || true)
+    # A refusal is written into the checkpoint, never swallowed into no plan.
+    if ! plan=$("$py" "$SLICE_PY" active 2>&1); then
+      plan_error=$(printf '%s' "$plan" | head -1)
+      plan=""
+    fi
   fi
   spec=""
   [ -n "$plan" ] && spec=$(grep -oE '^> *Spec: *specs/[A-Za-z0-9._/-]+\.md' "$plan" 2>/dev/null | head -1 | grep -oE 'specs/.*' || true)
@@ -65,6 +69,8 @@ write_checkpoint() {
     if [ -n "$plan" ]; then
       echo "- $plan"
       grep -E '^[[:space:]]*(- )?\[([ ~])\]' "$plan" 2>/dev/null | head -30 || true
+    elif [ -n "$plan_error" ]; then
+      echo "(unknown: $plan_error)"
     else
       echo "(none)"
     fi

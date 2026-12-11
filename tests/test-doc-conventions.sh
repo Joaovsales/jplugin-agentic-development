@@ -233,8 +233,8 @@ for f in .agents/skills/tidy/SKILL.md; do
     "tidy: $f inventory no longer reads a banner skills list"
   assert_file_matches "$f" '^\| `graph` \| `command -v graphify`' \
     "tidy: $f graph check reads graphify and the graph file"
-  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/checkpoint.md` \|' \
-    "tidy: $f registers reads the two task registers"
+  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` \|' \
+    "tidy: $f registers reads the task registers"
   assert_contains "$flat_tidy" "skipped with a note" \
     "tidy: $f skips a missing surface instead of reporting it"
   # AC-4: history is exempt from the retired sweep.

@@ -482,7 +482,7 @@ assertion; the one scope-stop line is the retained result.
 ### Step-ledger rows
 
 Write the routine's executed step list into the session file,
-`tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md` (`SKILL.md` § *Task register*),
+`tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md` (`/wrap-up-session` § *Task register*),
 under its `## Session Summary` heading, one row per mandatory step. A step that could not run **keeps its row**, carrying
 `skip: <reason>` — retained, never deleted. Silent omission is the one thing
 that is never allowed here, because a deleted row reads as a routine that never

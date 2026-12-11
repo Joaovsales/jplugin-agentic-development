@@ -58,8 +58,13 @@ const TODO = `# Todo
  * active` is answered from it: the recorded spec's block, else the last open one, else the last, as one file per block.
  * `reads` counts the plan-file reads, `runs` the `slice.py active` argvs.
  */
-function world(on: On, todo: { text: string | null }) {
+function world(on: On, todo: { text: string | null }, slice: 'ok' | 'python only' | 'refuses' = 'ok') {
   const statuses: Array<string | undefined> = []
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
   const reads = { count: 0 }
   const runs: string[][] = []
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
@@ -70,11 +75,16 @@ function world(on: On, todo: { text: string | null }) {
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('agent.list', () => ({ value: [] }))
   on('session.repo', () => ({ value: null }))
+  const result = (exitCode: number, stdout: string, stderr: string) => ({
+    value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false },
+  })
   on('process.run', ($, e) => {
     runs.push([...e.argv])
     const active = e.argv.includes('active') && e.argv.some(arg => arg.endsWith('slice/scripts/slice.py'))
-    if (!active) return { value: { exitCode: 127, stdout: '', stderr: 'unexpected command' } }
-    return { value: { exitCode: 0, stdout: todo.text === null ? '' : 'tasks/plans/active.md\n', stderr: '' } }
+    if (!active) return result(127, '', 'unexpected command')
+    if (slice === 'python only' && e.argv[0] === 'python3') throw new Error('ENOENT: python3')
+    if (slice === 'refuses') return result(2, '', 'slice: git status failed\n')
+    return result(0, todo.text === null ? '' : 'tasks/plans/active.md\n', '')
   })
   on('fs.read', ($, e) => {
     if (!e.path.replace(/\\/g, '/').endsWith('tasks/plans/active.md') || todo.text === null) return { deny: 'ENOENT: no such file' }
@@ -86,7 +96,7 @@ function world(on: On, todo: { text: string | null }) {
   on('tool.call', { tool: 'Edit' }, () => ({ result: {} as never }))
   on('tool.call', { tool: 'Write' }, () => ({ result: {} as never }))
   const clock = mock.clock(on)
-  return { statuses, reads, runs, clock }
+  return { statuses, toasts, reads, runs, clock }
 }
 
 test('parse: the active block follows the recorded spec, else the last block with an open row, one line per slice', async ($, on) => {
@@ -201,4 +211,19 @@ test('re-read: no active plan file reads no plan block and no hook fails', async
     expect(await ui.find({ type: 'Text', text: 'no plan block' }), surface).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('rule: python3 missing falls back to python; a refusal is toasted, never drawn as no plan', async ($, on) => {
+  const w = world(on, { text: TODO }, 'python only')
+  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  expect(w.runs.map(argv => argv[0])).toEqual(['python3', 'python'])
+  expect(w.statuses.at(-1)).toBe('viz · idle · slice 0/1')
+  expect(w.toasts).toEqual([])
+})
+
+test('rule: slice.py refusing toasts its first line and draws no plan', async ($, on) => {
+  const w = world(on, { text: TODO }, 'refuses')
+  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  expect(w.toasts).toEqual(['session-viz: active plan unknown — slice: git status failed'])
+  expect(w.reads.count).toBe(0)
 })

@@ -28,10 +28,11 @@ The default run migrates `tasks/todo.md` in place:
 - A second run finds nothing to move and changes nothing.
 
 `--from <file>` is for a branch cut before the migration that merges after it:
-take master's `tasks/todo.md`, then run this with the branch's own old file. Only
-what the branch added since the migrated sha moves: its plan blocks (new or
-changed) into plan files, its session summaries into session files, and its new
-open rows into the index part.
+while the merge is in progress, take master's `tasks/todo.md`, then run this
+with the branch's own old file. Only what the branch changed since its fork
+point moves: its plan blocks (new or changed) into plan files, its session
+summaries into session files, and the open rows whose task id master does not
+hold into the index part. A plan master also changed is refused, not overwritten.
 
 A section ends at the next heading that starts one: any `# ` heading, or a `## `
 heading for a plan, session summary, tidy record, deferral list, lane or fix. Any
@@ -69,7 +70,6 @@ SECTION_RE = re.compile(
 )
 PLAN_RE = re.compile(r"^#{1,2}\s+Plan:\s*(?P<name>.+?)\s*$")
 SUMMARY_RE = re.compile(r"^##\s+Session Summary\b")
-SUMMARY_FINGERPRINT_RE = re.compile(r"\[(?P<date>\d{4}-\d{2}-\d{2})\].*?\[(?P<start>[0-9a-fA-F]{4,40})\.\.")
 SUMMARY_DATE_RE = re.compile(r"(?P<date>\d{4}-\d{2}-\d{2})")
 SUMMARY_START_RE = re.compile(r"\[(?P<start>[0-9a-fA-F]{4,40})\.\.")
 DROPPED_RE = re.compile(r"^##\s+(?:Tidy:|Deferred)")
@@ -128,14 +128,19 @@ def _kind_of(heading: str) -> str:
     return "kept"
 
 
-def open_rows(section: Section) -> List[str]:
-    """The open rows of `section`, each with its continuation lines, in order."""
+def _rows(section: Section, open_only: bool = True) -> List[Tuple[str, str]]:
+    """`(task id, row text with its continuation lines)` for the rows of `section`, in order."""
     index = TaskIndex("section", "\n".join(section.lines))
     return [
-        "\n".join(section.lines[row.line - 1 : row.end_line])
+        (row.task.id, "\n".join(section.lines[row.line - 1 : row.end_line]))
         for row in index.rows
-        if row.task.status not in ("done", "cancelled")
+        if not open_only or row.task.status not in ("done", "cancelled")
     ]
+
+
+def open_rows(section: Section) -> List[str]:
+    """The open rows of `section`, each with its continuation lines, in order."""
+    return [text for _, text in _rows(section)]
 
 
 def plan_text(section: Section) -> str:
@@ -213,7 +218,7 @@ def migrate(repo: str) -> Optional[str]:
         raise MigrationError(f"plan files already exist: {', '.join(taken)}; nothing was written")
 
     lifted = [row for section in sections if section.kind in ("summary", "dropped") for row in open_rows(section)]
-    preamble = sections[0].lines if sections[0].kind == "preamble" else ()
+    preamble = sections[0].lines
     kept = [section.text.rstrip("\n") for section in sections[1:] if section.kind == "kept"]
     out = _with_marker(sha, preamble, lifted)
     text = "\n".join(out).rstrip("\n") + "\n" + "".join(f"\n{block}\n" for block in kept)
@@ -224,26 +229,50 @@ def migrate(repo: str) -> Optional[str]:
     return sha
 
 
+def _plan_name(section: Section) -> str:
+    return PLAN_RE.match(section.lines[0]).group("name")
+
+
 def migrate_from(repo: str, source: str) -> List[str]:
-    """Move what a pre-migration branch added since the migrated sha; the paths written, in order."""
+    """Move what a pre-migration branch added since it was cut; the paths written, in order.
+
+    The branch's own changes are measured against the fork point, `git merge-base
+    HEAD <migrated sha>`, so run it while the merge is in progress: there `HEAD`
+    is still the branch. A plan both sides changed after the fork point is refused
+    before anything is written, and a row whose task id master already holds keeps
+    master's box.
+    """
     todo = os.path.join(repo, TODO)
     marker = next((MARKER_RE.match(line) for line in read_text(todo).splitlines()[:1]), None)
     if marker is None:
         raise MigrationError(f"{TODO} carries no migration marker: run the migration without --from first")
     sha = marker.group("sha")
-    base = split_sections(_git(repo, "show", f"{sha}:{TODO}"))
-    base_plans = {section.text for section in base if section.kind == "plan"}
+    if MARKER_RE.match(_git(repo, "show", f"HEAD:{TODO}").partition("\n")[0]):
+        raise MigrationError(
+            "HEAD is already migrated, so the branch's fork point is lost: "
+            "run --from while the merge is in progress, before committing it"
+        )
+    fork = _git(repo, "merge-base", "HEAD", sha).strip()
+    base = split_sections(_git(repo, "show", f"{fork}:{TODO}"))
+    base_plans = {_plan_name(section): section.text for section in base if section.kind == "plan"}
     base_summaries = {section.text for section in base if section.kind == "summary"}
-    base_rows = {row for section in base for row in open_rows(section)}
+    base_ids = {task_id for section in base for task_id, _ in _rows(section, open_only=False)}
 
     branch = split_sections(read_text(source))
-    written = []
     plans = [section for section in branch if section.kind == "plan"]
+    moved = []
     for section, name in zip(plans, plan_names(plans, sha)):
-        if section.text not in base_plans:
-            path = os.path.join(repo, PLANS, name)
-            write_text(path, plan_text(section))
-            written.append(path)
+        before = base_plans.get(_plan_name(section))
+        if section.text == before:
+            continue
+        path = os.path.join(repo, PLANS, name)
+        if before is not None and os.path.exists(path) and read_text(path) != plan_text(Section("plan", tuple(before.splitlines()))):
+            raise MigrationError(
+                f"{os.path.relpath(path, repo)}: changed on both sides since {fork[:7]}; "
+                "merge that plan by hand, then re-run; nothing was written"
+            )
+        moved.append((path, plan_text(section)))
+
     slug = branch_slug(repo)
     for section in branch:
         if section.kind != "summary" or section.text in base_summaries:
@@ -252,19 +281,24 @@ def migrate_from(repo: str, source: str) -> List[str]:
         start = SUMMARY_START_RE.search(section.lines[0])
         if date is None or start is None:
             raise MigrationError(f"{source}: session summary heading has no date or start sha: {section.lines[0]!r}")
-        path = os.path.join(repo, SESSIONS, f"{date.group('date')}-{slug}-{start.group('start')[:7].lower()}.md")
-        write_text(path, section.text)
-        written.append(path)
+        moved.append(
+            (os.path.join(repo, SESSIONS, f"{date.group('date')}-{slug}-{start.group('start')[:7].lower()}.md"), section.text)
+        )
 
     current = read_text(todo)
-    present = set(current.splitlines())
-    new_rows = [
-        row
-        for section in branch
-        if section.kind != "plan"
-        for row in open_rows(section)
-        if row not in base_rows and row.splitlines()[0] not in present
-    ]
+    present = {task_id for section in split_sections(current) for task_id, _ in _rows(section, open_only=False)}
+    new_rows = []
+    for section in branch:
+        if section.kind == "plan":
+            continue
+        for task_id, row in _rows(section):
+            if task_id not in base_ids and task_id not in present:
+                present.add(task_id)
+                new_rows.append(row)
+
+    for path, text in moved:
+        write_text(path, text)
+    written = [path for path, _ in moved]
     if new_rows:
         sections = split_sections(current)
         rest = "".join(f"\n{section.text.rstrip()}\n" for section in sections[1:])

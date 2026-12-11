@@ -851,28 +851,34 @@ def cmd_link(args: argparse.Namespace) -> int:
 # ------------------------------------------------------------------ active
 
 
-def _last_commit_key(repo: str, path: str) -> Tuple[int, int]:
-    """How recently `path` changed, by git alone: `(1, 0)` for an uncommitted file, else `(0, <commit time>)`.
+def _git_lines(repo: str, *args: str) -> List[str]:
+    result = subprocess.run(
+        ("git", "-C", repo, *args), capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if result.returncode != 0:
+        raise SliceError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.splitlines()
 
+
+def _recency(repo: str, paths: Sequence[str]) -> Dict[str, Tuple[int, int]]:
+    """How recently each of `paths` changed, by git alone: `(1, 0)` uncommitted, else `(0, <commit time>)`.
+
+    Two git processes for the whole directory, however many plan files it keeps.
     File mtimes are never read: a clone or a checkout sets them arbitrarily, so the
     same tree would pick a different plan on another machine.
     """
-    relative = os.path.relpath(path, repo)
-    status = subprocess.run(
-        ("git", "-C", repo, "status", "--porcelain", "--", relative),
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
-    if status.returncode != 0:
-        raise SliceError(f"git status -- {relative} failed: {status.stderr.strip()}")
-    if status.stdout.strip():
-        return (1, 0)
-    log = subprocess.run(
-        ("git", "-C", repo, "log", "-1", "--format=%ct", "--", relative),
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
-    if log.returncode != 0:
-        raise SliceError(f"git log -- {relative} failed: {log.stderr.strip()}")
-    return (0, int(log.stdout.strip() or 0))
+    relative = {os.path.relpath(path, repo).replace(os.sep, "/"): path for path in paths}
+    directories = sorted({os.path.dirname(name) or "." for name in relative})
+    dirty = {line[3:].strip('"') for line in _git_lines(repo, "status", "--porcelain", "-uall", "--", *directories)}
+    keys: Dict[str, Tuple[int, int]] = {relative[name]: (1, 0) for name in relative if name in dirty}
+    when = 0
+    committed = len(keys) < len(relative)  # a branch with no commit yet has only uncommitted plans
+    for line in _git_lines(repo, "log", "--format=%x00%ct", "--name-only", "--", *directories) if committed else ():
+        if line.startswith("\0"):
+            when = int(line[1:])
+        elif line in relative and relative[line] not in keys:
+            keys[relative[line]] = (0, when)
+    return {path: keys.get(path, (0, 0)) for path in paths}
 
 
 def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: bool = False) -> Optional[str]:
@@ -880,9 +886,11 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
 
     The plan file whose spec the session recorded; failing that, the plan file with
     an open slice whose last commit is newest, an uncommitted file counting as
-    newest; failing that, none. A closed plan is active only through the recorded
-    spec. `display` adds the one reader that goes further, session-viz's plan pane:
-    with no active plan, the closed plan file whose last commit is newest.
+    newest; failing that, none. Open plans tied on the newest commit name none:
+    a commit that wrote several, as a migration does, says nothing about which one
+    the work is on. A closed plan is active only through the recorded spec.
+    `display` adds the one reader that goes further, session-viz's plan pane: with
+    no active plan, the newest open or closed plan file, a tie going to the last path.
     """
     if not os.path.isdir(directory):
         return None
@@ -894,10 +902,16 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
             if any(block.spec_path and _normalize_spec_path(block.spec_path) == target for block in blocks[path]):
                 return path
     open_files = [path for path in files if any(not _is_finished(block) for block in blocks[path])]
-    candidates = open_files or (files if display else [])
-    if not candidates:
+    if open_files:
+        recency = _recency(repo, open_files)
+        newest = max(recency.values())
+        tied = [path for path in open_files if recency[path] == newest]
+        if len(tied) == 1:
+            return tied[0]
+    if not display or not files:
         return None
-    return max(candidates, key=lambda path: (_last_commit_key(repo, path), path))
+    recency = _recency(repo, files)
+    return max(files, key=lambda path: (recency[path], path))
 
 
 def cmd_active(args: argparse.Namespace) -> int:
