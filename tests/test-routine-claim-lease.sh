@@ -48,10 +48,11 @@ lease_project() {
   printf '%s' "$d"
 }
 
-# lease_comment <claimant> <hours ago> [author] -> one lease comment, as GitHub lists it
+# lease_comment <claimant> <hours ago> [author_association] [id] -> one lease
+# comment, as GitHub lists it
 lease_comment() {
-  printf '{"id":%s,"body":"<!-- task-registry:lease claimant=%s -->\\nClaimed.","user":{"login":"%s"},"created_at":"%s"}' \
-    "${4:-1}" "$1" "${3:-fixture-user}" "$(ago "$2")"
+  printf '{"id":%s,"body":"<!-- task-registry:lease claimant=%s -->\\nClaimed.","user":{"login":"x"},"author_association":"%s","created_at":"%s"}' \
+    "${4:-1}" "$1" "${3:-OWNER}" "$(ago "$2")"
 }
 
 gh_env() {  # gh_env <dir> <command...>
@@ -97,7 +98,7 @@ assert_contains "$default_again" "lease already held by host-" "#413: the defaul
 # The race itself: both runs found the issue free, and the other run's lease
 # landed first. The run that loses learns it from its own read-back.
 F_RACE="$(lease_project)"
-printf '[%s]\n' "$(lease_comment run-b 0.001 fixture-user 900)" > "$F_RACE/ghdata/comments-42-race.json"
+printf '[%s]\n' "$(lease_comment run-b 0.001 MEMBER 900)" > "$F_RACE/ghdata/comments-42-race.json"
 raced="$(claim "$F_RACE" --claimant run-a)"; raced_code=$?
 assert_eq "1" "$raced_code" "#413: a run that loses the race exits non-zero"
 assert_contains "$raced" "lost the claim on 42 to run-b" "#413: the loser names the winner"
@@ -106,9 +107,15 @@ assert_not_contains "$(cat "$F_RACE/gh.log")" 'issues/42/labels --input -' \
 
 # A stranger's marker holds nothing: anyone can comment on a public issue.
 F_STRANGER="$(lease_project)"
-printf '[%s]\n' "$(lease_comment run-z 1 someone-else)" > "$F_STRANGER/ghdata/comments-42.json"
+printf '[%s]\n' "$(lease_comment run-z 1 NONE)" > "$F_STRANGER/ghdata/comments-42.json"
 stranger="$(claim "$F_STRANGER" --claimant run-a)"; stranger_code=$?
-assert_eq "0" "$stranger_code" "#413: a lease comment by another account is ignored"
+assert_eq "0" "$stranger_code" "#413: a lease comment by an account with no standing on the repository is ignored"
+
+# A lease stamped a little ahead of this machine's clock is skew, and it holds.
+F_SKEW="$(lease_project)"
+printf '[%s]\n' "$(lease_comment run-a -0.01)" > "$F_SKEW/ghdata/comments-42.json"
+skew="$(claim "$F_SKEW" --claimant run-b)"; skew_code=$?
+assert_eq "1" "$skew_code" "#413: a lease stamped ahead of the local clock still holds"
 
 # A dry run takes no lease.
 F_DRY="$(lease_project)"
@@ -121,10 +128,13 @@ assert_eq "2" "$bad_code" "#413: a malformed --claimant is a usage error"
 
 # -- #414: a claim that lapsed holds nothing ----------------------------------
 # The #437/#453 case: claimed, its routine PR closed unmerged, label left on.
+# Its lease comment is older than the lease window, so the read (`since`)
+# does not return it, and the claim counts from when the label went on.
 F_STALE="$(lease_project in-progress)"
 printf '[%s]\n' "$(lease_comment run-old 30)" > "$F_STALE/ghdata/comments-42.json"
-cat > "$F_STALE/ghdata/timeline-42.json" <<'EOF'
-[{"event":"cross-referenced","source":{"type":"issue","issue":{"number":43,"state":"closed","body":"Fixes #42",
+cat > "$F_STALE/ghdata/timeline-42.json" <<EOF
+[{"event":"labeled","label":{"name":"in-progress"},"created_at":"$(ago 30)"},
+ {"event":"cross-referenced","source":{"type":"issue","issue":{"number":43,"state":"closed","body":"Fixes #42",
   "repository_url":"https://api.github.com/repos/fixture-owner/fixture-repo","pull_request":{"merged_at":null}}}}]
 EOF
 stale_select="$(select_fix "$F_STALE")"; stale_select_code=$?
@@ -133,7 +143,16 @@ assert_contains "$stale_select" "candidate:     42 —" "#414: an issue whose cl
 assert_contains "$stale_select" "reclaimable:   #42" "#414: select names the lapsed claim"
 takeover="$(claim "$F_STALE" --claimant run-new)"; takeover_code=$?
 assert_eq "0" "$takeover_code" "#414: claiming an issue whose claim lapsed takes it over"
-assert_contains "$takeover" "over run-old's claim that lapsed" "#414: the takeover names the lapsed claim"
+assert_contains "$takeover" "over unrecorded's claim that lapsed" "#414: the takeover names the lapsed claim"
+
+# A direct claim never takes over an issue whose pull request is open.
+F_OPEN_PR="$(lease_project in-progress)"
+printf '[{"event":"labeled","label":{"name":"in-progress"},"created_at":"%s"},{"event":"cross-referenced","source":{"type":"issue","issue":{"number":43,"state":"open","body":"Fixes #42","repository_url":"https://api.github.com/repos/fixture-owner/fixture-repo","pull_request":{"merged_at":null}}}}]\n' \
+  "$(ago 30)" > "$F_OPEN_PR/ghdata/timeline-42.json"
+open_pr="$(claim "$F_OPEN_PR" --claimant run-new)"; open_pr_code=$?
+assert_eq "1" "$open_pr_code" "#414: a lapsed claim is not taken over while a pull request is open"
+assert_contains "$open_pr" "a pull request for it is open" "#414: the refusal names the open pull request"
+assert_not_contains "$(cat "$F_OPEN_PR/gh.log")" "--method POST" "#414: the refused takeover writes nothing"
 assert_contains "$takeover" "already carries in-progress" "#414: the takeover keeps the label it found"
 
 F_LIVE="$(lease_project in-progress)"

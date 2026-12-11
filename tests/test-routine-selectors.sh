@@ -45,7 +45,7 @@ gh_project() {
 
 # seed_lease <dir> <claimant> [issue] — the live lease an earlier claim by
 # <claimant> left on the issue (registry/lease.py): one comment by the
-# authenticated account, five minutes old.
+# repository's owner, five minutes old.
 seed_lease() {
   "$PY" - "$1/ghdata/comments-${3:-42}.json" "$2" <<'PY'
 import json, pathlib, sys
@@ -54,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 path = pathlib.Path(sys.argv[1])
 comments = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
 at = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
-comments.append({"id": len(comments) + 1, "user": {"login": "fixture-user"}, "created_at": at,
+comments.append({"id": len(comments) + 1, "user": {"login": "fixture-user"}, "author_association": "OWNER", "created_at": at,
                  "body": f"<!-- task-registry:lease claimant={sys.argv[2]} -->\nClaimed."})
 path.write_text(json.dumps(comments), encoding="utf-8")
 PY
@@ -1262,6 +1262,14 @@ EOF
     "claim: malformed comment response '$malformed_shape' leaves the lease unknown, so the claim refuses"
   assert_not_contains "$malformed_comments" "Traceback" \
     "claim: malformed comment response '$malformed_shape' is reported, not raised"
+  case "$malformed_shape" in
+    object-entry|malformed-fields) reason="lost the claim on 42" ;;  # tolerated, but the lease never reads back
+    second-page-whitespace) reason="blank JSON output" ;;
+    malformed-json) reason="could not parse gh JSON output" ;;
+    *) reason="issues/42/comments" ;;
+  esac
+  assert_contains "$malformed_comments" "$reason" \
+    "claim: malformed comment response '$malformed_shape' refuses for its own reason"
   assert_not_contains "$(cat "$F_MALFORMED_COMMENTS/gh.log")" \
     'issues/42/labels --input - {"labels": ["in-progress"]}' \
     "claim: malformed comment response '$malformed_shape' writes no claim label"
@@ -1629,13 +1637,11 @@ cp "$F_PARTIAL/ghdata/issues.json" "$F_NO_USER/ghdata/issues.json"
 printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":"bug"}]}' \
   > "$F_NO_USER/ghdata/issue-42.json"
 no_user="$(GH_MOCK_NO_USER=1 GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=36789 run_claim "$F_NO_USER" 42 --routine fix --apply --approve)"; no_user_code=$?
-# Only the authenticated account's lease comments count, so without its
-# identity no lease can be trusted and the claim refuses.
-assert_eq "1" "$no_user_code" "claim: missing authenticated identity refuses the claim"
-assert_contains "$no_user" "Bad credentials" \
-  "claim: missing authenticated identity is named as the reason"
-assert_not_contains "$(cat "$F_NO_USER/gh.log")" "--method" \
-  "claim: missing authenticated identity makes no tracker write"
+# A lease is trusted by the comment's author_association, so it needs no
+# identity lookup -- which a workflow's GITHUB_TOKEN cannot make.
+assert_eq "0" "$no_user_code" "claim: missing authenticated identity does not fail the claim"
+assert_contains "$no_user" "authenticated author unavailable" \
+  "claim: missing authenticated identity skips attribution with a warning"
 
 F_LONG_COMMENTS="$(gh_project)"
 write_config "$F_LONG_COMMENTS" <<'EOF'

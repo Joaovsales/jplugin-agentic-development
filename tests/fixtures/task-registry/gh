@@ -418,7 +418,13 @@ if method == "GET":
                 answer([{"body": "", "user": {"login": "fixture-user"}} for _ in range(100)])
             sys.stdout.write(" \t\n  \n")
             sys.exit(0)
-        answer(page(load(f"comments-{found.group(1)}.json", default=[])))
+        comments = load(f"comments-{found.group(1)}.json", default=[])
+        if "since" in query:
+            # `since` keeps comments created at or after it; one with no
+            # timestamp (an older fixture's shape) is kept.
+            comments = [c for c in comments if not isinstance(c, dict)
+                        or not isinstance(c.get("created_at"), str) or c["created_at"] >= query["since"]]
+        answer(page(comments))
     if route == "labels":
         if os.environ.get("GH_MOCK_MALFORMED_LABEL_ENTRY"):
             answer([{"name": None}])
@@ -495,7 +501,7 @@ if method in ("POST", "PATCH"):
             comments.extend(json.loads(race.read_text(encoding="utf-8")))
             race.unlink()
         comments.append({"id": len(comments) + 1, "body": payload["body"],
-                         "user": {"login": "fixture-user"},
+                         "user": {"login": "fixture-user"}, "author_association": "OWNER",
                          "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
         save(f"comments-{number}.json", comments)
         answer({"id": len(comments), "html_url": issue_url(number) + f"#issuecomment-{len(comments)}"})

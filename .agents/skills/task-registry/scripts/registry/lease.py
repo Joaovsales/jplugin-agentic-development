@@ -77,9 +77,13 @@ def parse_time(value) -> Optional[datetime]:
 
 
 def holder(leases: Iterable[Lease], now: Optional[datetime] = None) -> Optional[Lease]:
-    """The lease that holds the issue now: the earliest one that has not lapsed."""
+    """The lease that holds the issue now: the earliest one that has not lapsed.
+
+    There is no lower bound: the tracker stamps a lease, so one that reads as
+    newer than this machine's clock is skew, not a lease from the future.
+    """
     now = now or datetime.now(timezone.utc)
-    live = [lease for lease in leases if lease.at <= now < lease.lapses]
+    live = [lease for lease in leases if now < lease.lapses]
     return min(live, key=lambda lease: (lease.at, lease.order)) if live else None
 
 

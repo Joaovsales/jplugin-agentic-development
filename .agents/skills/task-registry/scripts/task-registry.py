@@ -764,6 +764,12 @@ def _take_lease(registry: Registry, task, task_ref, claimant: str, validate_labe
             "unless a pull request for it opens first; pick another issue."
         ), None
     validate_labels(provider.get_task(task.external).labels)
+    # `select` keeps an issue with an open pull request out however its claim
+    # stands; a direct `claim` must not take over such an issue either.
+    linked = provider.linked_pr_state(task) if provider.linked_pr_exclusion_available() else {}
+    if linked is None or linked.get("unresolved_linked_pr") == "true":
+        reason = "its linked pull request state could not be read" if linked is None else "a pull request for it is open"
+        return f"task-registry: refusing to claim {task_ref} — {reason}; pick another issue.", None
     provider.write_claim_lease(task, claimant)
     won = lease_holder(provider.claim_leases(task, claim_label))
     if won is None or won.claimant != claimant:

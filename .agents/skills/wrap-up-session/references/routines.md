@@ -143,8 +143,8 @@ write half is a tracker write and goes through `/task-registry` under its normal
 write gate, like every other tracker write. No routine calls a tracker's task API
 directly.
 
-On GitHub a claim is a **lease**: one issue comment by the authenticated account
-naming the claimant (the Actions run, else a hash of the host and checkout, or
+On GitHub a claim is a **lease**: one issue comment by a repository owner, member
+or collaborator, naming the claimant (the Actions run, else a hash of the host and checkout, or
 `--claimant`), plus the **claim label** (configured; default `in-progress`) for
 people and boards to read. The earliest lease that is under 12 hours old holds
 the issue. So two runs that race both write, both read back, and agree on one

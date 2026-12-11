@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 import urllib.parse
+from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ..config import GH_AUTH_PROBE, github_remote
@@ -56,9 +57,14 @@ from .base import (
 #: requests. Past it the linked-PR state is unknown and `select` refuses: a
 #: timeline this long is pathological, and guessing re-picks work under review.
 TIMELINE_LIMIT = 300
-#: An issue's comments are read this far for its claim leases. Past it the
-#: holder is unknown, and `claim` and `select` refuse rather than guess.
+#: An issue's comments since the lease window opened are read this far. Past
+#: it the holder is unknown, and `claim` and `select` refuse rather than guess.
 LEASE_COMMENT_LIMIT = 300
+#: Who may hold a lease: an account with write-level standing on the
+#: repository. Anyone can comment on a public issue, and a stranger's marker
+#: must not hold one. GitHub reports this on every comment, so no identity
+#: lookup is needed, which a workflow's GITHUB_TOKEN could not make anyway.
+LEASE_AUTHORS = ("OWNER", "MEMBER", "COLLABORATOR")
 #: GitHub's closing keywords, and the one reference each binds to (#123):
 #: `Closes #1, #2` closes only #1. A reference is `#N`, `owner/repo#N` or an
 #: issue URL; an optional colon may follow the keyword. Code spans are skipped.
@@ -130,7 +136,6 @@ class GitHubProvider(TrackerProvider):
         self.redact = redactor_for(config)
         self._known_labels: Optional[Sequence[str]] = None
         self._repository_id: Optional[str] = None
-        self._login_cache: Optional[str] = None
 
     # ---------------------------------------------------------------- discovery
     def discover(self) -> ProviderStatus:
@@ -443,8 +448,8 @@ class GitHubProvider(TrackerProvider):
     def claim_leases(self, task: Task, claim_label: str) -> List[Lease]:
         """The leases on an issue: its lease comments, else when the label went on.
 
-        Only comments by the authenticated account count. Anyone can comment on
-        a public issue, and a marker from a stranger must not hold an issue.
+        Only comments from the last lease window are read (`since`), and only
+        those by a LEASE_AUTHORS account count.
         An issue with the claim label and no lease comment carries an unrecorded
         claim, which starts at the label's latest `labeled` timeline event; one
         whose event is not on the timeline holds nothing.
@@ -453,21 +458,21 @@ class GitHubProvider(TrackerProvider):
             raise ProviderError(f"github: cannot read leases for {task.id} — no issue reference")
         number = self._number(task.external)
         host = self._comment_host(task)
+        since = (datetime.now(timezone.utc) - LEASE).strftime("%Y-%m-%dT%H:%M:%SZ")
         comments, complete = self._paged(
-            f"issues/{number}/comments", LEASE_COMMENT_LIMIT, hostname=host, reject_blank=True
+            f"issues/{number}/comments", LEASE_COMMENT_LIMIT, f"since={since}",
+            hostname=host, reject_blank=True,
         )
         if not complete:
             raise ProviderError(
                 f"github: issue #{number} has more than {LEASE_COMMENT_LIMIT} comments, "
                 "so its claim leases cannot all be read"
             )
-        login = self._login(host).casefold()
         leases = []
         for comment in comments:
             claimant = parse_marker(comment.get("body") if isinstance(comment.get("body"), str) else "")
-            author = (comment.get("user") or {}).get("login") if isinstance(comment.get("user"), dict) else None
             at = parse_time(comment.get("created_at"))
-            if claimant and at and isinstance(author, str) and author.casefold() == login:
+            if claimant and at and comment.get("author_association") in LEASE_AUTHORS:
                 order = comment.get("id") if isinstance(comment.get("id"), int) else 0
                 leases.append(Lease(claimant, at, order))
         if leases or not has_label(task.labels, claim_label):
@@ -508,17 +513,6 @@ class GitHubProvider(TrackerProvider):
         except ValueError:
             return None
         return "github.com" if netloc == "github.com" else None
-
-    def _login(self, host: Optional[str] = None) -> str:
-        """The authenticated account, whose comments are the only leases trusted."""
-        if self._login_cache is None:
-            command = ["gh", "api", *(("--hostname", host) if host else ()), "user"]
-            identity = self._json(command)
-            login = identity.get("login") if isinstance(identity, dict) else None
-            if not isinstance(login, str) or not login:
-                raise ProviderError("github: the authenticated account has no login, so claim leases cannot be verified")
-            self._login_cache = login
-        return self._login_cache
 
     def claim_issue_is_closed(self, task: Task) -> bool:
         """Interpret the GitHub adapter's validated native issue state."""
