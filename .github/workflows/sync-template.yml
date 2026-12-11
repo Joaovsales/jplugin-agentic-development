@@ -11,7 +11,8 @@ name: Sync jplugin-agentic-development (reusable)
 #   (.agents/agents/ is the canonical persona tree Pi discovers; mirrored additively,
 #   so a retired persona stays beside its successor until /sync retires it)
 # Retired (not mirrored; /sync deletes the copies, this workflow never deletes): .claude/skills/, .claude/hooks/
-# Preserved (never touched): AGENTS.md below the end marker, CLAUDE.local.md
+# Preserved: files the project registered in .claude/sync-keep that it already
+#   has, AGENTS.md below the end marker, CLAUDE.local.md
 # Not migrated: .claude/project.md. Once CLAUDE.md is the pointer nothing imports
 #   it; this workflow never deletes, so the PR body tells the project to run
 #   /sync locally once (Step 6.6 moves the sections below the end marker).
@@ -73,18 +74,35 @@ jobs:
             fi
           fi
           # Overwrite + add from template. No --delete: an auto-merged PR must
-          # never silently remove a repo-local file.
+          # never silently remove a repo-local file. A file the project owns
+          # (.claude/sync-keep, matched by the same filter /sync uses) is left
+          # alone when it exists; a missing one is still installed.
+          keep_filter="$T/.agents/skills/sync/scripts/sync-retire.py"
+          kept=""
           mirror() {
-            if [ -d "$T/$1" ]; then
-              mkdir -p "$1"
-              rsync -a "$T/$1/" "$1/"
-            fi
+            [ -d "$T/$1" ] || return 0
+            local verdicts list verdict path
+            verdicts="$(mktemp)"; list="$(mktemp)"
+            ( cd "$T" && find "$1" \( -type f -o -type l \) -print ) \
+              | python3 "$keep_filter" --keep-filter --repo . > "$verdicts"
+            while IFS=$'\t' read -r verdict path; do
+              if [ "$verdict" = kept ] && [ -e "$path" ]; then
+                kept="$kept \`$path\`"
+              else
+                printf '%s\n' "$path" >> "$list"
+              fi
+            done < "$verdicts"
+            rsync -a --files-from="$list" "$T/" ./
+            rm -f "$verdicts" "$list"
           }
           mirror ".agents/skills"
           mirror ".agents/agents"
           mirror ".agents/references"
           mirror ".agents/hooks"
           mirror ".claude/agents"
+          if [ -n "$kept" ]; then
+            printf 'kept=%s\n' "$kept" >> "$GITHUB_OUTPUT"
+          fi
           if [ -f "$T/.claude/settings.json" ]; then
             mkdir -p .claude
             cp "$T/.claude/settings.json" ".claude/settings.json"
@@ -114,7 +132,9 @@ jobs:
 
             **Managed (overwritten/added):** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.agents/skills/`, `.agents/agents/`, `.agents/references/`, `.agents/hooks/`, `.claude/agents/`, `.claude/settings.json`
             **Retired (not mirrored — run `/sync` in the project to delete the copies):** `.claude/skills/`, `.claude/hooks/`
-            **Preserved (untouched):** `AGENTS.md` below the end marker, `CLAUDE.local.md`
+            **Preserved (untouched):** files matching `.claude/sync-keep` that the project already has, `AGENTS.md` below the end marker, `CLAUDE.local.md`
+
+            ${{ steps.apply.outputs.kept != '' && format('**Kept by project (`.claude/sync-keep`):**{0}. Compare them with the template and merge upstream changes by hand.', steps.apply.outputs.kept) || '' }}
 
             **Not migrated:** `.claude/project.md`. If this repository still has one, the `CLAUDE.md` pointer above means nothing imports it any more — run `/sync` locally once to move its sections below the `AGENTS.md` end marker (the session banner says so too).
 

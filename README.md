@@ -127,7 +127,7 @@ The **SessionStart hook** runs from the plugin (`hooks/hooks.json`) at the start
 - Current git branch and uncommitted change count
 - One warning line per problem, and nothing when there is none: template drift, an `AGENTS.md` without the managed block in an adopting project, a stale code graph
 
-**Keeping a customised template file.** List the paths your project owns in `.claude/sync-keep`, one glob per line (`*`, `?`, `**`). `/sync` then never overwrites a matching file that already exists (it reports it as `kept by project` with how far it is from the template, so you can merge upstream changes by hand), never deletes it, and the session-start check lists it as `kept` rather than as drift. A kept file that is missing from the project is still copied in.
+**Keeping a customised template file.** List the paths your project owns in `.claude/sync-keep`, one glob per line (`*`, `?`, `**`). `/sync` and the reusable sync workflow (`sync-template.yml`) then never overwrite a matching file that already exists (`/sync` reports it as `kept by project` with how far it is from the template, so you can merge upstream changes by hand), never delete it, and the session-start check lists it as `kept` rather than as drift. A kept file that is missing from the project is still copied in.
 
 ### Layer 2 — Project scaffold (`git scaffold`)
 
