@@ -115,7 +115,7 @@ never builds. Like `/yolo` Phase A, it owns these overrides, and only these:
 | Step | Override |
 |---|---|
 | `/plan` Step 1 — Interview | the spec this skill wrote carries § Decisions; `/plan` prints `DECISIONS CARRIED` and asks nothing unattended. An interactive run was already grilled |
-| `/plan` Step 6 — Hand over | no build prompt is printed; `/build` runs in place, in this session. On a `not ready: <ids>` line it builds nothing: the run stops and reports the line (`.agents/skills/wrap-up-session/references/routines.md` § *Crossing the plan handover* — no caller crosses a `not ready:` line) |
+| `/plan` Step 6 — Hand over | no build prompt is printed; `/build` runs in place, in this session. On a `not ready: <ids>` line it builds nothing: the run stops and reports the line (`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* — no caller crosses a `not ready:` line) |
 | `/build` pre-flight — feature issue | files nothing: the claimed `simplify` task is the plan's `> Issue:`, the slices stay plan-block rows, and slice headers are not claimed |
 
 ## Integration

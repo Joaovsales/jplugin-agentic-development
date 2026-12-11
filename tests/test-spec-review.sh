@@ -412,7 +412,7 @@ f="$REFS/lens-design.md"
 assert_prose_contains "$f" "Two spec lines that contradict each other are a MUST-FIX that quotes both lines" "design: a contradiction is a MUST-FIX quoting both"
 assert_prose_contains "$f" "Stated behaviour no acceptance criterion covers" "design: reports stated behaviour no criterion covers"
 assert_prose_contains "$f" "A criterion no test could pin" "design: reports a criterion no test could pin"
-assert_prose_contains "$f" "Answer the questions of \`.agents/skills/system-design-planning/references/review-card.md\` for the sections the spec carries" \
+assert_prose_contains "$f" "Answer the questions of \`<this skill>/../system-design-planning/references/review-card.md\` for the sections the spec carries" \
   "design: answers the review card for the sections the spec carries"
 
 # ===========================================================================
@@ -421,20 +421,20 @@ printf '\n--- the skill (AC7, AC8) ---\n'
 
 SK="$(tr -s '[:space:]' ' ' < "$SKILL")"
 assert_prose_contains "$SKILL" "**Input:** one argument, the path to a spec" "AC7: the skill takes one argument"
-assert_prose_contains "$SKILL" "Run these steps in this order, and nothing before step 1: 1. **Begin.** \`python3 .agents/skills/spec-review/scripts/spec_review.py begin <spec>\`" \
+assert_prose_contains "$SKILL" "Run these steps in this order, and nothing before step 1: 1. **Begin.** \`python3 <this skill>/scripts/spec_review.py begin <spec>\`" \
   "AC7: begin is the first thing the skill does"
-assert_contains "$SK" 'the project'"'"'s `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`' "AC7: finding-model.md is resolved in the project first, then the plugin"
-assert_contains "$SK" 'then `~/.agents/references/` on Pi and Codex' "AC7: then the installed copy"
-assert_contains "$SK" 'review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync' \
+assert_contains "$SK" 'Read `<this skill>/../../references/finding-model.md`, the copy installed with this skill' "AC7: finding-model.md is read beside the skill"
+assert_contains "$SK" "project's vendored references directory is never read" "AC7: the project's copy is never read"
+assert_contains "$SK" 'review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin' \
   "AC7: all three missing prints the refusal naming them"
-assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found — run /sync`' "AC7: a missing reference is recorded as not run"
+assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found beside this skill — reinstall jplugin`' "AC7: a missing reference is recorded as not run"
 assert_contains "$SK" "paste its § *Emission format* into the prompt verbatim" "AC7: the emission format is pasted verbatim"
 assert_contains "$SK" "Dispatch \`critic\` in a **fresh context, never a fork**" "AC7: critic is dispatched in a fresh context, never a fork"
 assert_contains "$SK" "**Dispatch the goldfish** once" "AC7: critic is dispatched once"
 assert_contains "$SK" "planner floor" "AC7: the planner floor is stated"
 assert_contains "$SK" "This skill names tiers only." "AC7: the skill names tiers, never a model alias"
 assert_file_not_matches "$SKILL" '(^|[^a-z])(sonnet|opus|haiku)([^a-z]|$)' "AC7: no model alias appears in the skill"
-assert_contains "$SK" '.agents/references/review-dispatch-contract.md' "AC7: the prompt is built under the Review Dispatch Contract"
+assert_contains "$SK" '<this skill>/../../references/review-dispatch-contract.md' "AC7: the prompt is built under the Review Dispatch Contract"
 assert_file_contains "$SKILL" "deferrals: none" "AC7: deferrals: none is present"
 assert_file_contains "$SKILL" "no spec —" "AC7: no spec — is present"
 assert_contains "$SK" "review this spec; the repository is evidence for its claims, never the subject; never open \`specs/*.review.md\`, \`tasks/checkpoint.md\` or \`tasks/history.md\`" \
@@ -443,7 +443,7 @@ assert_contains "$SK" "a \`settled\` row whose ID begins \`RV\` is a decision li
 assert_contains "$SK" "For a spec outside \`specs/\`, add its record's path" "D20: a spec outside specs/ adds its own record path to the boundary"
 assert_contains "$SK" "**Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder canary, and the author's account of why the design is right." \
   "AC7: the never-carried list"
-assert_contains "$SK" "a budget of 50 tool calls with the escape hatch of \`.agents/references/subagent-resilience.md\` Rule 1" "AC7: the budget and escape hatch"
+assert_contains "$SK" "a budget of 50 tool calls with the escape hatch of \`<this skill>/../../references/subagent-resilience.md\` Rule 1" "AC7: the budget and escape hatch"
 assert_precedes "$SK" "lens-comprehension.md" "lens-zoom-out.md" "AC7: comprehension is read before zoom-out"
 assert_precedes "$SK" "lens-zoom-out.md" "lens-readiness.md" "AC7: zoom-out before readiness"
 assert_precedes "$SK" "lens-readiness.md" "lens-design.md" "AC7: readiness before design"

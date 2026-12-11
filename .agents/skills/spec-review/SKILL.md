@@ -34,17 +34,18 @@ pass no lens list and no pass count.
 
 Run these steps in this order, and nothing before step 1:
 
-1. **Begin.** `python3 .agents/skills/spec-review/scripts/spec_review.py begin <spec>`. It prints `run: <n>`,
+1. **Begin.** `python3 <this skill>/scripts/spec_review.py begin <spec>`. It prints `run: <n>`,
    `review-nonce: <value>` and `builder-canary: <value>`. A refusal —
    `spec-review refused: <path> not found` or `spec-review refused: <path> has no § Decisions table` — is relayed as
    printed, and the skill stops: nothing is written, and a planner that receives it prints no build prompt.
-2. **Resolve the output format.** Item 7 is read, not remembered. Resolve `finding-model.md` in order — the
-   project's `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/` on Claude Code (the skill body
-   and the reference then come from the same plugin version), then `~/.agents/references/` on Pi and Codex — and
-   paste its § *Emission format* into the prompt verbatim. When all three are missing, print
-   `review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`,
-   dispatch nothing, and record the review as `not run` with the reason `finding-model.md not found — run /sync`
-   (§ *A review that did not run*). Never dispatch a reviewer with no output format.
+2. **Resolve the output format.** Item 7 is read, not remembered. Read
+   `<this skill>/../../references/finding-model.md`, the copy installed with this skill, so the skill body and the
+   reference come from one release on every harness, and paste its § *Emission format* into the prompt verbatim. A
+   project's vendored references directory is never read. When the file is missing, print
+   `review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`,
+   dispatch nothing, and record the review as `not run` with the reason
+   `finding-model.md not found beside this skill — reinstall jplugin` (§ *A review that did not run*). Never dispatch
+   a reviewer with no output format.
 3. **Dispatch the goldfish** once (§ *The reviewer prompt*).
 4. **Check the report.** Save the reviewer's final message to a file outside the worktree (the session's scratch
    directory), write the outcome file there (§ *The outcome file*) with no `answers` yet, and run
@@ -82,11 +83,11 @@ this review left.
 Dispatch `critic` in a **fresh context, never a fork**: a fork inherits the planning conversation, which is exactly
 the prior this review exists to keep out. `critic` runs at Ceiling tier with its **planner floor**: pass no model
 unless the session model is below planner tier, and then pass the planner tier's alias for the harness
-(`.agents/references/model-routing.md`). This skill names tiers only. `critic` is dispatched as it is: this prompt
+(`<this skill>/../../references/model-routing.md`). This skill names tiers only. `critic` is dispatched as it is: this prompt
 carries the lenses and the output contract, and it lists no disputed finding, so `critic` never enters its
 tie-break mode.
 
-The prompt is built under `.agents/references/review-dispatch-contract.md` and carries, in this order:
+The prompt is built under `<this skill>/../../references/review-dispatch-contract.md` and carries, in this order:
 
 - `review-nonce: <value>`, and the instruction to echo it as the output's first line;
 - the seven items in their spec form:
@@ -103,14 +104,14 @@ The prompt is built under `.agents/references/review-dispatch-contract.md` and c
      any other". For a spec outside `specs/`, add its record's path — the spec's path with `.md` replaced by
      `.review.md` — to the files the boundary names;
   7. § *Emission format* of `finding-model.md`, pasted verbatim (step 2);
-- the four lens files to read, in this order: `.agents/skills/spec-review/references/lens-comprehension.md`,
+- the four lens files to read, in this order: `<this skill>/references/lens-comprehension.md`,
   `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`;
 - the reading order: the comprehension lens runs first, and until its two paraphrases are written the reviewer
   opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a
   spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the
   tree;
 - the output contract below, stated last;
-- a budget of 50 tool calls with the escape hatch of `.agents/references/subagent-resilience.md` Rule 1: near the
+- a budget of 50 tool calls with the escape hatch of `<this skill>/../../references/subagent-resilience.md` Rule 1: near the
   limit, stop exploring and write the output with what you have, listing what you could not verify under
   `## Not verified`; then return it as your next action.
 
@@ -181,7 +182,7 @@ wrong is a MUST-FIX left `open` for the user, or a lesser finding declined with 
 ### A review that did not run
 
 The review did not run when there is no report or a broken contract after one retry, when the session cannot
-dispatch a sub-agent, or when `finding-model.md` is found in none of its three locations. Each is recorded through
+dispatch a sub-agent, or when `finding-model.md` is missing beside this skill. Each is recorded through
 `record` with the outcome `{"not_run": "<reason>"}` after writing an `RV<run>` row. A review with no verified report
 is never recorded as zero findings.
 
@@ -206,9 +207,9 @@ no `open` row, and while an `open` row of an earlier run is still there.
 whether a review counts or which answer is legal:
 
 ```bash
-python3 .agents/skills/spec-review/scripts/spec_review.py begin    <spec>
-python3 .agents/skills/spec-review/scripts/spec_review.py findings <spec> --outcome <json>
-python3 .agents/skills/spec-review/scripts/spec_review.py record   <spec> --outcome <json>
+python3 <this skill>/scripts/spec_review.py begin    <spec>
+python3 <this skill>/scripts/spec_review.py findings <spec> --outcome <json>
+python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
 ```
 
 - **`begin`** prints `run: <n>`, `review-nonce: <32 hex>` and `builder-canary: <32 hex>`, and stores all three under
@@ -216,7 +217,7 @@ python3 .agents/skills/spec-review/scripts/spec_review.py record   <spec> --outc
   worktree. The run number is one above the higher of the record's `> Run:` number and the highest run named by an
   `RV` ID in § Decisions.
 - **`findings`** reads only. It checks the outcome's one pass — the dispatch evidence and the output contract,
-  through `.agents/skills/quality-gate/scripts/review_evidence.py` with this skill's four lenses — and prints one
+  through `<this skill>/../quality-gate/scripts/review_evidence.py` with this skill's four lenses — and prints one
   `<n> <severity> <confidence> <autofix_class> <owner> <lens>` line per finding, or exits 2 naming what does not
   hold.
 - **`record`** checks the same, then every answer against § Decisions, and writes nothing unless all of it holds.
@@ -271,7 +272,7 @@ upstream file is vendored.
   (`agents/zoom_out.md`, `resources/document_standards/zoom-out-standard.md`), and the implementing engineer's
   zero-decision rule with its readiness standard (`agents/implementation_readiness.md`,
   `resources/document_standards/implementation-readiness-standard.md`).
-- **Local:** the `design` lens, built on `.agents/skills/system-design-planning/references/review-card.md`; one `critic` dispatch in
+- **Local:** the `design` lens, built on `<this skill>/../system-design-planning/references/review-card.md`; one `critic` dispatch in
   place of upstream's parallel agents; the four-axis finding model and its output contract; the nonce and canary
   proof of a separate dispatch; the answers, the `RV` gate rows and the review record; `spec_review.py`; the Code
   Economy ladder in the zoom-out lens and the Surface and Verify checks in the readiness lens.

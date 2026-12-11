@@ -96,7 +96,7 @@ Everything before Step 6 — the interview, the spec, the `/spec-review` run,
 the plan `/slice` writes — runs unmodified.
 
 **No `y` crosses a `not ready:` line**
-(`.agents/skills/wrap-up-session/references/routines.md` § *Crossing the plan
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
 handover*). When `/slice` prints `not ready: <ids>`, `/plan` asks no `y`: it
 shows each open row with its options, as its Step 4 does, and the user
 settles them first. `/slice` re-runs, and the `y` question is asked only once

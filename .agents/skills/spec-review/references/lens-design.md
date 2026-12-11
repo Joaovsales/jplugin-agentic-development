@@ -21,7 +21,7 @@ the illegal-state table and the acceptance criteria.
 
 ## The review card
 
-Answer the questions of `.agents/skills/system-design-planning/references/review-card.md`
+Answer the questions of `<this skill>/../system-design-planning/references/review-card.md`
 for the sections the spec carries — Constraints, System design, Component
 contracts, Data models, Build order. A question answered "no" is a finding; a
 question whose section the spec does not carry is skipped, not reported.
