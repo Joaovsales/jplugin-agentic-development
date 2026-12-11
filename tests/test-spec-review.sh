@@ -455,4 +455,58 @@ assert_contains "$SK" "re-run /slice <spec>" "AC8: prints the re-run /slice line
 assert_contains "$SK" "(only when the spec carries § Build Order)" "AC8: only when the spec carries § Build Order"
 assert_contains "$SK" "A review with no verified report is never recorded as zero findings." "no silent pass: not run is never zero findings"
 
+# ===========================================================================
+printf '\n--- attribution (AC13) ---\n'
+# ===========================================================================
+
+EGM_REV=70406c4d22cc7ea8299637c2c5b44625c48b3f08
+EGM_PATHS="LICENSE agents/comprehension.md agents/zoom_out.md agents/implementation_readiness.md resources/document_standards/zoom-out-standard.md resources/document_standards/implementation-readiness-standard.md"
+SOURCE="$("$PY" -c 'import json, sys
+s = [x for x in json.load(open(sys.argv[1], encoding="utf-8"))["sources"] if x.get("id") == "elephant-goldfish-model"]
+if len(s) == 1:
+    s = s[0]
+    print("url", s.get("url")); print("ref", s.get("ref")); print("baseline", s.get("baseline"))
+    print("notice", s.get("source_notice"))
+    for p in s.get("paths", []): print("path", p)' "$REPO_ROOT/.github/upstreams.json")"
+assert_contains "$SOURCE" "url https://github.com/google/elephant-goldfish-model.git" "upstreams: one source with id elephant-goldfish-model and its url"
+assert_contains "$SOURCE" "ref refs/heads/main" "upstreams: the source tracks refs/heads/main"
+assert_contains "$SOURCE" "baseline $EGM_REV" "upstreams: the baseline is the pinned revision"
+assert_contains "$SOURCE" "notice THIRD_PARTY_NOTICES.md" "upstreams: the source names THIRD_PARTY_NOTICES.md"
+NOTICES="$REPO_ROOT/THIRD_PARTY_NOTICES.md"
+NOTICE_BODY="$(awk '/^## Elephant-Goldfish Model/{p=1;next} p&&/^## /{exit} p' "$NOTICES" | tr -s '[:space:]' ' ')"
+for path in $EGM_PATHS; do
+  assert_contains "$SOURCE" "path $path" "upstreams: the source lists $path"
+  assert_contains "$NOTICE_BODY" "blob/$EGM_REV/$path" "notices: the entry lists $path at the pinned revision"
+done
+assert_eq "6" "$(printf '%s\n' "$SOURCE" | grep -c '^path ')" "upstreams: the five adapted files plus LICENSE, and nothing else"
+assert_contains "$NOTICE_BODY" "google/elephant-goldfish-model" "notices: the entry names the upstream repository"
+assert_contains "$NOTICE_BODY" "pinned at revision \`$EGM_REV\`" "notices: the entry names the revision"
+assert_contains "$NOTICE_BODY" "the files below were modified" "notices: the entry states the files were modified"
+assert_contains "$NOTICE_BODY" "Licensed under the Apache License, Version 2.0" "notices: the entry carries the Apache-2.0 notice"
+PROVENANCE="$(awk '/^## Provenance/{p=1;next} p&&/^## /{exit} p' "$SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$PROVENANCE" "google/elephant-goldfish-model" "SKILL.md § Provenance names the upstream"
+assert_contains "$PROVENANCE" "$EGM_REV" "SKILL.md § Provenance names the revision"
+assert_contains "$PROVENANCE" "**Upstream's:**" "SKILL.md § Provenance says what is upstream's"
+assert_contains "$PROVENANCE" "**Local:**" "SKILL.md § Provenance says what is local"
+
+# ===========================================================================
+printf '\n--- glossary (AC14) ---\n'
+# ===========================================================================
+
+CONCEPTS="$REPO_ROOT/tasks/concepts.md"
+VOCAB="$(awk '/^## Project vocabulary/{p=1;next} p&&/^## /{exit} p' "$CONCEPTS")"
+TERMS="$(printf '%s\n' "$VOCAB" | grep -oE '^- \*\*[^*]+\*\*' | sed 's/^- \*\*//; s/\*\*$//')"
+assert_contains "$TERMS" "goldfish" "concepts: defines goldfish under Project vocabulary"
+assert_contains "$TERMS" "review record" "concepts: defines review record under Project vocabulary"
+assert_eq "$(printf '%s\n' "$TERMS" | LC_ALL=C sort -f)" "$TERMS" "concepts: Project vocabulary stays in alphabetical order"
+ROUND_NOW="$(grep -E '^- \*\*round\*\*' "$CONCEPTS" | tr -d '\r')"
+ROUND_BASE="$(git -C "$REPO_ROOT" show fa4ee00:tasks/concepts.md 2>/dev/null | grep -E '^- \*\*round\*\*' | tr -d '\r')"
+if [ -n "$ROUND_BASE" ]; then
+  assert_eq "$ROUND_BASE" "$ROUND_NOW" "concepts: the existing round entry is unchanged"
+else
+  assert_true "concepts: a round entry exists" -- test -n "$ROUND_NOW"
+fi
+OVERVIEW="$(awk '/^## Overview/{p=1;next} p&&/^## /{exit} p' "$SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$OVERVIEW" "a **goldfish**" "SKILL.md: the overview calls its reviewer a goldfish"
+
 finish

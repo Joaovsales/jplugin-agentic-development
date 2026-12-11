@@ -131,4 +131,38 @@ The upstream Archify material is licensed as follows:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Elephant-Goldfish Model
+
+The four lens files of the `spec-review` skill
+(`.agents/skills/spec-review/references/lens-comprehension.md`, `lens-zoom-out.md`,
+`lens-readiness.md` and `lens-design.md`) adapt the document-review protocol of
+[google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model),
+pinned at revision `70406c4d22cc7ea8299637c2c5b44625c48b3f08`. No upstream file is
+copied into this repository: the files below were modified — rewritten into this
+workflow's lens format, finding model and spec sections — and the `design` lens is
+local.
+
+Original source files:
+
+- [`LICENSE`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/LICENSE)
+- [`agents/comprehension.md`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/agents/comprehension.md)
+- [`agents/zoom_out.md`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/agents/zoom_out.md)
+- [`agents/implementation_readiness.md`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/agents/implementation_readiness.md)
+- [`resources/document_standards/zoom-out-standard.md`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/resources/document_standards/zoom-out-standard.md)
+- [`resources/document_standards/implementation-readiness-standard.md`](https://github.com/google/elephant-goldfish-model/blob/70406c4d22cc7ea8299637c2c5b44625c48b3f08/resources/document_standards/implementation-readiness-standard.md)
+
+The upstream elephant-goldfish-model material is licensed as follows:
+
+> Licensed under the Apache License, Version 2.0 (the "License"); you may not
+> use these files except in compliance with the License. You may obtain a copy
+> of the License at
+>
+>     http://www.apache.org/licenses/LICENSE-2.0
+>
+> Unless required by applicable law or agreed to in writing, software
+> distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+> WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+> License for the specific language governing permissions and limitations under
+> the License.
+
 This notice applies only to the identified third-party material. It does not declare a license for the repository as a whole.

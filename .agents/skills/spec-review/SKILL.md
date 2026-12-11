@@ -254,3 +254,21 @@ never re-grades it. The spec's `> Review:` line is the last line of the blockquo
 
 A second run is a full fresh review of the spec as it now stands. Its record replaces the earlier one; `RV` rows a
 person settled stay.
+
+## Provenance
+
+This skill adapts the document-review protocol of
+[google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) (Apache-2.0), pinned at revision
+`70406c4d22cc7ea8299637c2c5b44625c48b3f08` in `.github/upstreams.json`; the notice is in `THIRD_PARTY_NOTICES.md`. No
+upstream file is vendored.
+
+- **Upstream's:** the idea of a stateless reviewer that never saw the authoring conversation — the goldfish — and three
+  of its review personas, adapted as lenses: the comprehension reader's paraphrase-first audit and its rule for which
+  terms to flag (`agents/comprehension.md`), the skeptical architect's YAGNI and reuse audit with its zoom-out standard
+  (`agents/zoom_out.md`, `resources/document_standards/zoom-out-standard.md`), and the implementing engineer's
+  zero-decision rule with its readiness standard (`agents/implementation_readiness.md`,
+  `resources/document_standards/implementation-readiness-standard.md`).
+- **Local:** the `design` lens, built on `.agents/skills/system-design-planning/references/review-card.md`; one `critic` dispatch in
+  place of upstream's parallel agents; the four-axis finding model and its output contract; the nonce and canary
+  proof of a separate dispatch; the answers, the `RV` gate rows and the review record; `spec_review.py`; the Code
+  Economy ladder in the zoom-out lens and the Surface and Verify checks in the readiness lens.
