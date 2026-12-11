@@ -6,6 +6,8 @@ implementation_paths:
   - .agents/skills/slice/references/plan-block.md
   - .agents/skills/slice/scripts/slice.py
   - .agents/skills/slice/scripts/migrate_task_files.py
+  - .agents/skills/slice/scripts/active_plan.py
+  - .agents/skills/slice/references/build-prompt.md
   - .agents/skills/build/SKILL.md
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/wrap-up-session/references/routines.md
@@ -13,6 +15,11 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/registry/index.py
   - .agents/skills/task-registry/scripts/registry/upsert.py
+  - .agents/skills/task-registry/scripts/registry/detail.py
+  - .agents/skills/task-registry/scripts/registry/escalation.py
+  - .agents/skills/task-registry/scripts/task-registry.py
+  - .agents/skills/task-registry/SKILL.md
+  - .agents/skills/wrap-up-session/references/closure-actions.md
   - .agents/skills/tidy/SKILL.md
   - .agents/skills/sync/SKILL.md
   - .agents/skills/yolo/SKILL.md
@@ -21,6 +28,7 @@ implementation_paths:
   - .agents/hooks/session-start.sh
   - .agents/hooks/pre-compact.sh
   - mods/session-viz/hooks/plan.tsx
+  - mods/session-viz/hooks/plan.test.ts
   - tasks/todo.md
   - tasks/plans/**
   - tasks/sessions/**
@@ -34,6 +42,8 @@ implementation_paths:
   - tests/test-task-registry-regressions.sh
   - tests/test-task-files-merge.sh
   - tests/test-task-files-migration.sh
+  - tests/test-active-plan.sh
+  - tests/test-doc-conventions.sh
 ---
 
 # Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md
@@ -227,13 +237,27 @@ error, as a duplicate within one file is today.
   `test-gitattributes.sh`, the session-viz plan tests, and two new files:
   `test-task-files-merge.sh` (AC 1) and `test-task-files-migration.sh` (AC 5, 6).
 
-## Build Order (proposed, for /slice)
+## Build Order
 
-1. **Plan files.** `slice.py`, `/task-registry` and the skills write and read
-   `tasks/plans/`, the active-plan rule lands in every reader, and a plan-files-only
-   merge test is added.
-2. **Session files.** `/wrap-up-session` writes `tasks/sessions/`, the pre-push
-   gate reads both locations, and the full-cycle two-branch fixture for AC 1 is
-   added. It needs both slices to go green.
-3. **Migration.** The script is written, this repository's `tasks/todo.md` is
-   migrated, and `/sync` detects the old layout downstream.
+Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: the plan-file path is one contract that `slice.py`, `/task-registry` and the skills naming it must change together, or the tree holds two plan locations between commits; slice 2: the active-plan rule is one rule, so every reader adopts it in the same slice; slice 3: the session-file location and the gate that reads it change together; slice 4: the migration rewrites `tasks/todo.md` into `tasks/plans/` and `tasks/sessions/` in one commit.
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | Plan files | `/slice` writes `tasks/plans/<feature>.md`; `slice.py ready`/`link` take `--plan`/`--plans`; `/task-registry` reads one index over `tasks/todo.md` and every plan file and adds rows with `upsert --plan` | `.agents/skills/slice/SKILL.md`, `.agents/skills/slice/references/plan-block.md`, `.agents/skills/slice/references/build-prompt.md`, `.agents/skills/slice/scripts/slice.py`, `.agents/skills/build/SKILL.md`, `.agents/skills/task-registry/scripts/registry/config.py`, `.agents/skills/task-registry/scripts/registry/index.py`, `.agents/skills/task-registry/scripts/registry/upsert.py`, `.agents/skills/task-registry/scripts/registry/detail.py`, `.agents/skills/task-registry/scripts/registry/escalation.py`, `.agents/skills/task-registry/scripts/task-registry.py`, `.agents/skills/task-registry/SKILL.md`, `.agents/skills/wrap-up-session/references/closure-actions.md`, `tests/test-slice.sh`, `tests/test-task-registry-regressions.sh`, `tests/test-doc-conventions.sh`, `tasks/plans/**` | — | 2, 7 | `bash tests/test-slice.sh && bash tests/test-task-registry-regressions.sh` | 17 files · 6 systems · 2 ACs |
+| 2 | Active plan rule | one `active_plan.py` rule read by the session banner, the pre-compact hook, session-viz, `/yolo`, `/checkpoint` and `spec-reconcile.py` | `.agents/skills/slice/scripts/active_plan.py`, `.agents/hooks/session-start.sh`, `.agents/hooks/pre-compact.sh`, `mods/session-viz/hooks/plan.tsx`, `mods/session-viz/hooks/plan.test.ts`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/checkpoint/SKILL.md`, `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, `tests/test-active-plan.sh`, `tests/test-session-start.sh`, `tests/test-pre-compact.sh`, `tests/test-living-spec-reconciliation.sh` | 1 | 3 | `bash tests/test-active-plan.sh && bash tests/test-session-start.sh && bash tests/test-pre-compact.sh && bash tests/test-living-spec-reconciliation.sh` | 12 files · 6 systems · 1 AC |
+| 3 | Session files | `/wrap-up-session` writes `tasks/sessions/<date>-<branch-slug>-<a>.md`, the pre-push gate reads it and the old location, and two full-cycle branches merge clean | `.agents/skills/wrap-up-session/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md`, `.agents/git-hooks/pre-push`, `tests/test-pre-push-gate.sh`, `tests/test-routine-step-ledger.sh`, `tests/test-gitattributes.sh`, `tests/test-task-files-merge.sh`, `tasks/sessions/**` | 1 | 1, 4 | `bash tests/test-pre-push-gate.sh && bash tests/test-routine-step-ledger.sh && bash tests/test-gitattributes.sh && bash tests/test-task-files-merge.sh` | 8 files · 4 systems · 2 ACs |
+| 4 | Migration | `migrate_task_files.py` moves every plan block and summary out of `tasks/todo.md`, this repository is migrated, `/tidy` and `/sync` read the new layout | `.agents/skills/slice/scripts/migrate_task_files.py`, `.agents/skills/tidy/SKILL.md`, `.agents/skills/sync/SKILL.md`, `tasks/todo.md`, `tests/test-task-files-migration.sh` | 1, 3 | 5, 6 | `bash tests/test-task-files-migration.sh` | 5 files · 4 systems · 2 ACs |
+
+Build prompt:
+
+```
+Invoke `/build` for `specs/per-session-task-files.md`.
+Plan: `## Plan: One file per plan and per session` in `tasks/plans/per-session-task-files.md`, 4 slices, ready set <1>.
+Files: see `implementation_paths` in the spec frontmatter.
+Instructions:
+1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
+2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
+Constraints: closed plan files stay (D7); migration moves closed blocks too (D3); `/sync` never runs the migration (D8).
+```
