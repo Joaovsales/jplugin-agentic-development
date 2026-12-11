@@ -267,10 +267,25 @@ readiness: none"
     '[{"finding": 1, "answer": "open"}, {"finding": 2, "answer": "applied"}, {"finding": 3, "answer": "open"}]'
   record_refused unexplained "open rows no open answer of run 1 explains: RV1-1" "an open row whose finding was applied is refused" \
     '[{"finding": 1, "answer": "applied"}, {"finding": 2, "answer": "applied"}, {"finding": 3, "answer": "applied"}]'
+  # An open RV<run> row beside a review that did run is unexplained too.
+  edit_rows "$SPEC" "" "$(rv_row "$SHAPE" RV1 open)"
+  cp "$SPEC" "$DIR/pristine.md"
+  record_refused notrunrow "open rows no open answer of run 1 explains: RV1" "an open RV<run> row beside a verified review is refused" "$ANSWERS_OK"
+  edit_rows "$SPEC" "RV1" ""
+  cp "$SPEC" "$DIR/pristine.md"
   printf '{"not_run": "the reviewer returned no report"}\n' > "$DIR/notrun.json"
   assert_refused 2 "no open row RV1" "record ($SHAPE): a not-run review with no row is refused" -- \
     sr record "$SPEC" --outcome "$DIR/notrun.json"
   assert_file_absent "$DIR/specs/feature.review.md" "record ($SHAPE): the refused not-run review wrote no record"
+  # A not-run review explains its RV<run> row only, never a finding row of the run.
+  edit_rows "$SPEC" "" "$(rv_row "$SHAPE" RV1 open)"
+  cp "$SPEC" "$DIR/notrun-rows.md"
+  assert_refused 2 "open rows no open answer of run 1 explains: RV1-1" "record ($SHAPE): a not-run review beside an open finding row is refused" -- \
+    sr record "$SPEC" --outcome "$DIR/notrun.json"
+  assert_files_identical "$DIR/notrun-rows.md" "$SPEC" "record ($SHAPE): the refused not-run review left the spec unchanged"
+  assert_file_absent "$DIR/specs/feature.review.md" "record ($SHAPE): the not-run review beside a finding row wrote no record"
+  edit_rows "$SPEC" "RV1" ""
+  cp "$SPEC" "$DIR/pristine.md"
 
   # The accepted run.
   run sr record "$SPEC" --outcome "$DIR/ok.json"

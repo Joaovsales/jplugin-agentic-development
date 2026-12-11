@@ -224,13 +224,22 @@ def _check_answers(answers: object, findings: List[Dict], run: int, decisions: D
     missing = [str(n) for n in by_number if n not in given]
     if missing:
         raise Refused(f"spec-review refused: finding {', '.join(missing)} has no answer")
+    return given
+
+
+def _check_this_run_rows(run: int, decisions: Dict[str, str], given: Optional[Dict[int, Dict]]) -> None:
+    """Refuse an open row of this run the outcome does not explain. `given` is None for a
+    review that did not run: only its `RV<run>` row is explained, and no finding row is."""
+    def explained(finding: Optional[str]) -> bool:
+        if finding is None:
+            return given is None
+        return given is not None and given.get(int(finding), {}).get("answer") == "open"
     unexplained = [rid for rid, status in decisions.items()
                    if status == "open" and (m := RV_ID.match(rid)) and int(m.group(1)) == run
-                   and (m.group(2) is None or given.get(int(m.group(2)), {}).get("answer") != "open")]
+                   and not explained(m.group(2))]
     if unexplained:
         raise Refused(f"spec-review refused: § Decisions holds open rows no open answer of run {run} explains: "
                       f"{', '.join(unexplained)} — remove them or answer their findings open")
-    return given
 
 
 def _check_no_stale_rows(run: int, decisions: Dict[str, str]) -> None:
@@ -331,6 +340,7 @@ def cmd_record(args: argparse.Namespace) -> None:
         reason = " ".join(reason.split())
         if decisions.get(f"RV{run}") != "open":
             raise Refused(f"spec-review refused: the review did not run, but § Decisions holds no open row RV{run}")
+        _check_this_run_rows(run, decisions, None)
         _check_no_stale_rows(run, decisions)
         summary = f"run {run} · not run — {reason}"
         record = _record_text(args.spec, run, f"not run — {reason}", None, {}, "")
@@ -338,6 +348,7 @@ def cmd_record(args: argparse.Namespace) -> None:
     else:
         findings, output, entry = _verified_review(outcome["review"], state)
         given = _check_answers(outcome.get("answers"), findings, run, decisions)
+        _check_this_run_rows(run, decisions, given)
         _check_no_stale_rows(run, decisions)
         counts = {name: sum(1 for a in given.values() if a["answer"] == name) for name in ANSWERS}
         summary = (f"run {run} · {_plural(len(findings), 'finding')} — {counts['applied']} applied, "
