@@ -326,6 +326,9 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   printf '%s\n' '.agents/skills/eval/SKILL.md' '.agents/skills/grilling/*.md' > "$KEEPER/.claude/sync-keep"
   printf 'project eval\n' > "$KEEPER/.agents/skills/eval/SKILL.md"
   printf 'stale\n' > "$KEEPER/.agents/skills/eval/LICENSE.pstack"
+  mkdir -p "$KEEPER/.agents/skills/grilling"
+  cp .agents/skills/grilling/LICENSE.mattpocock "$KEEPER/.agents/skills/grilling/LICENSE.mattpocock"
+  printf '%s\n' '.agents/skills/grilling/LICENSE.*' >> "$KEEPER/.claude/sync-keep"
   mkdir -p "$KEEPER/.tpl-sync"
   cp -R .agents .claude AGENTS.md "$KEEPER/.tpl-sync/"
   mkdir -p "$KEEPER/.tpl-sync/.agents/skills/eval/odd name"
@@ -342,6 +345,26 @@ elif [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
     "sync-keep: a file the project does not keep is updated"
   assert_file_contains "$KEEPER/.agents/skills/eval/odd name/file.md" "spaced" \
     "sync-keep: a template path with a space is mirrored"
+  assert_not_contains "$(cat "$SYNC_BOX/keep-outputs")" "LICENSE.mattpocock" \
+    "sync-keep: a kept file identical to the template is not named in the PR body"
+
+  # A kept builder persona and build skill are the project's own: the sync
+  # neither claims to replace them nor treats every run as the builder migration.
+  OWNER="$SYNC_BOX/owner"
+  mkdir -p "$OWNER/.claude" "$OWNER/.agents/agents" "$OWNER/.agents/skills/build"
+  cp AGENTS.md "$OWNER/AGENTS.md"; printf '@AGENTS.md\n' > "$OWNER/CLAUDE.md"
+  printf '%s\n' '.agents/agents/builder.md' '.agents/skills/build/SKILL.md' > "$OWNER/.claude/sync-keep"
+  printf 'my builder\n' > "$OWNER/.agents/agents/builder.md"
+  printf 'my build\n' > "$OWNER/.agents/skills/build/SKILL.md"
+  mkdir -p "$OWNER/.tpl-sync"
+  cp -R .agents .claude AGENTS.md "$OWNER/.tpl-sync/"
+  ( cd "$OWNER" && GITHUB_OUTPUT="$SYNC_BOX/owner-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/owner-apply.log" 2>&1 </dev/null
+  assert_eq "0" "$?" "sync-keep: the apply step succeeds with a kept builder"
+  assert_not_contains "$(cat "$SYNC_BOX/owner-outputs")" "persona_transition=true" \
+    "sync-keep: a kept build skill never makes the sync a builder migration"
+  assert_not_contains "$(cat "$SYNC_BOX/owner-outputs")" "builder_replacements=" \
+    "sync-keep: a kept builder persona is never reported as replaced"
+  assert_eq "my builder" "$(cat "$OWNER/.agents/agents/builder.md")" "sync-keep: the kept builder persona is untouched"
 else
   fail "previous-to-current sync: the apply step could be read from sync-template.yml"
 fi

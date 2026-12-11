@@ -60,12 +60,22 @@ jobs:
           dispatches_builder() {
             [ -f "$1" ] && grep -Fq '| `builder` | Builder |' "$1"
           }
+          # A file the project owns (.claude/sync-keep, matched by the same
+          # filter /sync uses) is left alone when it exists; a missing one is
+          # still installed. A filter failure stops the step.
+          keep_filter="$T/.agents/skills/sync/scripts/sync-retire.py"
+          is_kept() {
+            local verdict
+            verdict="$(printf '%s\n' "$1" | python3 "$keep_filter" --keep-filter --repo .)" || exit 1
+            [ -e "$1" ] && [ "${verdict%%$'\t'*}" = kept ]
+          }
           build_skill=.agents/skills/build/SKILL.md
-          if dispatches_builder "$T/$build_skill" && ! dispatches_builder "$build_skill"; then
+          # A kept build skill is the project's own, so no migration reaches it.
+          if ! is_kept "$build_skill" && dispatches_builder "$T/$build_skill" && ! dispatches_builder "$build_skill"; then
             echo "persona_transition=true" >> "$GITHUB_OUTPUT"
             replacements=""
             for persona in .agents/agents/builder.md .claude/agents/builder.md; do
-              if [ -f "$persona" ] && [ -f "$T/$persona" ] && ! cmp -s "$persona" "$T/$persona"; then
+              if [ -f "$persona" ] && [ -f "$T/$persona" ] && ! cmp -s "$persona" "$T/$persona" && ! is_kept "$persona"; then
                 replacements="$replacements \`$persona\`"
               fi
             done
@@ -74,10 +84,9 @@ jobs:
             fi
           fi
           # Overwrite + add from template. No --delete: an auto-merged PR must
-          # never silently remove a repo-local file. A file the project owns
-          # (.claude/sync-keep, matched by the same filter /sync uses) is left
-          # alone when it exists; a missing one is still installed.
-          keep_filter="$T/.agents/skills/sync/scripts/sync-retire.py"
+          # never silently remove a repo-local file. A kept file is never
+          # copied, and is named in the PR body only when it differs from the
+          # template, as /sync reports it.
           kept=""
           mirror() {
             [ -d "$T/$1" ] || return 0
@@ -87,7 +96,7 @@ jobs:
               | python3 "$keep_filter" --keep-filter --repo . > "$verdicts"
             while IFS=$'\t' read -r verdict path; do
               if [ "$verdict" = kept ] && [ -e "$path" ]; then
-                kept="$kept \`$path\`"
+                cmp -s "$path" "$T/$path" || kept="$kept \`$path\`"
               else
                 printf '%s\n' "$path" >> "$list"
               fi
