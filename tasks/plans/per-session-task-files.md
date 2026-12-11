@@ -12,7 +12,8 @@
 > [AMBIGUITY] Where spec-reconcile.py gets the session's recorded spec | options: A) a `--session-spec` flag wrap-up passes B) infer it from the plan files the changeset touched | picked: A | reason: the spec says recorded, and the build prompt names the spec, so the session passes it rather than the script guessing
 
 ### Slice 3/4 — Session files
-- [ ] Session files — `/wrap-up-session` writes `tasks/sessions/`; the pre-push gate reads it
+- [x] Session files — `/wrap-up-session` writes `tasks/sessions/`; the pre-push gate reads it
+> Handover: the gate reads every `## Session Summary` heading in the pushed tree with one `git grep -h` over `tasks/sessions/*.md` and `tasks/todo.md`, through the same hex loop; a repo with `tasks/sessions/` and no `tasks/todo.md` is still gated. Wrap-up passes `--session-spec` to spec-reconcile and `--plan` to the deferral upsert. Slice 4 must not union-merge or add a driver for the new paths (`test-task-files-merge.sh` checks `git check-attr`).
 
 ### Slice 4/4 — Migration
 - [ ] Migration — `migrate_task_files.py` empties `tasks/todo.md` of plans and summaries

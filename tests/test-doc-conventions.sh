@@ -1842,7 +1842,7 @@ for token in "gh_pr.py checks <n> --watch --required" "run_in_background" \
 done
 assert_contains "$flat_ca" "triggers on \`pull_request\`" \
   "closure CI: ci: none requires no pull_request-triggered workflow too"
-assert_contains "$flat_ca" "closure repair <n>\` line to \`tasks/todo.md\` in that same commit" \
+assert_contains "$flat_ca" "closure repair <n>\` line to the session's file in \`tasks/sessions/\` in that same commit" \
   "closure CI: every repair commit adds a closure-repair Session Summary line"
 assert_contains "$flat_ca" "introduces_summary" \
   "closure CI: the repair-commit line is named against the pre-push hook's check"

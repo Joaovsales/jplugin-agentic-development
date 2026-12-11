@@ -114,7 +114,7 @@ before continuing — workflow code never calls the tracker itself:
 
 ```bash
 python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
-  --derive-id spec-reconciliation --spec <spec-path> \
+  --derive-id spec-reconciliation --spec <spec-path> [--plan tasks/plans/<feature>.md] \
   --title 'Reconcile <spec> with current <area> behavior' \
   --kind research \
   --summary '<the behavior question repository evidence could not resolve>' \

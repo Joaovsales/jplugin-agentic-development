@@ -41,6 +41,11 @@ if begin_case "attributes"; then
     "root .gitattributes union-merges the same registers as project-template/.gitattributes"
   assert_contains "$root_list" "tasks/history.md" "tasks/history.md is union-merged"
   assert_not_contains "$root_list" "tasks/todo.md" "tasks/todo.md is not union-merged"
+  # Plan and session files are one per feature and per session: separate paths
+  # never conflict, and a merge driver would hide from a local merge what GitHub
+  # still reports (specs/per-session-task-files.md AC 1).
+  assert_not_contains "$root_list" "tasks/plans" "tasks/plans/ carries no merge driver"
+  assert_not_contains "$root_list" "tasks/sessions" "tasks/sessions/ carries no merge driver"
   assert_file_contains "$TEMPLATE_ATTRS" "under one task-id" \
     "the template says why tasks/todo.md is left out"
 fi

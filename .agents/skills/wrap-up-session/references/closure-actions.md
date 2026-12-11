@@ -179,7 +179,7 @@ itself — or `debug: not-fixed` when the round is
 spent without a passing push.
 
 **Every repair commit adds a `## Session Summary — <date> [<a>..<b>] —
-closure repair <n>` line to `tasks/todo.md` in that same commit.**
+closure repair <n>` line to the session's file in `tasks/sessions/` in that same commit.**
 `.agents/git-hooks/pre-push`'s `introduces_summary` check recognizes that
 line and counts the commit covered, so a CI repair never turns into an entry
 in `tasks/wrap-up-debt.md`.
@@ -246,7 +246,7 @@ python3 .agents/skills/wrap-up-session/scripts/gh_pr.py edit <n> --body-file <re
 ```
 
 Report `record: recorded` on success, `record: record-failed` when `gh`
-refuses. `tasks/history.md` and `tasks/todo.md` (`/wrap-up-session` § *Task register*) record only facts
+refuses. `tasks/history.md`, the task files and the session file (`/wrap-up-session` § *Task register*) record only facts
 known before the push (Decision 7) — CI, conflict and deployment outcomes
 are never written there; they live only in the PR body's `## Closure`
 section and the report's `Closure:` line.
