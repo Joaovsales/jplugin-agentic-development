@@ -84,7 +84,7 @@ VERDICT: <2-3 sentences>
 Then read the file yourself for detail. A rich schema is a liability on any agent producing a large
 artifact — keep the payload to identifiers, counts, and a verdict.
 
-### Rule 2 — Never put a risky agent inside a barrier
+### Rule 2 — Take results as they land, and stop siblings a failure makes moot
 
 Barrier (`parallel` / "wait for all to return") is correct only when the next step genuinely needs
 every prior result at once — dedup across a full set, an early-exit on a zero count, a merge.
@@ -92,6 +92,12 @@ every prior result at once — dedup across a full set, an early-exit on a zero 
 If a step only needs results *individually*, pipeline them so each flows on as it lands. When a
 barrier is genuinely required, keep the highest-risk agent (usually the one reading the most
 source) **outside** it, and let the barrier close on the predictable agents.
+
+When one result fails, decide whether it makes the others' work moot: the spec or an assumption
+they share is wrong, or the base they build on is broken. If it does, stop the remaining agents
+now instead of letting them finish a job nobody will collect, and stop them **before** any cleanup,
+so no child is still writing while the parent tidies up. A failure local to its own task lets the
+siblings finish. Either way, Rule 5 reports what was stopped.
 
 ### Rule 3 — Retry must vary the strategy, not repeat the prompt
 
@@ -153,6 +159,23 @@ done
 A degraded run that reports "done" is indistinguishable from a clean one. Whenever a fallback fires,
 say so explicitly: which agent failed, what artifact is missing, what the downstream step ran
 without. Silent truncation reads as full coverage.
+
+### Rule 6 — Never re-run an unsafe effect blind
+
+A crash after an effect but before its result was recorded leaves no trace in the transcript the
+next session reads, so a retry repeats the effect. Most reads are safe to repeat; these are not:
+
+| Policy | Effects |
+|---|---|
+| `unsafe` — look before re-running | creating or merging a pull request, `git push`, a comment on an issue or PR, `task-registry upsert` / `claim`, a release, migration, publish or deploy |
+| `safe` — re-run from scratch | reads, searches, `git status` / `log` / `diff`, test runs, readiness and receipt checks |
+
+Before an `unsafe` effect in a resumed or retried run, re-read the provider for the artifact it
+would create — an open PR from this branch, the remote branch head, a comment with this body, the
+issue's managed block — and act only on what is missing. An idempotency key the provider stored
+days ago may be forgotten, so the re-read is the check, not the key. Which recovery fits (verify,
+finish, roll back, ask) is the model's call with the evidence in front of it; the harness only
+says which effects need the look.
 
 ---
 
@@ -267,6 +290,8 @@ Before dispatching any sub-agent:
 - [ ] Artifact size capped with a concrete target in the prompt
 - [ ] Mechanical transforms (merge, reformat, de-dup) done by a script, not an agent
 - [ ] Risky agents kept out of barriers; barriers used only where all results are genuinely needed
+- [ ] A failure that makes sibling work moot stops the siblings before any cleanup (Rule 2)
+- [ ] An `unsafe` effect in a resumed or retried run re-reads the provider first (Rule 6)
 - [ ] Retry (if any) varies the strategy rather than repeating the prompt
 - [ ] Stall monitor armed for anything running unattended
 - [ ] Monitor watches progress (results landed, retries started), not file activity

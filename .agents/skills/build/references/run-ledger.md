@@ -53,7 +53,7 @@ python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch
 ```
 
 - `--slice` repeats once per slice: its number, the dispatches it took
-  (`attempts`, the first counts as 1), then its `> Outcome:` line without the
+  (`attempts`, the first counts as 1: its `> Dispatched:` lines), then its `> Outcome:` line without the
   `> Outcome: ` prefix. A label that does not follow from its results is refused.
   A run with no slices is valid and counted — `--slice` is optional, `slices` is
   simply empty (§ *`/wrap-up-session`*).

@@ -199,7 +199,11 @@ the next batch.
    "stop and write partial work" escape hatch, and arm a stall monitor. A hung agent
    returns nothing, so null-check fallbacks never fire and this barrier never releases.
    See `.agents/references/subagent-resilience.md`.
-3. Wait for all to return; check for file conflicts.
+3. Take each result as it lands. When one fails in a way that makes the others' work moot (the
+   spec or a shared assumption is wrong, the base is broken, `GATE_TAMPERED`), stop the rest of
+   the batch (`TaskStop` on Claude Code) before any cleanup and leave their headers `[ ]`; a
+   failure local to its own slice lets the others finish (resilience Rule 2). Check for file
+   conflicts once every agent has returned or stopped.
 4. Run the affected-test command **centrally, once** — never instruct the sub-agents to
    run it themselves. Fanning verification out to every agent multiplies context
    for no added signal and is a known way to lose a whole fleet to autocompact
@@ -220,6 +224,19 @@ independence from the author's context, not capability.
 
 Before each slice starts (once per parallel batch), record the **gate base**:
 `python3 .agents/skills/quality-gate/scripts/gate-integrity.py --snapshot` (`.agents/skills/build/references/gate-integrity.md`).
+Then write it to disk: append `> Dispatched: attempt <k> · gate base <tree> · <UTC time>` under
+each slice heading the batch starts, built here or delegated, where `<k>` counts that slice's
+`Dispatched` lines including this one. Earlier lines stay. It is the only record of an in-flight
+slice that survives a crash, and its `<k>` is the `attempts=` Phase 6 reports.
+
+**Resuming a crashed slice.** An open header (`[ ]`) with a `> Dispatched:` line and no
+`> Handover:` was in flight when a session ended. Before starting it again, gather what landed:
+`gate-integrity.py --snapshot` beside the recorded gate base, `git status --short`, and
+`git worktree list` for a worktree its dispatch left. The same tree and no leftover worktree mean
+nothing landed: start attempt `<k+1>` with a changed strategy (resilience Rule 3). Anything else
+means work landed: read it, run Slice Close's checks on it and finish from there instead of
+redoing it. Before a push, PR, comment, or issue upsert or claim, re-read GitHub for one this run
+already made (resilience Rule 6).
 
 ### Step 1 — Implement the Slice
 
