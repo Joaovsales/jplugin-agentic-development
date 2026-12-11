@@ -744,18 +744,21 @@ assert_contains "$(cat "$box/out.log")" "NOTE: npm not found — optional @playw
 # The checkout is a tree of symlinks so only the runbook differs.
 fake_checkout() { # <dir> <runbook-body|--missing>
   local dir="$1" entry
-  mkdir -p "$dir/.claude/browsers"
+  mkdir -p "$dir/.agents/references/browsers"
   for entry in "$REPO"/* "$REPO"/.[!.]*; do
-    case "$(basename "$entry")" in .git|.claude) continue ;; esac
+    case "$(basename "$entry")" in .git|.agents) continue ;; esac
     ln -s "$entry" "$dir/$(basename "$entry")"
   done
-  for entry in "$REPO"/.claude/* "$REPO"/.claude/.[!.]*; do
-    [ -e "$entry" ] && [ "$(basename "$entry")" != browsers ] && ln -s "$entry" "$dir/.claude/$(basename "$entry")"
+  for entry in "$REPO"/.agents/* "$REPO"/.agents/.[!.]*; do
+    [ -e "$entry" ] && [ "$(basename "$entry")" != references ] && ln -s "$entry" "$dir/.agents/$(basename "$entry")"
   done
-  for entry in "$REPO"/.claude/browsers/*; do
-    [ "$(basename "$entry")" != playwright-cli.md ] && ln -s "$entry" "$dir/.claude/browsers/$(basename "$entry")"
+  for entry in "$REPO"/.agents/references/*; do
+    [ "$(basename "$entry")" != browsers ] && ln -s "$entry" "$dir/.agents/references/$(basename "$entry")"
   done
-  [ "$2" = --missing ] || printf '%s\n' "$2" > "$dir/.claude/browsers/playwright-cli.md"
+  for entry in "$REPO"/.agents/references/browsers/*; do
+    [ "$(basename "$entry")" != playwright-cli.md ] && ln -s "$entry" "$dir/.agents/references/browsers/$(basename "$entry")"
+  done
+  [ "$2" = --missing ] || printf '%s\n' "$2" > "$dir/.agents/references/browsers/playwright-cli.md"
   return 0
 }
 # The pin parses however YAML spells it: "x", 'x' or bare x.

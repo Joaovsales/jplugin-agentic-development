@@ -686,11 +686,11 @@ fi
 # ── 6b. Pinned @playwright/cli + Chromium (optional) ─────────────────────────
 # Visual e2e evidence drives a real browser through playwright-cli. The package is
 # 0.x, so it is pinned (a minor bump can rename commands). The pin lives only in
-# `pinned_version` in .claude/browsers/playwright-cli.md and is read from there. Optional
+# `pinned_version` in .agents/references/browsers/playwright-cli.md and is read from there. Optional
 # like graphify: no npm, no readable pin, or a failed download prints a NOTE and never
 # changes the exit code, and there is no prompt. The npm install is skipped when the pinned version is already
 # present; `install-browser` still runs because it is idempotent upstream.
-PLAYWRIGHT_RUNBOOK="$REPO_DIR/.claude/browsers/playwright-cli.md"
+PLAYWRIGHT_RUNBOOK="$REPO_DIR/.agents/references/browsers/playwright-cli.md"
 PLAYWRIGHT_CLI_VERSION="$(sed -n "s/^pinned_version: *[\"']\{0,1\}\([^\"' ]*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$PLAYWRIGHT_RUNBOOK" 2> /dev/null | head -n 1 || true)"
 step "Installing @playwright/cli ${PLAYWRIGHT_CLI_VERSION:-(unpinned)} + Chromium (optional)"
 if [ -z "$PLAYWRIGHT_CLI_VERSION" ]; then

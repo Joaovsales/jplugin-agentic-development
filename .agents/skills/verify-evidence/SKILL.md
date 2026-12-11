@@ -159,9 +159,8 @@ Claude Code, Codex, Pi — drives it the same way with no registration; never
 substitute `@playwright/mcp`. It goes first because it is the only backend whose
 screenshot is a file, and a VISUAL PASS needs its PNG on disk. A missing
 backend is never an error — fall through. The runbooks, including each
-capability ceiling, are `<jplugin root>/../.claude/browsers/playwright-cli.md` and
-`<jplugin root>/../.claude/browsers/lightpanda.md` (Claude Code only, where the plugin
-holds them — other harnesses read the same runbooks from the template repo).
+capability ceiling, are `<this skill>/../../references/browsers/playwright-cli.md` and
+`<this skill>/../../references/browsers/lightpanda.md`.
 
 ### AC classification
 

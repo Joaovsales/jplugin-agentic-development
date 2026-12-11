@@ -8,6 +8,10 @@ implementation_paths:
   - .agents/skills/**/templates/**
   - .agents/skills/task-registry/lanes/*.md
   - .agents/references/*.md
+  - .agents/references/browsers/*.md
+  - .claude/browsers/*.md
+  - codex/hooks/session_start.py
+  - tests/test-browser-runbook.sh
   - .agents/agents/*.md
   - .claude/agents/*.md
   - AGENTS.md
@@ -144,7 +148,16 @@ These relative paths are the same in every row of the table above, so no resolve
   `~/.agents/skills`, so a vendored copy shows up as a duplicate. Removing vendored copies fixes
   this. Until then, each copy runs its own siblings, so it stays consistent with itself.
 - **The template repo itself.** `R` is the repo's `.agents`, so the template's own tests and
-  sessions keep working unchanged.
+  sessions keep working unchanged. A plain session runs the session-start hook from the cached
+  release, so the hook takes the checkout's `.agents` as `R` whenever `.claude-plugin/plugin.json`
+  names this plugin: the edited tree is never called a vendored copy, and the release's
+  pre-push hook never replaces the tree's.
+- **A hook run from a copy.** Codex runs `session-start.sh` from `~/.codex/hooks`, where its own
+  location does not name `R`. The installer records `R` beside the adapter
+  (`~/.codex/hooks/jplugin-root`), and the adapter passes it as `JPLUGIN_ROOT`.
+- **Browser runbooks.** The Playwright and Lightpanda runbooks move from `.claude/browsers/` to
+  `R/references/browsers/`, so every harness's install carries them; `.claude/browsers/` is a
+  retired root like the others.
 - **The pre-push git hook** runs without a model, so it cannot interpret a relative path. It is
   installed from `R` together with the scanner and the rules it needs (Decision 4).
 - **Scripts that read project files.** Scripts keep taking the project from the working

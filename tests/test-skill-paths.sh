@@ -98,7 +98,12 @@ for rel in files():
             if vague(tail):
                 continue
             base = skill if name == "this skill" else R
-            if not os.path.exists(os.path.normpath(base + tail)):
+            resolved = os.path.normpath(base + tail)
+            if os.path.commonpath([R, resolved]) != R:
+                # Above the install root is the plugin layout or the project,
+                # neither of which ~/.agents on Codex and Pi has.
+                print(f"{rel}:{n}: <{name}>{tail} climbs out of the install")
+            elif not os.path.exists(resolved):
                 print(f"{rel}:{n}: <{name}>{tail} resolves to nothing in the install")
 PY
 }
@@ -129,6 +134,7 @@ cat > "$F/.agents/agents/persona.md" <<'EOF'
 read `<jplugin root>/references/shared.md`
 read `<this skill>/../../references/shared.md`
 read `<jplugin root>/references/gone.md`
+read `<jplugin root>/../AGENTS.md`
 EOF
 printf '%s\n' 'read `.agents/references/shared.md`' > "$F/.agents/references/other.md"
 printf '%s\n' '<!-- x:begin -->' 'run `.agents/skills/alpha/scripts/a.py`' '<!-- x:end -->' \
@@ -138,9 +144,10 @@ assert_contains "$output" ".agents/skills/alpha/SKILL.md:6: project-relative pat
 assert_contains "$output" ".agents/skills/alpha/SKILL.md:7: <this skill>/scripts/missing.py resolves to nothing" "a skill-relative path to a missing file is reported"
 assert_contains "$output" ".agents/agents/persona.md:2: <this skill> outside a skill" "a persona cannot use <this skill>"
 assert_contains "$output" ".agents/agents/persona.md:3: <jplugin root>/references/gone.md resolves to nothing" "a root-relative path to a missing file is reported"
+assert_contains "$output" ".agents/agents/persona.md:4: <jplugin root>/../AGENTS.md climbs out of the install" "a path above the install root is reported even where the checkout has the file"
 assert_contains "$output" ".agents/references/other.md:1: project-relative path" "a shared reference is scanned"
 assert_contains "$output" "AGENTS.md:2: project-relative path" "the managed block is scanned"
-assert_eq 6 "$(printf '%s\n' "$output" | grep -c .)" "the resolving placeholders, directories, globs and project text below the end marker are not reported"
+assert_eq 7 "$(printf '%s\n' "$output" | grep -c .)" "the resolving placeholders, directories, globs and project text below the end marker are not reported"
 end_case
 
 finish

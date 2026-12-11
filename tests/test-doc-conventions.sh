@@ -550,7 +550,7 @@ done
 printf 'depends on agent-reach\n' > "$SWEEP_CTL/agent-reach.md"
 assert_sweep_empty "lightpanda: agent-reach is not a dependency anywhere outside specs/" "$SWEEP_CTL/agent-reach.md" \
   -- grep -rl --exclude-dir=worktrees "agent-reach" -- \
-    .agents .claude/agents .claude/browsers AGENTS.md CLAUDE.md install.sh project-template
+    .agents .claude/agents AGENTS.md CLAUDE.md install.sh project-template
 
 # --- task-registry: the tracker abstraction ----------------------------------
 # The capability is worth nothing if a workflow skill can still reach a tracker

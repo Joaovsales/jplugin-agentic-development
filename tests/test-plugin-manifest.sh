@@ -239,7 +239,7 @@ assert_file_absent "scripts/bump-plugin-version.sh" "release: the hand-bump help
 
 RUNTIME_READS="$(git grep -hoE '\$\{?CLAUDE_PLUGIN_ROOT\}?/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?' -- "${PAYLOAD_PATHS[@]}" 2>/dev/null \
   | sed -E 's#^\$\{?CLAUDE_PLUGIN_ROOT\}?/##' | sort -u)"
-assert_contains "$RUNTIME_READS" ".agents/references" "release: the runtime-read scan finds the plugin-root reads (non-vacuity)"
+assert_contains "$RUNTIME_READS" ".agents/hooks" "release: the runtime-read scan finds the plugin-root reads (non-vacuity)"
 UNCOVERED=""
 for read_path in $RUNTIME_READS; do
   covered=no
