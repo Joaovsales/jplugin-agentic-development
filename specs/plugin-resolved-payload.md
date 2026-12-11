@@ -204,9 +204,11 @@ These relative paths are the same in every row of the table above, so no resolve
    `/wrap-up-session` on Claude Code from the plugin. Any project-relative call would fail there,
    because the path does not exist, so a completed run shows that every script ran from the
    install. The walkthrough, with the commands it ran, is recorded in `tasks/e2e-log.md`.
-3. On Codex and on Pi, the same fixture runs the same three skills from `~/.agents` after
-   `install-codex.sh`. Where a harness cannot be driven in CI, the walkthrough is recorded in
-   `tasks/e2e-log.md`.
+3. On Codex and on Pi, `install-codex.sh` lays out the same jplugin root under `~/.agents`, and
+   the copied session banner checks a project against it (`tests/test-codex-install.sh`). The
+   model-side walkthrough, the fixture running the three skills from `~/.agents`, is deferred to
+   `spec-reconciliation.specs-plugin-resolved-payload-md`: neither CLI could be driven where this
+   was built, and the owner chose to merge before it ran.
 4. Raising the plugin version and updating the install changes what the fixture runs, with no
    commit in the fixture.
 5. `/sync` copies no harness-owned file. It lists the vendored copies and removes them on

@@ -2355,4 +2355,5 @@ identical to the template, `<this skill>/../../references/…` resolves from an 
 installed `slice.py` runs, and Pi's personas land in `~/.pi/agent/agents/`. The model-side
 walkthrough (a Codex and a Pi session running `/build`, `/quality-gate` and `/wrap-up-session`
 from `~/.agents`) is a release gate to run on a machine with both CLIs.
-Result: PENDING
+Result: PENDING — deferred by the owner on 2026-12-11 to
+`spec-reconciliation.specs-plugin-resolved-payload-md`; the PR merges without it.
