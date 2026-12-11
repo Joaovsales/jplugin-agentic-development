@@ -113,9 +113,10 @@ For each `deferred` candidate, record one durable task through `/task-registry`
 before continuing — workflow code never calls the tracker itself:
 
 ```bash
+# A refusal (exit 2) stops wrap-up here; an empty plan means tasks/todo.md.
+plan="$(python3 .agents/skills/slice/scripts/slice.py active --spec <session spec>)" || exit
 python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
-  --derive-id spec-reconciliation --spec <spec-path> \
-  --plan "$(python3 .agents/skills/slice/scripts/slice.py active --spec <session spec>)" \
+  --derive-id spec-reconciliation --spec <spec-path> --plan "$plan" \
   --title 'Reconcile <spec> with current <area> behavior' \
   --kind research \
   --summary '<the behavior question repository evidence could not resolve>' \

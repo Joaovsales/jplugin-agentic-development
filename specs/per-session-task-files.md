@@ -215,7 +215,8 @@ error, as a duplicate within one file is today.
 2. `slice.py ready --plan <file>` and `link --plan <file>` read
    `tasks/plans/<feature>.md`, and `link --plans tasks/plans/` lists every plan
    file. `/slice` writes the block there, and `/build` handovers and `> Blocked:`
-   lines land there. `validate` and `check` read no plan file and are unchanged.
+   lines land there. `validate` and `check` are unchanged; `/slice` points `validate --index` at the
+   feature's plan file, so a re-slice is checked against the block it rewrites.
 3. The session banner, session-viz's plan pane, `/yolo`, the pre-compact hook and
    `spec-reconcile.py` pick the same active plan under § Edge Cases, on a fresh
    clone as well as on the working tree that wrote it. With no active plan,

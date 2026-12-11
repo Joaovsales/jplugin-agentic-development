@@ -294,7 +294,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/make-it-simpler.md`.
-Plan: `## Plan: make-it-simpler` in `tasks/todo.md`, 9 slices, ready set <1>.
+Plan: `## Plan: make-it-simpler` in `tasks/plans/make-it-simpler.md`, 9 slices, ready set <1>.
 Files: .agents/skills/make-it-simpler/**, .agents/skills/task-registry/lanes/simplify.md, .agents/skills/task-registry/scripts/registry/config.py, .agents/skills/task-registry/templates/task-tracking.md, .agents/skills/wrap-up-session/scripts/routine_branch.py, .agents/skills/wrap-up-session/references/routines.md, .agents/skills/go/SKILL.md, docs/task-tracking.md, AGENTS.md, README.md, tests/test-make-it-simpler.sh, tests/test-lane-catalogue.sh, tests/test-routines-contract.sh, tests/test-routine-selectors.sh, tests/test-routine-branch.sh, tests/test-routine-wrapup.sh, tests/test-go-lanes.sh, tests/test-instruction-budget.sh, tests/test-doc-conventions.sh, tests/fixtures/make-it-simpler/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.

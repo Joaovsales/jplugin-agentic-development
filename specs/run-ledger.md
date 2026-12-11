@@ -216,7 +216,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/run-ledger.md`.
-Plan: `## Plan: run-ledger` in `tasks/todo.md`, 2 slices, ready set <1>.
+Plan: `## Plan: run-ledger` in `tasks/plans/run-ledger.md`, 2 slices, ready set <1>.
 Files: .agents/skills/build/scripts/run_ledger.py, .agents/skills/build/references/run-ledger.md, .agents/skills/build/SKILL.md, .agents/skills/receive-review/SKILL.md, tests/test-run-ledger.sh, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

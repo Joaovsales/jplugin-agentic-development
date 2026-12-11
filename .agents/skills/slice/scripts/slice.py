@@ -1008,7 +1008,8 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--spec", required=True, help="path to the spec")
     validate_parser.add_argument(
         "--index", default="tasks/todo.md",
-        help="path to tasks/todo.md; its `## Plan:` block's feature link and TDD rows are checked when it already exists",
+        help="the index holding the spec's `## Plan:` block (/slice passes tasks/plans/<feature>.md); its feature link "
+        "and TDD rows are checked when it already exists",
     )
 
     ready_parser = sub.add_parser("ready", help="List the slices ready to dispatch right now.")

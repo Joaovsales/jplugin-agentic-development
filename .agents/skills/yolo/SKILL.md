@@ -120,7 +120,8 @@ Order of preference:
 1. **First iteration only**: use the idea from `tasks/yolo-idea.md`.
 2. **Subsequent iterations**:
    - If `tasks/backlog.md` exists and has `[ ]` items → take the top one.
-   - Else if `slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it (re-enter `/build` directly, skip plan phase). It prints nothing when every plan is closed: a closed plan is never resumed. Exit 2 means the active plan cannot be decided: stop and report the stderr refusal, never resume.
+   - Else if `slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it (re-enter `/build` directly, skip plan phase). It prints nothing when every plan is closed (a closed plan is never resumed) or when open plans tie on their newest commit. Exit 2 means the active plan cannot be decided: stop and report the stderr refusal, never resume.
+   - Else if `slice.py link --plans tasks/plans` prints a `done: no` → HALT (*No single plan to resume*).
    - Else → EXIT loop (no work left).
 
 If no backlog exists and the user's idea is a single feature, the loop is expected to run **once** and exit. That's fine — it's still yolo mode, just short.

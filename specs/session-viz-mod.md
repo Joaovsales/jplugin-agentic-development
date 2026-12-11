@@ -25,7 +25,8 @@ sections, in this order:
 
 1. **Phase** — the phase (`PLAN`, `BUILD`, `GATE`, `WRAP-UP`, or `idle`), the skill
    running now, and the `/go` route (`lane`, `chain`) when one was printed.
-2. **Plan** — the active `## Plan:` block of `tasks/todo.md`: feature, spec, `slice
+2. **Plan** — the active plan file `tasks/plans/<feature>.md`, as `slice.py active
+   --display` names it (the newest plan when none is active): feature, spec, `slice
    k/N` closed (a slice is closed once its `> Handover:` blockquote exists), rows done
    over rows total, and one line per slice (`n/N name · rows d/t · ✓ handover`).
 3. **Agents** — every sub-agent of the session as a tree indented by parent, in spawn
@@ -94,7 +95,7 @@ Engine calls: `$.agent.list()` (ids, types, descriptions, parents, statuses),
 
 Files and text conventions parsed:
 
-- `tasks/todo.md` — `## Plan: <feature>`, `> Spec: specs/<x>.md`, `### Slice n/N —
+- `tasks/plans/<feature>.md` — `## Plan: <feature>`, `> Spec: specs/<x>.md`, `### Slice n/N —
   <name>`, `- [ ]`/`- [x]` header rows, indented `[ ] TDD:`, `[x] TDD:` and
   `[ ] Verify:` rows, `> Handover:` blockquotes. `\r` is stripped first.
 - `[ROUTE] lane=<lane> | chain=<skill, …> | reason: …`
@@ -201,8 +202,8 @@ Files and text conventions parsed:
 - AC4: a `code-reviewer` spawned with the `parentAgentId` of a running `general-purpose` agent is drawn indented under it with `◐` and stage `review`; after its `turn.complete` with reason `answer` and `durationMs` 12000 it reads `✓ … 12s`; an agent only `$.agent.list()` reports, with status `killed`, is drawn `✗` as a root.
 - AC5: `tool.call`s with `agentId` X — Read `a.md`, Edit `b.ts`, Grep `foo` in `src`, Bash `npm test` — and two `turn.step`s (`index` 0 and 1, `messageCount` 7) give X the footprint read `[a.md]`, edited `[b.ts]`, grepped `[foo in src]`, commands `[npm test]`, 4 tool calls, 2 steps, 7 messages; a 41st read entry drops the oldest and the drill-down says `+1 more`.
 - AC6: pressing `agent:X` answers `{ element: 'agent:X' }`, scrolls to X's spawning `tool_use_id`, and opens the drill-down with X's description, type, requested and resolved model, parent model, parent agent, spawn prompt, footprint lists and counts, outcome and duration; pressing again closes it; `$.session.messages` is never called.
-- AC7: with a `tasks/todo.md` holding two `## Plan:` blocks and a recorded spec matching the first, the Plan section reads `slice 1/4 · rows 3/7` with one line per slice and `✓ handover` on the closed one; without a recorded spec the last block holding an open `[ ]` row is shown.
-- AC8: a `tool.call` Edit or Write whose `file_path` ends with `tasks/todo.md` re-reads the file after the call completes and the Plan section changes; a missing file reads `no plan block` and no hook fails.
+- AC7: with a plan file whose spec matches the recorded spec, `slice.py active --display --spec <spec>` names it and the Plan section reads `slice 1/4 · rows 3/7` with one line per slice and `✓ handover` on the closed one; without a recorded spec the plan `slice.py active --display` names is shown.
+- AC8: a `tool.call` Edit or Write whose `file_path` is a `tasks/plans/*.md` file re-reads the active plan after the call completes and the Plan section changes; no plan file reads `no plan block` and no hook fails; a refusal of `slice.py active` is toasted, never drawn as no plan.
 - AC9: a reviewer's `turn.complete` answer with two `[MUST-FIX | confidence: 100 | autofix_class: gated_auto | owner: agent]` findings (one `1. `-prefixed), one `[NITPICK | …]`, one `[AMBIGUITY] …` line and one `[SURFACE] +x.py | reason: y` line gives Gates `MUST-FIX 2 · NITPICK 1`, the ambiguity listed with the agent's type, and the surface report listed.
 - AC10: a `branch-<branch>.json` pointer naming a `<fingerprint>.json` whose `verdict` is `STOP` toasts `session-viz: quality gate STOP (<fp8>)` once (a second read of the same fingerprint is silent); a `HOLD` receipt toasts nothing; a main-loop answer line `Receipt: STOP <fp8> policy qg1-00000000` toasts once per turn; the Gates section reads `receipt STOP <fp8> · tests exit 1 · unresolved N`.
 - AC11: `builder` spawned with `model` `opus` toasts off-tier; `code-reviewer` spawned with `model` `sonnet` toasts; `critic` with `opus` under `parentModel` `claude-sonnet-5-5` is silent; `planner` with `opus` is silent; `general-purpose` with any model is silent; each toast is also a row under Gates.
@@ -239,7 +240,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/session-viz-mod.md`.
-Plan: `## Plan: session-viz-mod` in `tasks/todo.md`, 5 slices, ready set <1>.
+Plan: `## Plan: session-viz-mod` in `tasks/plans/session-viz-mod.md`, 5 slices, ready set <1>.
 Files: mods/session-viz/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

@@ -162,7 +162,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/plugin-staleness-check.md`.
-Plan: `## Plan: plugin-staleness-check` in `tasks/todo.md`, 2 slices, ready set <1, 2>.
+Plan: `## Plan: plugin-staleness-check` in `tasks/plans/plugin-staleness-check.md`, 2 slices, ready set <1, 2>.
 Files: .agents/hooks/session-start.sh, .claude-plugin/plugin.json, README.md, tests/test-session-start.sh, tests/test-plugin-manifest.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

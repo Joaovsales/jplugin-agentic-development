@@ -105,7 +105,7 @@ unchanged.
 | Component | Owns (source of truth for) | Reads |
 |-----------|----------------------------|-------|
 | Spec `specs/<feature>.md` | acceptance criteria, edge cases, § Interfaces, § Build Order (slices, surfaces, blockers) | — |
-| `tasks/todo.md` plan block | the feature row or `> Issue:` link, each slice's done state (its header checkbox), and under each slice heading its `> Handover:` line | the spec path |
+| plan file `tasks/plans/<feature>.md` | the feature row or `> Issue:` link, each slice's done state (its header checkbox), and under each slice heading its `> Handover:` line | the spec path |
 | `slice.py` | the ready set and the surface check, all derived and never stored | the spec, the plan block, git |
 | `/tdd` | the red-green-refactor and Prove-It rules | the criteria it is handed |
 | `/build` | orchestration: pre-flight, one dispatch per slice, slice close, central verification, Phases 1.5-6; it writes no implementation itself | `slice.py` output, the plan block |
@@ -163,7 +163,7 @@ dispatch and `/debug`'s fix step. The feature-issue upsert failing or going
 
 ## Component contracts
 
-### Plan block (the `tasks/todo.md` contract `/slice` writes and `slice.py` reads)
+### Plan block (the `tasks/plans/<feature>.md` contract `/slice` writes and `slice.py` reads)
 
 ```
 ## Plan: <feature>
@@ -279,7 +279,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/aposd-first-build.md`.
-Plan: `## Plan: aposd-first-build` in `tasks/todo.md`, 14 slices, ready set <1>.
+Plan: `## Plan: aposd-first-build` in `tasks/plans/aposd-first-build.md`, 14 slices, ready set <1>.
 Files: AGENTS.md, README.md, PI_SETUP.md, .claude/AGENTS.md, .claude-plugin/plugin.json, tasks/concepts.md, tasks/backlog.md, .agents/skills/slice/SKILL.md, .agents/skills/slice/references/plan-block.md, .agents/skills/slice/references/build-prompt.md, .agents/skills/slice/scripts/slice.py, .agents/skills/build/SKILL.md, .agents/skills/build/references/**, .agents/skills/tdd/SKILL.md, .agents/skills/debug/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/make-it-simpler/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/system-design-planning/templates/architecture-spec-template.md, .agents/skills/task-registry/SKILL.md, .agents/skills/task-registry/scripts/registry/upsert.py, .agents/skills/task-registry/lanes/*.md, .agents/skills/wrap-up-session/references/closure-actions.md, .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/references/routine-prompts/*.md, .agents/skills/sync/SKILL.md, .agents/skills/quality-gate/SKILL.md, .agents/skills/quality-gate/scripts/receipt.py, .agents/references/finding-model.md, .agents/references/model-routing.md, .agents/references/review-dispatch-contract.md, .agents/agents/planner.md, .agents/agents/test-engineer.md, .agents/agents/software-design-expert-review.md, .claude/agents/planner.md, .claude/agents/test-engineer.md, .claude/agents/software-design-expert-review.md, config/agent-policy.toml, tests/test-slice.sh, tests/fixtures/slice/**, tests/test-task-registry.sh, tests/test-tdd-retirement.sh, tests/test-install-sh.sh, tests/test-sweep-routines.sh, tests/test-doc-conventions.sh, tests/test-skill-invocation-chain.sh, tests/test-agents.sh, tests/test-model-tiers.sh, tests/test-quality-receipt.sh, tests/test-design-stack-*.sh, tests/fixtures/build-eval/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.

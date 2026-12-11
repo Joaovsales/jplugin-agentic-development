@@ -163,7 +163,7 @@ Sizing: <N> slices. Ceiling: files > 8, systems > 2, ACs > 3. Over: <none | slic
 
   ```
   Invoke `/build` for `specs/<feature>.md`.
-  Plan: `## Plan: <feature>` in `tasks/todo.md`, <N> slices, ready set <1, 2>.
+  Plan: `## Plan: <feature>` in `tasks/plans/<feature>.md`, <N> slices, ready set <1, 2>.
   Files: <implementation_paths, comma-separated>.
   Instructions:
   1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.
@@ -177,7 +177,7 @@ Sizing: <N> slices. Ceiling: files > 8, systems > 2, ACs > 3. Over: <none | slic
   Everything in it is read off the spec and the plan block; nothing is asked.
   The instruction lines are fixed text; `Constraints:` is the one free slot.
 
-**The plan block into `tasks/todo.md`**, per `slice/references/plan-block.md`:
+**The plan block into `tasks/plans/<feature>.md`**, per `slice/references/plan-block.md`:
 
 ```markdown
 ## Plan: <feature>
@@ -417,8 +417,8 @@ section lands in the commit message.
 | One feature issue | local `tasks/details/` or the tracker | humans; `/wrap-up-session` closes it |
 | Ready set and overlap report | stdout of `slice.py ready` | `/build` dispatch |
 | Surface report | stdout of `slice.py check`; the handover | `/build` Phase 4.5 |
-| `> Handover:` per closed slice | `tasks/todo.md` | the slices it blocks; `/wrap-up-session` |
-| `> [AMBIGUITY]` lines per slice | `tasks/todo.md` | `/quality-gate` deferral list; `/build` Phase 4.5; the slices it blocks; `/wrap-up-session` |
+| `> Handover:` per closed slice | `tasks/plans/<feature>.md` | the slices it blocks; `/wrap-up-session` |
+| `> [AMBIGUITY]` lines per slice | `tasks/plans/<feature>.md` | `/quality-gate` deferral list; `/build` Phase 4.5; the slices it blocks; `/wrap-up-session` |
 | `## Handovers` | PR body | the parent issue's readers |
 
 ## Edge Cases
@@ -566,7 +566,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/plan-slices-and-handover.md`.
-Plan: `## Plan: plan-slices-and-handover` in `tasks/todo.md`, 7 slices, ready set 1, 2, 3.
+Plan: `## Plan: plan-slices-and-handover` in `tasks/plans/plan-slices-and-handover.md`, 7 slices, ready set 1, 2, 3.
 Files: .agents/skills/slice/**, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/system-design-planning/templates/architecture-spec-template.md, .agents/skills/brainstorm/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/wrap-up-session/SKILL.md, .agents/skills/wrap-up-session/scripts/spec-reconcile.py, .agents/skills/task-registry/SKILL.md, .agents/skills/task-registry/scripts/task-registry.py, .agents/skills/task-registry/scripts/registry/upsert.py, .agents/skills/task-registry/scripts/registry/globs.py, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, CLAUDE.md, README.md, tests/test-slice.sh, tests/fixtures/slice/**, tests/test-doc-conventions.sh, tests/test-skill-invocation-chain.sh, tests/test-task-registry.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.

@@ -170,7 +170,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/parallel-candidates.md`.
-Plan: `## Plan: parallel-candidates` in `tasks/todo.md`, 2 slices, ready set <1>.
+Plan: `## Plan: parallel-candidates` in `tasks/plans/parallel-candidates.md`, 2 slices, ready set <1>.
 Files: .agents/skills/build/scripts/candidates.py, .agents/skills/build/scripts/run_ledger.py, .agents/skills/build/references/candidates.md, .agents/skills/build/references/run-ledger.md, .agents/skills/build/SKILL.md, tests/test-candidates.sh, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

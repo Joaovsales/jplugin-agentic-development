@@ -179,7 +179,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/codex-scout-routing.md`.
-Plan: `## Plan: codex-scout-routing` in `tasks/todo.md`, 6 slices, ready set 1.
+Plan: `## Plan: codex-scout-routing` in `tasks/plans/codex-scout-routing.md`, 6 slices, ready set 1.
 Files: config/agent-policy.toml, scripts/agent-policy, scripts/agent_policy/**, scripts/render-codex.py, scripts/install-codex.sh, .agents/references/model-routing.md, .agents/skills/how/SKILL.md, .agents/skills/why/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/prd/SKILL.md, .agents/skills/grilling/SKILL.md, .agents/skills/system-design-planning/SKILL.md, tests/test-agent-policy.sh, tests/test-codex-install.sh, tests/test-model-tiers.sh, tests/test-how-why-skills.sh, tests/test-doc-conventions.sh, tests/fixtures/agent-policy/**, README.md.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

@@ -92,6 +92,6 @@ Build prompt:
 
 ```text
 Invoke `/build` for `specs/suite-admission-queue.md`.
-Plan: `## Plan: Queue test runs across worktrees` in `tasks/todo.md`, 1 slice, ready set 1.
+Plan: `## Plan: Queue test runs across worktrees` in `tasks/plans/suite-admission-queue.md`, 1 slice, ready set 1.
 Files: the declared implementation_paths.
 ```

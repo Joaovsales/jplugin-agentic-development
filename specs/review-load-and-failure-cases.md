@@ -254,7 +254,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/review-load-and-failure-cases.md`.
-Plan: `## Plan: Review load and failure cases` in `tasks/todo.md`, 8 slices, ready set <1, 7>.
+Plan: `## Plan: Review load and failure cases` in `tasks/plans/review-load-and-failure-cases.md`, 8 slices, ready set <1, 7>.
 Files: AGENTS.md, .agents/references/finding-model.md, .agents/references/review-dispatch-contract.md, .agents/agents/code-reviewer.md, .agents/agents/critic.md, .agents/agents/security-reviewer.md, .agents/agents/software-design-expert-review.md, .claude/agents/code-reviewer.md, .claude/agents/critic.md, .claude/agents/security-reviewer.md, .claude/agents/software-design-expert-review.md, .agents/skills/quality-gate/SKILL.md, .agents/skills/software-design-expert-review/SKILL.md, .agents/skills/wrap-up-session/SKILL.md, .agents/skills/tidy/SKILL.md, .claude-plugin/plugin.json, tests/test-agents.sh, tests/test-review-context.sh, tests/test-doc-conventions.sh, tests/fixtures/review-eval/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
