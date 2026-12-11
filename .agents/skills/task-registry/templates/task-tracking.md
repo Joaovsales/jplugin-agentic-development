@@ -77,7 +77,8 @@ next = medium
 [routines]
 ; Written before a routine creates its branch; an issue already carrying it is
 ; skipped as in-flight. Disjoint selectors stop two DIFFERENT routines claiming
-; one issue — only this stops two runs of the SAME routine overlapping.
+; one issue — only the claim stops two runs of the SAME routine overlapping. On
+; GitHub the claim is also a 12-hour lease comment, so a dead run's claim lapses.
 claim_label = in-progress
 ; Optional GitHub issue-status mirror for claims. Absent or false leaves native
 ; issue status untouched; set true only when this repository opts in.

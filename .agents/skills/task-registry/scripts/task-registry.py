@@ -26,6 +26,7 @@ import os
 import re
 import sys
 import traceback
+from datetime import datetime, timezone
 from typing import Optional
 
 # Set before the package is imported, and deliberately: this package lives inside
@@ -48,6 +49,7 @@ from registry.config import (  # noqa: E402
 )
 from registry.closure import close_merged  # noqa: E402
 from registry.lanes import LaneCatalogueError, catalogue  # noqa: E402
+from registry.lease import claimant_identity, holder as lease_holder  # noqa: E402
 from registry.providers import build_provider  # noqa: E402
 from registry.providers.base import (  # noqa: E402
     ProviderError,
@@ -122,6 +124,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--routine", help="routine name, required by `select`"
+    )
+    parser.add_argument(
+        "--claimant",
+        help="who `claim` claims as (default: the Actions run, else this host and checkout)",
     )
     parser.add_argument("--verbose", action="store_true", help="print every finding")
     parser.add_argument("--report", help="also write the output to this file")
@@ -350,7 +356,11 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
         return _select(registry, args.routine)
     if command == "claim":
         try:
-            return _claim(registry, args.routine, args.task_id, apply_writes)
+            claimant = claimant_identity(args.claimant, registry.config.root)
+        except ValueError as exc:
+            return f"task-registry: {exc}", 2
+        try:
+            return _claim(registry, args.routine, args.task_id, apply_writes, claimant)
         except ClaimExcluded as exc:
             return f"task-registry: {exc}", 1
     if command == "workflow":
@@ -564,7 +574,7 @@ def _select(registry: Registry, routine):
     # routine's own pool only -- after the kind and claim filters -- and the
     # stranded backstop covers that same pool (another routine's stranded issue
     # is named when that routine runs).
-    pool = routine_pool(tasks, config, routine)
+    pool = routine_pool(tasks, config, routine, include_claimed=registry.provider.claim_leases_supported)
     lines = [f"unclassified:  {len(unclassified(tasks, config))} open issue(s) carry no kind label"]
     if exclusion:
         try:
@@ -580,6 +590,20 @@ def _select(registry: Registry, routine):
                 "already under review."
             ), 1
         lines.append(f"checked:       {len(pool)} candidate(s) for linked pull requests")
+    if registry.provider.claim_leases_supported:
+        try:
+            pool, lapsed = _with_claim_holders(registry, pool)
+        except ProviderError as exc:
+            return (
+                f"task-registry: refusing to select — {registry.provider.name} could not read "
+                f"a claim lease this run ({exc}), so whether that issue is in flight is unknown"
+            ), 1
+        for task in lapsed:
+            lines.append(
+                f"reclaimable:   {registry.provider.reference_label(task.external)} — it carries "
+                f"{config.claim_label}, but no claim on it holds and no pull request for it is "
+                "open, so claiming it takes it over"
+            )
     for task, pull in stranded(pool):
         lines.append(
             f"stranded:      {registry.provider.reference_label(task.external)} — {pull} merged "
@@ -605,6 +629,28 @@ def _select(registry: Registry, routine):
     return "\n".join(lines), 0
 
 
+def _with_claim_holders(registry: Registry, pool):
+    """Each claimed pool task with the lease that holds it, and the claimed ones none holds.
+
+    A held task gets `extra["claim_holder"]`, which `select_candidates` excludes.
+    A task with an open pull request is out already, so its leases are not read.
+    """
+    claim_label = registry.config.claim_label
+    now = datetime.now(timezone.utc)
+    checked, lapsed = [], []
+    for task in pool:
+        if not has_label(task.labels, claim_label) or task.extra.get("unresolved_linked_pr") == "true":
+            checked.append(task)
+            continue
+        held = lease_holder(registry.provider.claim_leases(task, claim_label), now)
+        if held:
+            checked.append(task.with_(extra={**task.extra, "claim_holder": held.claimant}))
+        else:
+            checked.append(task)
+            lapsed.append(task)
+    return checked, lapsed
+
+
 #: One `select` report line per blocker reason. A reason missing here raises
 #: KeyError rather than printing another reason's sentence.
 BLOCKER_LINES = {
@@ -624,8 +670,9 @@ def _blocker_line(registry: Registry, blocker) -> str:
     return BLOCKER_LINES[blocker.reason].format(name=name, ref=blocker.reference)
 
 
-def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
-    """Write the claim label, then best-effort repair GitHub's native status."""
+def _claim(registry: Registry, routine, task_ref, apply_writes: bool, claimant: Optional[str] = None):
+    """Take the issue's lease where the tracker has leases, write the claim label,
+    then best-effort repair GitHub's native status."""
     config = registry.config
     if not routine:
         return "task-registry: `claim` requires --routine <name>", 2
@@ -678,9 +725,63 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
             "issue, which is the collision the claim label exists to prevent."
         ), 1
 
+    closed = registry.provider.claim_issue_is_closed(task)
+    if already_claimed and closed:
+        return f"claim: {task_ref} already carries {config.claim_label}; closed issue left unchanged", 0
+    if closed:
+        return f"task-registry: refusing to claim {task_ref} — it is closed", 1
+
+    lease_note = None
+    if registry.provider.claim_leases_supported:
+        refusal, lease_note = _take_lease(registry, task, task_ref, claimant, validate_labels)
+        if refusal:
+            return refusal, 1
+    message, code = _write_claim(registry, task, task_ref, routine, already_claimed, apply_writes, validate_labels)
+    if lease_note and code == 0:
+        message += f"; {lease_note}"
+    return message, code
+
+
+def _take_lease(registry: Registry, task, task_ref, claimant: str, validate_labels):
+    """Hold the issue's lease for `claimant`: (refusal, None) or (None, what happened).
+
+    The lease is written, then read back: two runs that both found the issue
+    free both write, and the earliest lease is the one that holds, so each run
+    learns from the same read whether it won. The issue is read again just
+    before the write, so a label that excludes it since the first read stops
+    the claim before anything is written.
+    """
+    claim_label = registry.config.claim_label
+    provider = registry.provider
+    leases = provider.claim_leases(task, claim_label)
+    held = lease_holder(leases)
+    if held and held.claimant == claimant:
+        return None, f"lease already held by {claimant}"
+    if held:
+        return (
+            f"task-registry: refusing to claim {task_ref} — {held.claimant} has held it since "
+            f"{held.at:%Y-%m-%d %H:%M} UTC. The claim lapses at {held.lapses:%Y-%m-%d %H:%M} UTC "
+            "unless a pull request for it opens first; pick another issue."
+        ), None
+    validate_labels(provider.get_task(task.external).labels)
+    provider.write_claim_lease(task, claimant)
+    won = lease_holder(provider.claim_leases(task, claim_label))
+    if won is None or won.claimant != claimant:
+        winner = won.claimant if won else "nobody (the lease written was not read back)"
+        return (
+            f"task-registry: lost the claim on {task_ref} to {winner}, which claimed it at the "
+            "same moment; pick another issue."
+        ), None
+    if leases:
+        last = max(leases, key=lambda lease: (lease.at, lease.order))
+        return None, f"lease taken by {claimant}, over {last.claimant}'s claim that lapsed at {last.lapses:%Y-%m-%d %H:%M} UTC"
+    return None, f"lease taken by {claimant}"
+
+
+def _write_claim(registry: Registry, task, task_ref, routine, already_claimed: bool, apply_writes: bool, validate_labels):
+    """Put the claim label on, or repair what an earlier claim of this issue left undone."""
+    config = registry.config
     if already_claimed:
-        if registry.provider.claim_issue_is_closed(task):
-            return f"claim: {task_ref} already carries {config.claim_label}; closed issue left unchanged", 0
         run_url = _claim_run_url(registry) if registry.provider.name == "github" else None
         needs_followup = config.mirror_claim_status or bool(run_url)
         if apply_writes and registry.provider.name == "github" and needs_followup:
@@ -707,9 +808,6 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool):
             if outcomes:
                 return message, 0
         return f"claim: {task_ref} already carries {config.claim_label} — nothing to do", 0
-
-    if registry.provider.claim_issue_is_closed(task):
-        return f"task-registry: refusing to claim {task_ref} — it is closed", 1
 
     labels = tuple(add_unique_labels(task.labels, (config.claim_label,)))
     registry.provider.claim_task(task.with_(labels=labels), validate_labels)

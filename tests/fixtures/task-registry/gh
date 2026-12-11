@@ -49,6 +49,8 @@
 #   GH_MOCK_BLANK_STATUS_NAME return a present native status with a blank name
 #   GH_MOCK_BLANK_STATUS_NAME_WRITE return a PATCH response with a blank status name
 #   GH_MOCK_STATUS_UNAVAILABLE  successful status PATCH is ignored and returns status:null
+#   comments-<n>-race.json  comments a concurrent run posted: merged into the
+#                       history just before the next comment POST, then removed
 #   GH_MOCK_FAIL_COMMENT_READS fail only issue-comment history reads
 #   GH_MOCK_COMMENT_RESPONSE return a malformed comment page/entry shape
 #   GH_MOCK_MALFORMED_LABEL_ENTRY return a label object with a non-string name
@@ -133,6 +135,7 @@ fi
 GH_MOCK_BODY="$body" GH_MOCK_ARGV="$argv_line" GH_MOCK_HOSTNAME="$hostname" \
 GH_MOCK_HOSTNAME_EXPLICIT="$hostname_explicit" exec python3 - "$method" "$path" "$GH_MOCK_DIR" "$GH_MOCK_LOG" <<'PY'
 import io, json, os, re, sys
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -486,8 +489,14 @@ if method in ("POST", "PATCH"):
         payload = require_body("body")
         number = found.group(1)
         comments = load(f"comments-{number}.json", default=[])
+        # A concurrent run's comments land just before this one (a lost race).
+        race = Path(data) / f"comments-{number}-race.json"
+        if race.is_file():
+            comments.extend(json.loads(race.read_text(encoding="utf-8")))
+            race.unlink()
         comments.append({"id": len(comments) + 1, "body": payload["body"],
-                         "user": {"login": "fixture-user"}})
+                         "user": {"login": "fixture-user"},
+                         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
         save(f"comments-{number}.json", comments)
         answer({"id": len(comments), "html_url": issue_url(number) + f"#issuecomment-{len(comments)}"})
     if method == "POST" and route == "labels":

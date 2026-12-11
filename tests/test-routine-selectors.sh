@@ -43,6 +43,33 @@ gh_project() {
   printf '%s' "$d"
 }
 
+# seed_lease <dir> <claimant> [issue] — the live lease an earlier claim by
+# <claimant> left on the issue (registry/lease.py): one comment by the
+# authenticated account, five minutes old.
+seed_lease() {
+  "$PY" - "$1/ghdata/comments-${3:-42}.json" "$2" <<'PY'
+import json, pathlib, sys
+from datetime import datetime, timedelta, timezone
+
+path = pathlib.Path(sys.argv[1])
+comments = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+at = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+comments.append({"id": len(comments) + 1, "user": {"login": "fixture-user"}, "created_at": at,
+                 "body": f"<!-- task-registry:lease claimant={sys.argv[2]} -->\nClaimed."})
+path.write_text(json.dumps(comments), encoding="utf-8")
+PY
+}
+
+# attribution_count <dir> — the Actions run-attribution comments on #42, which
+# sit beside the claim's lease comment.
+attribution_count() {
+  "$PY" -c 'import json, sys
+print(sum("task-registry:claim run=" in c["body"] for c in json.load(open(sys.argv[1]))))' "$1/ghdata/comments-42.json"
+}
+
+# The log shape of a posted run-attribution comment; a lease comment differs.
+ATTRIBUTION_POST='"body": "<!-- task-registry:claim run='
+
 # Labels the fixture repository actually has upstream.
 write_labels() {
   local d="$1"; shift
@@ -410,6 +437,9 @@ cat > "$F_SEL/ghdata/timeline-13.json" <<'EOF'
   "repository_url":"https://api.github.com/repos/fixture-owner/fixture-repo","pull_request":{"merged_at":null}}}}]
 EOF
 
+# #12's claim is a live lease, which is what keeps a claimed issue in flight.
+seed_lease "$F_SEL" run-other 12
+
 run_select() {
   local d="$1"; shift
   ( cd "$d" && PATH="$d/bin:$PATH" GH_MOCK_DIR="$d/ghdata" GH_MOCK_LOG="$d/gh.log" \
@@ -643,6 +673,7 @@ run_claim() {
   claim_cli "$@" 2>&1
 }
 
+
 # Local claims share the CLI and approval path but must never enter GitHub
 # follow-ups, even when the process has a valid-looking Actions environment.
 F_LOCAL_CLAIM="$(gh_project)"
@@ -730,8 +761,8 @@ assert_not_contains "$claim_dry" "wrote in-progress" "claim: a dry run writes no
 # below, so the two directions are pinned with one mechanism.
 assert_file_not_matches "$F_CLAIM/gh.log" "--method" \
   "AC10: a dry run reaches the tracker with no label write at all"
-assert_not_contains "$(cat "$F_CLAIM/gh.log")" "issues/42/comments" \
-  "claim: eligible Actions context does not trigger comment calls during a dry run"
+assert_not_contains "$(cat "$F_CLAIM/gh.log")" "--method POST repos/fixture-owner/fixture-repo/issues/42/comments" \
+  "claim: eligible Actions context posts no comment during a dry run"
 # "...and says so": the refusal has to name the flag that would proceed, or the
 # operator learns only that something was refused.
 assert_contains "$claim_dry" "--apply" \
@@ -780,14 +811,16 @@ assert_contains "$claim_again" "status preserved (In review)" \
   "claim: a retry does not move an issue out of review"
 assert_not_contains "$(cat "$F_CLAIM/gh.log")" '"status": "In progress"' \
   "claim: the retry does not reset a later native status"
+owner_retry_log_start=$(wc -l < "$F_CLAIM/gh.log")
 owner_retry="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo \
   GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=12341 \
   run_claim "$F_CLAIM" 42 --routine plan --apply --approve)"; owner_retry_code=$?
 assert_eq "1" "$owner_retry_code" "claim: wrong-routine retry is refused before repair"
 assert_contains "$owner_retry" "belongs to fix" "claim: retry ownership is checked without the claim label"
-assert_not_contains "$(cat "$F_CLAIM/gh.log")" "--method" \
+owner_retry_log="$(tail -n +"$((owner_retry_log_start + 1))" "$F_CLAIM/gh.log")"
+assert_not_contains "$owner_retry_log" "--method" \
   "claim: wrong-routine retry performs no tracker writes"
-assert_not_contains "$(cat "$F_CLAIM/gh.log")" "issues/42/comments" \
+assert_not_contains "$owner_retry_log" "issues/42/comments" \
   "claim: eligible Actions context does not trigger comment calls on a wrong-routine retry"
 
 F_REVIEW="$(gh_project)"
@@ -877,6 +910,7 @@ write_labels "$F_UNAPPROVED" bug enhancement design-decision simplify tech-debt 
 cp "$F_CLAIM/ghdata/issues.json" "$F_UNAPPROVED/ghdata/issues.json"
 printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":"bug"},{"name":"in-progress"}]}' \
   > "$F_UNAPPROVED/ghdata/issue-42.json"
+seed_lease "$F_UNAPPROVED" run-12342
 unapproved_retry="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo \
   GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=12342 \
   run_claim "$F_UNAPPROVED" 42 --routine fix --apply)"; unapproved_code=$?
@@ -885,7 +919,7 @@ assert_contains "$unapproved_retry" "requires --approve" \
   "claim: an unapproved repair is explained without failing the existing claim"
 assert_not_contains "$(cat "$F_UNAPPROVED/gh.log")" "--method" \
   "claim: an unapproved retry makes no GitHub writes"
-assert_not_contains "$(cat "$F_UNAPPROVED/gh.log")" "issues/42/comments" \
+assert_not_contains "$(cat "$F_UNAPPROVED/gh.log")" "--method POST repos/fixture-owner/fixture-repo/issues/42/comments" \
   "claim: eligible Actions context does not trigger comment calls on an unapproved retry"
 
 F_CLOSED="$(gh_project)"
@@ -945,6 +979,7 @@ cat > "$F_OPEN_MAPPED_DONE_RETRY/ghdata/issues.json" <<'EOF'
 EOF
 printf '{"number":42,"title":"Open mapped-done claimed issue","state":"open","body":"","status":{"id":2,"name":"Todo","category":"queued"},"labels":[{"name":"bug"},{"name":"finished-locally"},{"name":"in-progress"}]}' \
   > "$F_OPEN_MAPPED_DONE_RETRY/ghdata/issue-42.json"
+seed_lease "$F_OPEN_MAPPED_DONE_RETRY" run-12361
 mapped_done_retry="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo \
   GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=12361 \
   run_claim "$F_OPEN_MAPPED_DONE_RETRY" 42 --routine fix --apply --approve)"; mapped_done_retry_code=$?
@@ -960,8 +995,7 @@ assert_file_contains "$F_OPEN_MAPPED_DONE_RETRY/gh.log" \
 assert_file_contains "$F_OPEN_MAPPED_DONE_RETRY/gh.log" \
   'POST repos/fixture-owner/fixture-repo/issues/42/comments' \
   "claim: mapped-done retry posts eligible run attribution"
-assert_eq "1" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' \
-  "$F_OPEN_MAPPED_DONE_RETRY/ghdata/comments-42.json")" \
+assert_eq "1" "$(attribution_count "$F_OPEN_MAPPED_DONE_RETRY")" \
   "claim: mapped-done retry writes one Actions attribution comment"
 
 # Fresh claims must use the repository's configured claim label, not the
@@ -1035,7 +1069,7 @@ assert_eq "0" "$retry_code" "claim: retry repairs status after the partial failu
 assert_contains "$retried" "already carries in-progress" "claim: retry does not rewrite the claim label"
 assert_contains "$retried" "status set to In progress" "claim: retry repairs missing native status"
 assert_contains "$retried" "run comment already present" "claim: repair retry deduplicates attribution posted after status failure"
-assert_eq "1" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F_PARTIAL/ghdata/comments-42.json")" \
+assert_eq "1" "$(attribution_count "$F_PARTIAL")" \
   "claim: attribution remains singular after status repair"
 
 F_STATUS_READ_FAILURE="$(gh_project)"
@@ -1064,7 +1098,7 @@ assert_contains "$read_retried" "status set to In progress" \
   "claim: retry confirms the status after the failed status GET"
 assert_contains "$read_retried" "run comment already present" \
   "claim: retry deduplicates attribution posted after the failed status GET"
-assert_eq "1" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F_STATUS_READ_FAILURE/ghdata/comments-42.json")" \
+assert_eq "1" "$(attribution_count "$F_STATUS_READ_FAILURE")" \
   "claim: attribution remains singular after status GET repair"
 
 F_CLOSED_DURING_STATUS_READ="$(gh_project)"
@@ -1104,8 +1138,8 @@ print("yes" if any(
 ) else "no")
 PY
 )" "claim: a fresh closed status read prevents a native status PATCH"
-assert_not_contains "$(cat "$F_CLOSED_DURING_STATUS_READ/gh.log")" "comments" \
-  "claim: closed-state protection stops before comment-history reads and writes"
+assert_not_contains "$(cat "$F_CLOSED_DURING_STATUS_READ/gh.log")" "$ATTRIBUTION_POST" \
+  "claim: closed-state protection stops before the run-attribution write"
 
 F_MALFORMED_STATUS_READ="$(gh_project)"
 write_config "$F_MALFORMED_STATUS_READ" <<'EOF'
@@ -1185,7 +1219,7 @@ bad_author="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo G
 assert_eq "0" "$bad_author_code" "claim: a malformed marker author does not fail the durable claim"
 assert_contains "$bad_author" "attribution skipped (comment authorship could not be verified)" \
   "claim: a matching marker with a null login is not treated as an authenticated dedupe"
-assert_not_contains "$(cat "$F_MALFORMED_AUTHOR/gh.log")" '--method POST repos/fixture-owner/fixture-repo/issues/42/comments' \
+assert_not_contains "$(cat "$F_MALFORMED_AUTHOR/gh.log")" "$ATTRIBUTION_POST" \
   "claim: an unverifiable matching marker does not risk a duplicate comment"
 
 F_IRRELEVANT_NULL_AUTHOR="$(gh_project)"
@@ -1209,6 +1243,9 @@ assert_file_contains "$F_IRRELEVANT_NULL_AUTHOR/gh.log" \
   'POST repos/fixture-owner/fixture-repo/issues/42/comments' \
   "claim: a valid run comment is posted after an unrelated null-author record"
 
+# A claim's lease lives in the comment history, so a history that cannot be
+# read leaves the holder unknown: the claim refuses before the label goes on,
+# rather than claim an issue another run may hold (#413).
 for malformed_shape in malformed-json null-page object-page null-entry object-entry malformed-fields second-page-null second-page-whitespace; do
   F_MALFORMED_COMMENTS="$(gh_project)"
   write_config "$F_MALFORMED_COMMENTS" <<'EOF'
@@ -1221,25 +1258,14 @@ EOF
   malformed_comments="$(GH_MOCK_COMMENT_RESPONSE="$malformed_shape" GITHUB_ACTIONS=true \
     GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com \
     GITHUB_RUN_ID=12352 run_claim "$F_MALFORMED_COMMENTS" 42 --routine fix --apply --approve)"; malformed_comments_code=$?
-  assert_eq "0" "$malformed_comments_code" \
-    "claim: malformed comment response '$malformed_shape' does not fail the durable claim"
-  assert_contains "$malformed_comments" "status set to In progress" \
-    "claim: malformed comment response '$malformed_shape' preserves successful status mirroring"
-  assert_contains "$malformed_comments" "attribution skipped" \
-    "claim: malformed comment response '$malformed_shape' warns and skips optional attribution"
-  if [[ "$malformed_shape" == "second-page-whitespace" ]]; then
-    assert_contains "$malformed_comments" "comment history unavailable: gh returned blank JSON output" \
-      "claim: whitespace on a later comments page warns that comment history is unavailable"
-  fi
-  if [[ "$malformed_shape" == "malformed-fields" ]]; then
-    assert_contains "$malformed_comments" "attribution skipped (comment body could not be verified)" \
-      "claim: an invalid comment body warns and skips attribution"
-  fi
-  assert_file_contains "$F_MALFORMED_COMMENTS/gh.log" \
-    'issues/42/labels --input - {"labels": ["in-progress"]}' \
-    "claim: malformed comment response '$malformed_shape' follows the successful label write"
+  assert_eq "1" "$malformed_comments_code" \
+    "claim: malformed comment response '$malformed_shape' leaves the lease unknown, so the claim refuses"
+  assert_not_contains "$malformed_comments" "Traceback" \
+    "claim: malformed comment response '$malformed_shape' is reported, not raised"
   assert_not_contains "$(cat "$F_MALFORMED_COMMENTS/gh.log")" \
-    '--method POST repos/fixture-owner/fixture-repo/issues/42/comments' \
+    'issues/42/labels --input - {"labels": ["in-progress"]}' \
+    "claim: malformed comment response '$malformed_shape' writes no claim label"
+  assert_not_contains "$(cat "$F_MALFORMED_COMMENTS/gh.log")" "$ATTRIBUTION_POST" \
     "claim: malformed comment response '$malformed_shape' does not post an attribution comment"
 done
 
@@ -1273,11 +1299,11 @@ assert_file_contains "$F_URL/gh.log" 'POST repos/fixture-owner/fixture-repo/issu
   "claim: a marker-only comment from the authenticated author does not suppress attribution"
 assert_file_contains "$F_URL/gh.log" '--hostname github.com' \
   "claim: attribution reads, identity lookup and comment write bind to the verified provider host"
-assert_eq "2" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F_URL/ghdata/comments-42.json")" \
+assert_eq "2" "$(attribution_count "$F_URL")" \
   "claim: a marker-only same-author comment is retained beside the generated attribution"
 assert_file_contains "$F_URL/ghdata/comments-42.json" 'https://github.com/fixture-owner/fixture-repo/actions/runs/12345' \
   "claim: comment uses the supplied matching Actions URL"
-comment_body="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[1]["body"])' "$F_URL/ghdata/comments-42.json")"
+comment_body="$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json")"
 expected_comment_body=$'<!-- task-registry:claim run=12345 -->\nClaimed via GitHub Actions: https://github.com/fixture-owner/fixture-repo/actions/runs/12345'
 assert_eq "$expected_comment_body" "$comment_body" \
   "claim: comment contains only the generated run marker, fixed text, and validated run URL"
@@ -1288,21 +1314,22 @@ import json, pathlib, sys
 
 path = pathlib.Path(sys.argv[1])
 comments = json.loads(path.read_text(encoding="utf-8"))
-comments[1]["body"] += "\nTriage note: continue tracking this run."
+generated = next(c for c in comments if "Claimed via GitHub Actions" in c["body"])
+generated["body"] += "\nTriage note: continue tracking this run."
 path.write_text(json.dumps(comments), encoding="utf-8")
 PY
 again_comment="$(GH_MOCK_REQUIRE_ATTRIBUTION_HOST=github.com GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=12345 run_claim "$F_URL" 42 --routine fix --apply --approve)"; again_comment_code=$?
 assert_eq "0" "$again_comment_code" "claim: Actions comment retry succeeds after its body is edited"
 assert_contains "$again_comment" "run comment already present" \
   "claim: edited same-author attribution deduplicates by exact marker and URL"
-assert_eq "2" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F_URL/ghdata/comments-42.json")" \
+assert_eq "2" "$(attribution_count "$F_URL")" \
   "claim: edited same-author retry does not duplicate its marked comment"
 another_run="$(GH_MOCK_REQUIRE_ATTRIBUTION_HOST=github.com GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=12346 run_claim "$F_URL" 42 --routine fix --apply --approve)"; another_run_code=$?
-assert_eq "0" "$another_run_code" "claim: a different Actions run can add its own attribution"
-assert_contains "$another_run" "comment added" "claim: run-scoped dedupe permits a new run by the same author"
-assert_eq "3" "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F_URL/ghdata/comments-42.json")" \
-  "claim: the same author produces one marker per Actions run"
-assert_contains "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[1]["body"])' "$F_URL/ghdata/comments-42.json")" \
+assert_eq "1" "$another_run_code" "claim: a different Actions run is refused while the first run's lease holds (#413)"
+assert_contains "$another_run" "run-12345 has held it since" "claim: the refusal names the run that holds the lease"
+assert_eq "2" "$(attribution_count "$F_URL")" \
+  "claim: a refused run adds no attribution of its own"
+assert_contains "$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json")" \
   "Triage note: continue tracking this run." \
   "claim: edited same-author attribution remains intact after serial retry dedupe"
 
@@ -1377,12 +1404,12 @@ assert_not_contains "$bad_issue_url" "Traceback" \
 assert_file_contains "$F_BAD_ISSUE_URL/gh.log" \
   'issues/42/labels --input - {"labels": ["in-progress"]}' \
   "claim: non-string issue URL validation does not hide the successful label write"
-assert_not_contains "$(cat "$F_BAD_ISSUE_URL/gh.log")" "issues/42/comments" \
+assert_not_contains "$(cat "$F_BAD_ISSUE_URL/gh.log")" "$ATTRIBUTION_POST" \
   "claim: an issue with a non-string REST URL makes no comment API calls"
 
-# An already-claimed retry must keep optional attribution optional even when
-# GitHub's loaded issue reference has no usable number. Required write paths
-# still reject the same malformed reference before any label or status write.
+# An already-claimed retry whose loaded issue reference has no usable number
+# cannot read the issue's leases, so it cannot tell whose claim the label is:
+# it refuses before any write rather than repair a claim another run may hold.
 for bad_number in missing null wrong-type; do
   F_BAD_ATTRIBUTION_NUMBER="$(gh_project)"
   write_config "$F_BAD_ATTRIBUTION_NUMBER" <<'EOF'
@@ -1414,10 +1441,12 @@ PY
   bad_reference_retry="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo \
     GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=78902 \
     run_claim "$F_BAD_ATTRIBUTION_NUMBER" 42 --routine fix --apply --approve)"; bad_reference_code=$?
-  assert_eq "0" "$bad_reference_code" \
-    "claim: a $bad_number issue number only skips optional retry attribution"
-  assert_contains "$bad_reference_retry" "attribution skipped (issue reference could not be verified:" \
-    "claim: a $bad_number issue number reports the optional attribution skip"
+  assert_eq "1" "$bad_reference_code" \
+    "claim: a $bad_number issue number leaves the lease unreadable, so the retry refuses"
+  assert_contains "$bad_reference_retry" "not an issue or pull request number" \
+    "claim: a $bad_number issue number is named as the reason"
+  assert_not_contains "$(cat "$F_BAD_ATTRIBUTION_NUMBER/gh.log")" "--method" \
+    "claim: a $bad_number issue number makes no tracker write"
   assert_not_contains "$bad_reference_retry" "native status repair failed" \
     "claim: a $bad_number issue number with mirroring off is not reported as status failure"
   assert_not_contains "$(cat "$F_BAD_ATTRIBUTION_NUMBER/gh.log")" "comments" \
@@ -1457,10 +1486,8 @@ required_status_number="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fi
   GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=78903 \
   run_claim "$F_REQUIRED_BAD_STATUS_NUMBER" 42 --routine fix --apply --approve)"; required_status_code=$?
 assert_eq "1" "$required_status_code" "claim: a malformed issue number still fails required native status repair"
-assert_contains "$required_status_number" "native status repair failed" \
-  "claim: required status validation remains a failure rather than an optional skip"
-assert_contains "$required_status_number" "attribution skipped (issue reference could not be verified:" \
-  "claim: invalid status reference still reports optional attribution skip independently"
+assert_contains "$required_status_number" "not an issue or pull request number" \
+  "claim: required reference validation remains a failure rather than an optional skip"
 assert_not_contains "$(cat "$F_REQUIRED_BAD_STATUS_NUMBER/gh.log")" '"status": "In progress"' \
   "claim: invalid issue number reaches no native status write"
 assert_not_contains "$(cat "$F_REQUIRED_BAD_STATUS_NUMBER/gh.log")" "comments" \
@@ -1494,7 +1521,7 @@ printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":
   > "$F_FOREIGN/ghdata/issue-42.json"
 foreign_claim="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://attacker.example GITHUB_RUN_ID=34567 run_claim "$F_FOREIGN" 42 --routine fix --apply --approve)"; foreign_code=$?
 assert_eq "0" "$foreign_code" "claim: foreign Actions origin does not fail the claim"
-assert_not_contains "$(cat "$F_FOREIGN/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_FOREIGN/gh.log")" "$ATTRIBUTION_POST" \
   "claim: a foreign HTTPS origin never becomes a comment URL"
 
 F_GHES_ONLY="$(gh_project)"
@@ -1515,7 +1542,7 @@ ghes_claim="$( (unset GH_HOST; GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-own
   GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=34569 \
   run_claim "$F_GHES_ONLY" 42 --routine fix --apply --approve) )"; ghes_code=$?
 assert_eq "0" "$ghes_code" "claim: a GitHub.com Actions context on an Enterprise provider still claims successfully"
-assert_not_contains "$(cat "$F_GHES_ONLY/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_GHES_ONLY/gh.log")" "$ATTRIBUTION_POST" \
   "claim: with GH_HOST unset and a sole GHES target, attribution skips instead of assuming github.com"
 assert_not_contains "$(cat "$F_GHES_ONLY/gh.log")" "--hostname github.com" \
   "claim: an Enterprise provider never receives explicitly GitHub.com-bound attribution calls"
@@ -1529,7 +1556,7 @@ printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":
   > "$F_MISMATCHED_REPOSITORY/ghdata/issue-42.json"
 mismatched_repo="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=other-owner/other-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=34570 run_claim "$F_MISMATCHED_REPOSITORY" 42 --routine fix --apply --approve)"; mismatch_code=$?
 assert_eq "0" "$mismatch_code" "claim: a mismatched Actions repository does not fail the claim"
-assert_not_contains "$(cat "$F_MISMATCHED_REPOSITORY/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_MISMATCHED_REPOSITORY/gh.log")" "$ATTRIBUTION_POST" \
   "claim: a mismatched Actions repository never triggers attribution"
 
 F_LABEL_FAILURE="$(gh_project)"
@@ -1549,7 +1576,7 @@ assert_file_contains "$F_LABEL_FAILURE/gh.log" 'POST repos/fixture-owner/fixture
   "claim: the failed-label regression reaches the label POST"
 assert_not_contains "$(cat "$F_LABEL_FAILURE/gh.log")" 'X-GitHub-Api-Version: 2026-03-10' \
   "claim: a failed label write skips native status reads and writes"
-assert_not_contains "$(cat "$F_LABEL_FAILURE/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_LABEL_FAILURE/gh.log")" "$ATTRIBUTION_POST" \
   "claim: a failed label write skips optional attribution"
 
 F_NONCANONICAL_SERVER="$(gh_project)"
@@ -1561,7 +1588,7 @@ printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":
   > "$F_NONCANONICAL_SERVER/ghdata/issue-42.json"
 tabbed_server="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=$'https://git\thub.com' GITHUB_RUN_ID=34568 run_claim "$F_NONCANONICAL_SERVER" 42 --routine fix --apply --approve)"; tabbed_server_code=$?
 assert_eq "0" "$tabbed_server_code" "claim: a noncanonical GitHub server URL does not fail the claim"
-assert_not_contains "$(cat "$F_NONCANONICAL_SERVER/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_NONCANONICAL_SERVER/gh.log")" "$ATTRIBUTION_POST" \
   "claim: tabs inside a server URL are rejected before attribution reads"
 
 F_UNICODE_RUN="$(gh_project)"
@@ -1573,7 +1600,7 @@ printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":
   > "$F_UNICODE_RUN/ghdata/issue-42.json"
 unicode_run="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=$'١٢٣' run_claim "$F_UNICODE_RUN" 42 --routine fix --apply --approve)"; unicode_run_code=$?
 assert_eq "0" "$unicode_run_code" "claim: non-ASCII run digits do not fail the claim"
-assert_not_contains "$(cat "$F_UNICODE_RUN/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_UNICODE_RUN/gh.log")" "$ATTRIBUTION_POST" \
   "claim: Unicode decimal digits are rejected as run IDs before attribution reads"
 
 F_COMMENT_READ="$(gh_project)"
@@ -1585,9 +1612,13 @@ cp "$F_PARTIAL/ghdata/issues.json" "$F_COMMENT_READ/ghdata/issues.json"
 printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":"bug"}]}' \
   > "$F_COMMENT_READ/ghdata/issue-42.json"
 comment_read_failure="$(GH_MOCK_FAIL_COMMENT_READS=1 GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=35678 run_claim "$F_COMMENT_READ" 42 --routine fix --apply --approve)"; comment_read_code=$?
-assert_eq "0" "$comment_read_code" "claim: unavailable comment history does not fail the claim"
-assert_contains "$comment_read_failure" "attribution skipped" \
-  "claim: unavailable comment history warns and skips optional attribution"
+# The comment history holds the leases (#413), so without it the holder is
+# unknown and the claim refuses before writing anything.
+assert_eq "1" "$comment_read_code" "claim: unavailable comment history refuses the claim"
+assert_contains "$comment_read_failure" "Comment history unavailable" \
+  "claim: unavailable comment history is named as the reason"
+assert_not_contains "$(cat "$F_COMMENT_READ/gh.log")" "--method" \
+  "claim: unavailable comment history makes no tracker write"
 
 F_NO_USER="$(gh_project)"
 write_config "$F_NO_USER" <<'EOF'
@@ -1598,9 +1629,13 @@ cp "$F_PARTIAL/ghdata/issues.json" "$F_NO_USER/ghdata/issues.json"
 printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":"bug"}]}' \
   > "$F_NO_USER/ghdata/issue-42.json"
 no_user="$(GH_MOCK_NO_USER=1 GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=36789 run_claim "$F_NO_USER" 42 --routine fix --apply --approve)"; no_user_code=$?
-assert_eq "0" "$no_user_code" "claim: missing authenticated identity does not fail the claim"
-assert_contains "$no_user" "authenticated author unavailable" \
-  "claim: missing authenticated identity skips attribution with a warning"
+# Only the authenticated account's lease comments count, so without its
+# identity no lease can be trusted and the claim refuses.
+assert_eq "1" "$no_user_code" "claim: missing authenticated identity refuses the claim"
+assert_contains "$no_user" "Bad credentials" \
+  "claim: missing authenticated identity is named as the reason"
+assert_not_contains "$(cat "$F_NO_USER/gh.log")" "--method" \
+  "claim: missing authenticated identity makes no tracker write"
 
 F_LONG_COMMENTS="$(gh_project)"
 write_config "$F_LONG_COMMENTS" <<'EOF'
@@ -1613,8 +1648,8 @@ printf '{"number":42,"title":"Crash","state":"open","body":"","labels":[{"name":
 python3 -c 'import json,sys; json.dump([{"id":i,"body":"old comment","user":{"login":"someone"}} for i in range(300)], open(sys.argv[1],"w"))' \
   "$F_LONG_COMMENTS/ghdata/comments-42.json"
 long_comments="$(GITHUB_ACTIONS=true GITHUB_REPOSITORY=fixture-owner/fixture-repo GITHUB_SERVER_URL=https://github.com GITHUB_RUN_ID=45678 run_claim "$F_LONG_COMMENTS" 42 --routine fix --apply --approve)"; long_code=$?
-assert_eq "0" "$long_code" "claim: truncated comment lookup does not fail the claim"
-assert_contains "$long_comments" "attribution skipped" "claim: incomplete comment history warns and skips optional attribution"
+assert_eq "1" "$long_code" "claim: truncated comment lookup refuses the claim -- a lease past the cut is unknowable"
+assert_contains "$long_comments" "claim leases cannot all be read" "claim: incomplete comment history is named as the reason"
 assert_not_contains "$(cat "$F_LONG_COMMENTS/gh.log")" '--method POST repos/fixture-owner/fixture-repo/issues/42/comments' \
   "claim: truncated comment history never risks a duplicate comment"
 
@@ -1652,7 +1687,7 @@ assert_not_contains "$(cat "$F_PRIVATE/gh.log")" 'X-GitHub-Api-Version: 2026-03-
   "claim: absent mirror setting makes no native status API reads"
 assert_not_contains "$(cat "$F_PRIVATE/gh.log")" '"status": "In progress"' \
   "claim: absent mirror setting makes no native status API writes"
-assert_not_contains "$(cat "$F_PRIVATE/gh.log")" "comments" \
+assert_not_contains "$(cat "$F_PRIVATE/gh.log")" "$ATTRIBUTION_POST" \
   "claim: private Orca session IDs do not create shareable comments"
 
 claim_missing="$(run_claim "$F_CLAIM" 999 --routine fix --apply --approve)"; missing_code=$?
@@ -1790,7 +1825,8 @@ timelines = {
     24: [pull(240, "closed", "Resolves: #24", merged=True)],
     # an issue (no pull_request key) and a merged PR elsewhere that closes it
     25: [issue(250, "Closes #25"), pull(251, "closed", "Closes fixture-owner/fixture-repo#25", merged=True, repo=ELSEWHERE)],
-    # another routine's issue and a claimed one: open PRs that select must never read
+    # another routine's issue, whose open PR select must never read, and a
+    # claimed one, whose open PR keeps it out however its claim stands
     28: [pull(280, "open", "Fixes #28")],
     29: [pull(290, "open", "Fixes #29")],
 }
@@ -1812,14 +1848,14 @@ assert_not_contains "$link_out" "stranded:      #25" \
   "AC6: a merged PR in another repository strands nothing -- closes cannot reach it"
 assert_contains "$link_out" "remaining:     2 other candidate(s)" \
   "AC6: the pool is #22, #24 (reopened) and #25 (mentioned by an issue, closed elsewhere)"
-assert_contains "$link_out" "checked:       5 candidate(s) for linked pull requests" \
-  "AC6: select reports how many candidates it read the timeline for"
+assert_contains "$link_out" "checked:       6 candidate(s) for linked pull requests" \
+  "AC6: select reports how many candidates it read the timeline for -- a claimed issue included, since its claim may have lapsed"
 assert_file_contains "$F_LINK/gh.log" "api repos/fixture-owner/fixture-repo/issues/21/timeline?per_page=100&page=1" \
   "AC6: linked-PR state is read from the REST timeline, paged"
 assert_file_not_matches "$F_LINK/gh.log" "issues/28/timeline" \
   "AC6 (Decision 7): the timeline is read after the kind filter -- another routine's issue costs nothing"
-assert_file_not_matches "$F_LINK/gh.log" "issues/29/timeline" \
-  "AC6 (Decision 7): the timeline is read after the claim filter -- a claimed issue costs nothing"
+assert_file_not_matches "$F_LINK/gh.log" "issues/29/comments" \
+  "AC6: a claimed issue with an open PR is out on the PR alone -- its leases are never read"
 assert_file_not_matches "$F_LINK/gh.log" "graphql" "AC6: no GraphQL anywhere"
 
 # A timeline past the read cap leaves the state unknown. Proceeding would
@@ -2166,6 +2202,7 @@ assert_not_contains "$wf_held_out" "chain:" \
 F_EXCLUDED="$(gh_project)"
 write_labels "$F_EXCLUDED" bug enhancement design-decision simplify tech-debt documentation now next in-progress Parked Paused
 cp "$F_SEL/ghdata/timeline-13.json" "$F_EXCLUDED/ghdata/timeline-13.json"
+cp "$F_SEL/ghdata/comments-12.json" "$F_EXCLUDED/ghdata/comments-12.json"
 sed '/"number":11,/,/"body":""/ s/"name":"now"}/"name":"now"},{"name":"Parked"}/' \
   "$F_SEL/ghdata/issues.json" > "$F_EXCLUDED/ghdata/issues.json"
 printf '{"number":11,"title":"Urgent crash","state":"open","body":"","labels":[{"name":"bug"},{"name":"Parked"}]}' \

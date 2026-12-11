@@ -110,18 +110,21 @@ def missing_routine_labels(config, known_labels: Sequence[str]) -> Sequence[str]
     return tuple(sorted(label for label in needed if label.casefold() not in known_folded))
 
 
-def routine_pool(tasks: Iterable, config, routine: str) -> List:
+def routine_pool(tasks: Iterable, config, routine: str, include_claimed: bool = False) -> List:
     """The open tasks this routine's selector owns: the kind and claim filters.
 
     This is what `select` reads linked-pull-request state for -- one tracker
     call per task -- so the pool is cut to the routine's own issues first, and
-    the `stranded` backstop covers the same pool.
+    the `stranded` backstop covers the same pool. With `include_claimed`, an
+    issue carrying the claim label stays in the pool, for a tracker whose
+    leases decide whether that claim still holds (registry/lease.py).
     """
-    return [
-        task
-        for task in tasks
-        if not task.is_terminal and select_routine(task.labels, config) == routine
-    ]
+    def owner(labels):
+        if include_claimed:
+            labels = tuple(label for label in labels if not has_label((label,), config.claim_label))
+        return select_routine(labels, config)
+
+    return [task for task in tasks if not task.is_terminal and owner(task.labels) == routine]
 
 
 class LinkedPrStateUnknown(Exception):
@@ -184,7 +187,8 @@ def select_candidates(pool: Iterable, tasks: Sequence, resolve_reference) -> Sel
 
     The exclusions are the contract's step 1, in one place so that no routine
     host re-derives them: an issue is out if another routine's label outranks
-    this one, if it already carries the claim label, if a pull request for it
+    this one, if it already carries the claim label (or, on a tracker with
+    leases, if `extra["claim_holder"]` names a lease that still holds), if a pull request for it
     is still open, if one in this repository merged and left it open
     (`stranded`; `closes` cannot reach a merge elsewhere), or if a blocker it
     declares is not done. The two pull-request facts are read off `extra`,
@@ -202,6 +206,7 @@ def select_candidates(pool: Iterable, tasks: Sequence, resolve_reference) -> Sel
         for task in pool
         if task.extra.get("unresolved_linked_pr") != "true"
         and not task.extra.get("merged_linked_pr")
+        and not task.extra.get("claim_holder")
         and id(task) not in held
     ]
     return Selection(sorted(candidates, key=by_priority), blockers)
