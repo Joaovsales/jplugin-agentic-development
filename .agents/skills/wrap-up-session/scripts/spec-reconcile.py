@@ -259,12 +259,13 @@ def is_retired(text: str) -> bool:
 
 
 def _spec_files(repo: str, spec_dir: str) -> List[str]:
-    """Every spec in the tree, repository-relative, README excluded."""
+    """Every spec in the tree, repository-relative; README and `/spec-review`'s
+    `<feature>.review.md` records excluded, since a record is not a spec."""
     root = os.path.join(repo, spec_dir)
     found: List[str] = []
     for directory, _, filenames in os.walk(root):
         for filename in sorted(filenames):
-            if not filename.endswith(".md") or filename == "README.md":
+            if not filename.endswith(".md") or filename == "README.md" or filename.endswith(".review.md"):
                 continue
             absolute = os.path.join(directory, filename)
             found.append(os.path.relpath(absolute, repo).replace(os.sep, "/"))

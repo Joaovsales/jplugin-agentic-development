@@ -395,6 +395,20 @@ implementation_paths:
 ---
 # Spec: Meta
 EOF
+# A /spec-review record beside a spec (specs/spec-review.md AC5). Its verbatim
+# report can quote the spec it reviewed, a legacy section and changed paths
+# included, so it would match by path if discovery collected it as a spec.
+cat > "$E/specs/alpha.review.md" <<'EOF'
+# Review record: specs/alpha.md
+> Run: 1 · critic · dispatch a1
+
+## Report
+
+~~~
+## Files Likely Involved
+- `src/shared.py` — quoted from the spec under review
+~~~
+EOF
 cat > "$E/tasks/todo.md" <<'EOF'
 ## Plan: Something Older
 > Spec: specs/alpha.md
@@ -427,6 +441,8 @@ assert_not_contains "$DISC" '"spec": "specs/unrelated.md"' \
   "discover: an untouched spec is not a candidate"
 assert_not_contains "$DISC" '"spec": "specs/meta.md"' \
   "discover: a spec claiming specs/** is NOT selected by the session's own spec edits"
+assert_not_contains "$DISC" 'specs/alpha.review.md' \
+  "discover: a review record beside a spec is never collected as a spec (spec-review AC5)"
 
 # Reasons are retained per candidate, not collapsed to a boolean. Reconciliation
 # reads them to decide what to re-examine, and "matched somehow" would send the
