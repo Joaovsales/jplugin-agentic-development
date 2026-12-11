@@ -112,8 +112,8 @@ project's `enabledPlugins` entry); the note stands alone.
 | 3 | Which records | `user` scope plus every `project`/`local` record whose `projectPath` is the current directory | user | those are the ones that load in this session |
 | 4 | Where the template sha comes from | marketplace clone `HEAD` and the matching remote's last-fetched ref, no new fetch | user | the incident had a stale marketplace clone, so the clone alone misses it; the drift check already owns the capped, cached fetch |
 | 5 | Does `claude plugin update` pick up unbumped commits? | No — measured (§ Why a bump is required) | user | the cache is keyed by version and update compares versions |
-| 6 | How is the bump enforced? | `tests/test-plugin-manifest.sh`: a diff of the plugin payload (`PAYLOAD_PATHS`: `.agents/skills`, `.agents/hooks`, `.agents/references`, `hooks`) against the base requires a `version` greater than the base's; an assertion fails when any `${CLAUDE_PLUGIN_ROOT}/<dir>` read lies outside that list | assumed (`.agents/references` added at the quality gate: skills read it from the plugin root) | CI runs the suite on every PR; the README rule already existed and was not followed (1.1.0 shipped with #177, six payload merges followed unbumped) |
-| 7 | Base for that diff | `$PLUGIN_VERSION_BASE`, else `HEAD^1` when HEAD is already on `origin/master` (a push to master), else `merge-base HEAD origin/master` (a PR merge checkout or a local branch); no `origin/master` → skipped with a note | assumed | covers the CI pull_request merge commit, the master push, and a local branch alike |
+| 6 | How is the bump enforced? | `.github/workflows/release-plugin-version.yml` runs `scripts/release-plugin-version.sh` on every push to master: when the plugin payload (`PAYLOAD_PATHS`: `.agents/skills`, `.agents/hooks`, `.agents/references`, `hooks`) changed since the newest commit that set the version, it raises the patch and commits it. `tests/test-plugin-manifest.sh` fails when any `${CLAUDE_PLUGIN_ROOT}/<dir>` read lies outside that list | user (#417; replaced the per-PR guard and `scripts/bump-plugin-version.sh`) | the per-PR guard made every open PR contend for the next number and re-bump after each merge of master; the README rule alone was not followed (1.1.0 shipped with #177, six payload merges followed unbumped) |
+| 7 | Base for that diff | the newest first-parent commit whose `version` differs from its parent's; a pull request that raised the version itself counts as that commit | assumed | stateless: a failed run or a push carrying several merges is covered by the next run, and nothing has to be stored |
 | 8 | Remedy printed for an unbumped template | the no-op note plus a user-scope reinstall; never a project-scope uninstall | assumed | the probe showed `uninstall --scope project` deletes the committed `enabledPlugins` entry |
 | 9 | JSON parsing | `sed`/`tr`, no `jq`/`python` | assumed | the hook's existing rule: an optional binary must not make a banner block vanish |
 | 10 | Relation to `/tidy installed` | cite it; this block reads the same record for a different question (freshness, not presence/content) | user | `.agents/skills/tidy/SKILL.md` § `installed` compares installed copies; duplicating it would fork one reading into two |
@@ -134,11 +134,11 @@ project's `enabledPlugins` entry); the note stands alone.
 - When the newer template has the record's `version`, the block prints the not-bumped note and
   the user-scope reinstall line, and prints no `claude plugin update` line for that record.
 - The hook makes no network call in this block (no `fetch`, `ls-remote` or `curl` added).
-- `tests/test-plugin-manifest.sh` fails when a payload path differs from the base while
-  `version` does not increase, passes when it increases, and skips with a note when no base
-  resolves; it passes on this branch because `plugin.json` is bumped.
+- `scripts/release-plugin-version.sh` raises the patch when a payload path changed since the
+  newest commit that set the version, stays silent otherwise, and leaves a version a pull
+  request raised itself alone (#417; it replaced the per-PR guard).
 - README § Releasing skills states that `claude plugin update` ignores unbumped commits (measured)
-  and that the suite enforces the bump.
+  and that the release workflow raises the version on master.
 
 ## Implementation Paths
 
