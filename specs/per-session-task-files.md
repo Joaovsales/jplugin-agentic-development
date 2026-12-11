@@ -226,7 +226,8 @@ error, as a duplicate within one file is today.
 1. **Plan files.** `slice.py`, `/task-registry` and the skills write and read
    `tasks/plans/`, the active-plan rule lands in every reader, and a plan-files-only
    merge test is added.
-2. **Session files.** `/wrap-up-session` writes `tasks/sessions/`, the pre-push gate reads both locations, and the full-cycle
-   two-branch fixture for AC 1 is added. It needs both slices to go green.
+2. **Session files.** `/wrap-up-session` writes `tasks/sessions/`, the pre-push
+   gate reads both locations, and the full-cycle two-branch fixture for AC 1 is
+   added. It needs both slices to go green.
 3. **Migration.** The script is written, this repository's `tasks/todo.md` is
    migrated, and `/sync` detects the old layout downstream.
