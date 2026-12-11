@@ -205,6 +205,22 @@ fi
 assert_contains "$HOOK_RESULT_AGAIN" '"hookEventName": "SessionStart"' \
   "hook: repeat invocation still emits context"
 
+# specs/plugin-resolved-payload.md AC8 on Codex: the banner runs from
+# ~/.codex/hooks, so it is told where the install is and checks a vendoring
+# project against ~/.agents, not against ~/.codex.
+assert_file_contains "$CODEX_HOME/hooks/jplugin-root" "$R" \
+  "install: the hook directory records the jplugin root"
+VPROJECT="$(fixture_repo)"
+mkdir -p "$VPROJECT/.agents/references" "$VPROJECT/.agents/skills/mine"
+printf 'an older release\n' > "$VPROJECT/.agents/references/finding-model.md"
+printf 'own\n' > "$VPROJECT/.agents/skills/mine/SKILL.md"
+git -C "$VPROJECT" add -A && git -C "$VPROJECT" commit -qm init
+VHOOK="$(cd "$VPROJECT" && printf '%s\n' '{"source":"startup"}' | HOME="$HOME_DIR" CODEX_HOME="$CODEX_HOME" \
+  "$TEST_PYTHON" "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py")"
+assert_contains "$VHOOK" "VENDORED HARNESS FILES — 1 file(s)" \
+  "hook: on Codex a vendored copy is checked against the install"
+assert_contains "$VHOOK" "$R" "hook: the vendored line names the ~/.agents install"
+
 # A known unmarked renderer output is offered for adoption, never adopted by a
 # routine install. An explicit adoption keeps the original bytes in a backup.
 MIG="$BOX/migration"

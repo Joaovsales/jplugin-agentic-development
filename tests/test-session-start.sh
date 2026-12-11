@@ -823,6 +823,23 @@ assert_not_contains "$output" "finding-model.md" "Vendored: a sync-keep match is
 git -C "$KPROJECT" rm -rq .agents/skills/sync .agents/references
 drift_banner "$KPROJECT"
 assert_not_contains "$output" "VENDORED HARNESS FILES" "Vendored: silent once the copies are gone"
+# The plugin's own checkout, opened with the hook running from another install
+# (a cached release): its edited .agents/ is the install under development, not
+# a vendored copy, and its pre-push hook is never replaced by the release's.
+TCHECKOUT="$(fixture_repo)"
+mkdir -p "$TCHECKOUT/.agents/references" "$TCHECKOUT/.agents/git-hooks" "$TCHECKOUT/.claude-plugin"
+printf '{\n  "name": "jplugin",\n  "author": {"name": "someone"}\n}\n' > "$TCHECKOUT/.claude-plugin/plugin.json"
+printf 'edited since the release\n' > "$TCHECKOUT/.agents/references/finding-model.md"
+printf '#!/bin/sh\n# unattended_scan, edited since the release\n' > "$TCHECKOUT/.agents/git-hooks/pre-push"
+mkdir -p "$TCHECKOUT/.agents/skills"
+git -C "$TCHECKOUT" add -A && git -C "$TCHECKOUT" commit -qm init
+cp "$TCHECKOUT/.agents/git-hooks/pre-push" "$TCHECKOUT/.git/hooks/pre-push"
+drift_banner "$TCHECKOUT"
+assert_contains "$output" "SESSION START" "Template checkout: the banner prints (non-vacuity)"
+assert_not_contains "$output" "VENDORED HARNESS FILES" \
+  "Template checkout: the working tree's .agents/ is the install, not a vendored copy"
+assert_files_identical "$TCHECKOUT/.agents/git-hooks/pre-push" "$TCHECKOUT/.git/hooks/pre-push" \
+  "Template checkout: the working tree's pre-push hook is not replaced by another install's"
 assert_contains "$output" "SESSION START" "Vendored: the banner still prints (non-vacuity)"
 
 # --- Stale plugin install: warn with the exact commands, never run them ------

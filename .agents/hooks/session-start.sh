@@ -340,8 +340,17 @@ fi
 # JPLUGIN_ROOT is the install this script belongs to: the plugin's .agents on
 # Claude Code, ~/.agents on Codex and Pi, the repository's own .agents here
 # (specs/plugin-resolved-payload.md). Harness files are read from it, never
-# from the project.
-JPLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
+# from the project. A harness that runs a copy of this script from elsewhere
+# (Codex, from ~/.codex/hooks) names the install in JPLUGIN_ROOT.
+JPLUGIN_ROOT="${JPLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)}"
+# In this plugin's own checkout the working tree is the install being
+# developed: a plain session runs this script from the cached release, which
+# would otherwise call every edited file a vendored copy and reinstall the
+# release's pre-push hook over the working tree's.
+if [ -f .agents/git-hooks/pre-push ] \
+   && [ "$(json_string_field name "$(cat .claude-plugin/plugin.json 2>/dev/null)")" = "jplugin" ]; then
+  JPLUGIN_ROOT="$PWD/.agents"
+fi
 JPLUGIN_ID="jplugin@jplugin-agentic-development"
 BLOCK_BEGIN="<!-- jplugin-agentic-development:begin -->"
 BLOCK_END="<!-- jplugin-agentic-development:end -->"
@@ -466,8 +475,8 @@ fi
 # AC8). Named when a tracked copy differs from the install at the same path;
 # a path the install does not ship (the project's own skill) and a
 # .claude/sync-keep match are never named. Silent once the copies are gone; in
-# the template repository the install is the project's own .agents, so every
-# file compares equal to itself.
+# the template repository JPLUGIN_ROOT is the checkout's own .agents (above), so
+# every file compares equal to itself.
 PY_BIN="$(command -v python3 || command -v python || true)"
 if [ "$ADOPTING" = "1" ] && [ -n "$PY_BIN" ] && [ -d "$JPLUGIN_ROOT/skills" ]; then
   VENDORED=$("$PY_BIN" - "$JPLUGIN_ROOT" <<'PY' 2>/dev/null

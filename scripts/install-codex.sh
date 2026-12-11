@@ -100,6 +100,10 @@ cp "$REPO_DIR/.agents/hooks/session-stop.sh" \
 cp "$REPO_DIR/codex/hooks/session_start.py" \
   "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py"
 cp "$REPO_DIR/.agents/graphify.pin" "$CODEX_HOME/hooks/graphify.pin"
+# The banner runs from here, not from the install, so it is told where the
+# install is: it checks the project against $AGENTS_HOME/skills and refreshes
+# the pre-push hook from $AGENTS_HOME/git-hooks.
+printf '%s\n' "$AGENTS_HOME" > "$CODEX_HOME/hooks/jplugin-root"
 chmod +x \
   "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.sh" \
   "$CODEX_HOME/hooks/jplugin-agentic-development-pre-compact.sh" \
