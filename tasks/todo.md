@@ -1,3 +1,19 @@
+## Plan: Run harness files from the install
+> Spec: specs/plugin-resolved-payload.md
+> Issue: #509
+
+### Slice 1/4 — Skill-relative paths
+- [ ] Skill-relative paths — skill, reference, lane and persona text names harness files from `<this skill>` and `<jplugin root>`; the two scripts resolve from the install root; tests/test-skill-paths.sh enforces it
+
+### Slice 2/4 — Install layout
+- [ ] Install layout — install-codex.sh installs the full layout and the personas, the plugin names its agents, the pre-push hook runs an installed scanner
+
+### Slice 3/4 — Stop vendoring
+- [ ] Stop vendoring — /sync and its CI mirror write only the managed block, pointer and settings; the banner names a project still vendoring; docs describe the layout
+
+### Slice 4/4 — Harness walkthroughs
+- [ ] Harness walkthroughs — a fixture with no .agents/ runs /build, /quality-gate and /wrap-up-session from the install, recorded in the e2e log
+
 ## Plan: Session recap
 > Spec: specs/session-recap.md
 - [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
