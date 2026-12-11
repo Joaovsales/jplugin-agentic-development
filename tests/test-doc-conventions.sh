@@ -2091,6 +2091,26 @@ done
 assert_contains "$BELOW_END" "Protected paths: tests/run.sh tests/affected.sh tests/lib.sh" \
   "gate integrity: AGENTS.md declares this repository's runners below the end marker"
 
+# --- crash recovery (#500, #501) ------------------------------------------------
+# The gate base goes to disk under the slice heading, a resumed session compares
+# it before redoing work, and unsafe effects are re-read before they re-run.
+for token in '> Dispatched: attempt <k> · gate base <tree> · <UTC time>' \
+             '**Resuming a crashed slice.**' '· returned <UTC time>' "':(exclude)tasks/'" \
+             '· worktree <path>' 'resilience Rule 3' 'resilience Rule 6' '/task-registry show <task-id>' \
+             'stop the rest of' 'before any cleanup' '> Blocked: moot'; do
+  assert_contains "$(flatten "$BUILD_SKILL")" "$token" "crash recovery: build Phase 1 says '$token'"
+done
+assert_not_contains "$GI_PHASE1" 'Wait for all to return' "crash recovery: the parallel batch is no longer a barrier"
+assert_precedes "$(flatten "$BUILD_SKILL")" '> Dispatched: attempt' '### Step 1 — Implement the Slice' \
+  "crash recovery: the dispatch is recorded before the slice is implemented"
+RESILIENCE=.agents/references/subagent-resilience.md
+for token in '### Rule 6 — Never re-run an unsafe effect blind' '`task-registry upsert` / `claim`' \
+             're-read the provider' 'stop them **before** any cleanup'; do
+  assert_file_contains "$RESILIENCE" "$token" "crash recovery: the resilience reference says '$token'"
+done
+assert_file_contains .agents/skills/build/references/run-ledger.md '**Counting `attempts`.**' \
+  "crash recovery: the ledger states how attempts are counted, once"
+
 
 # --- ownership and reader-first reports (2026-12 prompt audit, Part 2 items 4 and 11) ---
 # AGENTS.md § Changing Code keeps the two habits that make ownership reviewable;
