@@ -28,7 +28,7 @@
       "id": "pstack-how-why",
       "url": "https://github.com/cursor/plugins.git",
       "ref": "refs/heads/main",
-      "baseline": "12d587dfb20741cafc376c42c696c5f6e2a64487",
+      "baseline": "8b41f6814e682e6c9614ab8537724a0dc72bdc3a",
       "paths": [
         "pstack/LICENSE",
         "pstack/skills/how",

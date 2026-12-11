@@ -17,15 +17,12 @@ Original source files:
 
 The adapted `how` and `why` skills in this repository come from the pstack
 plugin in [cursor/plugins](https://github.com/cursor/plugins), pinned at
-revision `12d587dfb20741cafc376c42c696c5f6e2a64487`. Their `references/`
-files are copied unmodified.
+revision `8b41f6814e682e6c9614ab8537724a0dc72bdc3a`.
 
 Original source files:
 
-- [`pstack/skills/how/SKILL.md`](https://github.com/cursor/plugins/blob/12d587dfb20741cafc376c42c696c5f6e2a64487/pstack/skills/how/SKILL.md)
-- [`pstack/skills/how/references/`](https://github.com/cursor/plugins/tree/12d587dfb20741cafc376c42c696c5f6e2a64487/pstack/skills/how/references)
-- [`pstack/skills/why/SKILL.md`](https://github.com/cursor/plugins/blob/12d587dfb20741cafc376c42c696c5f6e2a64487/pstack/skills/why/SKILL.md)
-- [`pstack/skills/why/references/`](https://github.com/cursor/plugins/tree/12d587dfb20741cafc376c42c696c5f6e2a64487/pstack/skills/why/references)
+- [`pstack/skills/how/SKILL.md`](https://github.com/cursor/plugins/blob/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/how/SKILL.md)
+- [`pstack/skills/why/SKILL.md`](https://github.com/cursor/plugins/blob/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack/skills/why/SKILL.md)
 
 ## pstack eval playbook
 

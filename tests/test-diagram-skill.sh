@@ -261,14 +261,14 @@ assert_file_not_matches .agents/skills/wrap-up-session/SKILL.md 'archify|`/diagr
 
 # ── § how (AC 10) ────────────────────────────────────────────────────────────
 # /how offers, always, in one closing line; nothing renders until the user says
-# yes (D18). Its explainer prompt stops drawing Mermaid or ASCII in chat — the
-# standalone diagram is /diagram's job.
+# yes (D18). Its explainer draws no Mermaid or ASCII in chat — the standalone
+# diagram is /diagram's job.
 HOW=.agents/skills/how/SKILL.md
 how_output="$(section_body "$HOW" "## Output Format")"
 assert_contains "$how_output" '`/diagram' "how: the output contract offers a /diagram"
 assert_contains "$how_output" "until the user says yes" "how: the offer renders nothing unasked"
-assert_file_not_matches .agents/skills/how/references/explainer-prompt.md '[Mm]ermaid|ASCII' \
-  "how: the explainer prompt no longer asks for Mermaid or ASCII diagrams"
+assert_file_not_matches "$HOW" '^>.*([Mm]ermaid|ASCII)' \
+  "how: the explainer brief does not ask for Mermaid or ASCII diagrams"
 
 # ── § plan (AC 11) ───────────────────────────────────────────────────────────
 PLAN=.agents/skills/plan/SKILL.md
