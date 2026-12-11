@@ -120,7 +120,7 @@ Order of preference:
 1. **First iteration only**: use the idea from `tasks/yolo-idea.md`.
 2. **Subsequent iterations**:
    - If `tasks/backlog.md` exists and has `[ ]` items → take the top one.
-   - Else if `slice.py link --index tasks/todo.md` (no `--spec`: one `<spec> link: <state> done: <yes|no>` line per plan block) prints `done: no` for a plan block left over → resume it (re-enter `/build` directly, skip plan phase). Exit 2 means a plan block is malformed and stdout is empty: stop and report the stderr refusals, never resume.
+   - Else if `slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it (re-enter `/build` directly, skip plan phase). It prints nothing when every plan is closed: a closed plan is never resumed. Exit 2 means the active plan cannot be decided: stop and report the stderr refusal, never resume.
    - Else → EXIT loop (no work left).
 
 If no backlog exists and the user's idea is a single feature, the loop is expected to run **once** and exit. That's fine — it's still yolo mode, just short.
@@ -139,12 +139,12 @@ Invoke the `/plan` skill on the current work item, with the following overrides:
 |---|---|
 | Step 1 — Interview | **Do not interview the user.** Synthesize a spec from the idea (or backlog item) and any context in `tasks/project-context.md`. If genuinely ambiguous: pick the most conservative interpretation. Every gap becomes an `assumed` row in § Decisions stating why; an `open` row is answered the same conservative way and recorded there too, instead of being left for a human. |
 | Step 2 — Write spec | Run normally. Spec file must be written to `specs/<feature-name>.md`. |
-| Step 3 — Slice the spec | Run normally. `/slice` writes § Build Order and the plan block to `tasks/todo.md`. |
+| Step 3 — Slice the spec | Run normally. `/slice` writes § Build Order and the plan block to `tasks/plans/<feature>.md`. |
 | Step 4 — Present | Run normally — it asks nothing anyway. |
 | Step 5 — Divergence check | Run normally. If divergence found, log it to `tasks/yolo-log.md` and proceed — do NOT prompt user. |
 | Step 6 — Hand over | Prints no prompt; Phase B invokes `/build` in place instead of waiting for a fresh session to pick up the build prompt. |
 
-After Phase A: `specs/<feature>.md` and `tasks/todo.md` must exist on disk with the new plan block.
+After Phase A: `specs/<feature>.md` and `tasks/plans/<feature>.md` must exist on disk with the new plan block.
 
 ### Phase B — Build
 
@@ -200,7 +200,7 @@ The log IS the memory. A fresh context can resume the loop by reading this file 
 
 Exit cleanly when:
 
-- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md` and no leftover `[ ]` tasks in `tasks/todo.md`.
+- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md` and no open plan file (`slice.py active` prints nothing) and no leftover `[ ]` tasks in `tasks/todo.md`.
 - **Iteration cap**: 10 iterations completed (prevents runaway loops). User can re-invoke `/yolo` to continue.
 
 HALT (escalate to user) when:
@@ -272,7 +272,7 @@ Next: <suggested follow-up — re-run /yolo, or /wrap-up-session if HALT, or non
 - **Called by**: User directly. Not invoked by other skills.
 - **Calls**: `/plan` (with Phase A overrides), `/build`, `/wrap-up-session` (with Phase C overrides), `/verify-evidence --scope e2e`.
 - **Pairs with**: `/auto-push` — the supervised cousin. Same pipeline, but `/plan` keeps its user-confirmation gate.
-- **Persists state via**: `tasks/yolo-idea.md`, `tasks/yolo-log.md`, `tasks/backlog.md`, `tasks/todo.md`, git history.
+- **Persists state via**: `tasks/yolo-idea.md`, `tasks/yolo-log.md`, `tasks/backlog.md`, `tasks/todo.md`, `tasks/plans/`, git history.
 
 ---
 

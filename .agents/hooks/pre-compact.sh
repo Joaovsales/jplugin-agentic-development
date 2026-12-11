@@ -31,7 +31,16 @@ write_checkpoint() {
   timestamp=$(date -u +%FT%TZ 2>/dev/null || echo "unknown")
   branch=$(git branch --show-current 2>/dev/null || echo "unknown")
   status=$(git status --short 2>/dev/null || echo "")
-  spec=$(grep -oE 'specs/[A-Za-z0-9._-]+\.md' tasks/todo.md 2>/dev/null | tail -1 || true)
+  local plan="" py SLICE_PY
+  # slice.py ships beside this hook, in the template checkout or the plugin install.
+  SLICE_PY="$(dirname "${BASH_SOURCE[0]}")/../skills/slice/scripts/slice.py"
+  # The active plan is `slice.py active`'s one rule (specs/per-session-task-files.md).
+  py=$(command -v python3 || command -v python || true)
+  if [ -n "$py" ] && [ -d tasks/plans ] && [ -f "$SLICE_PY" ]; then
+    plan=$("$py" "$SLICE_PY" active 2>/dev/null || true)
+  fi
+  spec=""
+  [ -n "$plan" ] && spec=$(grep -oE '^> *Spec: *specs/[A-Za-z0-9._/-]+\.md' "$plan" 2>/dev/null | head -1 | grep -oE 'specs/.*' || true)
 
   {
     echo "# Checkpoint — $timestamp"
@@ -52,13 +61,21 @@ write_checkpoint() {
       echo "(no tasks/todo.md)"
     fi
     echo ""
+    echo "## Active Plan"
+    if [ -n "$plan" ]; then
+      echo "- $plan"
+      grep -E '^[[:space:]]*(- )?\[([ ~])\]' "$plan" 2>/dev/null | head -30 || true
+    else
+      echo "(none)"
+    fi
+    echo ""
     echo "## Active Spec"
     if [ -n "$spec" ]; then echo "- $spec"; else echo "(none discovered)"; fi
     echo ""
     echo "## How to Resume"
-    echo "1. Read this file and \`tasks/todo.md\`"
+    echo "1. Read this file, \`tasks/todo.md\` and the active plan file"
     echo "2. Grep \`tasks/solutions/\` frontmatter (problem_type, module, tags) for relevant learnings"
-    echo "3. Continue from the first \`[~]\` (or \`[ ]\`) item in \`tasks/todo.md\`"
+    echo "3. Continue from the first \`[~]\` (or \`[ ]\`) item in \`tasks/todo.md\`, then in the active plan"
   } > tasks/checkpoint.md 2>/dev/null || return 0
 }
 

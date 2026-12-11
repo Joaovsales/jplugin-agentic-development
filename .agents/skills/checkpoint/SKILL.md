@@ -20,7 +20,8 @@ git diff --stat
 git log --oneline -5
 ```
 
-Read `tasks/todo.md` to enumerate completed vs. remaining items.
+Read `tasks/todo.md` and the active plan file (`python3 .agents/skills/slice/scripts/slice.py active`
+prints its path, or nothing) to enumerate completed vs. remaining items.
 
 ### 2. Write Checkpoint
 
@@ -48,9 +49,9 @@ Create or overwrite `tasks/checkpoint.md`:
 [paste git diff --stat output here]
 
 ## How to Resume
-1. Read this file and `tasks/todo.md`
+1. Read this file, `tasks/todo.md` and the active plan file
 2. Grep `tasks/solutions/` frontmatter for learnings relevant to the active task
-3. Continue from the first `[ ]` item in `tasks/todo.md`
+3. Continue from the first `[ ]` item in `tasks/todo.md`, then in the active plan file
 ```
 
 ### 3. Optional — Commit the Checkpoint
@@ -59,7 +60,7 @@ Ask the user: "Commit the checkpoint now? (y/n)"
 
 If yes:
 ```bash
-git add tasks/checkpoint.md tasks/todo.md
+git add tasks/checkpoint.md tasks/todo.md tasks/plans/
 git commit -m "checkpoint: [brief description of progress]"
 ```
 

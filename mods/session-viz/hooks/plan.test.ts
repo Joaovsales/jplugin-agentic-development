@@ -19,7 +19,7 @@ const PANE = {
   },
 }
 
-/** Two plan blocks: alpha (4 slices, 7 rows, 3 done, slice 1 closed) and beta (one open row). */
+/** Two plan blocks: alpha (4 slices, 7 rows, 3 done, slice 1 closed) and beta (one open row); `parsePlan` still picks between blocks. */
 const TODO = `# Todo
 
 ## Plan: alpha
@@ -53,10 +53,15 @@ const TODO = `# Todo
   [ ] TDD: b.test § one -> one
 `
 
-/** The world beneath the plugin; `todo.text` is what the file holds (null: it is missing), `reads` counts the reads. */
+/**
+ * The world beneath the plugin. `todo.text` is what the active plan file holds (null: there is none); `slice.py
+ * active` is answered from it: the recorded spec's block, else the last open one, else the last, as one file per block.
+ * `reads` counts the plan-file reads, `runs` the `slice.py active` argvs.
+ */
 function world(on: On, todo: { text: string | null }) {
   const statuses: Array<string | undefined> = []
   const reads = { count: 0 }
+  const runs: string[][] = []
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('ui.status', ($, e) => {
     statuses.push(e.text)
@@ -65,8 +70,14 @@ function world(on: On, todo: { text: string | null }) {
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('agent.list', () => ({ value: [] }))
   on('session.repo', () => ({ value: null }))
+  on('process.run', ($, e) => {
+    runs.push([...e.argv])
+    const active = e.argv.includes('active') && e.argv.some(arg => arg.endsWith('slice/scripts/slice.py'))
+    if (!active) return { value: { exitCode: 127, stdout: '', stderr: 'unexpected command' } }
+    return { value: { exitCode: 0, stdout: todo.text === null ? '' : 'tasks/plans/active.md\n', stderr: '' } }
+  })
   on('fs.read', ($, e) => {
-    if (!e.path.replace(/\\/g, '/').endsWith('tasks/todo.md') || todo.text === null) return { deny: 'ENOENT: no such file' }
+    if (!e.path.replace(/\\/g, '/').endsWith('tasks/plans/active.md') || todo.text === null) return { deny: 'ENOENT: no such file' }
     reads.count += 1
     return { value: todo.text }
   })
@@ -75,7 +86,7 @@ function world(on: On, todo: { text: string | null }) {
   on('tool.call', { tool: 'Edit' }, () => ({ result: {} as never }))
   on('tool.call', { tool: 'Write' }, () => ({ result: {} as never }))
   const clock = mock.clock(on)
-  return { statuses, reads, clock }
+  return { statuses, reads, runs, clock }
 }
 
 test('parse: the active block follows the recorded spec, else the last block with an open row, one line per slice', async ($, on) => {
@@ -96,6 +107,8 @@ test('parse: the active block follows the recorded spec, else the last block wit
   expect(submitted).toMatchObject({ text: 'Invoke `/build` for `specs/alpha.md`.' })
   expect(w.reads.count).toBe(2)
   expect(w.statuses.at(-1)).toBe('viz · idle · slice 1/4')
+  // The rule is slice.py's, asked with the recorded spec and the pane's closed-plan fallback.
+  expect(w.runs.at(-1)).toEqual(['python3', '.agents/skills/slice/scripts/slice.py', 'active', '--display', '--spec', 'specs/alpha.md'])
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -139,7 +152,7 @@ test('parse: grammar — CRLF, an implicit slice, a block ending at the next `##
   expect(parsePlan('')).toBeNull()
 })
 
-test('re-read: an Edit or Write on tasks/todo.md re-reads after the call, another path does not', async ($, on) => {
+test('re-read: an Edit or Write on a plan file re-reads after the call, another path does not', async ($, on) => {
   const todo = { text: '## Plan: one\n### Slice 1/2 — A\n- [ ] A\n  [ ] TDD: a\n### Slice 2/2 — B\n  [ ] TDD: b\n' }
   const w = world(on, todo)
   await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
@@ -159,24 +172,28 @@ test('re-read: an Edit or Write on tasks/todo.md re-reads after the call, anothe
   expect(other).toMatchObject({ result: {} })
   expect(w.reads.count).toBe(1)
 
-  const ran = await $.tool.call({ tool: 'Edit', file_path: 'C:\\repo\\tasks\\todo.md', old_string: 'a', new_string: 'b' })
+  const todoEdit = await $.tool.call({ tool: 'Edit', file_path: 'C:/repo/tasks/todo.md', old_string: 'a', new_string: 'b' })
+  expect(todoEdit).toMatchObject({ result: {} })
+  expect(w.reads.count).toBe(1)
+
+  const ran = await $.tool.call({ tool: 'Edit', file_path: 'C:\\repo\\tasks\\plans\\one.md', old_string: 'a', new_string: 'b' })
   expect(ran).toMatchObject({ result: {} })
   expect(w.reads.count).toBe(2)
   expect(w.statuses.at(-1)).toBe('viz · idle · slice 1/2')
   await expectLine('one · slice 1/2 · rows 1/2')
 
   todo.text = '## Plan: two\n  [ ] TDD: c\n'
-  await $.tool.call({ tool: 'Write', file_path: 'tasks/todo.md', content: todo.text })
+  await $.tool.call({ tool: 'Write', file_path: 'tasks/plans/two.md', content: todo.text })
   expect(w.reads.count).toBe(3)
   await expectLine('two · slice 0/1 · rows 0/1')
 })
 
-test('re-read: a missing tasks/todo.md reads no plan block and no hook fails', async ($, on) => {
+test('re-read: no active plan file reads no plan block and no hook fails', async ($, on) => {
   const w = world(on, { text: null })
   await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
   expect(w.statuses.at(-1)).toBe('viz · idle')
 
-  const ran = await $.tool.call({ tool: 'Write', file_path: 'C:/repo/tasks/todo.md', content: 'x' })
+  const ran = await $.tool.call({ tool: 'Write', file_path: 'C:/repo/tasks/plans/x.md', content: 'x' })
   expect(ran).toMatchObject({ result: {} })
 
   for (const surface of SURFACES) {

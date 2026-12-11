@@ -596,8 +596,10 @@ def _is_finished(block: PlanBlock) -> bool:
         return False
 
 
-def _file_blocks(index_path: str) -> List[PlanBlock]:
+def _file_blocks(index_path: str, named_only: bool = True) -> List[PlanBlock]:
     """Every `## Plan:` block of one file that names a spec, in file order; the one place a PlanBlock is built.
+
+    With `named_only` false a block with no `> Spec:` line is kept too, its `spec_path` empty.
 
     Reads and parses the file once and hands every block the same rows and the
     unparsed rows that fall inside it. Raises SliceError when the file is absent;
@@ -612,12 +614,14 @@ def _file_blocks(index_path: str) -> List[PlanBlock]:
     blocks = []
     for start, end in zip(starts, starts[1:] + [len(prose)]):
         spec = next((m for m in map(SPEC_LINE_RE.match, prose[start:end]) if m), None)
-        if spec is None:
+        if spec is None and named_only:
             continue
         name = PLAN_HEADING_RE.match(prose[start]).group("name")
         headings = _slice_headings(prose, start + 1, end)
         inside = tuple(problem for problem in index.problems if start < problem.line <= end)
-        blocks.append(PlanBlock(prose, start + 1, end, name, headings, index_path, index.rows, inside, spec.group("path")))
+        blocks.append(PlanBlock(
+            prose, start + 1, end, name, headings, index_path, index.rows, inside, spec.group("path") if spec else ""
+        ))
     return blocks
 
 
@@ -844,6 +848,70 @@ def cmd_link(args: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ active
+
+
+def _last_commit_key(repo: str, path: str) -> Tuple[int, int]:
+    """How recently `path` changed, by git alone: `(1, 0)` for an uncommitted file, else `(0, <commit time>)`.
+
+    File mtimes are never read: a clone or a checkout sets them arbitrarily, so the
+    same tree would pick a different plan on another machine.
+    """
+    relative = os.path.relpath(path, repo)
+    status = subprocess.run(
+        ("git", "-C", repo, "status", "--porcelain", "--", relative),
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if status.returncode != 0:
+        raise SliceError(f"git status -- {relative} failed: {status.stderr.strip()}")
+    if status.stdout.strip():
+        return (1, 0)
+    log = subprocess.run(
+        ("git", "-C", repo, "log", "-1", "--format=%ct", "--", relative),
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if log.returncode != 0:
+        raise SliceError(f"git log -- {relative} failed: {log.stderr.strip()}")
+    return (0, int(log.stdout.strip() or 0))
+
+
+def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: bool = False) -> Optional[str]:
+    """The active plan file of `directory`, or None (specs/per-session-task-files.md § Edge Cases, *The active plan*).
+
+    The plan file whose spec the session recorded; failing that, the plan file with
+    an open slice whose last commit is newest, an uncommitted file counting as
+    newest; failing that, none. A closed plan is active only through the recorded
+    spec. `display` adds the one reader that goes further, session-viz's plan pane:
+    with no active plan, the closed plan file whose last commit is newest.
+    """
+    if not os.path.isdir(directory):
+        return None
+    files = plan_files(directory)
+    blocks = {path: _file_blocks(path, named_only=False) for path in files}
+    if spec:
+        target = _normalize_spec_path(spec)
+        for path in files:
+            if any(block.spec_path and _normalize_spec_path(block.spec_path) == target for block in blocks[path]):
+                return path
+    open_files = [path for path in files if any(not _is_finished(block) for block in blocks[path])]
+    candidates = open_files or (files if display else [])
+    if not candidates:
+        return None
+    return max(candidates, key=lambda path: (_last_commit_key(repo, path), path))
+
+
+def cmd_active(args: argparse.Namespace) -> int:
+    """Print the active plan file's path, or nothing when there is none; exit 2 when it cannot be decided."""
+    try:
+        found = active_plan(args.plans, args.repo or ".", args.spec, args.display)
+    except (SliceError, IndexUnreadable, OSError, ValueError) as exc:
+        print(f"slice: {exc}", file=sys.stderr)
+        return 2
+    if found:
+        print(found)
+    return 0
+
+
 # ------------------------------------------------------------------ check
 
 
@@ -918,6 +986,15 @@ def build_parser() -> argparse.ArgumentParser:
     where.add_argument("--plans", help="the plan directory, tasks/plans/: every *.md in it is read")
     link_parser.add_argument("--spec", help="path to the spec; omitted, every plan block that names a spec is listed")
 
+    active_parser = sub.add_parser("active", help="Print the active plan file, or nothing when no plan is active.")
+    active_parser.add_argument("--plans", default="tasks/plans", help="the plan directory (default: tasks/plans)")
+    active_parser.add_argument("--spec", help="the spec the session recorded; its plan file is active whatever its state")
+    active_parser.add_argument(
+        "--display", action="store_true",
+        help="with no active plan, print the closed plan file whose last commit is newest (session-viz's pane)",
+    )
+    active_parser.add_argument("--repo", default=None, help="the git repository the plan files belong to (default: cwd)")
+
     readiness_parser = sub.add_parser(
         "readiness", help="Refuse a build prompt while a decision is open or a question blocks a slice.")
     readiness_parser.add_argument("--spec", required=True, help="path to the spec")
@@ -941,6 +1018,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return cmd_readiness(args)
     if args.command == "link":
         return cmd_link(args)
+    if args.command == "active":
+        return cmd_active(args)
     return cmd_check(args)
 
 

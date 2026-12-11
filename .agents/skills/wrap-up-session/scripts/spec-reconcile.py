@@ -47,6 +47,14 @@ from registry.globs import (  # noqa: E402  (path must be set up first)
     validate_pattern,
 )
 
+_SLICE_SCRIPTS = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "slice", "scripts")
+)
+if _SLICE_SCRIPTS not in sys.path:
+    sys.path.insert(0, _SLICE_SCRIPTS)
+
+from slice import SliceError, active_plan  # noqa: E402  (path must be set up first)
+
 LEGACY_HEADING = "## Files Likely Involved"
 
 
@@ -271,35 +279,34 @@ def _spec_files(repo: str, spec_dir: str) -> List[str]:
     return sorted(found)
 
 
-def session_spec(repo: str, spec_dir: str) -> Optional[str]:
-    """The spec named by the newest `## Plan:` block's `> Spec:` line.
+def session_spec(repo: str, spec_dir: str, recorded: Optional[str] = None) -> Optional[str]:
+    """The spec named by the active plan file's `> Spec:` line.
 
-    Exact parse, never inference. A plan block carrying no association yields
-    None, and wrap-up then discovers by path alone — guessing a spec from a
-    similar filename is the one shortcut this association exists to remove.
+    The active plan is `/slice`'s one rule (`slice.py active`): the plan file of
+    the spec the session `recorded` (the one its build prompt named), whatever its
+    state; failing that, the open plan whose last commit is newest. A finished plan
+    with no recorded spec is never active, and discovery falls back to paths alone.
+    Exact parse, never inference: a plan carrying no association yields None, and
+    guessing a spec from a similar filename is the one shortcut this association
+    exists to remove.
     """
-    todo = os.path.join(repo, "tasks", "todo.md")
-    if not os.path.isfile(todo):
+    try:
+        plan = active_plan(os.path.join(repo, "tasks", "plans"), repo, recorded)
+    except SliceError as exc:
+        raise SpecPathError(f"tasks/plans: {exc}") from exc
+    if plan is None:
         return None
-    text = _read(todo)
-    # Anchored on the heading rather than split on "\n## Plan:", which misses a
-    # block starting at line 1 -- and a missed block returns the same None as a
-    # plan that genuinely named no spec.
-    starts = [m.start() for m in re.finditer(r"^## Plan:", text, re.MULTILINE)]
-    if not starts:
-        return None
-    match = re.search(rf"^>\s*Spec:\s*(?P<path>{re.escape(spec_dir)}/\S+\.md)\s*$",
-                      text[starts[-1]:], re.MULTILINE)
+    match = re.search(rf"^>\s*Spec:\s*(?P<path>{re.escape(spec_dir)}/\S+\.md)\s*$", _read(plan), re.MULTILINE)
     if match is None:
         return None
     named = match.group("path")
     if not os.path.isfile(os.path.join(repo, named)):
-        # The plan block asserts this spec is the session's contract. Returning
-        # None here would be indistinguishable from a plan that named nothing,
-        # so the spec most certain to need reconciling is the one silently
-        # dropped -- typically right after a rename, when it is least accurate.
+        # The plan asserts this spec is the session's contract. Returning None
+        # here would be indistinguishable from a plan that named nothing, so the
+        # spec most certain to need reconciling is the one silently dropped --
+        # typically right after a rename, when it is least accurate.
         raise SpecPathError(
-            f"tasks/todo.md: plan block names `{named}`, which does not exist. "
+            f"{os.path.relpath(plan, repo)}: plan names `{named}`, which does not exist. "
             "Fix the `> Spec:` line or restore the file."
         )
     return named
@@ -315,7 +322,9 @@ def _match_reasons(change: Change, patterns: Sequence[str]) -> List[str]:
     return reasons
 
 
-def discover(repo: str, base: str, spec_dir: str) -> Tuple[List[Change], List[Candidate]]:
+def discover(
+    repo: str, base: str, spec_dir: str, recorded: Optional[str] = None
+) -> Tuple[List[Change], List[Candidate]]:
     """Select every spec the change set touches, in deterministic order.
 
     Paths inside the spec directory are excluded from matching. Reconciliation
@@ -324,7 +333,7 @@ def discover(repo: str, base: str, spec_dir: str) -> Tuple[List[Change], List[Ca
     """
     changes = collect_changeset(repo, base)
     relevant = [c for c in changes if not c.path.startswith(f"{spec_dir}/")]
-    named = session_spec(repo, spec_dir)
+    named = session_spec(repo, spec_dir, recorded)
     candidates: List[Candidate] = []
     for spec in _spec_files(repo, spec_dir):
         if spec != named and is_retired(_read(os.path.join(repo, spec))):
@@ -332,7 +341,7 @@ def discover(repo: str, base: str, spec_dir: str) -> Tuple[List[Change], List[Ca
         patterns, source = spec_patterns(os.path.join(repo, spec), spec)
         reasons = [r for change in relevant for r in _match_reasons(change, patterns)]
         if spec == named:
-            reasons.insert(0, "session-spec (named by the completed plan block)")
+            reasons.insert(0, "session-spec (named by the active plan file)")
             source = source if patterns else "session-spec"
         if reasons:
             candidates.append(Candidate(spec, tuple(dict.fromkeys(reasons)), source))
@@ -411,6 +420,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--base", required=True, help="base branch to diff against")
     parser.add_argument("--spec-dir", default="specs", help="spec directory (default: specs)")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
+    parser.add_argument(
+        "--session-spec",
+        help="the spec this session built (its build prompt's), so its plan file is the active plan even once closed",
+    )
     return parser
 
 
@@ -426,7 +439,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             payload = {"changeset": _changeset_payload(changes)}
             text = _render_changeset(changes)
         else:
-            changes, candidates = discover(repo, args.base, args.spec_dir.rstrip("/"))
+            changes, candidates = discover(repo, args.base, args.spec_dir.rstrip("/"), args.session_spec)
             payload = {
                 "changeset": _changeset_payload(changes),
                 "candidates": _candidate_payload(candidates),

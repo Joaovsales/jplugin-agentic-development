@@ -24,7 +24,7 @@ DO NOT invoke /plan, /build, write any code, scaffold any project, or take any i
 
 ### Step 1 — Explore Context
 - Read existing codebase structure (package.json, directory layout, key files)
-- Check for related specs in specs/, prior plans in tasks/todo.md
+- Check for related specs in specs/, prior plans in tasks/plans/
 - Grep tasks/solutions/ frontmatter (architecture-decision, pattern docs) for architectural context and past decisions
 - Read `tasks/concepts.md` so Step 3 can challenge the user's terms against the existing glossary
 - Understand what already exists before proposing anything new

@@ -395,12 +395,14 @@ implementation_paths:
 ---
 # Spec: Meta
 EOF
-cat > "$E/tasks/todo.md" <<'EOF'
+mkdir -p "$E/tasks/plans"
+cat > "$E/tasks/plans/older.md" <<'EOF'
 ## Plan: Something Older
 > Spec: specs/alpha.md
 
 [x] TDD: old work -> done
-
+EOF
+cat > "$E/tasks/plans/session.md" <<'EOF'
 ## Plan: The Session
 > Spec: specs/session.md
 
@@ -418,7 +420,7 @@ git -C "$E" rm -q src/deleted.py
 printf '\nedited during the session\n' >> "$E/specs/unrelated.md"
 git -C "$E" add -A >/dev/null && git -C "$E" commit -qm work
 
-DISC="$("$PY" "$HELPER" discover --repo "$E" --base main --json 2>&1)"
+DISC="$("$PY" "$HELPER" discover --repo "$E" --base main --session-spec specs/session.md --json 2>&1)"
 assert_contains "$DISC" '"spec": "specs/alpha.md"'   "discover: a spec matched through its metadata is a candidate"
 assert_contains "$DISC" '"spec": "specs/beta.md"'    "discover: a second spec claiming the same file is ALSO a candidate"
 assert_contains "$DISC" '"spec": "specs/legacy.md"'  "discover: a legacy spec is found through Files Likely Involved"
@@ -461,10 +463,15 @@ assert_eq "2" "$ALPHA_REASONS" "discover: both match reasons survive the dedup"
 # A plan block with no association yields no session spec. Guessing "the spec
 # whose filename looks like the plan title" is the one inference the format
 # exists to remove.
-cat > "$E/tasks/todo.md" <<'EOF'
+# With no recorded spec, a finished plan is never active (specs/per-session-task-files.md
+# § Edge Cases): the closed session plan contributes nothing, and discovery is by path alone.
+CLOSED="$("$PY" "$HELPER" discover --repo "$E" --base main --json 2>&1)"
+assert_not_contains "$CLOSED" 'session-spec' \
+  'discover: with no recorded spec, a closed plan file names no session spec'
+cat > "$E/tasks/plans/unassociated.md" <<'EOF'
 ## Plan: Unassociated
 
-[x] TDD: work -> done
+[ ] TDD: work -> open
 EOF
 NOASSOC="$("$PY" "$HELPER" discover --repo "$E" --base main --json 2>&1)"
 assert_not_contains "$NOASSOC" 'session-spec' \
@@ -1022,7 +1029,8 @@ assert_not_contains "$RET" '"spec": "specs/replaced.md"' \
 # A plan block naming a spec that does not exist is the case most in need of
 # reconciliation -- typically a rename. Returning None makes it indistinguishable
 # from a plan that named nothing at all.
-printf '\n## Plan: x\n> Spec: specs/vanished.md\n' >> "$R/tasks/todo.md"
+mkdir -p "$R/tasks/plans"
+printf '## Plan: x\n> Spec: specs/vanished.md\n\n[ ] TDD: open -> open\n' > "$R/tasks/plans/x.md"
 MISSING="$("$PY" "$HELPER" discover --repo "$R" --base main --json 2>&1 || true)"
 assert_contains "$MISSING" 'specs/vanished.md' \
   "session-spec: an unresolvable > Spec: line names the offending path"

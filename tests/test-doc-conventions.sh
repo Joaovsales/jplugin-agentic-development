@@ -1034,8 +1034,8 @@ assert_file_matches "$YOLO_SKILL" 'no prompt.*in place' \
   "pipelines: yolo Step 6 row invokes /build in place"
 assert_prose_contains "$YOLO_SKILL" 'pre-flight runs without `--approve`' \
   "filing-callers: yolo Phase B runs the pre-flight without --approve"
-assert_prose_contains "$YOLO_SKILL" 'slice.py link --index tasks/todo.md` (no `--spec`: one `<spec> link: <state> done: <yes|no>` line per plan block) prints `done: no`' \
-  "filing-callers: yolo resumes a plan block that slice.py link reports not done"
+assert_prose_contains "$YOLO_SKILL" '`slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it' \
+  "filing-callers: yolo resumes the plan file slice.py active names"
 assert_file_not_matches "$YOLO_SKILL" '--file' \
   "filing-callers: yolo names no /slice --file"
 assert_file_contains "$YOLO_SKILL" "fresh session" \
@@ -1447,9 +1447,10 @@ assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` mean 
   "one-issue: build pre-flight skips a legacy block"
 assert_contains "$preflight_build" 'slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md' \
   "one-issue: build pre-flight classifies the block with slice.py link"
-for f in "$BUILD_SKILL" .agents/skills/wrap-up-session/references/closure-actions.md "$YOLO_SKILL"; do
+for f in "$BUILD_SKILL" .agents/skills/wrap-up-session/references/closure-actions.md; do
   assert_file_contains "$f" 'slice.py link' "link: $f names slice.py link"
 done
+assert_file_contains "$YOLO_SKILL" 'slice.py active' "link: yolo picks the plan to resume with slice.py active"
 assert_eq "1" "$(grep -c 'task-registry.py upsert' "$BUILD_SKILL" | tr -d ' ')" \
   "one-issue: build/SKILL.md names exactly one upsert"
 
@@ -1502,7 +1503,7 @@ assert_prose_contains "$BUILD_SKILL" 'the `### Slice N/N` heading once every sli
   "ambiguity: a post-close repair files under the Slice N/N heading, not 'the last one'"
 assert_not_contains "$ambiguity_phase" 'Touched: <file paths>' \
   "ambiguity: the batch states only what the persisted line records (no Touched: paths)"
-assert_prose_contains .agents/skills/quality-gate/SKILL.md 'the plan block'"'"'s `> [AMBIGUITY]` lines in `tasks/todo.md` when a build persisted them, else this run'"'"'s lines' \
+assert_prose_contains .agents/skills/quality-gate/SKILL.md 'the plan file'"'"'s `> [AMBIGUITY]` lines in `tasks/plans/<feature>.md` when a build persisted them, else this run'"'"'s lines' \
   "ambiguity: /quality-gate's deferral list reads the persisted lines, falling back to this run's"
 assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.md 'then any `> [AMBIGUITY]` lines below them' \
   "ambiguity: the PR body's Handovers section carries the persisted lines"
