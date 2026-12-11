@@ -305,7 +305,7 @@ assert_file_contains "$P13B/.claude/project.md" "project config" \
 assert_file_exists "$P13B/.claude/sync-keep" \
   "the allowlist itself survives"
 
-# The nine real roots (seven live, two retired — .claude/skills/ and .claude/hooks/) still parse — the constraint must not break the tool.
+# The nine real roots (all RETIRED since the harness runs from the install) still parse — the constraint must not break the tool.
 run_retire --repo "$P13B" --from-dir "$T13B" >/dev/null 2>&1
 REAL_ROOTS="$("$TEST_PYTHON" - <<'PYX'
 import importlib.util, sys
@@ -425,6 +425,32 @@ else
   assert_contains "$output" "retire: .agents/skills/a-first/SKILL.md" \
     "the full plan is still printed before the outcome"
 fi
+fi
+end_case
+
+# ===================== 17. every directory root retired (plugin-resolved-payload)
+if begin_case "17. every directory root retired"; then
+#
+# Since the harness runs from the install, the real block declares no live root:
+# /sync checks nothing out and every directory is scanned for vendored copies.
+# That must parse, and a block with no directory root of either kind must still
+# be refused rather than read as "nothing to scan".
+ONLY_RETIRED="$("$TEST_PYTHON" - <<'PYX'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("sr", ".agents/skills/sync/scripts/sync-retire.py")
+m = importlib.util.module_from_spec(spec); sys.modules["sr"] = m; spec.loader.exec_module(m)
+doc = "## Syncable Paths\n\n```\nCLAUDE.md → pointer\n.agents/skills/ → RETIRED — runs from the install\n```\n"
+print(m.parse_syncable_roots(doc, "fixture"))
+try:
+    m.parse_syncable_roots("## Syncable Paths\n\n```\nCLAUDE.md → pointer\n```\n", "files-only")
+except m.RetireError as exc:
+    print("refused:", exc)
+PYX
+)"
+assert_contains "$ONLY_RETIRED" "([], ['.agents/skills/'])" \
+  "a block whose every directory row is RETIRED parses with no live root"
+assert_contains "$ONLY_RETIRED" "refused: files-only: no \`## Syncable Paths\` doc block with directory roots" \
+  "a block with no directory root of either kind is still refused"
 fi
 end_case
 

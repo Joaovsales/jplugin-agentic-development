@@ -226,6 +226,11 @@ def parse_syncable_roots(text: str, origin: str) -> Tuple[List[str], List[str]]:
     of the one list `tests/test-syncable-paths.sh` already pins, instead of an
     eighth hand-maintained duplicate of it.
 
+    Every root may be retired: since the harness files run from the install
+    (specs/plugin-resolved-payload.md), `/sync` checks out no directory, and
+    every vendored copy downstream is retired against template history. A block
+    with no directory root of either kind is still refused.
+
     The block's file entries (`CLAUDE.md`, `.claude/settings.json`) are dropped:
     retirement is undefined for a file — it has no project-only paths inside it
     — and the checkout step already handles them.
@@ -245,7 +250,7 @@ def parse_syncable_roots(text: str, origin: str) -> Tuple[List[str], List[str]]:
                 continue
             target = retired if description.startswith(RETIRED_MARKER) else live
             target.append(_validate_root(entry, origin))
-    if not live:
+    if not live and not retired:
         raise RetireError(
             f"{origin}: no `## Syncable Paths` doc block with directory roots — "
             f"cannot determine what to scan"
@@ -644,7 +649,9 @@ def compute_plan(repo: str, ref: Optional[str], directory: Optional[str]) -> Pla
     # `.claude/skills/verify-<app>/**`, and the root changing status must not
     # turn every one of them into a usage error.
     patterns = read_keep_patterns(repo, [*live, *retired])
-    plan = _live_plan(template, live, patterns)
+    # No live root is no inventory to compare: `usable_roots` would read that as
+    # an empty template and refuse it, and there is nothing to bootstrap.
+    plan = _live_plan(template, live, patterns) if live else Plan(roots=[], source=source)
     outcome = retired_root_plan(template, retired, patterns)
     return dataclasses.replace(
         plan,

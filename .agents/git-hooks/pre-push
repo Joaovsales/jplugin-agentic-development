@@ -89,7 +89,7 @@ EOF
     echo "BLOCKED: unattended scan could not run — remote anchor $_anchor is not a local commit; fetch the remote." >&2
     return 2
   fi
-  # New refs use their fork point for the range; the snapshot stays at the anchor.
+  # New refs use their fork point for the range; the scanner itself is the installed copy.
   # Without shared history the anchor comparison remains the wider scan.
   _base="$_anchor"
   case "$_remote_sha" in *[!0]*) ;; *) _base=$(git merge-base "$_anchor" "$_local_sha") || _base="$_anchor" ;; esac

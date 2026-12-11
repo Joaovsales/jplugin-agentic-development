@@ -403,8 +403,8 @@ rm -rf "$QD"
 assert_file_contains "$REPO/install.sh" 'git-path hooks' \
   "install.sh: installs into the current repo, not only the template dir"
 assert_file_contains "$REPO/.agents/skills/sync/SKILL.md" \
-  'cp .agents/git-hooks/pre-push' \
-  "sync: refreshes the hook in an already-cloned repo"
+  '<this skill>/../../git-hooks/pre-push" --install' \
+  "sync: installs the hook from the install in an already-cloned repo"
 
 # The deprecated second pre-push script is gone: two pre-push scripts in one
 # tree is an invitation to edit the dormant one.

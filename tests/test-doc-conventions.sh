@@ -2271,4 +2271,17 @@ assert_contains "$BUILD_STEP1" "immediately before the first source edit or the 
 assert_prose_contains .agents/skills/build/references/design-stack-gates.md "immediately before the first inline source edit, and again before any dispatch" \
   "inline path: the design-stack gate rechecks before inline edits as well as dispatch"
 
+# --- the install layout and the one-time migration (plugin-resolved-payload AC9) ---
+# A downstream project learns where the harness runs from, and how to stop
+# vendoring it, from these two files; nothing else explains either.
+for token in "## Where the Harness Runs From" "<jplugin root>/skills/<name>/" "<jplugin root>/git-hooks/pre-push" \
+             '`~/.agents`, filled by `scripts/install-codex.sh`' "One-time migration for a project that vendored the harness" \
+             "VENDORED HARNESS FILES" "removes them when you confirm"; do
+  assert_file_contains README.md "$token" "README: describes the install layout — '$token'"
+done
+for token in "~/.pi/agent/agents/" "### The install layout and the one-time migration" \
+             "On Pi the jplugin root is \`~/.agents\`" "lists the" ; do
+  assert_file_contains PI_SETUP.md "$token" "PI_SETUP: describes the install layout — '$token'"
+done
+
 finish

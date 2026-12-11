@@ -337,6 +337,11 @@ fi
 # workflow — .agents/skills/ exists, or .claude/settings.json enables the plugin —
 # because the plugin is installed at user scope and this hook runs in every
 # repository the user opens (specs/single-instruction-file.md, D18).
+# JPLUGIN_ROOT is the install this script belongs to: the plugin's .agents on
+# Claude Code, ~/.agents on Codex and Pi, the repository's own .agents here
+# (specs/plugin-resolved-payload.md). Harness files are read from it, never
+# from the project.
+JPLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
 JPLUGIN_ID="jplugin@jplugin-agentic-development"
 BLOCK_BEGIN="<!-- jplugin-agentic-development:begin -->"
 BLOCK_END="<!-- jplugin-agentic-development:end -->"
@@ -363,7 +368,6 @@ fi
 # reinstalled. A project's own pre-push (no unattended scan) is never touched,
 # and a repository with no hook is left to /sync and install.sh. Silent when
 # current or refreshed; one line when the copy cannot be written.
-JPLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)"
 SCAN_DIR="$JPLUGIN_ROOT/skills/wrap-up-session/scripts"
 if [ "$ADOPTING" = "1" ] && [ -f "$JPLUGIN_ROOT/git-hooks/pre-push" ] \
    && HOOKS_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null)" \
@@ -387,10 +391,10 @@ fi
 
 # ── Workflow Template Drift Check ────────────────────────────────────────────
 # Notifies if the jplugin-agentic-development template has new commits affecting
-# syncable paths (.agents/skills, .agents/agents, .agents/references, .agents/hooks,
-# .agents/git-hooks, .claude/agents, .claude/browsers, settings.json, CLAUDE.md).
-# `.claude/skills` and `.claude/hooks` are RETIRED roots: never checked out, so
-# never drift.
+# what /sync still writes: .claude/settings.json, the CLAUDE.md pointer and the
+# AGENTS.md managed block. Every directory root is RETIRED — its files run from
+# the install — so none of them is drift; a vendored copy is the Vendored
+# Harness Check's business, below.
 # Silent when in sync (observability discipline: loud only on actionable state).
 #
 # Preconditions:
@@ -401,9 +405,6 @@ fi
 #   - Fetches at most once per 24h (cached in .claude/.sync-check-cache)
 #   - 5s network timeout — never hangs the session if offline
 #   - Reports drift count; user runs /sync to review & apply
-#   - A differing file matching a .claude/sync-keep glob is the project's own,
-#     not drift: it is counted apart as "kept". The matcher is sync-retire.py's
-#     --keep-filter, the one /sync's retirement and overwrite use too.
 #   - AGENTS.md is MANAGED, not checked out: only its block is the template's,
 #     so the block's text is compared, never the path — a template commit
 #     touching its own rules below the end marker is not drift here (D6)
@@ -424,7 +425,6 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
   fi
 
   DRIFT_COUNT=0
-  KEPT_COUNT=0
   WORKFLOW_BRANCH=""
 
   if [ "$NEED_FETCH" = "1" ]; then
@@ -434,14 +434,7 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
 
     if timeout 5 git fetch workflow "$WORKFLOW_BRANCH" &>/dev/null; then
       DRIFT_FILES=$(git diff --name-only "workflow/$WORKFLOW_BRANCH" -- \
-        .agents/skills .agents/agents .agents/references .agents/hooks .agents/git-hooks .claude/agents .claude/browsers .claude/settings.json CLAUDE.md 2>/dev/null)
-      KEEP_SCRIPT=".agents/skills/sync/scripts/sync-retire.py"
-      PY_BIN="$(command -v python3 || command -v python || true)"
-      if [ -n "$DRIFT_FILES" ] && [ -f ".claude/sync-keep" ] && [ -f "$KEEP_SCRIPT" ] && [ -n "$PY_BIN" ] \
-         && CLASSIFIED=$(printf '%s\n' "$DRIFT_FILES" | "$PY_BIN" "$KEEP_SCRIPT" --keep-filter 2>/dev/null); then
-        KEPT_COUNT=$(printf '%s\n' "$CLASSIFIED" | grep -c '^kept	' || true)
-        DRIFT_FILES=$(printf '%s\n' "$CLASSIFIED" | sed -n 's/^sync	//p')
-      fi
+        .claude/settings.json CLAUDE.md 2>/dev/null)
       DRIFT_COUNT=$(printf '%s\n' "$DRIFT_FILES" | grep -c . || true)
       managed_block() { tr -d '\r' | awk -v b="$BLOCK_BEGIN" -v e="$BLOCK_END" '$0 == b { p = 1; next } $0 == e { p = 0 } p'; }
       TEMPLATE_BLOCK=$(git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" 2>/dev/null | managed_block || true)
@@ -449,23 +442,61 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
       if [ -n "$TEMPLATE_BLOCK" ] && [ "$TEMPLATE_BLOCK" != "$LOCAL_BLOCK" ]; then
         DRIFT_COUNT=$(( DRIFT_COUNT + 1 ))
       fi
-      printf '%s\n%s\n%s\n' "$DRIFT_COUNT" "$WORKFLOW_BRANCH" "$KEPT_COUNT" > "$WORKFLOW_CHECK_CACHE"
+      # A project with a workflow remote and no .claude/ yet ended the banner here.
+      mkdir -p "${WORKFLOW_CHECK_CACHE%/*}"
+      printf '%s\n%s\n' "$DRIFT_COUNT" "$WORKFLOW_BRANCH" > "$WORKFLOW_CHECK_CACHE"
     fi
   else
     DRIFT_COUNT=$(sed -n '1p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null || echo 0)
     WORKFLOW_BRANCH=$(sed -n '2p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null)
     WORKFLOW_BRANCH=${WORKFLOW_BRANCH:-main}
-    KEPT_COUNT=$(sed -n '3p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null)
   fi
 
-  if [ "${KEPT_COUNT:-0}" -gt 0 ]; then
-    echo ""
-    echo "ℹ  kept by project — $KEPT_COUNT synced file(s) matching .claude/sync-keep differ from workflow/$WORKFLOW_BRANCH (not drift; /sync leaves them alone)"
-  fi
   if [ "${DRIFT_COUNT:-0}" -gt 0 ]; then
     echo ""
-    echo "🔄  TEMPLATE DRIFT — $DRIFT_COUNT item(s) differ from workflow/$WORKFLOW_BRANCH (syncable files, or the AGENTS.md managed block)"
+    echo "🔄  TEMPLATE DRIFT — $DRIFT_COUNT item(s) differ from workflow/$WORKFLOW_BRANCH (CLAUDE.md, .claude/settings.json, or the AGENTS.md managed block)"
     echo "    Run /sync to review and apply updates (or 'touch .claude/sync-check-dismissed' to silence)."
+  fi
+fi
+
+# ── Vendored Harness Check ───────────────────────────────────────────────────
+# Skills, references, hooks and personas run from the install, so a copy an
+# earlier /sync checked into the project runs nowhere — and Codex loads a
+# vendored skill beside the installed one (specs/plugin-resolved-payload.md
+# AC8). Named when a tracked copy differs from the install at the same path;
+# a path the install does not ship (the project's own skill) and a
+# .claude/sync-keep match are never named. Silent once the copies are gone; in
+# the template repository the install is the project's own .agents, so every
+# file compares equal to itself.
+PY_BIN="$(command -v python3 || command -v python || true)"
+if [ "$ADOPTING" = "1" ] && [ -n "$PY_BIN" ] && [ -d "$JPLUGIN_ROOT/skills" ]; then
+  VENDORED=$("$PY_BIN" - "$JPLUGIN_ROOT" <<'PY' 2>/dev/null
+import filecmp, os, subprocess, sys
+root = sys.argv[1]
+pairs = (("skills", ".agents/skills"), ("references", ".agents/references"),
+         ("hooks", ".agents/hooks"), ("git-hooks", ".agents/git-hooks"),
+         ("agents", ".agents/agents"), ("../.claude/agents", ".claude/agents"))
+listed = subprocess.run(["git", "ls-files", "-z", "--", *(d for _, d in pairs)],
+                        stdout=subprocess.PIPE, universal_newlines=True).stdout
+for path in filter(None, listed.split("\0")):
+    for src, dst in pairs:
+        if path.startswith(dst + "/"):
+            installed = os.path.join(root, src, path[len(dst) + 1:])
+            if os.path.isfile(path) and os.path.isfile(installed) \
+                    and not filecmp.cmp(path, installed, shallow=False):
+                print(path)
+PY
+)
+  KEEP_SCRIPT="$JPLUGIN_ROOT/skills/sync/scripts/sync-retire.py"
+  if [ -n "$VENDORED" ] && [ -f ".claude/sync-keep" ] \
+     && CLASSIFIED=$(printf '%s\n' "$VENDORED" | "$PY_BIN" "$KEEP_SCRIPT" --keep-filter 2>/dev/null); then
+    VENDORED=$(printf '%s\n' "$CLASSIFIED" | sed -n 's/^sync	//p')
+  fi
+  VENDORED_COUNT=$(printf '%s\n' "$VENDORED" | grep -c . || true)
+  if [ "$VENDORED_COUNT" -gt 0 ]; then
+    echo ""
+    echo "📦  VENDORED HARNESS FILES — $VENDORED_COUNT file(s) in this project differ from the install at $JPLUGIN_ROOT, which is what runs: $(printf '%s\n' "$VENDORED" | head -n 3 | tr '\n' ' ')"
+    echo "    Run /sync to remove the copies; move a change you meant to keep into a project-owned skill or file first."
   fi
 fi
 
@@ -491,12 +522,12 @@ fi
 
 # Pre-plugin copies under ~/.claude/skills/ shadow the plugin's skills for bare
 # /<name> calls in every project, and only install.sh (run from the template
-# checkout) offers to delete them. Names are matched against this project's
-# .agents/skills/, so a user's own skills are never named.
+# checkout) offers to delete them. Names are matched against the install's
+# skills, so a user's own skills are never named.
 LEGACY_SKILLS_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
-if [ -d .agents/skills ] && [ -d "$LEGACY_SKILLS_DIR" ]; then
+if [ "$ADOPTING" = "1" ] && [ -d "$JPLUGIN_ROOT/skills" ] && [ -d "$LEGACY_SKILLS_DIR" ]; then
   STALE_COPIES=""
-  for skill_dir in .agents/skills/*/; do
+  for skill_dir in "$JPLUGIN_ROOT"/skills/*/; do
     skill_name="$(basename "$skill_dir")"
     if [ -d "$LEGACY_SKILLS_DIR/$skill_name" ]; then STALE_COPIES="$STALE_COPIES $skill_name"; fi
   done

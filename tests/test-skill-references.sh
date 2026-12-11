@@ -62,7 +62,7 @@ scan_tokens() {
     }
     {
       line = $0
-      while (match(line, /\.\.\/[A-Za-z0-9_.\/-]+|\.(agents|claude)\/skills\/[A-Za-z0-9_.\/-]+|\.agents\/references\/[A-Za-z0-9_.\/-]+|(references|scripts|assets|templates)\/[A-Za-z0-9_.*?\/-]+/)) {
+      while (match(line, /<jplugin root>\/[A-Za-z0-9_.\/-]+|\.\.\/[A-Za-z0-9_.\/-]+|\.(agents|claude)\/skills\/[A-Za-z0-9_.\/-]+|\.agents\/references\/[A-Za-z0-9_.\/-]+|(references|scripts|assets|templates)\/[A-Za-z0-9_.*?\/-]+/)) {
         tok = substr(line, RSTART, RLENGTH)
         line = substr(line, RSTART + RLENGTH)
         # Trim trailing markdown/punctuation the regex absorbs. Done here rather
@@ -92,6 +92,11 @@ for tree in $TREES; do
       is_glob "$tok" && continue
 
       case "$tok" in
+        "<jplugin root>/"*)
+          # Two levels above a skill: the install's root, `.agents` here.
+          assert_file_exists "${tree%/skills}/${tok#<jplugin root>/}" \
+            "RefInt: $md:$lineno ref $tok resolves from the jplugin root"
+          ;;
         ../*)
           # `<this skill>/../<other>/…`: the install-relative form, executed or not.
           assert_file_exists "$skill_dir/$tok" \

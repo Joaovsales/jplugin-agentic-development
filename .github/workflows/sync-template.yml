@@ -1,18 +1,17 @@
 name: Sync jplugin-agentic-development (reusable)
 
-# Reusable workflow: called by downstream project repos to vendor the
-# template-managed workflow files (skills, agents, hooks, the AGENTS.md managed
-# block and the CLAUDE.md pointer) from the
-# public jplugin-agentic-development repo, opening a PR with any changes.
+# Reusable workflow: called by downstream project repos to write what a project
+# still receives from the public jplugin-agentic-development repo, opening a PR
+# with any changes.
 #
-# Managed (overwritten/added, never deleted): the AGENTS.md managed block,
-#   CLAUDE.md (the @AGENTS.md pointer), .agents/skills/, .agents/agents/,
-#   .agents/references/, .agents/hooks/, .claude/agents/, .claude/settings.json
-#   (.agents/agents/ is the canonical persona tree Pi discovers; mirrored additively,
-#   so a retired persona stays beside its successor until /sync retires it)
-# Retired (not mirrored; /sync deletes the copies, this workflow never deletes): .claude/skills/, .claude/hooks/
-# Preserved: files the project registered in .claude/sync-keep that it already
-#   has, AGENTS.md below the end marker, CLAUDE.local.md
+# Written: the AGENTS.md managed block, CLAUDE.md (the @AGENTS.md pointer),
+#   .claude/settings.json
+# Not copied: everything under .agents/ and .claude/agents/. Skills, references,
+#   hooks, git hooks and personas run from the install (the plugin, or ~/.agents)
+#   (specs/plugin-resolved-payload.md). A copy an earlier sync vendored is named in
+#   the PR body; /sync removes it on confirmation, this workflow never deletes.
+# Retired the same way: .claude/skills/, .claude/hooks/
+# Preserved: AGENTS.md below the end marker, CLAUDE.local.md
 # Not migrated: .claude/project.md. Once CLAUDE.md is the pointer nothing imports
 #   it; this workflow never deletes, so the PR body tells the project to run
 #   /sync locally once (Step 6.6 moves the sections below the end marker).
@@ -51,66 +50,21 @@ jobs:
             https://github.com/Joaovsales/jplugin-agentic-development .tpl-sync
           echo "sha=$(git -C .tpl-sync rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Apply managed paths (non-destructive; preserve project files)
+      - name: Apply managed files (non-destructive; preserve project files)
         id: apply
         run: |
           set -euo pipefail
           T=.tpl-sync
-          # Use /build's routing table, since a project can have its own builder.
-          dispatches_builder() {
-            [ -f "$1" ] && grep -Fq '| `builder` | Builder |' "$1"
-          }
-          # A file the project owns (.claude/sync-keep, matched by the same
-          # filter /sync uses) is left alone when it exists; a missing one is
-          # still installed. A filter failure stops the step.
-          keep_filter="$T/.agents/skills/sync/scripts/sync-retire.py"
-          is_kept() {
-            local verdict
-            verdict="$(printf '%s\n' "$1" | python3 "$keep_filter" --keep-filter --repo .)" || exit 1
-            [ -e "$1" ] && [ "${verdict%%$'\t'*}" = kept ]
-          }
-          build_skill=.agents/skills/build/SKILL.md
-          # A kept build skill is the project's own, so no migration reaches it.
-          if ! is_kept "$build_skill" && dispatches_builder "$T/$build_skill" && ! dispatches_builder "$build_skill"; then
-            echo "persona_transition=true" >> "$GITHUB_OUTPUT"
-            replacements=""
-            for persona in .agents/agents/builder.md .claude/agents/builder.md; do
-              if [ -f "$persona" ] && [ -f "$T/$persona" ] && ! cmp -s "$persona" "$T/$persona" && ! is_kept "$persona"; then
-                replacements="$replacements \`$persona\`"
-              fi
-            done
-            if [ -n "$replacements" ]; then
-              printf 'builder_replacements=%s\n' "$replacements" >> "$GITHUB_OUTPUT"
+          # A root holding a tracked file at a path the template ships is a
+          # vendored copy: named for the PR body, never copied, never deleted.
+          vendored=""
+          for root in .agents/skills .agents/agents .agents/references .agents/hooks .agents/git-hooks .claude/agents .claude/browsers .claude/skills .claude/hooks; do
+            if git ls-files -z -- "$root" | { while IFS= read -r -d '' f; do [ -e "$T/$f" ] && exit 0; done; exit 1; }; then
+              vendored="$vendored \`$root/\`"
             fi
-          fi
-          # Overwrite + add from template. No --delete: an auto-merged PR must
-          # never silently remove a repo-local file. A kept file is never
-          # copied, and is named in the PR body only when it differs from the
-          # template, as /sync reports it.
-          kept=""
-          mirror() {
-            [ -d "$T/$1" ] || return 0
-            local verdicts list verdict path
-            verdicts="$(mktemp)"; list="$(mktemp)"
-            ( cd "$T" && find "$1" \( -type f -o -type l \) -print ) \
-              | python3 "$keep_filter" --keep-filter --repo . > "$verdicts"
-            while IFS=$'\t' read -r verdict path; do
-              if [ "$verdict" = kept ] && [ -e "$path" ]; then
-                cmp -s "$path" "$T/$path" || kept="$kept \`$path\`"
-              else
-                printf '%s\n' "$path" >> "$list"
-              fi
-            done < "$verdicts"
-            rsync -a --files-from="$list" "$T/" ./
-            rm -f "$verdicts" "$list"
-          }
-          mirror ".agents/skills"
-          mirror ".agents/agents"
-          mirror ".agents/references"
-          mirror ".agents/hooks"
-          mirror ".claude/agents"
-          if [ -n "$kept" ]; then
-            printf 'kept=%s\n' "$kept" >> "$GITHUB_OUTPUT"
+          done
+          if [ -n "$vendored" ]; then
+            printf 'vendored=%s\n' "$vendored" >> "$GITHUB_OUTPUT"
           fi
           if [ -f "$T/.claude/settings.json" ]; then
             mkdir -p .claude
@@ -128,8 +82,7 @@ jobs:
         id: cpr
         uses: peter-evans/create-pull-request@v6
         with:
-          # Keep an existing routine sync PR's auto-merge away from the migration.
-          branch: ${{ steps.apply.outputs.persona_transition == 'true' && 'chore/sync-jplugin-builder-migration' || 'chore/sync-jplugin-agentic-development' }}
+          branch: chore/sync-jplugin-agentic-development
           base: ${{ github.event.repository.default_branch }}
           delete-branch: true
           commit-message: "chore(workflow): sync jplugin-agentic-development@${{ steps.fetch.outputs.sha }}"
@@ -139,24 +92,17 @@ jobs:
             [jplugin-agentic-development@${{ inputs.template_ref }}](https://github.com/Joaovsales/jplugin-agentic-development/tree/${{ inputs.template_ref }})
             (`${{ steps.fetch.outputs.sha }}`).
 
-            **Managed (overwritten/added):** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.agents/skills/`, `.agents/agents/`, `.agents/references/`, `.agents/hooks/`, `.claude/agents/`, `.claude/settings.json`
-            **Retired (not mirrored — run `/sync` in the project to delete the copies):** `.claude/skills/`, `.claude/hooks/`
-            **Preserved (untouched):** files matching `.claude/sync-keep` that the project already has, `AGENTS.md` below the end marker, `CLAUDE.local.md`
+            **Written:** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.claude/settings.json`
+            **Preserved (untouched):** `AGENTS.md` below the end marker, `CLAUDE.local.md`
 
-            ${{ steps.apply.outputs.kept != '' && format('**Kept by project (`.claude/sync-keep`):**{0}. Compare them with the template and merge upstream changes by hand.', steps.apply.outputs.kept) || '' }}
+            ${{ steps.apply.outputs.vendored != '' && format('**Vendored harness copies:**{0}. Skills, references, hooks and personas run from the install now, so these copies run nowhere. Run `/sync` in the project once to remove them; it keeps the project''s own skills and `.claude/sync-keep` paths. Retired `.claude/skills/` and `.claude/hooks/` copies go the same way.', steps.apply.outputs.vendored) || '' }}
 
             **Not migrated:** `.claude/project.md`. If this repository still has one, the `CLAUDE.md` pointer above means nothing imports it any more — run `/sync` locally once to move its sections below the `AGENTS.md` end marker (the session banner says so too).
 
-            **Before merging the `builder` migration (1.8.43).** The migration PR requires a manual merge after these steps:
-            - Pi: add a `builder` key to `subagents.agentOverrides` in `~/.pi/agent/settings.json` (PI_SETUP.md § *Settings*). Without it `builder` falls through to `defaultModel`, the Scout tier. Keep the three old keys until every project on the machine has synced.
-            - Codex: re-run `scripts/install-codex.sh` from the template so the `builder` role is rendered. The old role files stay installed and keep their own instructions for projects not yet synced; the agent policy maps their names to `builder`.
-
-            ${{ steps.apply.outputs.builder_replacements != '' && format('**Persona replacement.** This PR replaces project-local builder personas at{0}. Review the diff and move any project instructions you want to keep before merging.', steps.apply.outputs.builder_replacements) || '' }}
-
-            Files are added/overwritten but never deleted. Generated by the reusable sync workflow.
+            Files are written but never deleted. Generated by the reusable sync workflow.
 
       - name: Enable auto-merge when green
-        if: ${{ inputs.auto_merge && steps.cpr.outputs.pull-request-number && steps.apply.outputs.persona_transition != 'true' }}
+        if: ${{ inputs.auto_merge && steps.cpr.outputs.pull-request-number }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

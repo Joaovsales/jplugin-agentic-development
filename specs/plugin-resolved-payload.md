@@ -4,6 +4,7 @@ issue: 509
 implementation_paths:
   - .agents/skills/**/SKILL.md
   - .agents/skills/**/references/**/*.md
+  - .agents/skills/**/references/*.md
   - .agents/skills/**/templates/**
   - .agents/skills/task-registry/lanes/*.md
   - .agents/references/*.md
@@ -38,6 +39,21 @@ implementation_paths:
   - tests/test-install-sh.sh
   - tests/test-pre-push-gate.sh
   - tasks/e2e-log.md
+  - scripts/sync-impact.py
+  - tests/test-sync-impact.sh
+  - tests/test-doc-conventions.sh
+  - tests/test-citations.sh
+  - tests/test-lane-catalogue.sh
+  - tests/test-routine-skills.sh
+  - tests/test-how-why-skills.sh
+  - tests/test-perf.sh
+  - tests/test-plan-render.sh
+  - tests/test-publish-evidence.sh
+  - tests/test-review-context.sh
+  - tests/test-skill-invocation-chain.sh
+  - tests/test-make-it-simpler.sh
+  - tests/run-ledger-regressions.py
+  - specs/plugin-resolved-payload.md
 ---
 
 # Spec: Run harness files from the install, not from the project
@@ -228,9 +244,9 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: abou
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Skill-relative paths | Skill, reference, lane and persona text names harness files from `<this skill>` and `<jplugin root>`; the two scripts resolve from the install root; `tests/test-skill-paths.sh` enforces it | `.agents/skills/**/SKILL.md`, `.agents/skills/**/references/**/*.md`, `.agents/skills/**/templates/**`, `.agents/skills/task-registry/lanes/*.md`, `.agents/references/*.md`, `.agents/agents/*.md`, `.claude/agents/*.md`, `.agents/skills/**/scripts/**/*.py`, `AGENTS.md`, `tests/test-skill-paths.sh`, `tests/test-skill-references.sh` | — | 1 | `bash tests/test-skill-paths.sh && bash tests/test-skill-references.sh` | ~75 files · 6 systems · 1 AC |
-| 2 | Install layout | `install-codex.sh` installs the full layout and the personas, the plugin names its agents, the pre-push hook runs an installed scanner, and a version bump changes what a fixture runs | `scripts/install-codex.sh`, `scripts/render-codex.py`, `.claude-plugin/plugin.json`, `.agents/git-hooks/pre-push`, `install.sh`, `.agents/hooks/session-start.sh`, `specs/unattended-scan.md`, `tests/test-codex-install.sh`, `tests/test-pre-push-gate.sh`, `tests/test-install-sh.sh`, `tests/test-plugin-manifest.sh` | 1 | 4, 6, 7 | `bash tests/test-codex-install.sh && bash tests/test-pre-push-gate.sh && bash tests/test-install-sh.sh && bash tests/test-plugin-manifest.sh` | 11 files · 5 systems · 3 ACs |
-| 3 | Stop vendoring | `/sync` and its CI mirror write only the managed block, pointer and settings and list vendored copies; the banner names a project still vendoring; the managed block and docs describe the layout | `.agents/skills/sync/SKILL.md`, `.agents/skills/sync/scripts/sync-retire.py`, `.github/workflows/sync-template.yml`, `AGENTS.md`, `.claude/settings.json`, `.agents/hooks/session-start.sh`, `README.md`, `PI_SETUP.md`, `tests/test-sync-keep.sh`, `tests/test-sync-retirement-*.sh`, `tests/test-syncable-paths.sh`, `tests/test-session-start.sh` | 2 | 5, 8, 9 | `bash tests/test-sync-keep.sh && bash tests/test-syncable-paths.sh && bash tests/test-session-start.sh && for t in tests/test-sync-retirement-*.sh; do bash "$t" \|\| exit 1; done` | 12+ files · 6 systems · 3 ACs |
+| 1 | Skill-relative paths | Skill, reference, lane and persona text names harness files from `<this skill>` and `<jplugin root>`; the two scripts resolve from the install root; `tests/test-skill-paths.sh` enforces it | `.agents/skills/**/SKILL.md`, `.agents/skills/**/references/*.md`, `.agents/skills/**/references/**/*.md`, `.agents/skills/**/templates/**`, `.agents/skills/task-registry/lanes/*.md`, `.agents/references/*.md`, `.agents/agents/*.md`, `.claude/agents/*.md`, `.agents/skills/**/scripts/*.py`, `.agents/skills/**/scripts/**/*.py`, `AGENTS.md`, `tests/test-skill-paths.sh`, `tests/test-skill-references.sh`, `tests/test-citations.sh`, `tests/test-doc-conventions.sh`, `tests/test-lane-catalogue.sh`, `tests/test-routine-skills.sh`, `tests/test-how-why-skills.sh`, `tests/test-perf.sh`, `tests/test-plan-render.sh`, `tests/test-publish-evidence.sh`, `tests/test-review-context.sh`, `tests/test-skill-invocation-chain.sh`, `tests/test-make-it-simpler.sh`, `tests/run-ledger-regressions.py` | — | 1 | `bash tests/test-skill-paths.sh && bash tests/test-skill-references.sh` | ~75 files · 6 systems · 1 AC |
+| 2 | Install layout | `install-codex.sh` installs the full layout and the personas, the plugin names its agents, the pre-push hook runs an installed scanner, and a version bump changes what a fixture runs | `scripts/install-codex.sh`, `scripts/render-codex.py`, `.claude-plugin/plugin.json`, `.agents/git-hooks/pre-push`, `install.sh`, `.agents/hooks/session-start.sh`, `specs/unattended-scan.md`, `tests/test-codex-install.sh`, `tests/test-pre-push-gate.sh`, `tests/test-install-sh.sh`, `tests/test-plugin-manifest.sh`, `tests/test-session-start.sh` | 1 | 4, 6, 7 | `bash tests/test-codex-install.sh && bash tests/test-pre-push-gate.sh && bash tests/test-install-sh.sh && bash tests/test-plugin-manifest.sh` | 11 files · 5 systems · 3 ACs |
+| 3 | Stop vendoring | `/sync` and its CI mirror write only the managed block, pointer and settings and list vendored copies; the banner names a project still vendoring; the managed block and docs describe the layout | `.agents/skills/sync/SKILL.md`, `.agents/skills/sync/scripts/sync-retire.py`, `.github/workflows/sync-template.yml`, `AGENTS.md`, `.claude/settings.json`, `.agents/hooks/session-start.sh`, `README.md`, `PI_SETUP.md`, `scripts/sync-impact.py`, `.agents/git-hooks/pre-push`, `.agents/skills/verify-evidence/SKILL.md`, `.agents/skills/perf/references/web-lab.md`, `tests/test-sync-keep.sh`, `tests/test-sync-retirement-*.sh`, `tests/test-syncable-paths.sh`, `tests/test-session-start.sh`, `tests/test-sync-impact.sh`, `tests/test-doc-conventions.sh`, `tests/test-pre-push-gate.sh`, `tests/test-skill-paths.sh`, `tests/test-skill-references.sh`, `specs/plugin-resolved-payload.md` | 2 | 5, 8, 9 | `bash tests/test-sync-keep.sh && bash tests/test-syncable-paths.sh && bash tests/test-session-start.sh && for t in tests/test-sync-retirement-*.sh; do bash "$t" \|\| exit 1; done` | 12+ files · 6 systems · 3 ACs |
 | 4 | Harness walkthroughs | A fixture with no `.agents/` runs `/build`, `/quality-gate` and `/wrap-up-session` from the install on Claude Code, Codex and Pi, recorded in the e2e log | `tasks/e2e-log.md` | 3 | 2, 3 | `python3 .agents/skills/verify-evidence/scripts/e2e_evidence.py --help` | 1 file · 1 system · 2 ACs |
 
 Build prompt:

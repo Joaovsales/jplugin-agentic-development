@@ -28,11 +28,6 @@
 #
 # The template's own tests/ and scripts/ run from this repository and are not
 # scanned.
-#
-# ALLOWLIST names the files whose project-relative paths a later slice of the
-# spec removes. It may only shrink: an allowlisted file with no offence left
-# fails, so the entry goes when its file is fixed, and the list goes with it.
-ALLOWLIST=".agents/skills/sync/SKILL.md"
 . "$(dirname "$0")/lib.sh"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,12 +38,10 @@ under_test .agents/agents >/dev/null
 # scan <root> — print one `<file>:<line>: <reason>` per offence under <root>,
 # a tree shaped like this repository (`.agents/`, `.claude/agents/`, AGENTS.md).
 scan() {
-  python3 -I - "$1" "${2:-}" <<'PY'
+  python3 -I - "$1" <<'PY'
 import os, re, sys
 
 root = sys.argv[1]
-allow = set(sys.argv[2].split())
-allowed_hits = set()
 R = os.path.join(root, ".agents")
 PROJECT = re.compile(r"(?<![\w./>-])\.agents/(?:skills|references|hooks|git-hooks|agents)/[\w.\-/*{}<>]*[\w\-/*}]")
 PLACE = re.compile(r"<(this skill|jplugin root)>(/[\w.\-/*{}<>]*[\w\-/*}>])?")
@@ -94,9 +87,6 @@ for rel in files():
             if vague(tok):
                 continue
             if os.path.isfile(os.path.join(root, tok)):
-                if rel in allow:
-                    allowed_hits.add(rel)
-                    continue
                 print(f"{rel}:{n}: project-relative path to an installed file: {tok}")
         for m in PLACE.finditer(line):
             name, tail = m.group(1), (m.group(2) or "").rstrip(".")
@@ -110,13 +100,11 @@ for rel in files():
             base = skill if name == "this skill" else R
             if not os.path.exists(os.path.normpath(base + tail)):
                 print(f"{rel}:{n}: <{name}>{tail} resolves to nothing in the install")
-for rel in sorted(allow - allowed_hits):
-    print(f"{rel}: allowlisted but has no project-relative path left; drop it from ALLOWLIST")
 PY
 }
 
 begin_case "the template's own text"
-run scan "$REPO" "$ALLOWLIST"
+run scan "$REPO"
 assert_exit 0 "the scanner runs over the template"
 assert_eq "" "$output" "no skill, reference, persona or managed-block line names a harness file from the project"
 end_case
@@ -153,9 +141,6 @@ assert_contains "$output" ".agents/agents/persona.md:3: <jplugin root>/reference
 assert_contains "$output" ".agents/references/other.md:1: project-relative path" "a shared reference is scanned"
 assert_contains "$output" "AGENTS.md:2: project-relative path" "the managed block is scanned"
 assert_eq 6 "$(printf '%s\n' "$output" | grep -c .)" "the resolving placeholders, directories, globs and project text below the end marker are not reported"
-run scan "$F" ".agents/references/other.md .agents/agents/persona.md"
-assert_not_contains "$output" "other.md:1:" "an allowlisted file's project-relative path is not reported"
-assert_contains "$output" ".agents/agents/persona.md: allowlisted but has no project-relative path left" "an allowlisted file with nothing left to allow fails, so the list only shrinks"
 end_case
 
 finish
