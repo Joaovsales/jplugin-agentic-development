@@ -1,6 +1,6 @@
 ---
 name: slice
-description: Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan block in tasks/todo.md, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes.
+description: Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan file in tasks/plans/, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes.
 argument-hint: "<spec path> [--issue #N]"
 disable-model-invocation: false
 harness: universal
@@ -29,8 +29,10 @@ The spec's § Acceptance Criteria, its `implementation_paths` frontmatter and
 ### 1. Validate before writing anything
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py validate --spec <spec>
+python3 .agents/skills/slice/scripts/slice.py validate --spec <spec> --index tasks/plans/<feature>.md
 ```
+
+`--index` names the plan file Step 4 writes; validate reads it only when it exists.
 
 Refuses, naming the slices or the path, on: two slices whose surfaces
 intersect with no blocker between them (directly or transitively), a cycle,
@@ -65,7 +67,13 @@ Sizing: <N> slices. Ceiling: per `slice/references/sizing.md`. Over: <none | sli
 A slice over the ceiling is allowed only when the `Sizing:` line names it and
 says why; it is never silent.
 
-### 4. Write the plan block into `tasks/todo.md`
+### 4. Write the plan block into `tasks/plans/<feature>.md`
+
+One file per feature, holding exactly one block: a new path per feature cannot
+conflict with another branch's plan, as appending to `tasks/todo.md` did.
+`<feature>` is the spec's file name without `.md`; a plan with no spec takes its
+title slug plus `-<sha>`, the 7-character `HEAD` sha. The file stays after its
+last row is `[x]`.
 
 The block links its feature once. With `--issue`, or a spec `> Origin:` that
 names an issue, write the `> Issue:` line. Otherwise mint one id with a single
@@ -116,7 +124,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/<feature>.md`.
-Plan: `## Plan: <feature>` in `tasks/todo.md`, <N> slices, ready set <1, 2>.
+Plan: `## Plan: <feature>` in `tasks/plans/<feature>.md`, <N> slices, ready set <1, 2>.
 Files: <implementation_paths, comma-separated>.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
@@ -153,7 +161,7 @@ the spec, not gitignored — approval attaches to it.
 
 ```
 ✓ Build Order written: <abs spec path>
-✓ Plan written: <abs todo path>
+✓ Plan written: <abs plan path>
 ✓ Visual written: <abs page path>
 Spec and plan are ready to be built. Start a fresh session with this prompt:
 <build prompt, verbatim>
@@ -163,7 +171,7 @@ or, when the readiness gate refuses:
 
 ```
 ✓ Build Order written: <abs spec path>
-✓ Plan written: <abs todo path>
+✓ Plan written: <abs plan path>
 ✓ Visual written: <abs page path>
 not ready: <ids>
 ```
@@ -182,7 +190,7 @@ last thing its session says.
 - **Hand-edited plan with an unordered overlap.** `slice.py ready` reports
   the pair; `/build` serializes it in table order instead of guessing.
 
-- **How callers read a block's link.** `slice.py link --index tasks/todo.md --spec <spec>`
+- **How callers read a block's link.** `slice.py link --plan tasks/plans/<feature>.md --spec <spec>`
   prints `link: <state>` and `done: <yes|no>`; `<state>` is `legacy`, `issue <ref>`,
   `linked <id> <ref>` (the `<ref>` is what a PR writes after `Closes`: `owner/repo#N`
   for a URL or a qualified ref, `#N` for a bare number), `unlinked <id>` (a feature
@@ -193,7 +201,8 @@ last thing its session says.
   plan blocks naming one spec) or an unparsable row inside the block exits 2 with the problem, as `ready`
   does; `validate` reports it with exit 1. A malformed row in another spec's block
   refuses nothing here.
-  Without `--spec` it prints one `<spec> link: <state> done: <yes|no>` line per
+  `link --plans tasks/plans/` reads every plan file instead of one. Without
+  `--spec` it prints one `<spec> link: <state> done: <yes|no>` line per
   plan block that names a spec, or, when any block is malformed, every refusal on
   stderr, no line on stdout and exit 2.
 

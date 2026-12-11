@@ -16,6 +16,12 @@ the external ticket or the linked spec, and is fetched one task at a time.
 That bound is the point. An index that stays small can be loaded at the top of
 every session; a `tasks/todo.md` that has absorbed nine closed plan blocks cannot.
 
+The index is read from two places as one: `tasks/todo.md`, for rows that belong
+to no plan, and every plan file under `tasks/plans/`, which holds its feature row
+and the rows a session added while that plan was active. An update edits the row
+in the file that holds it. An id found in two files refuses the index, as a
+malformed row does.
+
 ## Iron Laws
 
 1. **Dry-run is the default.** Every command previews. `--apply` is the only way
@@ -187,6 +193,11 @@ Content is passed as structured fields (`--summary`, `--evidence`, `--criterion`
 a Markdown body. Each round-trips through the
 local provider's metadata block or a managed section, so re-running replaces the
 record instead of accreting a second copy beside the first.
+
+A new row goes to `tasks/todo.md` unless the caller names the active plan file
+with `--plan tasks/plans/<feature>.md`; a `--plan` that names no plan file is
+refused. Rows a session adds while a plan is active, such as deferrals, take
+`--plan`, so two branches building two plans never append to the same file.
 
 Omit `--summary` to keep the summary on an existing task update. Supply
 `--summary ''` to clear the index summary. When an update rewrites the row,

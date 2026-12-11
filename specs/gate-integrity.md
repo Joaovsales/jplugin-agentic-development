@@ -225,7 +225,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/gate-integrity.md`.
-Plan: `## Plan: Gate integrity` in `tasks/todo.md`, 3 slices, ready set <1>.
+Plan: `## Plan: Gate integrity` in `tasks/plans/gate-integrity.md`, 3 slices, ready set <1>.
 Files: .agents/skills/quality-gate/scripts/gate-integrity.py, .agents/skills/quality-gate/SKILL.md, .agents/skills/build/SKILL.md, AGENTS.md, tests/test-gate-integrity.sh, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

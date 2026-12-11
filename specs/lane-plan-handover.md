@@ -149,7 +149,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/lane-plan-handover.md`.
-Plan: `## Plan: lane-plan-handover` in `tasks/todo.md`, 5 slices, ready set 1, 2, 4.
+Plan: `## Plan: lane-plan-handover` in `tasks/plans/lane-plan-handover.md`, 5 slices, ready set 1, 2, 4.
 Files: .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/references/routine-prompts/improve.md, .agents/skills/go/SKILL.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/refactor.md, .agents/skills/task-registry/lanes/babysit.md, .agents/skills/build/SKILL.md, AGENTS.md, tests/test-doc-conventions.sh, tests/test-go-lanes.sh, tests/test-routines-contract.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.

@@ -1,0 +1,4 @@
+## Session Summary — [2026-12-11] [88111e0..9fe92fa]
+- Completed: specs/per-session-task-files.md, all four slices (plan files, active plan rule, session files, migration); this repository's tasks/todo.md migrated (#143 closed by it); three full quality-gate passes and two delta passes, every MUST-FIX applied; living-spec reconciliation across the specs that named tasks/todo.md for plan blocks.
+- Pending: none in this plan.
+- Carry-forward: six plan files migrated from the old tasks/todo.md still hold open rows from earlier work (`slice.py link --plans tasks/plans` lists them as `done: no`); they tie on the migration commit, so `slice.py active` refuses (exit 2, naming them) and the banner says so until one is worked on or the stale ones are closed. Branches cut before the migration resolve their tasks/todo.md conflict with `migrate_task_files.py --from <their own todo.md>` while the merge is in progress.

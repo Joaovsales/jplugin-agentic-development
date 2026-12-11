@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md</title>
+<style>/* jplugin plan theme — inlined into every visual plan by
+   .agents/skills/visual-plan/scripts/plan_render.py. Rules: design/plan-theme/DESIGN.md.
+   Derived from the minimal technical journal prototype (design/prototypes/minimalist/). */
+
+:root {
+  color-scheme: light;
+  --paper: #f7f7f4; --surface: #ffffff; --ink: #26251e; --body: #4f4e48; --muted: #6b675f;
+  --line: #dcdad2; --strong: #b9b7ac; --code: #f0f0ea; --wash: #f1ebe5; --accent: #b93f18;
+  --c-decision: #1f5fa8; --c-criterion: #2d6a35; --c-risk: #8a5300; --c-question: #6a3d9a;
+  --c-blocker: #b3261e; --c-constraint: #4a5868; --c-contract: #0f6b6b; --c-model: #7a4b2a;
+  --c-slice: #3b4cc0; --c-prompt: #b93f18; --c-diagram: #50504a; --c-reference: #5f5c55;
+  --t-decision: #eaf1fa; --t-criterion: #ebf4ec; --t-risk: #f8f0e2; --t-question: #f2edf8;
+  --t-blocker: #fbeceb; --t-slice: #eeeffb; --t-prompt: #f8ece6;
+  --display: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Arial, Helvetica, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --measure: 68ch;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #161714; --surface: #1f211d; --ink: #f2f0e8; --body: #d5d1c6; --muted: #a49f92;
+    --line: #41443d; --strong: #64685f; --code: #252820; --wash: #352b25; --accent: #ff9569;
+    --c-decision: #8db8f0; --c-criterion: #8fd19a; --c-risk: #f0b45c; --c-question: #c4a3ef;
+    --c-blocker: #ff8a80; --c-constraint: #a9b6c6; --c-contract: #7fd3d0; --c-model: #d9a77f;
+    --c-slice: #a5b0ff; --c-prompt: #ff9569; --c-diagram: #c9c6bc; --c-reference: #b5b0a4;
+    --t-decision: #1c2633; --t-criterion: #1b2a1e; --t-risk: #2e2414; --t-question: #261f31;
+    --t-blocker: #331b19; --t-slice: #1f2238; --t-prompt: #33221b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #161714; --surface: #1f211d; --ink: #f2f0e8; --body: #d5d1c6; --muted: #a49f92;
+  --line: #41443d; --strong: #64685f; --code: #252820; --wash: #352b25; --accent: #ff9569;
+  --c-decision: #8db8f0; --c-criterion: #8fd19a; --c-risk: #f0b45c; --c-question: #c4a3ef;
+  --c-blocker: #ff8a80; --c-constraint: #a9b6c6; --c-contract: #7fd3d0; --c-model: #d9a77f;
+  --c-slice: #a5b0ff; --c-prompt: #ff9569; --c-diagram: #c9c6bc; --c-reference: #b5b0a4;
+  --t-decision: #1c2633; --t-criterion: #1b2a1e; --t-risk: #2e2414; --t-question: #261f31;
+  --t-blocker: #331b19; --t-slice: #1f2238; --t-prompt: #33221b;
+}
+
+/* ---------------------------------------------------------------- base */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.62 var(--sans); overflow-wrap: break-word; }
+a { color: inherit; text-underline-offset: .2em; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { background: var(--wash); color: var(--ink); }
+p, li { color: var(--body); max-width: var(--measure); }
+code { font: .88em/1.4 var(--mono); background: var(--code); padding: .08em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+pre { margin: 16px 0 24px; background: var(--code); padding: 18px 20px; overflow-x: auto; font: 13px/1.6 var(--mono); color: var(--ink); max-width: 100%; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+blockquote { margin: 0 0 20px; padding: 2px 0 2px 16px; border-left: 2px solid var(--strong); color: var(--muted); }
+h1, h2, h3 { color: var(--ink); }
+h3 { font: 600 17px/1.3 var(--sans); letter-spacing: -.01em; margin: 26px 0 10px; }
+ul, ol { padding-left: 22px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.skip { position: absolute; left: 10px; top: -60px; padding: 8px 12px; background: var(--ink); color: var(--paper); z-index: 30; }
+.skip:focus { top: 10px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ------------------------------------------------------------- layout */
+.masthead { max-width: 1440px; margin: 0 auto; padding: clamp(36px, 6vw, 84px) clamp(16px, 4vw, 64px) 26px; border-bottom: 1px solid var(--line); }
+.folio { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin: 0 0 22px; color: var(--muted); font: 12px/1.5 var(--mono); max-width: none; }
+.masthead h1 { font: 400 clamp(36px, 6vw, 76px)/1.02 var(--display); letter-spacing: -.035em; margin: 0 0 18px; max-width: 22ch; }
+.source { margin: 0; font: 13px/1.5 var(--mono); color: var(--muted); max-width: none; }
+.source a { color: var(--ink); }
+.shell { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); padding: 0 clamp(16px, 4vw, 64px); }
+main { min-width: 0; padding-bottom: 80px; }
+
+/* ----------------------------------------------------------- navigation */
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 26px 0; font-size: 14px; }
+.toc-menu > summary { list-style: none; cursor: pointer; font: 12px/1.4 var(--mono); color: var(--muted); padding: 6px 0; }
+.toc-menu > summary::-webkit-details-marker { display: none; }
+.toc ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.toc li { margin: 0; max-width: none; }
+.toc a { display: block; padding: 5px 0 5px 12px; border-left: 2px solid var(--line); text-decoration: none; color: var(--body); line-height: 1.35; }
+.toc a:hover { color: var(--ink); border-left-color: var(--strong); }
+.toc a[aria-current="true"] { color: var(--ink); border-left-color: var(--accent); font-weight: 600; }
+.toc .toc-prompt { margin-top: 12px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 8px; }
+.btn, .copy, .review button { font: 600 13px/1 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--strong); border-radius: 4px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+.btn:hover, .copy:hover, .review button:hover { border-color: var(--ink); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ------------------------------------------------- lead, strip, blockers */
+.lead { margin: 30px 0 26px; }
+.lead p { font: 400 clamp(20px, 2.2vw, 27px)/1.42 var(--display); color: var(--ink); max-width: 40ch; margin: 0 0 14px; }
+.lead .lead-label, .card-label { font: 600 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.lead .lead-label { color: var(--muted); display: block; margin-bottom: 10px; }
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin: 0 0 26px; }
+.stat { display: block; padding: 14px 14px 14px 0; text-decoration: none; }
+.stat + .stat { border-left: 1px solid var(--line); padding-left: 14px; }
+.stat-n { display: block; font: 400 30px/1.1 var(--display); color: var(--ink); }
+.stat-l { display: block; font: 12px/1.3 var(--mono); color: var(--muted); }
+.stat-alert .stat-n { color: var(--c-blocker); }
+.strip-label { grid-column: 1 / -1; display: flex; gap: 4px; align-items: baseline; padding: 8px 0 0; color: var(--muted); }
+.strip-label + .stat { border-left: 0; padding-left: 0; }
+.blockers { border: 1px solid var(--c-blocker); border-left-width: 6px; background: var(--t-blocker); padding: 16px 20px; margin: 0 0 30px; }
+.blockers h2 { font: 600 18px/1.3 var(--sans); margin: 0 0 8px; color: var(--c-blocker); }
+.blockers ul { margin: 0; padding-left: 0; list-style: none; }
+.blockers li { padding: 4px 0; max-width: none; }
+.blockers .none { color: var(--body); margin: 0; }
+
+/* ------------------------------------------------------------- sections */
+.sec { scroll-margin-top: 12px; border-bottom: 1px solid var(--line); }
+.sec > details > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 30px 0 18px; }
+.sec > details > summary::-webkit-details-marker { display: none; }
+.sec > details > summary::after { content: "+"; margin-left: auto; font: 400 22px/1 var(--mono); color: var(--muted); }
+.sec > details[open] > summary::after { content: "\2212"; }
+.sec h2 { font: 400 clamp(28px, 3.4vw, 44px)/1.08 var(--display); letter-spacing: -.03em; margin: 0; }
+.sec-count { font: 12px/1 var(--mono); color: var(--muted); }
+.sec > details > :not(summary) { margin-left: 0; }
+.sec > details { padding-bottom: 26px; }
+.table-scroll { overflow-x: auto; max-width: 100%; margin: 14px 0 22px; border-top: 1px solid var(--ink); }
+.table-scroll:focus-visible { outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { position: sticky; top: 0; background: var(--paper); text-align: left; font: 600 12px/1.35 var(--mono); color: var(--muted); padding: 10px 12px 8px 0; border-bottom: 1px solid var(--strong); vertical-align: bottom; }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--body); min-width: 9ch; }
+
+/* ---------------------------------------------------------------- cards */
+.cards { display: grid; gap: 12px; margin: 6px 0 18px; padding: 0; list-style: none; }
+.card { background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; max-width: none; min-width: 0; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.card-head h3 { margin: 0; font: 600 16px/1.35 var(--sans); flex: 1 1 18ch; min-width: 0; }
+.card-icon { font: 700 14px/1 var(--mono); width: 1.5em; text-align: center; flex: none; }
+.card-id { font: 600 12px/1 var(--mono); color: var(--ink); background: var(--code); padding: 4px 6px; border-radius: 3px; }
+.card p { margin: 8px 0 0; }
+.card-body { margin-top: 8px; }
+.card-more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.card-more > summary { cursor: pointer; font: 600 12px/1.4 var(--mono); color: var(--muted); }
+.card-more dl { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; }
+.card-more dt { font: 600 12px/1.6 var(--mono); color: var(--muted); }
+.card-more dd { margin: 0; color: var(--body); }
+.chosen { position: relative; padding-left: 26px; color: var(--ink); overflow-wrap: anywhere; }
+.chosen::before { position: absolute; left: 0; top: .2em; }
+.chosen::before { content: "\2713"; font: 700 12px/1 var(--mono); color: var(--c-criterion); border: 1px solid currentColor; border-radius: 50%; width: 18px; height: 18px; display: inline-grid; place-items: center; flex: none; }
+.callout-wrong { border-left: 3px solid var(--c-blocker); padding: 6px 10px; background: var(--t-blocker); color: var(--ink); }
+.meta { font: 12px/1.5 var(--mono); color: var(--muted); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: none; }
+
+/* chips: text labels first, colour second */
+.chip { font: 600 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip-settled { color: var(--c-criterion); }
+.chip-open, .chip-uncovered, .chip-blocked { color: var(--c-blocker); border-style: dashed; }
+.chip-new { color: var(--c-contract); }
+.chip-changed { color: var(--c-risk); }
+.chip-verify { color: var(--c-question); border-style: dashed; }
+.lvl { font: 600 11px/1 var(--mono); padding: 3px 6px; border: 1px solid var(--strong); border-radius: 3px; color: var(--ink); }
+.lvl-H { border-color: var(--c-blocker); color: var(--c-blocker); border-width: 2px; }
+.lvl-M { border-color: var(--c-risk); color: var(--c-risk); }
+.lvl-L { color: var(--muted); }
+
+/* one colour, icon, label and border shape per component type */
+.card-decision { border-color: var(--c-decision); border-style: solid; }
+.card-decision .card-icon, .card-decision .card-label { color: var(--c-decision); }
+.card-decision.is-open { background: var(--t-decision); }
+.card-criterion { border: 0; border-left: 3px solid var(--c-criterion); background: transparent; padding: 8px 12px; }
+.card-criterion .card-icon, .card-criterion .card-label { color: var(--c-criterion); }
+.card-criterion.is-uncovered { border-left-color: var(--c-blocker); border-left-style: dashed; background: var(--t-blocker); }
+.card-risk { border: 3px double var(--c-risk); }
+.card-risk .card-icon, .card-risk .card-label { color: var(--c-risk); }
+.card-question { border: 2px dashed var(--c-question); background: var(--t-question); }
+.card-question .card-icon { color: var(--c-question); border: 2px solid currentColor; border-radius: 50%; width: 22px; height: 22px; display: inline-grid; place-items: center; }
+.card-question .card-label { color: var(--c-question); }
+.card-constraint { border: 1px dotted var(--c-constraint); }
+.card-constraint .card-icon, .card-constraint .card-label { color: var(--c-constraint); }
+.card-contract { border: 1px solid var(--line); border-left: 6px solid var(--c-contract); }
+.card-contract .card-icon, .card-contract .card-label { color: var(--c-contract); }
+.card-contract pre { margin: 10px 0 0; }
+.card-model { border: 1px solid var(--line); border-top: 4px solid var(--c-model); }
+.card-model .card-icon, .card-model .card-label { color: var(--c-model); }
+.card-slice { border: 2px solid var(--c-slice); border-radius: 0 12px 12px 0; }
+.card-slice .card-icon, .card-slice .card-label { color: var(--c-slice); }
+.card-slice.is-blocked { background: var(--t-blocker); border-style: dashed; }
+.card-prompt { border: 2px solid var(--c-prompt); background: var(--t-prompt); padding: 18px 20px; }
+.card-prompt .card-icon, .card-prompt .card-label { color: var(--c-prompt); }
+.card-prompt pre { background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-prompt.not-ready { border-style: dashed; border-color: var(--c-blocker); background: var(--t-blocker); }
+.not-ready-msg { font-weight: 700; color: var(--c-blocker); }
+.card-reference { border: 0; border-top: 1px dotted var(--c-reference); background: transparent; padding: 10px 0; }
+.card-reference .card-icon, .card-reference .card-label { color: var(--c-reference); }
+.card-blockers .card-icon, .card-blockers .card-label { color: var(--c-blocker); }
+.card-strip .card-label { color: var(--muted); }
+.card-lead .card-label { color: var(--muted); }
+
+/* ------------------------------------------------------------- diagrams */
+.diagram { margin: 18px 0 24px; border: 1px solid var(--line); background: var(--surface); padding: 14px 16px; min-width: 0; }
+.diagram .card-icon, .diagram .card-label { color: var(--c-diagram); }
+.diagram-scroll { overflow-x: auto; max-width: 100%; margin-top: 8px; }
+.diagram svg { display: block; max-width: none; height: auto; font-family: var(--sans); }
+.diagram figcaption { font: 13px/1.5 var(--sans); color: var(--body); margin-top: 8px; }
+.diagram-source, .text-diagram { margin-top: 10px; }
+.diagram-source > summary, .text-diagram > summary { cursor: pointer; font: 600 12px/1.4 var(--mono); color: var(--muted); }
+.text-diagram { border: 1px dashed var(--strong); padding: 8px 12px; margin: 12px 0 20px; }
+svg .node rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+svg .node text { fill: var(--ink); font-size: 13px; }
+svg .node .node-sub { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+svg .node-new rect { stroke: var(--c-contract); stroke-width: 2.4; }
+svg .node-changed rect { stroke: var(--c-risk); stroke-width: 2.4; stroke-dasharray: 6 3; }
+svg .node-blocked rect { stroke: var(--c-blocker); stroke-width: 2.4; stroke-dasharray: 3 3; fill: var(--t-blocker); }
+svg a:focus-visible rect, svg a:hover rect { stroke: var(--accent); stroke-width: 2.6; }
+svg .edge { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+svg .edge-dashed { stroke-dasharray: 5 4; }
+svg .arrow { fill: var(--muted); }
+svg .edge-label { fill: var(--body); font-size: 11px; font-family: var(--mono); }
+svg .label-bg { fill: var(--surface); }
+svg .lane { fill: var(--code); stroke: var(--line); }
+svg .lane-label { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+svg .lifeline { stroke: var(--strong); stroke-dasharray: 4 4; }
+svg .actor rect { fill: var(--surface); stroke: var(--ink); }
+svg .actor text { fill: var(--ink); font-size: 13px; }
+svg .msg { stroke: var(--ink); stroke-width: 1.3; fill: none; }
+svg .msg-reply { stroke-dasharray: 5 4; }
+svg .msg-label { fill: var(--ink); font-size: 12px; }
+svg .frame { fill: none; stroke: var(--c-question); stroke-width: 1.2; }
+svg .frame-label { fill: var(--c-question); font-size: 11px; font-family: var(--mono); font-weight: 600; }
+svg .frame-tab { fill: var(--t-question); stroke: var(--c-question); }
+svg .frame-divider { stroke: var(--c-question); stroke-dasharray: 4 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 12px/1.4 var(--mono); color: var(--muted); margin-top: 8px; padding: 0; list-style: none; }
+.legend li { max-width: none; }
+
+/* -------------------------------------------------------------- review */
+.review { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.review button { padding: 6px 9px; min-height: 30px; font-size: 12px; }
+.review button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.review label { display: flex; align-items: center; gap: 6px; flex: 1 1 16ch; min-width: 0; font: 12px/1.3 var(--mono); color: var(--muted); }
+.review textarea, .review select, .review input { font: 13px/1.4 var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--strong); border-radius: 4px; padding: 6px 8px; flex: 1 1 16ch; min-width: 0; }
+.review-status { font: 12px/1.4 var(--mono); color: var(--muted); margin: 8px 0 0; max-width: none; }
+.review-panel { border: 1px solid var(--strong); padding: 16px 18px; margin: 26px 0; }
+.review-panel pre { white-space: pre-wrap; }
+
+/* ------------------------------------------------------- blockers-only */
+body.only-blockers main .sec:not(.has-blockers),
+body.only-blockers main .cards > :not(.is-blocker),
+body.only-blockers main .ac-list > :not(.is-blocker) { display: none; }
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width: 767px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .toc { position: sticky; top: 0; z-index: 20; max-height: none; overflow: visible; background: var(--paper); border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .toc-menu > summary { font-size: 14px; color: var(--ink); padding: 10px 0; }
+  .toc-menu > summary::before { content: "\2630  "; }
+  .toc-menu[open] ol { max-height: 70vh; overflow-y: auto; padding-bottom: 10px; }
+  .masthead h1 { font-size: clamp(32px, 10vw, 48px); }
+  .stat + .stat { border-left: 0; padding-left: 0; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-more dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 768px) {
+  .toc-menu > summary { pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ---------------------------------------------------------------- print */
+@media print {
+  :root { --paper: #fff; --surface: #fff; }
+  .toc, .controls, .review, .copy, .skip, .review-panel { display: none !important; }
+  .shell { display: block; padding: 0; }
+  .sec > details > summary::after { content: ""; }
+  .card, .diagram { break-inside: avoid; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 10px; color: var(--muted); }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body class="plan">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead"><p class="folio"><span>Visual plan</span><span><a href="#build-prompt">Build prompt ↓</a></span></p><h1>Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md</h1><p class="source">Source: <a href="per-session-task-files.md">specs/per-session-task-files.md</a> · sha256 <code>be22b827b7b3</code></p></header>
+<div class="shell"><nav class="toc" aria-label="Contents"><details class="toc-menu" open><summary>Contents</summary><ol><li><a href="#summary-lead">Summary</a></li><li><a href="#blockers">Blockers</a></li><li><a href="#behavior">Behavior</a></li><li><a href="#inputs">Inputs</a></li><li><a href="#outputs">Outputs</a></li><li><a href="#edge-cases">Edge Cases</a></li><li><a href="#decisions">Decisions</a></li><li><a href="#acceptance-criteria">Acceptance Criteria</a></li><li><a href="#implementation-paths">Implementation Paths</a></li><li><a href="#build-order">Build Order</a></li><li><a href="#build-prompt">Build prompt</a></li><li><a href="#review">Review</a></li></ol></details></nav><main id="main">
+<section class="lead card-lead" id="summary-lead" aria-label="Summary"><span class="lead-label"><span class="card-icon" aria-hidden="true">¶</span> <span class="card-label">Summary</span></span><p>Each feature&#x27;s plan block and each session&#x27;s summary live in their own file. <code>tasks/todo.md</code> keeps only the index rows that belong to no plan. Two branches that each run a full plan → build → wrap-up cycle then merge into master with no conflict, on GitHub as well as locally.</p></section>
+<nav class="strip card-strip" aria-label="At a glance"><span class="strip-label"><span class="card-icon" aria-hidden="true">#</span><span class="card-label">At a glance</span></span><a class="stat" href="#build-order"><span class="stat-n">4</span><span class="stat-l">slices</span></a><a class="stat" href="#acceptance-criteria"><span class="stat-n">7</span><span class="stat-l">criteria</span></a><a class="stat" href="#decisions"><span class="stat-n">8</span><span class="stat-l">decisions</span></a><a class="stat" href="#decisions"><span class="stat-n">0</span><span class="stat-l">open items</span></a><a class="stat" href="#blockers"><span class="stat-n">0</span><span class="stat-l">blockers</span></a></nav>
+<section class="blockers card-blockers" id="blockers" aria-labelledby="blockers-h"><h2 id="blockers-h"><span class="card-icon" aria-hidden="true">!</span><span class="card-label">Blockers</span> <span class="sec-count">0</span></h2><p class="none">No blockers: no open decision, blocking question, uncovered criterion or unmitigated high-impact risk.</p></section>
+<div class="controls" role="toolbar" aria-label="Disclosure"><button type="button" class="btn" data-action="expand">Expand all</button><button type="button" class="btn" data-action="collapse">Collapse all</button><button type="button" class="btn" data-action="blockers" aria-pressed="false">Show only blockers</button></div>
+<section class="sec sec-generic" id="behavior" data-kind="generic"><details class="sec-body" open><summary><h2>Behavior</h2></summary><p>Each feature&#x27;s plan block and each session&#x27;s summary live in their own file. <code>tasks/todo.md</code> keeps only the index rows that belong to no plan. Two branches that each run a full plan → build → wrap-up cycle then merge into master with no conflict, on GitHub as well as locally.</p>
+<p>Today every PR appends its <code>## Plan:</code> block and its <code>## Session Summary</code> to the end of <code>tasks/todo.md</code>:</p>
+<ul><li>On 2026-11-03 all 12 open PRs conflicted on that file, and 9 of them were pure append/append conflicts.</li><li>A union merge (#380) is unsafe here: it kept both the <code>[x]</code> and the <code>[ ]</code> copy of one row. GitHub also ignores <code>.gitattributes</code> when it computes mergeability.</li><li>The file is now 3,506 lines, with 66 plan blocks and 133 session summaries. Most blocks are fully checked, which #143 has flagged since 2026-09-16.</li></ul>
+<p>A new file only conflicts with another branch that creates the same path, so every new name below carries a part no other branch can produce (§ Edge Cases).</p>
+<p>An <strong>index row</strong> is any line <code>/task-registry</code> parses as a row (<code>- [ ]</code>, <code>[~]</code>, <code>[!]</code>, <code>[x]</code>, with or without a <code>task-id:</code> marker), wherever it sits today: under the index, inside a <code>## Plan:</code> block, or under a <code>## Session Summary</code>, <code>## Tidy:</code> or <code>## Deferred</code> heading. About 24 open rows sit under those last three kinds of heading today.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table: Content, Today, After"><table><thead><tr><th scope="col">Content</th><th scope="col">Today</th><th scope="col">After</th></tr></thead><tbody><tr><td><code>## Plan: &lt;feature&gt;</code> block, its feature row, handovers, <code>&gt; Blocked:</code> lines</td><td>appended to <code>tasks/todo.md</code></td><td><code>tasks/plans/&lt;feature&gt;.md</code>, with one block per file and the same grammar</td></tr><tr><td>rows a session adds while a plan is active (deferrals, spec-reconciliation upserts)</td><td>appended to <code>tasks/todo.md</code></td><td>the active plan file</td></tr><tr><td><code>## Session Summary — [date] [a..b]</code></td><td>appended to <code>tasks/todo.md</code></td><td><code>tasks/sessions/&lt;YYYY-MM-DD&gt;-&lt;branch-slug&gt;-&lt;a&gt;.md</code>, <code>&lt;a&gt;</code> the range&#x27;s start sha, 7 characters</td></tr><tr><td>routine step ledgers</td><td>appended to <code>tasks/todo.md</code></td><td>in the session file</td></tr><tr><td>index rows that belong to no plan</td><td><code>tasks/todo.md</code></td><td><code>tasks/todo.md</code> (unchanged)</td></tr></tbody></table></div>
+<p><code>/task-registry</code> reads its index from <code>tasks/todo.md</code> and every <code>tasks/plans/*.md</code> together (Decision 6). An id found in two files is a load error, as a duplicate within one file is today.</p></details></section>
+<section class="sec sec-generic" id="inputs" data-kind="generic"><details class="sec-body" open><summary><h2>Inputs</h2></summary><ul><li>The feature slug <code>/slice</code> already derives from the spec path (<code>specs/&lt;feature&gt;.md</code>). A no-spec plan&#x27;s slug is its title slug plus <code>-&lt;sha&gt;</code>, the 7-character <code>HEAD</code> sha when <code>/slice</code> runs.</li><li>The branch name and the session&#x27;s commit range that <code>/wrap-up-session</code> already computes. The <strong>branch slug</strong> is the branch name lowercased, with every run of characters outside <code>[a-z0-9]</code> replaced by <code>-</code>; a detached <code>HEAD</code> gives <code>detached</code>.</li></ul></details></section>
+<section class="sec sec-generic" id="outputs" data-kind="generic"><details class="sec-body" open><summary><h2>Outputs</h2></summary><ul><li><code>tasks/plans/&lt;feature&gt;.md</code>: exactly the block grammar in <code>slice/references/plan-block.md</code>, starting with <code>## Plan: &lt;feature&gt;</code>, followed by any rows the session added while the plan was active. The file stays after every row in it is <code>[x]</code> (Decision 7).</li><li><code>tasks/sessions/&lt;date&gt;-&lt;branch-slug&gt;-&lt;a&gt;.md</code>: the <code>## Session Summary — …</code> heading and its bullets, plus a routine&#x27;s step ledger.</li><li><code>migrate_task_files.py</code>, which rewrites a <code>tasks/todo.md</code> that still holds <code>## Plan:</code> blocks or <code>## Session Summary</code> headings:<ul><li>It refuses when <code>tasks/todo.md</code> has uncommitted changes, so <code>HEAD</code> holds the exact text it migrates.</li><li>Every open row outside a <code>## Plan:</code> block is lifted into the index part of <code>tasks/todo.md</code> first, keeping its order, before any section is deleted.</li><li>Every plan block, open or closed, moves to its own file in <code>tasks/plans/</code> (Decision 3). Summaries and the emptied <code>## Tidy:</code> and <code>## Deferred</code> sections are deleted.</li><li>It writes <code>&lt;!-- task files migrated from &lt;sha&gt; --&gt;</code> as the first line of <code>tasks/todo.md</code> and prints the same sha, the pre-migration <code>HEAD</code>, so <code>git show &lt;sha&gt;:tasks/todo.md</code> finds the deleted history whoever commits it.</li><li>It is idempotent: a second run finds nothing to move and changes nothing.</li><li>In this repository it lands as one commit, which closes #143.</li></ul></li></ul></details></section>
+<section class="sec sec-generic" id="edge-cases" data-kind="generic"><details class="sec-body" open><summary><h2>Edge Cases</h2></summary><ul><li><strong>Two sessions on one branch on the same day</strong> have different start shas, so they write two session files. Two clones on the same branch name, or a reused branch name, differ in the start sha too.</li><li><strong>Name collisions.</strong> <code>feat/a-b</code> and <code>feat-a/b</code> share a branch slug but not a start sha. Two no-spec plans titled alike differ in their <code>HEAD</code> sha. Two branches that add the same spec path already conflict on the spec itself.</li><li><strong>Re-slicing a feature</strong> replaces its plan file section by section, as the block is replaced in place today. There is never a second file for one feature.</li><li><strong>Rows added outside a plan.</strong> A row upserted with no active plan, such as a manual <code>/task-registry upsert</code>, is still appended to <code>tasks/todo.md</code>. Two such rows on two branches still conflict. The plan cycle never adds one, so AC 1 holds; this one-line conflict is the residual case, tracked in #552.</li><li><strong>Adjacent index-row edits.</strong> Two PRs that flip neighbouring rows in <code>tasks/todo.md</code> can still conflict, because git treats touching hunks as a conflict. This is rare compared with append/append, and a one-line conflict. Decision 4 covers removing the index under the GitHub provider (#550).</li><li><strong>The pre-push wrap-up gate</strong> looks for an added <code>## Session Summary</code> line in <code>tasks/todo.md</code> today. It looks in any added or changed <code>tasks/sessions/*.md</code> instead, and accepts the old location for one release, so branches cut before the change are not recorded as debt. Both locations feed the one fingerprint loop that refuses an endpoint that is not bare hex, so a session file a cloned repository carries cannot pass an option to git.</li><li><strong>The active plan.</strong> The session banner, session-viz&#x27;s plan pane, <code>/yolo</code>&#x27;s resume check, the pre-compact snapshot and <code>spec-reconcile.py</code>&#x27;s session spec all use one rule. The active plan is the plan file whose spec the session recorded; failing that, the plan file with an open slice header row whose last commit is newest (<code>git log -1 --format=%ct -- &lt;file&gt;</code>), an uncommitted file counting as newest; failing that, none. Open plans tied on that newest commit name none: one commit that wrote several, as the migration does, says nothing about which the work is on, and the next commit to one of them breaks the tie. A shallow clone cannot date its plan files, so with several open plans and no recorded spec the rule refuses (exit 2, naming <code>git fetch --unshallow</code>) and every reader reports the refusal. File mtimes are never read, because a clone or checkout sets them arbitrarily. A closed plan file is kept (Decision 7). It can be active only through the first clause: at wrap-up after a finished build, the session&#x27;s recorded spec still names its plan, so <code>spec-reconcile.py</code> keeps the spec link it has today. With no recorded spec a closed plan is never active, so <code>/yolo</code> resumes nothing and <code>spec-reconcile.py</code> falls back to its path-only discovery. Session-viz&#x27;s plan pane is the one reader that goes further, as it does today: with no active plan it displays the plan file whose last commit is newest, a tie going to the last path.</li><li><strong>The session banner</strong> shows the first <code>[~]</code>, else the first <code>[ ]</code>, row across <code>tasks/todo.md</code> and the active plan file, in that order.</li><li><strong>A branch cut before the migration</strong> that merges after it conflicts on <code>tasks/todo.md</code>. It resolves, while the merge is still in progress, by taking master&#x27;s file and running <code>migrate_task_files.py --from &lt;its own todo.md&gt;</code>, which measures the branch against its fork point, moves its new or changed plan blocks and its summary into files and lifts the open rows whose task id master does not hold. A plan both sides changed is refused, never overwritten. Because the script is idempotent, re-running it on master afterwards changes nothing.</li><li><strong>A downstream project at upgrade time.</strong> <code>/sync</code> detects a <code>tasks/todo.md</code> that still holds <code>## Plan:</code> blocks or <code>## Session Summary</code> headings and prints the one migration command. It never runs it, as <code>/sync</code> Step 6.5 never migrates the learning store for the user. An open block keeps its rows and handovers when the user runs it.</li></ul></details></section>
+<section class="sec sec-decisions" id="decisions" data-kind="decisions"><details class="sec-body" open><summary><h2>Decisions</h2></summary><div class="cards"><article class="card card-decision" id="d1"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D1</span><span class="chip chip-settled">settled</span><h3>Where does a plan block live?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span><code>tasks/plans/&lt;feature&gt;.md</code>, one rule for spec and no-spec plans alike</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>A new path per feature cannot conflict. Embedding the plan in <code>specs/&lt;feature&gt;.md</code> would put mutable progress in a reviewed document and still need a second place for no-spec plans.</dd><dt>Source</dt><dd>user (2026-12-11)</dd></dl></details><div class="review" data-review="D1" role="group" aria-label="Review D1"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D1 note"></textarea></label></div></article><article class="card card-decision" id="d2"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D2</span><span class="chip chip-settled">settled</span><h3>Where does a session summary live?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span><code>tasks/sessions/&lt;date&gt;-&lt;branch-slug&gt;-&lt;a&gt;.md</code>, <code>&lt;a&gt;</code> the session&#x27;s start sha</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>Same reason. The summary&#x27;s commit range already identifies the session.</dd><dt>Source</dt><dd>user (2026-12-11); the start-sha suffix was added in review and approved with the spec</dd></dl></details><div class="review" data-review="D2" role="group" aria-label="Review D2"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D2 note"></textarea></label></div></article><article class="card card-decision" id="d3"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D3</span><span class="chip chip-settled">settled</span><h3>What happens to closed blocks at migration?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>Each moves to its own plan file, as an open block does.</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>One rule for every plan, whenever it closed: Decision 7 keeps a plan that closes after the migration, so deleting one that closed before it would treat the same content two ways. The migration also gets simpler, with no open-or-closed branch.</dd><dt>Source</dt><dd>user (2026-12-11), revised with Decision 7</dd></dl></details><div class="review" data-review="D3" role="group" aria-label="Review D3"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D3 note"></textarea></label></div></article><article class="card card-decision" id="d4"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D4</span><span class="chip chip-settled">settled</span><h3>Keep the index under the GitHub provider?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>Yes, for now. #550 drops it where the tracker is the source.</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>Out of scope, and it changes <code>/task-registry</code>&#x27;s contract.</dd><dt>Source</dt><dd>user (2026-12-11)</dd></dl></details><div class="review" data-review="D4" role="group" aria-label="Review D4"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D4 note"></textarea></label></div></article><article class="card card-decision" id="d5"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D5</span><span class="chip chip-settled">settled</span><h3>How long is the old summary location accepted?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>One release, then the gate reads only <code>tasks/sessions/</code> (#551)</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>Branches already open at the change keep passing the gate.</dd><dt>Source</dt><dd>user (2026-12-11)</dd></dl></details><div class="review" data-review="D5" role="group" aria-label="Review D5"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D5 note"></textarea></label></div></article><article class="card card-decision" id="d6"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D6</span><span class="chip chip-settled">settled</span><h3>Where does a plan&#x27;s feature row live?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>In its plan file. <code>/task-registry</code> reads <code>tasks/todo.md</code> and <code>tasks/plans/*.md</code> as one index; an update edits the file that holds the row, and a new row goes to the active plan file when the caller names it (<code>upsert --plan &lt;file&gt;</code>), else to <code>tasks/todo.md</code></p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>A feature row left in <code>tasks/todo.md</code> would be one new appended line per plan, the conflict this spec removes. <code>/build</code>&#x27;s upsert finds the row <code>/slice</code> wrote, so the link lands beside the plan.</dd><dt>Source</dt><dd>assumed</dd></dl></details><div class="review" data-review="D6" role="group" aria-label="Review D6"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D6 note"></textarea></label></div></article><article class="card card-decision" id="d7"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D7</span><span class="chip chip-settled">settled</span><h3>What happens to a closed plan file?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>It stays in <code>tasks/plans/</code>, with its handovers. Nothing deletes it.</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd>A kept plan is easier to read back than one recovered from git history, and keeping it needs no wrap-up step. Separate files never conflict, and a closed plan sits in its own file, so it cannot bury open work the way closed blocks do in <code>tasks/todo.md</code> (#143). The cost is growth that is accepted: <code>/task-registry</code> parses every plan file on each load and <code>link --plans</code> lists them all, one small file per feature (66 to date). The active-plan readers skip closed plans.</dd><dt>Source</dt><dd>user (2026-12-11)</dd></dl></details><div class="review" data-review="D7" role="group" aria-label="Review D7"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D7 note"></textarea></label></div></article><article class="card card-decision" id="d8"><div class="card-head"><span class="card-icon" aria-hidden="true">◆</span><span class="card-label">Decision</span><span class="card-id">D8</span><span class="chip chip-settled">settled</span><h3>Does <code>/sync</code> run the migration downstream?</h3></div><p class="chosen"><span class="visually-hidden">Decision: </span>No. It detects the old layout and prints the command.</p><details class="card-more"><summary>Options and rationale</summary><dl><dt>Why</dt><dd><code>/sync</code> never commits and never migrates project-owned files for the user; the script records its own recovery sha instead.</dd><dt>Source</dt><dd>assumed</dd></dl></details><div class="review" data-review="D8" role="group" aria-label="Review D8"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="D8 note"></textarea></label></div></article></div></details></section>
+<section class="sec sec-acceptance-criteria" id="acceptance-criteria" data-kind="acceptance-criteria"><details class="sec-body" open><summary><h2>Acceptance Criteria</h2></summary><ol class="ac-list cards"><li class="card card-criterion" id="ac1"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC1</span></div><p>A fixture repository with two branches that each run <code>/slice</code>, <code>/build</code> and <code>/wrap-up-session</code> for different features, each adding a feature row and a deferral row, merges both into master with no conflict. <code>git merge-tree</code> shows none. With no merge driver configured for these paths, <code>git merge-tree</code> is GitHub&#x27;s mergeability result, so a test also asserts that no <code>.gitattributes</code> <code>merge=</code> attribute matches <code>tasks/todo.md</code>, <code>tasks/plans/**</code> or <code>tasks/sessions/**</code>.</p><p class="meta">covered by <a href="#slice-3">slice 3</a></p><div class="review" data-review="AC1" role="group" aria-label="Review AC1"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC1 note"></textarea></label></div></li><li class="card card-criterion" id="ac2"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC2</span></div><p><code>slice.py ready --plan &lt;file&gt;</code> and <code>link --plan &lt;file&gt;</code> read <code>tasks/plans/&lt;feature&gt;.md</code>, and <code>link --plans tasks/plans/</code> lists every plan file. <code>/slice</code> writes the block there, and <code>/build</code> handovers and <code>&gt; Blocked:</code> lines land there. <code>validate</code> and <code>check</code> are unchanged; <code>/slice</code> points <code>validate --index</code> at the feature&#x27;s plan file, so a re-slice is checked against the block it rewrites.</p><p class="meta">covered by <a href="#slice-1">slice 1</a></p><div class="review" data-review="AC2" role="group" aria-label="Review AC2"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC2 note"></textarea></label></div></li><li class="card card-criterion" id="ac3"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC3</span></div><p>The session banner, session-viz&#x27;s plan pane, <code>/yolo</code>, the pre-compact hook and <code>spec-reconcile.py</code> pick the same active plan under § Edge Cases, on a fresh clone as well as on the working tree that wrote it. With no active plan, session-viz alone displays the newest plan file.</p><p class="meta">covered by <a href="#slice-2">slice 2</a></p><div class="review" data-review="AC3" role="group" aria-label="Review AC3"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC3 note"></textarea></label></div></li><li class="card card-criterion" id="ac4"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC4</span></div><p>The pre-push wrap-up gate accepts a summary in <code>tasks/sessions/</code>, accepts one in <code>tasks/todo.md</code> for one release, and refuses a non-hex fingerprint endpoint in either.</p><p class="meta">covered by <a href="#slice-3">slice 3</a></p><div class="review" data-review="AC4" role="group" aria-label="Review AC4"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC4 note"></textarea></label></div></li><li class="card card-criterion" id="ac5"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC5</span></div><p>After migration, every open row anywhere in the old <code>tasks/todo.md</code> survives: plan rows and handovers in their plan file, every other row in the index part of <code>tasks/todo.md</code>. The file holds no <code>## Plan:</code> or <code>## Session Summary</code> heading, its first line names the pre-migration sha, and <code>/tidy</code>&#x27;s <code>registers</code> check, which no longer looks for closed plan blocks and dates the checkpoint against the newest <code>tasks/sessions/*.md</code>, reports nothing.</p><p class="meta">covered by <a href="#slice-4">slice 4</a></p><div class="review" data-review="AC5" role="group" aria-label="Review AC5"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC5 note"></textarea></label></div></li><li class="card card-criterion" id="ac6"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC6</span></div><p><code>/sync</code> reports the old layout and the migration command without running it, and reports nothing once the project is migrated. A second migration run changes nothing.</p><p class="meta">covered by <a href="#slice-4">slice 4</a></p><div class="review" data-review="AC6" role="group" aria-label="Review AC6"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC6 note"></textarea></label></div></li><li class="card card-criterion" id="ac7"><div class="card-head"><span class="card-icon" aria-hidden="true">✓</span><span class="card-label">Criterion</span><span class="card-id">AC7</span></div><p><code>/task-registry upsert</code> finds a feature row in a plan file, links it there and adds no row to <code>tasks/todo.md</code>.</p><p class="meta">covered by <a href="#slice-1">slice 1</a></p><div class="review" data-review="AC7" role="group" aria-label="Review AC7"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="AC7 note"></textarea></label></div></li></ol></details></section>
+<section class="sec sec-generic" id="implementation-paths" data-kind="generic"><details class="sec-body" open><summary><h2>Implementation Paths</h2></summary><ul><li><code>slice/scripts/slice.py</code>: <code>ready</code> and <code>link</code> take <code>--plan &lt;file&gt;</code> in place of <code>--index</code>; <code>link --plans &lt;dir&gt;</code> lists every plan file.</li><li><code>task-registry/scripts/registry/{config,index,upsert}.py</code>: one index over <code>tasks/todo.md</code> and <code>tasks/plans/*.md</code>, edits in place, <code>upsert --plan</code>. <code>detail.py</code> and <code>escalation.py</code> load through the same function and change with it.</li><li><code>slice/SKILL.md</code>, <code>slice/references/plan-block.md</code>, <code>build/SKILL.md</code>, <code>wrap-up-session/SKILL.md</code>, <code>wrap-up-session/references/routines.md</code>, <code>tidy/SKILL.md</code>, <code>yolo/SKILL.md</code>, <code>checkpoint/SKILL.md</code>: name the new paths; tidy&#x27;s <code>registers</code> check drops its closed-plan-block condition and dates the checkpoint against the newest <code>tasks/sessions/*.md</code>.</li><li><code>wrap-up-session/scripts/spec-reconcile.py</code>: <code>session_spec</code> uses the active-plan rule.</li><li><code>.agents/git-hooks/pre-push</code>: the wrap-up gate&#x27;s evidence location, through the existing hex check.</li><li><code>.agents/hooks/session-start.sh</code>, <code>.agents/hooks/pre-compact.sh</code> and <code>mods/session-viz/hooks/plan.tsx</code>: the active-plan rule.</li><li><code>slice/scripts/migrate_task_files.py</code>, and <code>sync/SKILL.md</code>&#x27;s detection.</li><li>Tests: <code>test-slice.sh</code>, <code>test-task-registry-regressions.sh</code>, <code>test-pre-push-gate.sh</code>, <code>test-session-start.sh</code>, <code>test-pre-compact.sh</code>, <code>test-living-spec-reconciliation.sh</code>, <code>test-routine-step-ledger.sh</code>, <code>test-gitattributes.sh</code>, the session-viz plan tests, and two new files: <code>test-task-files-merge.sh</code> (AC 1) and <code>test-task-files-migration.sh</code> (AC 5, 6).</li></ul></details></section>
+<section class="sec sec-build-order" id="build-order" data-kind="build-order"><details class="sec-body" open><summary><h2>Build Order</h2></summary><p>Sizing: 4 slices. Ceiling: per <code>slice/references/sizing.md</code>. Over: slice 1: the plan-file path is one contract that <code>slice.py</code>, <code>/task-registry</code> and the skills naming it must change together, or the tree holds two plan locations between commits; slice 2: the active-plan rule is one rule, so every reader adopts it in the same slice; slice 3: the session-file location and the gate that reads it change together; slice 4: the migration rewrites <code>tasks/todo.md</code> into <code>tasks/plans/</code> and <code>tasks/sessions/</code> in one commit.</p><figure class="diagram card-diagram dag" id="slice-graph"><div class="card-head"><span class="card-icon" aria-hidden="true">◇</span><span class="card-label">Diagram</span><span class="chip">dag</span></div><div class="diagram-scroll" tabindex="0" role="region" aria-label="Slices in dependency order: a slice starts when every slice it is blocked by is done."><svg viewBox="0 0 738 214" width="738" height="214" role="group" aria-labelledby="dag-t dag-d"><title id="dag-t">Slice dependency graph</title><desc id="dag-d">Slice 1 (Plan files) has no blocker. Slice 2 (Active plan rule) is blocked by slice 1. Slice 3 (Session files) is blocked by slice 1. Slice 4 (Migration) is blocked by slice 1, slice 3.</desc><defs><marker id="dag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker></defs><path class="edge" d="M210.0,64.0 C242.0,64.0 242.0,64.0 274.0,64.0" marker-end="url(#dag-arrow)"/><path class="edge" d="M210.0,64.0 C242.0,64.0 242.0,138.0 274.0,138.0" marker-end="url(#dag-arrow)"/><path class="edge" d="M210.0,64.0 C369.0,64.0 369.0,64.0 528.0,64.0" marker-end="url(#dag-arrow)"/><path class="edge" d="M464.0,138.0 C496.0,138.0 496.0,64.0 528.0,64.0" marker-end="url(#dag-arrow)"/><a href="#slice-1" aria-label="Slice 1: Plan files" class="node" data-layer="0"><title>Slice 1: Plan files</title><rect x="20.0" y="38.0" width="190" height="52" rx="6"/><text class="node-sub" x="30.0" y="57.0">S1</text><text x="30.0" y="77.0">Plan files</text></a><a href="#slice-2" aria-label="Slice 2: Active plan rule" class="node" data-layer="1"><title>Slice 2: Active plan rule</title><rect x="274.0" y="38.0" width="190" height="52" rx="6"/><text class="node-sub" x="284.0" y="57.0">S2</text><text x="284.0" y="77.0">Active plan rule</text></a><a href="#slice-3" aria-label="Slice 3: Session files" class="node" data-layer="1"><title>Slice 3: Session files</title><rect x="274.0" y="112.0" width="190" height="52" rx="6"/><text class="node-sub" x="284.0" y="131.0">S3</text><text x="284.0" y="151.0">Session files</text></a><a href="#slice-4" aria-label="Slice 4: Migration" class="node" data-layer="2"><title>Slice 4: Migration</title><rect x="528.0" y="38.0" width="190" height="52" rx="6"/><text class="node-sub" x="538.0" y="57.0">S4</text><text x="538.0" y="77.0">Migration</text></a></svg></div><figcaption>Slices in dependency order: a slice starts when every slice it is blocked by is done.</figcaption></figure><div class="cards slice-cards"><article class="card card-slice" id="slice-1"><div class="card-head"><span class="card-icon" aria-hidden="true">▤</span><span class="card-label">Slice</span><span class="card-id">S1</span><h3>Plan files</h3></div><p>/slice writes tasks/plans/&lt;feature&gt;.md; slice.py ready/link take --plan/--plans; /task-registry reads one index over tasks/todo.md and every plan file and adds rows with upsert --plan</p><details class="card-more"><summary>Slice details</summary><dl><dt>Delivers</dt><dd><code>/slice</code> writes <code>tasks/plans/&lt;feature&gt;.md</code>; <code>slice.py ready</code>/<code>link</code> take <code>--plan</code>/<code>--plans</code>; <code>/task-registry</code> reads one index over <code>tasks/todo.md</code> and every plan file and adds rows with <code>upsert --plan</code></dd><dt>Blocked by</dt><dd>none</dd><dt>Criteria</dt><dd><a href="#ac2">AC2</a>, <a href="#ac7">AC7</a></dd><dt>Surface</dt><dd><code>.agents/skills/slice/SKILL.md</code>, <code>.agents/skills/slice/references/plan-block.md</code>, <code>.agents/skills/slice/references/build-prompt.md</code>, <code>.agents/skills/slice/scripts/slice.py</code>, <code>.agents/skills/build/SKILL.md</code>, <code>.agents/skills/task-registry/scripts/registry/config.py</code>, <code>.agents/skills/task-registry/scripts/registry/index.py</code>, <code>.agents/skills/task-registry/scripts/registry/upsert.py</code>, <code>.agents/skills/task-registry/scripts/registry/detail.py</code>, <code>.agents/skills/task-registry/scripts/registry/escalation.py</code>, <code>.agents/skills/task-registry/scripts/task-registry.py</code>, <code>.agents/skills/task-registry/SKILL.md</code>, <code>.agents/skills/wrap-up-session/references/closure-actions.md</code>, <code>tests/test-slice.sh</code>, <code>tests/test-task-registry-regressions.sh</code>, <code>tests/test-doc-conventions.sh</code>, <code>tests/test-skill-invocation-chain.sh</code>, <code>tests/fixtures/slice/**</code>, <code>tasks/plans/**</code>, <code>AGENTS.md</code>, <code>README.md</code>, <code>.agents/agents/planner.md</code>, <code>.claude/agents/planner.md</code>, <code>.agents/agents/critic.md</code>, <code>.claude/agents/critic.md</code>, <code>.agents/skills/plan/SKILL.md</code>, <code>.agents/skills/system-design-planning/SKILL.md</code>, <code>.agents/skills/quality-gate/SKILL.md</code>, <code>.agents/skills/auto-push/SKILL.md</code>, <code>.agents/skills/wrap-up-session/references/routine-prompts/plan.md</code></dd><dt>Verify</dt><dd><code>bash tests/test-slice.sh &amp;&amp; bash tests/test-task-registry-regressions.sh</code></dd><dt>Size</dt><dd>30 files · 12 systems · 2 ACs</dd></dl></details><div class="review" data-review="S1" role="group" aria-label="Review S1"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="S1 note"></textarea></label></div></article><article class="card card-slice" id="slice-2"><div class="card-head"><span class="card-icon" aria-hidden="true">▤</span><span class="card-label">Slice</span><span class="card-id">S2</span><h3>Active plan rule</h3></div><p>one slice.py active rule read by the session banner, the pre-compact hook, session-viz, /yolo, /checkpoint and spec-reconcile.py</p><details class="card-more"><summary>Slice details</summary><dl><dt>Delivers</dt><dd>one <code>slice.py active</code> rule read by the session banner, the pre-compact hook, session-viz, <code>/yolo</code>, <code>/checkpoint</code> and <code>spec-reconcile.py</code></dd><dt>Blocked by</dt><dd><a href="#slice-1">slice 1</a></dd><dt>Criteria</dt><dd><a href="#ac3">AC3</a></dd><dt>Surface</dt><dd><code>.agents/skills/slice/scripts/slice.py</code>, <code>.agents/hooks/session-start.sh</code>, <code>.agents/hooks/pre-compact.sh</code>, <code>mods/session-viz/**</code>, <code>.agents/references/review-dispatch-contract.md</code>, <code>.agents/skills/brainstorm/SKILL.md</code>, <code>.agents/skills/refresh/SKILL.md</code>, <code>.agents/skills/yolo/SKILL.md</code>, <code>.agents/skills/checkpoint/SKILL.md</code>, <code>.agents/skills/wrap-up-session/scripts/spec-reconcile.py</code>, <code>tests/test-active-plan.sh</code>, <code>tests/test-session-start.sh</code>, <code>tests/test-pre-compact.sh</code>, <code>tests/test-living-spec-reconciliation.sh</code></dd><dt>Verify</dt><dd><code>bash tests/test-active-plan.sh &amp;&amp; claude plugin test mods/session-viz &amp;&amp; bash tests/test-session-start.sh &amp;&amp; bash tests/test-pre-compact.sh &amp;&amp; bash tests/test-living-spec-reconciliation.sh</code></dd><dt>Size</dt><dd>17 files · 9 systems · 1 AC</dd></dl></details><div class="review" data-review="S2" role="group" aria-label="Review S2"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="S2 note"></textarea></label></div></article><article class="card card-slice" id="slice-3"><div class="card-head"><span class="card-icon" aria-hidden="true">▤</span><span class="card-label">Slice</span><span class="card-id">S3</span><h3>Session files</h3></div><p>/wrap-up-session writes tasks/sessions/&lt;date&gt;-&lt;branch-slug&gt;-&lt;a&gt;.md, the pre-push gate reads it and the old location, and two full-cycle branches merge clean</p><details class="card-more"><summary>Slice details</summary><dl><dt>Delivers</dt><dd><code>/wrap-up-session</code> writes <code>tasks/sessions/&lt;date&gt;-&lt;branch-slug&gt;-&lt;a&gt;.md</code>, the pre-push gate reads it and the old location, and two full-cycle branches merge clean</dd><dt>Blocked by</dt><dd><a href="#slice-1">slice 1</a></dd><dt>Criteria</dt><dd><a href="#ac1">AC1</a>, <a href="#ac4">AC4</a></dd><dt>Surface</dt><dd><code>.agents/skills/wrap-up-session/SKILL.md</code>, <code>.agents/skills/wrap-up-session/references/routines.md</code>, <code>.agents/skills/wrap-up-session/references/spec-reconcile.md</code>, <code>.agents/skills/wrap-up-session/references/closure-actions.md</code>, <code>.agents/git-hooks/pre-push</code>, <code>tests/test-pre-push-gate.sh</code>, <code>tests/test-routine-step-ledger.sh</code>, <code>tests/test-gitattributes.sh</code>, <code>tests/test-task-files-merge.sh</code>, <code>tests/test-doc-conventions.sh</code>, <code>tasks/sessions/**</code></dd><dt>Verify</dt><dd><code>bash tests/test-pre-push-gate.sh &amp;&amp; bash tests/test-routine-step-ledger.sh &amp;&amp; bash tests/test-gitattributes.sh &amp;&amp; bash tests/test-task-files-merge.sh</code></dd><dt>Size</dt><dd>11 files · 5 systems · 2 ACs</dd></dl></details><div class="review" data-review="S3" role="group" aria-label="Review S3"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="S3 note"></textarea></label></div></article><article class="card card-slice" id="slice-4"><div class="card-head"><span class="card-icon" aria-hidden="true">▤</span><span class="card-label">Slice</span><span class="card-id">S4</span><h3>Migration</h3></div><p>migrate_task_files.py moves every plan block and summary out of tasks/todo.md, this repository is migrated, /tidy and /sync read the new layout</p><details class="card-more"><summary>Slice details</summary><dl><dt>Delivers</dt><dd><code>migrate_task_files.py</code> moves every plan block and summary out of <code>tasks/todo.md</code>, this repository is migrated, <code>/tidy</code> and <code>/sync</code> read the new layout</dd><dt>Blocked by</dt><dd><a href="#slice-1">slice 1</a>, <a href="#slice-3">slice 3</a></dd><dt>Criteria</dt><dd><a href="#ac5">AC5</a>, <a href="#ac6">AC6</a></dd><dt>Surface</dt><dd><code>.agents/skills/slice/scripts/migrate_task_files.py</code>, <code>.agents/skills/tidy/SKILL.md</code>, <code>.agents/skills/sync/SKILL.md</code>, <code>tasks/todo.md</code>, <code>tests/test-task-files-migration.sh</code></dd><dt>Verify</dt><dd><code>bash tests/test-task-files-migration.sh</code></dd><dt>Size</dt><dd>5 files · 4 systems · 2 ACs</dd></dl></details><div class="review" data-review="S4" role="group" aria-label="Review S4"><button type="button" data-mark="ok" aria-pressed="false">ok</button><button type="button" data-mark="questioned" aria-pressed="false">questioned</button><label>Note <textarea data-field="note" rows="1" aria-label="S4 note"></textarea></label></div></article></div><section class="card card-prompt" id="build-prompt" aria-label="Build prompt"><div class="card-head"><span class="card-icon" aria-hidden="true">▶</span><span class="card-label">Build prompt</span></div><pre><code id="build-prompt-text">Invoke `/build` for `specs/per-session-task-files.md`.
+Plan: `## Plan: One file per plan and per session` in `tasks/plans/per-session-task-files.md`, 4 slices, ready set &lt;1&gt;.
+Files: see `implementation_paths` in the spec frontmatter.
+Instructions:
+1. `/build`&#x27;s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked &lt;id&gt;`. The planning session filed nothing.
+2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+4. Close every slice with a `&gt; Handover:` line; after the last one run `/wrap-up-session`.
+Constraints: closed plan files stay (D7); migration moves closed blocks too (D3); `/sync` never runs the migration (D8).</code></pre><button type="button" class="copy" data-copy-from="build-prompt-text">Copy build prompt</button></section></details></section>
+<section class="review-panel" id="review" aria-labelledby="review-h" data-spec="specs/per-session-task-files.md" data-sha="be22b827b7b3"><h2 id="review-h">Review</h2><p class="meta">Mark cards ok or questioned, answer questions and pick open decisions, then paste the export into the planning session: <code>/plan</code> applies it and re-runs <code>/slice</code>.</p><p class="review-status" id="review-status" role="status">Marks are saved in this browser for sha256 be22b827b7b3.</p><button type="button" class="btn" data-action="export-review">Export review</button><pre><code id="review-export"></code></pre></section>
+</main>
+</div>
+<script>/* Visual plan page script: disclosure controls, deep links, navigation, copy.
+   Inlined by plan_render.py. No network, no dependencies; every feature
+   degrades to the plain <details> page when the script cannot run. */
+
+// Review state: pure helpers, kept apart from the DOM so they can be tested alone.
+var planReview = (function () {
+  'use strict';
+  function key(sha, spec) { return 'jplugin-plan-review:' + sha + ':' + spec; }
+  // A store that never throws: `ok` is false when the browser refuses storage.
+  function openStore(getStorage, name) {
+    var storage = null;
+    try {
+      storage = getStorage();
+      storage.setItem(name + ':probe', '1');
+      storage.removeItem(name + ':probe');
+    } catch (err) { storage = null; }
+    return {
+      ok: storage !== null,
+      load: function () {
+        if (!storage) { return {}; }
+        try { return JSON.parse(storage.getItem(name) || '{}') || {}; } catch (err) { return {}; }
+      },
+      save: function (state) {
+        if (!storage) { return false; }
+        try { storage.setItem(name, JSON.stringify(state)); return true; } catch (err) { return false; }
+      }
+    };
+  }
+  function flat(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+  // One export line per item: a pick or an answer wins over the bare mark.
+  function line(id, s) {
+    var note = flat(s.note) ? ' — ' + flat(s.note) : '';
+    if (flat(s.pick)) { return id + ': pick ' + flat(s.pick) + note; }
+    if (flat(s.answer)) { return id + ': answer — ' + flat(s.answer) + note; }
+    if (s.mark) { return id + ': ' + s.mark + note; }
+    return null;
+  }
+  function format(spec, sha, items) {
+    var lines = ['Review of ' + spec + ' @ ' + sha];
+    items.forEach(function (item) {
+      var text = line(item[0], item[1] || {});
+      if (text) { lines.push(text); }
+    });
+    return lines.join('\n');
+  }
+  return { key: key, openStore: openStore, line: line, format: format };
+})();
+if (typeof module === 'object' && module.exports) { module.exports = planReview; }
+
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') { return; }
+  var doc = document;
+  var all = function (sel, root) { return Array.prototype.slice.call((root || doc).querySelectorAll(sel)); };
+
+  // ------------------------------------------------------------ deep links
+  function openTo(hash) {
+    if (!hash || hash.length < 2) { return null; }
+    var target = doc.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!target) { return null; }
+    if (target.tagName === 'DETAILS') { target.open = true; }
+    var node = target.parentElement && target.parentElement.closest('details');
+    while (node) {
+      node.open = true;
+      node = node.parentElement && node.parentElement.closest('details');
+    }
+    var inner = target.querySelector(':scope > details');
+    if (inner) { inner.open = true; }
+    target.scrollIntoView({ block: 'start' });
+    return target;
+  }
+  window.addEventListener('hashchange', function () { openTo(location.hash); });
+  doc.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('a[href^="#"]');
+    if (link && link.getAttribute('href') === location.hash) { openTo(location.hash); }
+  });
+
+  // ------------------------------------------------------------ navigation
+  var menu = doc.querySelector('.toc-menu');
+  var narrow = window.matchMedia('(max-width: 767px)');
+  function fitMenu() { if (menu) { menu.open = !narrow.matches; } }
+  if (menu) {
+    fitMenu();
+    if (narrow.addEventListener) { narrow.addEventListener('change', fitMenu); }
+    menu.addEventListener('click', function (event) {
+      if (event.target.closest('a') && narrow.matches) { menu.open = false; }
+    });
+  }
+  var links = all('.toc a[href^="#"]');
+  function markCurrent(id) {
+    links.forEach(function (a) {
+      if (a.getAttribute('href') === '#' + id) { a.setAttribute('aria-current', 'true'); }
+      else { a.removeAttribute('aria-current'); }
+    });
+  }
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) { if (entry.isIntersecting) { markCurrent(entry.target.id); } });
+    }, { rootMargin: '0px 0px -70% 0px' });
+    links.forEach(function (a) {
+      var section = doc.getElementById(a.getAttribute('href').slice(1));
+      if (section) { spy.observe(section); }
+    });
+  }
+
+  // ------------------------------------------------------------ disclosure
+  function setAll(open) { all('main details').forEach(function (d) { d.open = open; }); }
+  var onlyBlockers = doc.querySelector('[data-action="blockers"]');
+  function toggleBlockers() {
+    var on = !doc.body.classList.contains('only-blockers');
+    doc.body.classList.toggle('only-blockers', on);
+    onlyBlockers.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) { all('.sec.has-blockers > details').forEach(function (d) { d.open = true; }); }
+  }
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button[data-action]');
+    if (!button) { return; }
+    var action = button.getAttribute('data-action');
+    if (action === 'expand') { setAll(true); }
+    if (action === 'collapse') { setAll(false); }
+    if (action === 'blockers') { toggleBlockers(); }
+  });
+  var printed = [];
+  window.addEventListener('beforeprint', function () {
+    printed = all('details:not([open])');
+    printed.forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    printed.forEach(function (d) { d.open = false; });
+    printed = [];
+  });
+
+  // ------------------------------------------------------------ copy
+  function copyText(text, button, done) {
+    function report(ok) {
+      var label = button.getAttribute('data-label') || button.textContent;
+      button.setAttribute('data-label', label);
+      button.textContent = ok ? (done || 'Copied') : 'Copy failed: select the text';
+      setTimeout(function () { button.textContent = label; }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { report(true); }, function () { report(false); });
+      return;
+    }
+    var area = doc.createElement('textarea');
+    area.value = text;
+    doc.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = doc.execCommand('copy'); } catch (err) { ok = false; }
+    doc.body.removeChild(area);
+    report(ok);
+  }
+  window.planCopy = copyText;
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button.copy[data-copy-from]');
+    if (!button || button.disabled) { return; }
+    var source = doc.getElementById(button.getAttribute('data-copy-from'));
+    if (source) { copyText(source.textContent, button); }
+  });
+
+  // ------------------------------------------------------------ review
+  var panel = doc.getElementById('review');
+  var cards = all('.review[data-review]');
+  if (panel && cards.length) {
+    var spec = panel.getAttribute('data-spec');
+    var sha = panel.getAttribute('data-sha');
+    var store = planReview.openStore(function () { return window.localStorage; }, planReview.key(sha, spec));
+    var state = store.load();
+    var status = doc.getElementById('review-status');
+    if (!store.ok) {
+      status.textContent = 'Browser storage is unavailable: review marks will not persist past this page.';
+    }
+    var showMark = function (box, mark) {
+      all('button[data-mark]', box).forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-mark') === mark ? 'true' : 'false');
+      });
+    };
+    cards.forEach(function (box) {
+      var saved = state[box.getAttribute('data-review')] || {};
+      showMark(box, saved.mark);
+      all('[data-field]', box).forEach(function (f) { f.value = saved[f.getAttribute('data-field')] || ''; });
+    });
+    var update = function (box, change) {
+      var id = box.getAttribute('data-review');
+      var entry = state[id] || {};
+      Object.keys(change).forEach(function (k) { entry[k] = change[k]; });
+      state[id] = entry;
+      store.save(state);
+    };
+    doc.addEventListener('click', function (event) {
+      var button = event.target.closest && event.target.closest('.review button[data-mark]');
+      if (!button) { return; }
+      var box = button.closest('.review');
+      var mark = button.getAttribute('aria-pressed') === 'true' ? '' : button.getAttribute('data-mark');
+      showMark(box, mark);
+      update(box, { mark: mark });
+    });
+    doc.addEventListener('input', function (event) {
+      var field = event.target.closest && event.target.closest('.review [data-field]');
+      if (!field) { return; }
+      var change = {};
+      change[field.getAttribute('data-field')] = field.value;
+      update(field.closest('.review'), change);
+    });
+    var exportButton = panel.querySelector('[data-action="export-review"]');
+    exportButton.addEventListener('click', function () {
+      var items = cards.map(function (box) {
+        var id = box.getAttribute('data-review');
+        return [id, state[id]];
+      });
+      var text = planReview.format(spec, sha, items);
+      doc.getElementById('review-export').textContent = text;
+      copyText(text, exportButton, 'Review copied');
+    });
+  }
+
+  openTo(location.hash);
+})();
+</script>
+</body>
+</html>

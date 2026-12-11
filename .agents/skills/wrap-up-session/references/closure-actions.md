@@ -60,7 +60,7 @@ section lands in the commit message instead.
 ## Issue linkage
 
 A plan block links one feature issue. Run
-`python3 .agents/skills/slice/scripts/slice.py link --index tasks/todo.md --spec <spec>`
+`python3 .agents/skills/slice/scripts/slice.py link --plan tasks/plans/<feature>.md --spec <spec>`
 and act on it: `issue <ref>` or `linked <id> <ref>` names the feature issue, and the
 body carries one `Closes <ref>` for the feature issue (the `<ref>` the line prints, `#N` or `owner/repo#N`, copied verbatim) only when `done: yes`; `unlinked <id>` (a local task has no keyword) writes none. A PR
 that lands some of the slices writes `Refs <ref>` instead (`done: no`), so a
@@ -179,7 +179,7 @@ itself — or `debug: not-fixed` when the round is
 spent without a passing push.
 
 **Every repair commit adds a `## Session Summary — <date> [<a>..<b>] —
-closure repair <n>` line to `tasks/todo.md` in that same commit.**
+closure repair <n>` line to the session's file in `tasks/sessions/` in that same commit.**
 `.agents/git-hooks/pre-push`'s `introduces_summary` check recognizes that
 line and counts the commit covered, so a CI repair never turns into an entry
 in `tasks/wrap-up-debt.md`.
@@ -246,7 +246,7 @@ python3 .agents/skills/wrap-up-session/scripts/gh_pr.py edit <n> --body-file <re
 ```
 
 Report `record: recorded` on success, `record: record-failed` when `gh`
-refuses. `tasks/history.md` and `tasks/todo.md` (`/wrap-up-session` § *Task register*) record only facts
+refuses. `tasks/history.md`, the task files and the session file (`/wrap-up-session` § *Task register*) record only facts
 known before the push (Decision 7) — CI, conflict and deployment outcomes
 are never written there; they live only in the PR body's `## Closure`
 section and the report's `Closure:` line.

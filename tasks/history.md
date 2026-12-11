@@ -1448,3 +1448,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-11] — Session recap spec
 - Key changes: `specs/session-recap.md`, an architecture spec with four slices, for a weekly recap of all local Claude Code sessions. A stdlib script reads on-disk transcripts into redacted, bounded records, and the skill labels them and writes a private Notion database through the connector. The recap files no issues; harness issues stay with the `workflow` producer. Reviewed by two critic passes and three quality-gate passes, with every finding applied; no valid receipt was minted, by the owner's choice (PR #549).
 - Learnings captured: [Cross-repository analysis never files publicly](solutions/architecture/a-cross-repository-session-analysis-never-files-into-this-public-tracker.md), [Review a spec before wrap-up](solutions/process/review-a-spec-before-wrap-up-and-stop-the-gate-when-findings-turn-to-wording.md).
+
+### [2026-12-11] — One file per plan and per session (#381, #143)
+- Key changes: Plan blocks live in `tasks/plans/<feature>.md` and session summaries in `tasks/sessions/<date>-<branch-slug>-<sha>.md`, so `tasks/todo.md` holds only rows that belong to no plan and parallel PRs stop conflicting on it. `/task-registry` reads the index and every plan file as one; `slice.py active` is the one active-plan rule for the banner, pre-compact, session-viz, `/yolo` and `spec-reconcile.py`; the pre-push gate reads both summary locations for one release; `migrate_task_files.py` (with `--from` for branches cut before it) migrated this repository's own `tasks/todo.md`.
+- Learnings captured: [A newest-by-commit rule must say what a tie means](solutions/patterns/a-newest-by-commit-rule-must-say-what-a-tie-means.md).
+

@@ -233,8 +233,8 @@ for f in .agents/skills/tidy/SKILL.md; do
     "tidy: $f inventory no longer reads a banner skills list"
   assert_file_matches "$f" '^\| `graph` \| `command -v graphify`' \
     "tidy: $f graph check reads graphify and the graph file"
-  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/checkpoint.md` \|' \
-    "tidy: $f registers reads the two task registers"
+  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` \|' \
+    "tidy: $f registers reads the task registers"
   assert_contains "$flat_tidy" "skipped with a note" \
     "tidy: $f skips a missing surface instead of reporting it"
   # AC-4: history is exempt from the retired sweep.
@@ -861,7 +861,7 @@ assert_file_contains .agents/skills/sync/SKILL.md "### Step 2 — Detect Remote 
 # flag `upsert` does not have) from creeping back in.
 SLICE_SKILL=.agents/skills/slice/SKILL.md
 for token in "name: slice" "disable-model-invocation: false" "harness: universal" \
-             "argument-hint:" "slice.py validate" \
+             "argument-hint:" "slice.py validate --spec <spec> --index tasks/plans/<feature>.md" \
              "✓ Build Order written:" "✓ Plan written:" \
              "✓ Visual written:" "Skipping visual-plan:" \
              "Spec and plan are ready to be built. Start a fresh session with this prompt:" \
@@ -1034,8 +1034,12 @@ assert_file_matches "$YOLO_SKILL" 'no prompt.*in place' \
   "pipelines: yolo Step 6 row invokes /build in place"
 assert_prose_contains "$YOLO_SKILL" 'pre-flight runs without `--approve`' \
   "filing-callers: yolo Phase B runs the pre-flight without --approve"
-assert_prose_contains "$YOLO_SKILL" 'slice.py link --index tasks/todo.md` (no `--spec`: one `<spec> link: <state> done: <yes|no>` line per plan block) prints `done: no`' \
-  "filing-callers: yolo resumes a plan block that slice.py link reports not done"
+assert_prose_contains "$YOLO_SKILL" '`slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it' \
+  "filing-callers: yolo resumes the plan file slice.py active names"
+assert_prose_contains "$YOLO_SKILL" 'Exit 2 means the active plan cannot be decided — open plans tied on their newest commit, a shallow clone, a malformed plan file: HALT (*No single plan to resume*), never resume.' \
+  "filing-callers: yolo halts when slice.py active cannot decide, never reading it as no work"
+assert_prose_contains "$YOLO_SKILL" '**No single plan to resume**: `slice.py active` exits 2.' \
+  "filing-callers: yolo names the No single plan to resume HALT"
 assert_file_not_matches "$YOLO_SKILL" '--file' \
   "filing-callers: yolo names no /slice --file"
 assert_file_contains "$YOLO_SKILL" "fresh session" \
@@ -1384,7 +1388,7 @@ for token in '`receipt: inline review — <reason>`' \
 done
 
 assert_file_contains .agents/skills/slice/references/plan-block.md '## Legacy block' "legacy: plan-block.md holds the one definition"
-assert_prose_contains .agents/skills/slice/references/plan-block.md 'when no open `## Plan:` block in `tasks/todo.md` classifies as legacy' "legacy: plan-block.md names the sunset condition"
+assert_prose_contains .agents/skills/slice/references/plan-block.md 'when no open plan file in `tasks/plans/` classifies as legacy' "legacy: plan-block.md names the sunset condition"
 assert_prose_contains "$BUILD_SKILL" 'slice/references/plan-block.md` § *Legacy block*' "slice close: legacy is defined by pointing at plan-block.md § Legacy block"
 assert_prose_contains "$BUILD_SKILL" 'slice/references/plan-block.md' \
   "slice close: legacy is defined by pointing at plan-block.md"
@@ -1398,7 +1402,7 @@ assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.
   'only when `done: yes`' "closure-actions: Closes #N only when slice.py link prints done: yes"
 assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.md \
   'A PR that lands some of the slices writes `Refs <ref>` instead' "closure-actions: a partial PR writes Refs <ref>"
-assert_file_matches .agents/skills/task-registry/scripts/registry/upsert.py '^    load_index_strict\(config\.path' \
+assert_file_matches .agents/skills/task-registry/scripts/registry/upsert.py '^    _load_index\(config, plan, report_skipped=True\)' \
   "upsert: the refusal-only index load keeps no unused binding"
 for ref in design-stack-gates harness-dispatch; do
   assert_file_contains "$BUILD_SKILL" "references/$ref.md" \
@@ -1445,11 +1449,12 @@ assert_prose_contains "$BUILD_SKILL" 'omit `--approve`' "one-issue: build pre-fl
 preflight_build="$(awk '/^## Pre-Flight Checks/{f=1} /^## Phase 1 /{f=0} f' "$BUILD_SKILL" | tr -s '[:space:]' ' ')"
 assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` mean there is nothing to do' \
   "one-issue: build pre-flight skips a legacy block"
-assert_contains "$preflight_build" 'slice.py link --index tasks/todo.md --spec specs/<feature>.md' \
+assert_contains "$preflight_build" 'slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md' \
   "one-issue: build pre-flight classifies the block with slice.py link"
-for f in "$BUILD_SKILL" .agents/skills/wrap-up-session/references/closure-actions.md "$YOLO_SKILL"; do
+for f in "$BUILD_SKILL" .agents/skills/wrap-up-session/references/closure-actions.md; do
   assert_file_contains "$f" 'slice.py link' "link: $f names slice.py link"
 done
+assert_file_contains "$YOLO_SKILL" 'slice.py active' "link: yolo picks the plan to resume with slice.py active"
 assert_eq "1" "$(grep -c 'task-registry.py upsert' "$BUILD_SKILL" | tr -d ' ')" \
   "one-issue: build/SKILL.md names exactly one upsert"
 
@@ -1480,11 +1485,11 @@ who="$(tr -s '[:space:]' ' ' < "$BUILD_SKILL")"
 assert_precedes "$who" 'A sub-agent costs more than it looks' 'Delegate only when it buys something' \
   "delegation: the rule states a sub-agent's cost before when delegation is worth it"
 
-# [AMBIGUITY] lines are written to tasks/todo.md the moment a dispatch returns,
+# [AMBIGUITY] lines are written to the plan file the moment a dispatch returns,
 # and Phase 4.5 reads them from there: a compaction (auto, manual, or idle while
 # a background suite runs) summarises agent output in context away.
-assert_prose_contains "$BUILD_SKILL" 'copy every line of its output that starts with `[AMBIGUITY]` verbatim into `tasks/todo.md`' \
-  "ambiguity: a returning dispatch's [AMBIGUITY] lines are persisted to tasks/todo.md"
+assert_prose_contains "$BUILD_SKILL" 'copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file' \
+  "ambiguity: a returning dispatch's [AMBIGUITY] lines are persisted to the plan file"
 assert_precedes "$flat_build" 'starts with `[AMBIGUITY]` verbatim' 'Step 2 — Per-Slice Spec Compliance Check' \
   "ambiguity: the persist rule sits with the dispatch, before the compliance check"
 assert_prose_contains "$BUILD_SKILL" 'above any `> [AMBIGUITY]` lines already there' \
@@ -1492,8 +1497,8 @@ assert_prose_contains "$BUILD_SKILL" 'above any `> [AMBIGUITY]` lines already th
 ambiguity_phase="$(section_body "$BUILD_SKILL" "## Phase 4.5 —" '^##')"
 assert_contains "$ambiguity_phase" 'for lines starting with `> [AMBIGUITY]`' \
   "ambiguity: Phase 4.5 greps the persisted lines"
-assert_contains "$ambiguity_phase" 'tasks/todo.md' \
-  "ambiguity: Phase 4.5 reads tasks/todo.md"
+assert_contains "$ambiguity_phase" 'tasks/plans/<feature>.md' \
+  "ambiguity: Phase 4.5 reads the plan file"
 assert_file_not_matches "$BUILD_SKILL" 'Grep every agent output captured this build' \
   "ambiguity: Phase 4.5 no longer greps agent output held in context"
 assert_prose_contains "$BUILD_SKILL" '`> [AMBIGUITY] …` line after the last `>` line (else the rows)' \
@@ -1502,7 +1507,7 @@ assert_prose_contains "$BUILD_SKILL" 'the `### Slice N/N` heading once every sli
   "ambiguity: a post-close repair files under the Slice N/N heading, not 'the last one'"
 assert_not_contains "$ambiguity_phase" 'Touched: <file paths>' \
   "ambiguity: the batch states only what the persisted line records (no Touched: paths)"
-assert_prose_contains .agents/skills/quality-gate/SKILL.md 'the plan block'"'"'s `> [AMBIGUITY]` lines in `tasks/todo.md` when a build persisted them, else this run'"'"'s lines' \
+assert_prose_contains .agents/skills/quality-gate/SKILL.md 'the plan file'"'"'s `> [AMBIGUITY]` lines in `tasks/plans/<feature>.md` when a build persisted them, else this run'"'"'s lines' \
   "ambiguity: /quality-gate's deferral list reads the persisted lines, falling back to this run's"
 assert_prose_contains .agents/skills/wrap-up-session/references/closure-actions.md 'then any `> [AMBIGUITY]` lines below them' \
   "ambiguity: the PR body's Handovers section carries the persisted lines"
@@ -1841,7 +1846,7 @@ for token in "gh_pr.py checks <n> --watch --required" "run_in_background" \
 done
 assert_contains "$flat_ca" "triggers on \`pull_request\`" \
   "closure CI: ci: none requires no pull_request-triggered workflow too"
-assert_contains "$flat_ca" "closure repair <n>\` line to \`tasks/todo.md\` in that same commit" \
+assert_contains "$flat_ca" "closure repair <n>\` line to the session's file in \`tasks/sessions/\` in that same commit" \
   "closure CI: every repair commit adds a closure-repair Session Summary line"
 assert_contains "$flat_ca" "introduces_summary" \
   "closure CI: the repair-commit line is named against the pre-push hook's check"

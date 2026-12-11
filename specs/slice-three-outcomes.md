@@ -177,7 +177,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/slice-three-outcomes.md`.
-Plan: `## Plan: slice-three-outcomes` in `tasks/todo.md`, 2 slices, ready set <1>.
+Plan: `## Plan: slice-three-outcomes` in `tasks/plans/slice-three-outcomes.md`, 2 slices, ready set <1>.
 Files: .agents/skills/build/scripts/slice_outcome.py, .agents/skills/build/SKILL.md, .agents/skills/wrap-up-session/references/closure-actions.md, .agents/skills/quality-gate/scripts/receipt.py, .agents/skills/quality-gate/SKILL.md, .agents/skills/verify-evidence/SKILL.md, tests/test-slice-outcome.sh, tests/test-quality-receipt.sh, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

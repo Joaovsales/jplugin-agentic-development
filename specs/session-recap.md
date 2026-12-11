@@ -275,7 +275,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/session-recap.md`.
-Plan: `## Plan: Session recap` in `tasks/todo.md`, 4 slices, ready set <1>.
+Plan: `## Plan: Session recap` in `tasks/plans/session-recap.md`, 4 slices, ready set <1>.
 Files: .agents/skills/session-recap/**, .agents/skills/eval/scripts/read_transcript.py, tests/test-session-recap.sh, tests/fixtures/session-recap/**, README.md.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

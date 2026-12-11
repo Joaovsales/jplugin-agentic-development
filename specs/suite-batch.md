@@ -74,6 +74,6 @@ Build prompt:
 
 ```text
 Invoke `/build` for `specs/suite-batch.md`.
-Plan: `## Plan: Run the full suite once for a worker batch` in `tasks/todo.md`, 1 slice, ready set 1.
+Plan: `## Plan: Run the full suite once for a worker batch` in `tasks/plans/suite-batch.md`, 1 slice, ready set 1.
 Files: the declared implementation_paths.
 ```

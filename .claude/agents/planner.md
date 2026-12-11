@@ -74,7 +74,7 @@ _Date: [date] | Author: Planner Agent_
 
 ### Phase 3 — Task Plan
 
-Write the implementation plan to `tasks/todo.md`:
+Write the implementation plan to its own file, `tasks/plans/[feature-name].md`:
 
 ```markdown
 ## Plan: [Feature Name]

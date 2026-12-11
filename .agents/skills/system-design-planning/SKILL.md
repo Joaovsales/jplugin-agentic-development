@@ -178,7 +178,7 @@ Required output: `✓ Spec written: /absolute/path/specs/<feature>.md`
 ### 3.5. Slice the Spec
 
 Invoke `/slice specs/<feature>.md --issue #N`. Its Required output —
-§ Build Order, the plan block in `tasks/todo.md`, the rendered page and the
+§ Build Order, the plan file `tasks/plans/<feature>.md`, the rendered page and the
 build prompt — is what this step prints; `.agents/skills/slice/SKILL.md`
 § *Required output* says what each line means. This skill does not size
 slices, write a plan block, or print a build prompt itself. Step 6 renders the

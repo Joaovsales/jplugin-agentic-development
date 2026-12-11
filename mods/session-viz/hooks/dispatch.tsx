@@ -32,7 +32,7 @@ const REVIEWERS: ReadonlySet<string> = new Set(['code-reviewer', 'critic', 'secu
 const ITEM_PRESENT: ReadonlyArray<(text: string) => boolean> = [
   text => ['diff --git', '...head', 'git diff'].some(marker => text.includes(marker)),
   text => SPEC_PATH.test(text) || text.includes('no spec —') || text.includes('no spec -'),
-  text => text.includes('tasks/todo.md'),
+  text => text.includes('tasks/todo.md') || text.includes('tasks/plans/'),
   text => text.includes('ambiguit'),
   text => text.includes('todo(shortcut)') || text.includes('deferrals: none'),
   text => ['introduced', 'pre-existing', 'boundary'].some(marker => text.includes(marker)),

@@ -26,7 +26,7 @@ not run sorts behind every eligible one and is never applied.
 
 ## Behavior
 
-1. `/build` reaches a slice whose heading in `tasks/todo.md` carries
+1. `/build` reaches a slice whose heading in its plan file carries
    `> Candidates: <N>` (N ≥ 2). Without that line the slice builds as before.
 2. `candidates.py open --slice <n> --count <N>` creates N detached worktrees
    at the current `HEAD` through `bootstrap-worktree.sh --detach-head` (the
@@ -170,7 +170,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/parallel-candidates.md`.
-Plan: `## Plan: parallel-candidates` in `tasks/todo.md`, 2 slices, ready set <1>.
+Plan: `## Plan: parallel-candidates` in `tasks/plans/parallel-candidates.md`, 2 slices, ready set <1>.
 Files: .agents/skills/build/scripts/candidates.py, .agents/skills/build/scripts/run_ledger.py, .agents/skills/build/references/candidates.md, .agents/skills/build/references/run-ledger.md, .agents/skills/build/SKILL.md, tests/test-candidates.sh, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
@@ -184,7 +184,7 @@ Constraints: eligibility is slice_outcome's SUCCEEDED (D2); the ranking key ends
 
 | # | Question | Decision | Source | Why |
 |---|---|---|---|---|
-| D1 | How a slice opts in | a `> Candidates: <N>` line under its `### Slice` heading in `tasks/todo.md` | assumed | per slice, durable across compaction, and no parser change; the issue asks for opt-in per slice |
+| D1 | How a slice opts in | a `> Candidates: <N>` line under its `### Slice` heading in the plan file | assumed | per slice, durable across compaction, and no parser change; the issue asks for opt-in per slice |
 | D2 | Eligibility | `slice_result=True SUCCEEDED` from `slice_outcome.py`, run by `rank` inside the worktree | assumed | #441 owns the outcome contract; a failed or unknown check can never win |
 | D3 | Ranking key | eligible, checks passed, diff lines, outside-Surface paths, candidate number | assumed | the issue's order; the candidate number makes the order total so the same set always ranks the same |
 | D4 | Where worktrees live | `<toplevel>/../<repo>-slice-<n>-c<k>`, detached, via `bootstrap-worktree.sh --detach-head` | assumed | the script's own sibling-path convention; detached means no branch to delete; under `.git/` an editor may refuse writes |

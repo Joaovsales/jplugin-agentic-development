@@ -47,6 +47,24 @@ assert_not_contains "$output" "SESSION START" "P1: compact source skips the full
 assert_not_contains "$output" "tasks/memory.md" "M3: compact restore no longer points at memory.md"
 assert_contains "$output" "tasks/solutions" "M3: compact restore points at the typed store"
 
+# --- the active plan (specs/per-session-task-files.md): one rule, slice.py active ---
+RP="$(fixture_repo)"
+mkdir -p "$RP/tasks/plans"
+printf '# Tasks\n\n- [x] done row\n' > "$RP/tasks/todo.md"
+printf '## Plan: alpha\n> Spec: specs/alpha.md\n\n### Slice 1/1 — only\n- [ ] only — the open slice\n' > "$RP/tasks/plans/alpha.md"
+printf '## Plan: beta\n> Spec: specs/beta.md\n\n### Slice 1/1 — only\n- [x] only — closed\n' > "$RP/tasks/plans/beta.md"
+git -C "$RP" add -A && git -C "$RP" commit -qm plans
+hook_in "$RP" '{"source":"compact"}' CCW_SESSION_GUARD=0
+assert_contains "$output" "Active task: - [ ] only — the open slice" \
+  "active plan: compact restore finds the first open row in the active plan when tasks/todo.md has none"
+assert_contains "$output" "Active plan: tasks/plans/alpha.md" "active plan: compact restore names the active plan file"
+startup "$RP"
+assert_contains "$output" "ACTIVE PLAN  tasks/plans/alpha.md" "active plan: the banner names the open plan, never the closed one"
+printf -- '- [~] in flight <!-- task-id: loose.x -->\n' >> "$RP/tasks/todo.md"
+hook_in "$RP" '{"source":"compact"}' CCW_SESSION_GUARD=0
+assert_contains "$output" "Active task: - [~] in flight" \
+  "active plan: a [~] row in tasks/todo.md comes first, across both files"
+
 # --- source=startup -> full banner ---
 startup "$R0"
 assert_contains "$output" "SESSION START" "P1: startup source prints full banner"
