@@ -199,17 +199,16 @@ bash install.sh
 
 **Releasing skills to synced projects.** Claude Code pins each project's copy of the plugin
 to `version` in `.claude-plugin/plugin.json` and refreshes it only when that value changes, so
-bump `version` in the same commit as any skill change every synced project should pick up.
+every skill change has to reach master with a higher version.
 `claude plugin update` compares versions only — measured on Claude Code 2.1.277, a commit
 that changes a skill without a bump leaves every install where it was ("already at the latest
 version"; specs/plugin-staleness-check.md § Why a bump is required).
-`tests/test-plugin-manifest.sh` fails a change to the plugin payload that does not bump it
-(the paths its `PAYLOAD_PATHS` names, against the merge base with `origin/master`).
-In this repository, raise it with `scripts/bump-plugin-version.sh` — a maintainer tool that is
-not payload, so no synced project receives it; its header states the rule. On a branch that
-changes the payload, run it after every merge of master: master's releases move that base
-(specs/plugin-staleness-check.md § Decisions, row 7) and can consume the number the branch
-took. The
+`.github/workflows/release-plugin-version.yml` raises the patch number after each push to
+master whose payload (the paths `PAYLOAD_PATHS` names in `scripts/release-plugin-version.sh`)
+changed since the version was last set, and commits it as `chore(release): plugin <version>`.
+A pull request never bumps the version, so open pull requests no longer contend for the next
+number; one that wants a minor or major release raises it itself and the workflow leaves it.
+The
 session-start banner says when an installed copy is behind the template and prints the
 commands that bring it current; it never runs them. `/sync` merges the marketplace declaration into the project; Claude Code caches the new
 release on the project's next open. A marketplace `ref` is never written — it would have to
