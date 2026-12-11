@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 import urllib.parse
+from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ..config import GH_AUTH_PROBE, github_remote
@@ -38,6 +39,7 @@ from ..model import (
     task_from_metadata,
     upsert_metadata_block,
 )
+from ..lease import LEASE, UNRECORDED, Lease, lease_marker, parse_marker, parse_time
 from ..redaction import redactor_for
 from .base import (
     Capabilities,
@@ -55,6 +57,14 @@ from .base import (
 #: requests. Past it the linked-PR state is unknown and `select` refuses: a
 #: timeline this long is pathological, and guessing re-picks work under review.
 TIMELINE_LIMIT = 300
+#: An issue's comments since the lease window opened are read this far. Past
+#: it the holder is unknown, and `claim` and `select` refuse rather than guess.
+LEASE_COMMENT_LIMIT = 300
+#: Who may hold a lease: an account with write-level standing on the
+#: repository. Anyone can comment on a public issue, and a stranger's marker
+#: must not hold one. GitHub reports this on every comment, so no identity
+#: lookup is needed, which a workflow's GITHUB_TOKEN could not make anyway.
+LEASE_AUTHORS = ("OWNER", "MEMBER", "COLLABORATOR")
 #: GitHub's closing keywords, and the one reference each binds to (#123):
 #: `Closes #1, #2` closes only #1. A reference is `#N`, `owner/repo#N` or an
 #: issue URL; an optional colon may follow the keyword. Code spans are skipped.
@@ -432,6 +442,77 @@ class GitHubProvider(TrackerProvider):
         if not additions:
             return
         self._add_issue_labels(self._number(task.external), additions)
+
+    claim_leases_supported = True
+
+    def claim_leases(self, task: Task, claim_label: str) -> List[Lease]:
+        """The leases on an issue: its lease comments, else when the label went on.
+
+        Only comments from the last lease window are read (`since`), and only
+        those by a LEASE_AUTHORS account count.
+        An issue with the claim label and no lease comment carries an unrecorded
+        claim, which starts at the label's latest `labeled` timeline event; one
+        whose event is not on the timeline holds nothing.
+        """
+        if task.external is None:
+            raise ProviderError(f"github: cannot read leases for {task.id} — no issue reference")
+        number = self._number(task.external)
+        host = self._comment_host(task)
+        since = (datetime.now(timezone.utc) - LEASE).strftime("%Y-%m-%dT%H:%M:%SZ")
+        comments, complete = self._paged(
+            f"issues/{number}/comments", LEASE_COMMENT_LIMIT, f"since={since}",
+            hostname=host, reject_blank=True,
+        )
+        if not complete:
+            raise ProviderError(
+                f"github: issue #{number} has more than {LEASE_COMMENT_LIMIT} comments, "
+                "so its claim leases cannot all be read"
+            )
+        leases = []
+        for comment in comments:
+            claimant = parse_marker(comment.get("body") if isinstance(comment.get("body"), str) else "")
+            at = parse_time(comment.get("created_at"))
+            if claimant and at and comment.get("author_association") in LEASE_AUTHORS:
+                order = comment.get("id") if isinstance(comment.get("id"), int) else 0
+                leases.append(Lease(claimant, at, order))
+        if leases or not has_label(task.labels, claim_label):
+            return leases
+        events, complete = self._paged(f"issues/{number}/timeline", TIMELINE_LIMIT)
+        if not complete:
+            raise ProviderError(
+                f"github: issue #{number}'s timeline is past {TIMELINE_LIMIT} events, "
+                "so when its claim label went on cannot be read"
+            )
+        applied = [
+            parse_time(event.get("created_at"))
+            for event in events
+            if event.get("event") == "labeled"
+            and ((event.get("label") or {}).get("name") or "").casefold() == claim_label.casefold()
+        ]
+        applied = [at for at in applied if at]
+        return [Lease(UNRECORDED, max(applied))] if applied else []
+
+    def write_claim_lease(self, task: Task, claimant: str) -> None:
+        if task.external is None:
+            raise ProviderError(f"github: cannot claim {task.id} — it has no issue reference")
+        number = self._number(task.external)
+        self.gate.authorize(f"record a claim lease on issue #{number}", self.name)
+        hours = int(LEASE.total_seconds() // 3600)
+        self._write("POST", self._path("issues", number, "comments"), hostname=self._comment_host(task), payload={"body": (
+            f"{lease_marker(claimant)}\n"
+            f"Claimed by routine run `{claimant}`. Routines skip this issue for {hours} hours "
+            "after this comment, and for as long as a pull request for it is open."
+        )})
+
+    @staticmethod
+    def _comment_host(task: Task) -> Optional[str]:
+        """github.com for an issue there, bound explicitly as run attribution binds it; else gh's own host."""
+        url = task.external.url if task.external and isinstance(task.external.url, str) else ""
+        try:
+            netloc = urllib.parse.urlsplit(url).netloc.casefold()
+        except ValueError:
+            return None
+        return "github.com" if netloc == "github.com" else None
 
     def claim_issue_is_closed(self, task: Task) -> bool:
         """Interpret the GitHub adapter's validated native issue state."""

@@ -138,11 +138,21 @@ The default list is empty. Investigation holds retain their human re-triage rule
 
 Disjoint selectors stop two *different* routines claiming one issue. They do not
 stop two runs of the *same* routine overlapping. Before creating its branch, a
-routine writes a **claim label** (configured; default `in-progress`) and skips
-any issue that already carries one. `task-registry select` performs the skip
-half; the write half is a tracker write and goes through `/task-registry` under
-its normal write gate, like every other tracker write. No routine calls a
-tracker's task API directly.
+routine claims the issue. `task-registry select` performs the skip half; the
+write half is a tracker write and goes through `/task-registry` under its normal
+write gate, like every other tracker write. No routine calls a tracker's task API
+directly.
+
+On GitHub a claim is a **lease**: one issue comment by a repository owner, member
+or collaborator, naming the claimant (the Actions run, else a hash of the host and checkout, or
+`--claimant`), plus the **claim label** (configured; default `in-progress`) for
+people and boards to read. The earliest lease that is under 12 hours old holds
+the issue. So two runs that race both write, both read back, and agree on one
+winner; the loser exits non-zero naming the holder (#413). A lease that lapsed
+holds nothing. A run that died, or whose pull request was closed unmerged, gives
+its issue back to the pool without anyone removing the label, and `select`
+names it as `reclaimable` (#414). A label with no lease comment counts from when
+the label went on. With the local provider the label alone is the claim.
 
 Every routine also excludes any issue that already has an **open linked pull
 request** — from a `routine/` branch or from a human. The wider rule is the
@@ -253,7 +263,7 @@ ledger exists to prevent, reproduced in the document that prevents it.
 | # | Step | Gate |
 |---|---|---|
 | 1 | Read the candidate: `task-registry select --routine <name>`. It skips issues already carrying the claim label or any open linked PR, and reports how many open issues carry no kind label at all. It refuses non-zero if a selector label, the claim label, or the linked-PR capability is missing | — |
-| 2 | Claim it: `task-registry claim <issue> --routine <name> --apply --approve`. Idempotent, and it refuses an issue belonging to another routine | — |
+| 2 | Claim it: `task-registry claim <issue> --routine <name> --apply --approve`. Idempotent for the same run; it refuses an issue another run's lease holds, and an issue belonging to another routine | — |
 | 3 | Create the branch: `routine_branch.py format <name> <issue> <slug>` | — |
 | 4 | **The routine-specific work.** See each routine below | — |
 | 5 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
@@ -608,7 +618,7 @@ What that changes is stated where it applies: `/wrap-up-session` § *Quality rec
 | Branch inside `routine/`, issue missing or closed | Loud non-zero exit naming the issue — **and open the PR anyway**. A bad link must not discard the work. |
 | Issue carries two kind labels | Precedence resolves it; the routine records which label matched. |
 | Issue carries no kind label | Never selected. The routine reports the count so the gap is visible. |
-| Issue already carries the claim label | Skipped as in-flight. |
+| Issue already carries the claim label | Skipped as in-flight while its lease holds; `reclaimable` once the lease lapsed with no open PR. |
 | GitHub unreachable over REST (`gh api user` fails) | Asserted **once at routine start**, loudly. Every routine depends on the registry; degrading per-routine gave two different answers to one missing capability. |
 | No candidate found | Exit silently and successfully. A routine with nothing to do is not a failure. |
 | A mandatory step could not run | Its row stays in `tasks/todo.md` and the PR body with `skip: <reason>`. |

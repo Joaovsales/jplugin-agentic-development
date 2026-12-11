@@ -16,6 +16,7 @@ import abc
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
+from ..lease import Lease
 from ..model import ExternalRef, Task
 
 
@@ -221,6 +222,18 @@ class TrackerProvider(abc.ABC):
     def claim_task(self, task: Task, validate_labels: Callable[[Sequence[str]], None]) -> Task:
         """Persist a claim, validating labels again if the provider reloads them."""
         return self.update_task(task)
+
+    #: Whether this tracker records claim leases (registry/lease.py). One that
+    #: does not keeps the label-only claim: the label's presence is the claim.
+    claim_leases_supported: bool = False
+
+    def claim_leases(self, task: Task, claim_label: str) -> List["Lease"]:
+        """Every lease recorded on `task`. Raises ProviderError when it cannot read them."""
+        raise ProviderError(f"{self.name}: claim leases are not supported")
+
+    def write_claim_lease(self, task: Task, claimant: str) -> None:
+        """Record one lease for `claimant` on `task`, under the write gate."""
+        raise ProviderError(f"{self.name}: claim leases are not supported")
 
     def add_labels(self, task: Task, labels: Sequence[str]) -> None:
         """Add labels without replacing any other task field."""
