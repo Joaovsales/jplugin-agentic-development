@@ -53,10 +53,14 @@ python3 .agents/skills/build/scripts/run_ledger.py record --branch "$(git branch
 ```
 
 - `--slice` repeats once per slice: its number, the dispatches it took
-  (`attempts`, the first counts as 1: its `> Dispatched:` lines), then its `> Outcome:` line without the
+  (`attempts`, the first counts as 1), then its `> Outcome:` line without the
   `> Outcome: ` prefix. A label that does not follow from its results is refused.
   A run with no slices is valid and counted — `--slice` is optional, `slices` is
   simply empty (§ *`/wrap-up-session`*).
+- **Counting `attempts`.** `/build` writes one `> Dispatched:` line each time a
+  slice starts and each time Step 3 dispatches a repair, and `attempts` counts
+  those lines. A `> Candidates: <N>` slice starts once but runs N Builders, so it
+  reports `attempts=<N>` (`candidates.md`).
 - `--model` names the model each tier actually ran on.
 - `--tokens` and `--cost` are passed only when the harness reported them.
   Left out, the record stores `unknown`, never 0, and `stats` shows any

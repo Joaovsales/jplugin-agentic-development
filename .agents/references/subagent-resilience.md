@@ -172,7 +172,7 @@ next session reads, so a retry repeats the effect. Most reads are safe to repeat
 
 Before an `unsafe` effect in a resumed or retried run, re-read the provider for the artifact it
 would create — an open PR from this branch, the remote branch head, a comment with this body, the
-issue's managed block — and act only on what is missing. An idempotency key the provider stored
+issue's managed block, read through `/task-registry show <task-id>` — and act only on what is missing. An idempotency key the provider stored
 days ago may be forgotten, so the re-read is the check, not the key. Which recovery fits (verify,
 finish, roll back, ask) is the model's call with the evidence in front of it; the harness only
 says which effects need the look.

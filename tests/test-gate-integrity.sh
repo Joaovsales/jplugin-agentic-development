@@ -588,4 +588,21 @@ PY
 run "$PY" "$BOUNDARY" "$GATE" "$R"
 assert_exit 0 "revision boundary: --end-of-options precedes the supplied base"
 
+# --- /build's crash resume: its own Dispatched line is not landed work (#500) ---
+# /build writes the line into tasks/ after the snapshot, so the documented
+# comparison excludes tasks/: the line alone means nothing landed, a source
+# edit means work landed.
+R="$(gi_repo)"
+mkdir -p "$R/tasks"; printf '### Slice 1/1\n- [ ] slice\n' > "$R/tasks/todo.md"
+git -C "$R" add -A && git -C "$R" commit -q -m plan
+run gate_in "$R" --snapshot; BASE_TREE="$output"
+printf '\n> Dispatched: attempt 1 · gate base %s · 2026-12-11 00:00 UTC\n' "$BASE_TREE" >> "$R/tasks/todo.md"
+run gate_in "$R" --snapshot; AFTER="$output"
+assert_false "resume: the snapshot alone differs once the Dispatched line is written" -- test "$BASE_TREE" = "$AFTER"
+assert_true "resume: outside tasks/ nothing landed" -- git -C "$R" diff --quiet "$BASE_TREE" "$AFTER" -- . ':(exclude)tasks/'
+printf 'landed\n' > "$R/src.txt"
+run gate_in "$R" --snapshot; LANDED="$output"
+assert_false "resume: a source file the crashed attempt wrote counts as landed" -- \
+  git -C "$R" diff --quiet "$BASE_TREE" "$LANDED" -- . ':(exclude)tasks/'
+
 finish
