@@ -851,7 +851,8 @@ def cmd_link(args: argparse.Namespace) -> int:
 # ------------------------------------------------------------------ active
 
 
-def _git_lines(repo: str, *args: str) -> List[str]:
+def git_lines(repo: str, *args: str) -> List[str]:
+    """`git -C repo <args>`'s output lines; SliceError naming the command when it fails."""
     result = subprocess.run(
         ("git", "-C", repo, *args), capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
@@ -869,11 +870,24 @@ def _recency(repo: str, paths: Sequence[str]) -> Dict[str, Tuple[int, int]]:
     """
     relative = {os.path.relpath(path, repo).replace(os.sep, "/"): path for path in paths}
     directories = sorted({os.path.dirname(name) or "." for name in relative})
-    dirty = {line[3:].strip('"') for line in _git_lines(repo, "status", "--porcelain", "-uall", "--", *directories)}
+    # `-z`: paths unquoted, and a rename's destination is its own record (the source follows it).
+    records = "\0".join(git_lines(repo, "status", "--porcelain", "-z", "-uall", "--", *directories)).split("\0")
+    dirty, skip = set(), False
+    for record in records:
+        if skip or len(record) < 4:
+            skip = False
+            continue
+        dirty.add(record[3:])
+        skip = record[0] in "RC"
     keys: Dict[str, Tuple[int, int]] = {relative[name]: (1, 0) for name in relative if name in dirty}
-    when = 0
     committed = len(keys) < len(relative)  # a branch with no commit yet has only uncommitted plans
-    for line in _git_lines(repo, "log", "--format=%x00%ct", "--name-only", "--", *directories) if committed else ():
+    if committed and git_lines(repo, "rev-parse", "--is-shallow-repository") == ["true"]:
+        raise SliceError(
+            "a shallow clone cannot date its plan files, so the active plan is unknown: "
+            "run `git fetch --unshallow`, or name the spec with --spec"
+        )
+    when = 0
+    for line in git_lines(repo, "log", "--format=%x00%ct", "--name-only", "--", *directories) if committed else ():
         if line.startswith("\0"):
             when = int(line[1:])
         elif line in relative and relative[line] not in keys:
@@ -902,6 +916,8 @@ def active_plan(directory: str, repo: str, spec: Optional[str] = None, display: 
             if any(block.spec_path and _normalize_spec_path(block.spec_path) == target for block in blocks[path]):
                 return path
     open_files = [path for path in files if any(not _is_finished(block) for block in blocks[path])]
+    if len(open_files) == 1:
+        return open_files[0]
     if open_files:
         recency = _recency(repo, open_files)
         newest = max(recency.values())

@@ -165,6 +165,9 @@ error, as a duplicate within one file is today.
   counting as newest; failing that, none. Open plans tied on that newest commit
   name none: one commit that wrote several, as the migration does, says nothing
   about which the work is on, and the next commit to one of them breaks the tie.
+  A shallow clone cannot date its plan files, so with several open plans and no
+  recorded spec the rule refuses (exit 2, naming `git fetch --unshallow`) and every
+  reader reports the refusal.
   File mtimes are never read, because a clone or checkout sets them arbitrarily. A closed plan file is kept
   (Decision 7). It can be active only through the first clause: at wrap-up after a
   finished build, the session's recorded spec still names its plan, so

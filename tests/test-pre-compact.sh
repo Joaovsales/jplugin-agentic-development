@@ -44,6 +44,7 @@ assert_file_contains "$cp2" "no tasks/todo.md" "P1: git-only checkpoint notes mi
 tmp3="$(fixture_dir)/not-a-repo"
 mkdir -p "$tmp3/tasks/plans"
 printf '## Plan: demo\n> Spec: specs/demo.md\n\n### Slice 1/1 — only\n- [ ] only — open\n' > "$tmp3/tasks/plans/demo.md"
+printf '## Plan: other\n\n### Slice 1/1 — only\n- [ ] only — open\n' > "$tmp3/tasks/plans/other.md"
 precompact "$tmp3" auto
 assert_exit 0 "P1: pre-compact exits 0 when the active plan cannot be decided"
 assert_file_contains "$tmp3/tasks/checkpoint.md" "(unknown: slice:" "P1: a refusal is written into the checkpoint, not swallowed into no plan"

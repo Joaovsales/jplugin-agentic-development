@@ -50,9 +50,10 @@ when it has nothing.
 The status line reads `viz · <PHASE> · <skill> · slice k/N · ctx NN% · $X.XX ·
 agents R/T`, every unknown field left out.
 
-Three toasts, and no others: `session-viz: quality gate STOP (<fp8>)`,
-`session-viz: <type> dispatched on <model> (<tier>); model-routing says <tier>`
-and `session-viz: <type> dispatch missing contract item(s) <n, …>`. `HOLD` never
+Four toasts, and no others: `session-viz: quality gate STOP (<fp8>)`,
+`session-viz: <type> dispatched on <model> (<tier>); model-routing says <tier>`,
+`session-viz: <type> dispatch missing contract item(s) <n, …>` and
+`session-viz: active plan unknown — <slice.py's refusal>`. `HOLD` never
 toasts.
 
 ## Layout

@@ -107,4 +107,19 @@ commit_at "$R" 1700000600 "work on one of them"
 active "$R"
 assert_eq "tasks/plans/tie-a.md" "$output" "active: the next commit to one tied plan makes it active"
 
+printf '\n--- a staged rename is uncommitted under its new name ---\n'
+git -C "$R" mv tasks/plans/tie-b.md tasks/plans/tie-renamed.md
+active "$R"
+assert_eq "tasks/plans/tie-renamed.md" "$output" "active: a plan renamed in the index counts as newest under its new path"
+git -C "$R" mv tasks/plans/tie-renamed.md tasks/plans/tie-b.md
+
+printf '\n--- a shallow clone refuses rather than guess ---\n'
+SHALLOW="$(fixture_dir)/shallow"
+git clone -q --depth 1 "file://$R" "$SHALLOW"
+active "$SHALLOW"
+assert_exit 2 "active: a shallow clone with several open plans exits 2"
+assert_contains "$output" "git fetch --unshallow" "active: the refusal names the remedy"
+active "$SHALLOW" --spec specs/tie-b.md
+assert_eq "tasks/plans/tie-b.md" "$output" "active --spec: a recorded spec needs no history"
+
 finish

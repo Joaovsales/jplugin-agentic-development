@@ -58,7 +58,7 @@ const TODO = `# Todo
  * active` is answered from it: the recorded spec's block, else the last open one, else the last, as one file per block.
  * `reads` counts the plan-file reads, `runs` the `slice.py active` argvs.
  */
-function world(on: On, todo: { text: string | null }, slice: 'ok' | 'python only' | 'refuses' = 'ok') {
+function world(on: On, todo: { text: string | null }, slice: 'ok' | 'python only' | 'refuses' | 'no harness' = 'ok') {
   const statuses: Array<string | undefined> = []
   const toasts: string[] = []
   on('ui.toast', ($, e) => {
@@ -75,6 +75,8 @@ function world(on: On, todo: { text: string | null }, slice: 'ok' | 'python only
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('agent.list', () => ({ value: [] }))
   on('session.repo', () => ({ value: null }))
+  on('session.root', () => ({ value: '/repo' }))
+  on('fs.exists', ($, e) => ({ value: slice !== 'no harness' && e.path === '/repo/.agents/skills/slice/scripts/slice.py' }))
   const result = (exitCode: number, stdout: string, stderr: string) => ({
     value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false },
   })
@@ -118,7 +120,10 @@ test('parse: the active block follows the recorded spec, else the last block wit
   expect(w.reads.count).toBe(2)
   expect(w.statuses.at(-1)).toBe('viz · idle · slice 1/4')
   // The rule is slice.py's, asked with the recorded spec and the pane's closed-plan fallback.
-  expect(w.runs.at(-1)).toEqual(['python3', '.agents/skills/slice/scripts/slice.py', 'active', '--display', '--spec', 'specs/alpha.md'])
+  expect(w.runs.at(-1)).toEqual([
+    'python3', '/repo/.agents/skills/slice/scripts/slice.py', 'active', '--display',
+    '--repo', '/repo', '--plans', '/repo/tasks/plans', '--spec', 'specs/alpha.md',
+  ])
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -225,5 +230,13 @@ test('rule: slice.py refusing toasts its first line and draws no plan', async ($
   const w = world(on, { text: TODO }, 'refuses')
   await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
   expect(w.toasts).toEqual(['session-viz: active plan unknown — slice: git status failed'])
+  expect(w.reads.count).toBe(0)
+})
+
+test('rule: a project with no harness runs nothing and toasts nothing', async ($, on) => {
+  const w = world(on, { text: TODO }, 'no harness')
+  await $.session.start({ cwd: 'C:/repo', surface: 'terminal', isInteractive: true })
+  expect(w.runs).toEqual([])
+  expect(w.toasts).toEqual([])
   expect(w.reads.count).toBe(0)
 })

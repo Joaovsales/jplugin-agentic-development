@@ -249,4 +249,19 @@ migrate "$C" --from "$FLIP"
 assert_exit 1 "from (committed): exits 1"
 assert_contains "$output" "run --from while the merge is in progress" "from (committed): says when to run it"
 
+printf '\n--- --from refuses a new plan whose file master already wrote ---\n'
+git -C "$C" checkout -q master
+printf '## Plan: Beta on master\n> Spec: specs/beta.md\n- [ ] Beta <!-- task-id: plan.beta -->\n> Handover: master work\n' > "$C/tasks/plans/beta.md"
+git -C "$C" add -A && git -C "$C" commit -qm "master slices beta"
+git -C "$C" checkout -q -b feat/beta "$(git -C "$C" log --format=%H --grep='^old layout$' master)"
+printf '\n## Plan: Beta on the branch\n> Spec: specs/beta.md\n- [ ] Beta again <!-- task-id: plan.beta2 -->\n' >> "$C/tasks/todo.md"
+git -C "$C" commit -qam "branch slices beta too"
+cp "$C/tasks/todo.md" "$FLIP"
+git -C "$C" merge -q --no-edit master >/dev/null 2>&1
+git -C "$C" checkout -q --theirs -- tasks/todo.md
+migrate "$C" --from "$FLIP"
+assert_exit 1 "from (new plan, taken name): exits 1"
+assert_contains "$output" "tasks/plans/beta.md: changed on both sides" "from (new plan, taken name): names the plan"
+assert_file_contains "$C/tasks/plans/beta.md" "master work" "from (new plan, taken name): master's plan file is kept"
+
 finish

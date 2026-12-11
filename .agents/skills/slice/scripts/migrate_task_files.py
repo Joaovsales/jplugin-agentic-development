@@ -46,7 +46,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -59,6 +58,7 @@ if _TASK_REGISTRY_SCRIPTS not in sys.path:
 
 from registry.index import TaskIndex, read_text, write_text  # noqa: E402  (path must be set up first)
 from registry.model import slugify_id  # noqa: E402
+from slice import SliceError, git_lines  # noqa: E402  (this directory is on sys.path when run as a script)
 
 TODO = os.path.join("tasks", "todo.md")
 PLANS = os.path.join("tasks", "plans")
@@ -174,17 +174,13 @@ def plan_names(plans: Sequence[Section], sha: str) -> List[str]:
 
 
 def _git(repo: str, *args: str) -> str:
-    result = subprocess.run(
-        ("git", "-C", repo, *args), capture_output=True, text=True, encoding="utf-8", errors="replace"
-    )
-    if result.returncode != 0:
-        raise MigrationError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout
+    return "\n".join(git_lines(repo, *args))
 
 
 def branch_slug(repo: str) -> str:
     branch = _git(repo, "branch", "--show-current").strip()
-    return re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-") or "detached"
+    # The rule /wrap-up-session § *Task register* writes as a shell line: every run outside [a-z0-9] becomes `-`.
+    return re.sub(r"[^a-z0-9]+", "-", branch.lower()) or "detached"
 
 
 # ------------------------------------------------------------------ migrating
@@ -266,12 +262,15 @@ def migrate_from(repo: str, source: str) -> List[str]:
         if section.text == before:
             continue
         path = os.path.join(repo, PLANS, name)
-        if before is not None and os.path.exists(path) and read_text(path) != plan_text(Section("plan", tuple(before.splitlines()))):
+        incoming = plan_text(section)
+        # Master's file may be overwritten only while it is still the fork point's version of this plan.
+        expected = incoming if before is None else plan_text(Section("plan", tuple(before.splitlines())))
+        if os.path.exists(path) and read_text(path) not in (expected, incoming):
             raise MigrationError(
                 f"{os.path.relpath(path, repo)}: changed on both sides since {fork[:7]}; "
                 "merge that plan by hand, then re-run; nothing was written"
             )
-        moved.append((path, plan_text(section)))
+        moved.append((path, incoming))
 
     slug = branch_slug(repo)
     for section in branch:
@@ -325,7 +324,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print(f"migrate: wrote {os.path.relpath(path, repo)}")
             return 0
         sha = migrate(repo)
-    except (MigrationError, OSError) as exc:
+    except (MigrationError, SliceError, OSError) as exc:
         print(f"migrate: {exc}", file=sys.stderr)
         return 1
     if sha is None:
