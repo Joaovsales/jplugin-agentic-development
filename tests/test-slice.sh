@@ -121,7 +121,7 @@ CODE=$?
 assert_eq "0" "$CODE" "validate: with no plan block written yet (Propose step 1) the TDD check is skipped"
 assert_eq "" "$OUT" "validate: a missing index is not reported"
 
-OUT="$("$PY" "$SLICE" ready --index "$TDD_FIX/todo.md" --spec "$TDD_FIX/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$TDD_FIX/todo.md" --spec "$TDD_FIX/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "ready: the same plan block is refused before any slice is named ready, exit 2"
 assert_contains "$OUT" "slice 1 (one): TDD row names tests/test-one.sh, which no surface pattern matches" "ready: names the slice and the test path"
@@ -129,7 +129,7 @@ assert_not_contains "$OUT" "ready: 1 one" "ready: no ready set is printed on the
 
 printf '\n--- ready: a three-slice index, 2 blocked by 1 ---\n'
 
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-open.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-open.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "ready: parses and exits 0"
 assert_contains "$OUT" "ready: 1 one" "ready: slice 1 (no blockers) is ready"
@@ -141,7 +141,7 @@ assert_contains "$OUT" "intersects: 1 ↔ 3 (no blocker; serialize in table orde
 
 printf '\n--- ready: after slice 1 closes, 2 joins the ready set ---\n'
 
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "ready: still exits 0 once slice 1 is [x]"
 assert_contains "$OUT" "ready: 2 two" "ready: slice 2 is ready once its blocker (1) is done"
@@ -153,7 +153,7 @@ printf '\n--- ready: a fenced example row above the real header row ---\n'
 # `registry/index.py` parses every `[ ]` line, fenced or not; `ready` must
 # attribute only prose rows to a heading, or a pasted example marks a finished
 # slice as ready again.
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-fenced-decoy.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-fenced-decoy.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "ready: a fenced decoy row still exits 0"
 assert_not_contains "$OUT" "ready: 1 one" "ready: the fenced decoy row is not slice 1's header; the real [x] row is"
@@ -161,7 +161,7 @@ assert_contains "$OUT" "ready: 2 two" "ready: slice 2 is ready because the real 
 
 printf '\n--- ready: a flat legacy plan with no ### Slice headings ---\n'
 
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready-implicit/todo-open.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready-implicit/todo-open.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "ready: an implicit slice still exits 0"
 assert_contains "$OUT" "ready: 1 legacy-feature" "ready: the implicit slice takes the plan's name"
@@ -171,23 +171,23 @@ printf '\n--- ready: a plan block that drifted from the Build Order ---\n'
 
 # Slice 2 has a table row and no heading: without the refusal it is never
 # ready and never named, and slice 3 would look ready on its own.
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-missing-heading.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-missing-heading.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "ready: a Build Order row with no heading is drift, exit 2"
 assert_contains "$OUT" "slices [2] have no \`### Slice\` heading" "ready: names the slice the plan block lost"
 
 printf '\n--- ready: a missing index file ---\n'
 
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/no-such-todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/no-such-todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "ready: a missing index exits 2"
-assert_contains "$OUT" "no such index file" "ready: names the missing index"
+assert_contains "$OUT" "no such plan file" "ready: names the missing plan file"
 
 printf '\n--- ready: a malformed index fails at load ---\n'
 
 DM="$(fixture_dir)"
 { cat "$FIXTURES/ready/todo-header-open.md"; printf '\n- [ ] broken row <!-- never closed\n'; } > "$DM/todo.md"
-OUT="$("$PY" "$SLICE" ready --index "$DM/todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$DM/todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "ready: a malformed index exits 2"
 assert_contains "$OUT" "slice: refusing to act on a malformed index" "ready: a malformed index is a slice: refusal"
@@ -198,12 +198,12 @@ printf '\n--- header-plan: bare slice headers under one feature row ---\n'
 # specs/aposd-first-build.md AC1/AC2: a block `/slice` writes carries no task id,
 # no `(blocked-by:)` and no `TDD:` child on a slice row; `ready` reads it through
 # the same index path as a legacy block.
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-header-open.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-header-open.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "header-plan: a block of bare slice headers exits 0"
 assert_contains "$OUT" "ready: 1 one" "header-plan: slice 1 (no blockers) is ready"
 assert_not_contains "$OUT" "ready: 2 two" "header-plan: slice 2 waits on slice 1, whose blocker lives only in the Build Order"
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-header-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-header-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 assert_contains "$OUT" "ready: 2 two" "header-plan: slice 2 is ready once its header is [x]"
 assert_not_contains "$OUT" "ready: 1 one" "header-plan: a done header is absent from the ready set"
 
@@ -213,7 +213,7 @@ printf '\n--- ready: a blocked slice and the slices waiting on it (#440) ---\n'
 # that slice and every slice whose `Blocked by` chain reaches it out of the
 # ready set, so `/build` never re-dispatches an impossible slice or its dependents.
 BLK="$FIXTURES/ready-blocked"
-OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-slice1-blocked.md" --spec "$BLK/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-slice1-blocked.md" --spec "$BLK/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "blocked: a plan with a blocked slice exits 0"
 assert_contains "$OUT" "blocked: 1 one" "blocked: the slice carrying > Blocked: is named blocked"
@@ -224,40 +224,40 @@ assert_not_contains "$OUT" "ready: 2 two" "blocked: a direct dependent is never 
 assert_not_contains "$OUT" "ready: 3 three" "blocked: a transitive dependent is never ready"
 assert_contains "$OUT" "ready: 4 four" "blocked: a slice with no path to the blocked one stays ready"
 
-OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-done-and-blocked.md" --spec "$BLK/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-done-and-blocked.md" --spec "$BLK/spec.md" 2>&1)"
 assert_not_contains "$OUT" "blocked: 1 one" "blocked: a > Blocked: line under an [x] slice changes nothing"
 assert_contains "$OUT" "blocked: 2 two" "blocked: slice 2 is blocked once its own line says so"
 assert_contains "$OUT" "waits: 3 three on blocked 2" "blocked: slice 3 waits on the blocked slice its chain reaches"
 assert_contains "$OUT" "ready: 4 four" "blocked: the independent slice stays ready"
 
-OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-two-blocked.md" --spec "$BLK/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-two-blocked.md" --spec "$BLK/spec.md" 2>&1)"
 assert_contains "$OUT" "blocked: 1 one" "blocked: the first of two blocked slices is named"
 assert_contains "$OUT" "blocked: 2 two" "blocked: a blocked slice is named blocked, not waiting"
 assert_not_contains "$OUT" "waits: 2 two" "blocked: a blocked slice is not also printed as waiting"
 assert_contains "$OUT" "waits: 3 three on blocked 1" "blocked: a slice reaching two blocked slices names the lowest-numbered one"
 
-OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-no-ready.md" --spec "$BLK/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-no-ready.md" --spec "$BLK/spec.md" 2>&1)"
 assert_eq "0" "$?" "blocked: no-ready partial build exits 0"
 assert_not_contains "$OUT" "ready:" "blocked: closed independent work leaves no ready slice"
 assert_contains "$OUT" "blocked: 1 one" "blocked: no-ready partial build preserves the blocked slice"
 assert_contains "$OUT" "waits: 3 three on blocked 1" "blocked: no-ready partial build preserves waiting slices"
 
 for malformed in bare empty-fields; do
-  OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-$malformed.md" --spec "$BLK/spec.md" 2>&1)"
+  OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-$malformed.md" --spec "$BLK/spec.md" 2>&1)"
   CODE=$?
   assert_eq "2" "$CODE" "blocked: $malformed refuses malformed state"
   assert_contains "$OUT" "invalid: 1 blocked line malformed" "blocked: $malformed identifies the malformed slice"
   assert_not_contains "$OUT" "ready:" "blocked: $malformed refuses before dispatching any slice"
 done
 
-OUT="$("$PY" "$SLICE" ready --index "$BLK/todo-implicit-blocked.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$BLK/todo-implicit-blocked.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
 assert_eq "0" "$?" "blocked: an implicit blocked slice exits 0"
 assert_contains "$OUT" "blocked: 1 legacy-feature" "blocked: an implicit slice retains blocked state"
 assert_not_contains "$OUT" "ready:" "blocked: an implicit blocked slice is never ready"
 # Removing the persisted marker, with the task still open, releases the slice.
 IMPLICIT_RELEASED="$(fixture_dir)"
 sed '/^> Blocked:/d' "$BLK/todo-implicit-blocked.md" > "$IMPLICIT_RELEASED/todo.md"
-OUT="$("$PY" "$SLICE" ready --index "$IMPLICIT_RELEASED/todo.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$IMPLICIT_RELEASED/todo.md" --spec "$FIXTURES/ready-implicit/spec.md" 2>&1)"
 assert_eq "0" "$?" "blocked: removing an implicit marker exits 0"
 assert_contains "$OUT" "ready: 1 legacy-feature" "blocked: removing an implicit marker releases the slice"
 
@@ -278,19 +278,19 @@ done
 
 printf '\n--- legacy-plan: task-id blocks still validate and ready unchanged ---\n'
 
-OUT="$("$PY" "$SLICE" ready --index "$FIXTURES/ready/todo-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-slice1-done.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 assert_contains "$OUT" "ready: 2 two" "legacy-plan: a task-id block still readies slice 2 after slice 1 is [x]"
 OUT="$("$PY" "$SLICE" validate --spec "$TWO/spec.md" --index "$TWO/todo-legacy.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "legacy-plan: a task-id block with TDD rows and no feature link still validates"
 assert_eq "" "$OUT" "legacy-plan: a legacy block prints nothing"
-OUT="$("$PY" "$SLICE" ready --index "$TWO/todo-legacy.md" --spec "$TWO/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$TWO/todo-legacy.md" --spec "$TWO/spec.md" 2>&1)"
 assert_contains "$OUT" "ready: 1 one" "legacy-plan: a legacy block's open slice 1 is ready"
 
 printf '\n--- interfaces: ready names no mode; validate no longer requires a Path (AC3 withdrawn) ---\n'
 
 MODE="$FIXTURES/mode"
-OUT="$("$PY" "$SLICE" ready --index "$MODE/todo-new.md" --spec "$MODE/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" ready --plan "$MODE/todo-new.md" --spec "$MODE/spec.md" 2>&1)"
 CODE=$?
 assert_eq "0" "$CODE" "interfaces: a new block exits 0"
 assert_contains "$OUT" "ready: 1 one" "interfaces: a slice whose Surface matches an Interfaces Path is ready"
@@ -308,7 +308,7 @@ printf '\n--- link: one classification of how a plan block links its feature ---
 
 LINKF="$FIXTURES/link"
 link_case() {  # <label> <index> <spec> <expected link> <expected done>
-  OUT="$("$PY" "$SLICE" link --index "$2" --spec "$3" 2>&1)"
+  OUT="$("$PY" "$SLICE" link --plan "$2" --spec "$3" 2>&1)"
   CODE=$?
   OUT="${OUT//$'\r'/}"
   assert_eq "0" "$CODE" "link: $1 exits 0"
@@ -326,11 +326,11 @@ link_case "an Issue ref already #N" "$LINKF/todo-issue-ref.md" "$FIXTURES/ready/
 link_case "a bare-number Issue ref closes as #N" "$LINKF/todo-issue-bare.md" "$FIXTURES/ready/spec.md" "issue #9" "no"
 link_case "an Issue URL in another repo keeps its repo" "$LINKF/todo-issue-cross-repo.md" "$FIXTURES/ready/spec.md" "issue other/repo#213" "no"
 link_case "one header [x] of three" "$FIXTURES/ready/todo-header-slice1-done.md" "$FIXTURES/ready/spec.md" "unlinked plan.ready-fixture" "no"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/no-such-todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/no-such-todo.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "link: a missing index exits 2"
 assert_contains "$OUT" "slice: " "link: a missing index is a slice: refusal"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-none.md" --spec "$LINKF/other-spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-none.md" --spec "$LINKF/other-spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "link: a spec the index has no block for exits 2"
 assert_contains "$OUT" "has no \`## Plan:\` block naming" "link: a spec the index has no block for says why"
@@ -340,7 +340,7 @@ assert_eq "1" "$CODE" "link: a feature row with no task-id fails validate"
 assert_contains "$OUT" "todo-feature-no-id.md:5: " "link: the no-id feature row is named by <path>:<line>"
 assert_contains "$OUT" "no task-id" "link: the no-id feature row refusal says why"
 for verb in link ready; do
-  OUT="$("$PY" "$SLICE" "$verb" --index "$LINKF/todo-feature-no-id.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+  OUT="$("$PY" "$SLICE" "$verb" --plan "$LINKF/todo-feature-no-id.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
   CODE=$?
   assert_eq "2" "$CODE" "link: $verb refuses a feature row with no task-id, exit 2"
   assert_contains "$OUT" "todo-feature-no-id.md:5: " "link: $verb names the no-id feature row by <path>:<line>"
@@ -348,13 +348,13 @@ for verb in link ready; do
 done
 for bad in todo-both todo-two-issues todo-two-rows; do
   for verb in link ready; do
-    OUT="$("$PY" "$SLICE" "$verb" --index "$TWO/$bad.md" --spec "$TWO/spec.md" 2>&1)"
+    OUT="$("$PY" "$SLICE" "$verb" --plan "$TWO/$bad.md" --spec "$TWO/spec.md" 2>&1)"
     CODE=$?
     assert_eq "2" "$CODE" "link: $verb on $bad holds two feature links, exit 2"
     assert_contains "$OUT" "two feature links" "link: $verb on $bad says why"
   done
 done
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-multi.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-multi.md" 2>&1)"
 CODE=$?
 OUT="${OUT//$'\r'/}"
 assert_eq "0" "$CODE" "link: without --spec exits 0"
@@ -366,7 +366,7 @@ assert_eq "1" "$CODE" "link: an Issue ref no provider can close fails validate"
 assert_contains "$OUT" "todo-issue-odd.md:5: " "link: the unclosable Issue line is named by <path>:<line>"
 assert_contains "$OUT" "closing reference" "link: the unclosable Issue refusal says why"
 for verb in link ready; do
-  OUT="$("$PY" "$SLICE" "$verb" --index "$LINKF/todo-issue-odd.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+  OUT="$("$PY" "$SLICE" "$verb" --plan "$LINKF/todo-issue-odd.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
   CODE=$?
   assert_eq "2" "$CODE" "link: $verb refuses an Issue ref no provider can close, exit 2"
   assert_contains "$OUT" "closing reference" "link: $verb says why"
@@ -376,7 +376,7 @@ CODE=$?
 assert_eq "1" "$CODE" "link: two blocks naming one spec fail validate"
 assert_contains "$OUT" "more than one plan block" "link: the duplicate-spec refusal says why"
 for verb in link ready; do
-  OUT="$("$PY" "$SLICE" "$verb" --index "$LINKF/todo-same-spec.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+  OUT="$("$PY" "$SLICE" "$verb" --plan "$LINKF/todo-same-spec.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
   CODE=$?
   assert_eq "2" "$CODE" "link: $verb --spec refuses a spec two blocks name, exit 2"
   assert_contains "$OUT" "more than one plan block" "link: $verb --spec says why"
@@ -385,45 +385,71 @@ OUT="$("$PY" "$SLICE" validate --spec "$FIXTURES/ready/spec.md" --index "$LINKF/
 CODE=$?
 assert_not_contains "$OUT" "more than one plan block" "link: two finished blocks for one spec are history, validate says nothing of it"
 for mode in "--spec $FIXTURES/ready/spec.md" ""; do
-  OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-two-done.md" $mode 2>&1)"
+  OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-two-done.md" $mode 2>&1)"
   CODE=$?
   assert_eq "0" "$CODE" "link: two finished blocks for one spec exit 0 (${mode:-no --spec})"
 done
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-same-spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-same-spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "link: without --spec two blocks naming one spec exit 2"
 assert_contains "$OUT" "more than one plan block" "link: without --spec the duplicate-spec refusal says why"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/no-such-todo.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/no-such-todo.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "link: without --spec a missing index exits 2"
 link_case "a feature row whose external is a local task has no closing reference" "$LINKF/todo-local-ref.md" "$FIXTURES/ready/spec.md" "unlinked plan.ready-fixture" "no"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-open-then-malformed.md" 2>/dev/null)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-open-then-malformed.md" 2>/dev/null)"
 CODE=$?
 assert_eq "2" "$CODE" "link: without --spec an open block then a malformed one exits 2"
 assert_eq "" "$OUT" "link: without --spec a malformed block mid-file leaves stdout empty"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-open-then-malformed.md" 2>&1 >/dev/null)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-open-then-malformed.md" 2>&1 >/dev/null)"
 assert_contains "$OUT" "no task-id" "link: without --spec the refusal goes to stderr"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-two-refusals.md" 2>/dev/null)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-two-refusals.md" 2>/dev/null)"
 CODE=$?
 assert_eq "2" "$CODE" "link: without --spec two refusing blocks exit 2"
 assert_eq "" "$OUT" "link: without --spec two refusing blocks leave stdout empty"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-two-refusals.md" 2>&1 >/dev/null)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-two-refusals.md" 2>&1 >/dev/null)"
 assert_contains "$OUT" "closing reference" "link: without --spec the first refusing block is named on stderr"
 assert_contains "$OUT" "no task-id" "link: without --spec the second refusing block is named on stderr too"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-bad-row-in-x.md" --spec "$LINKF/other-spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-bad-row-in-x.md" --spec "$LINKF/other-spec.md" 2>&1)"
 CODE=$?
 OUT="${OUT//$'\r'/}"
 assert_eq "0" "$CODE" "link: a malformed row in another plan block does not refuse this spec"
 assert_eq "link: linked plan.second-fixture o/r#43
 done: no" "$OUT" "link: this spec's block links as usual past another block's malformed row"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-bad-row-in-x.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-bad-row-in-x.md" --spec "$FIXTURES/ready/spec.md" 2>&1)"
 CODE=$?
 assert_eq "2" "$CODE" "link: a malformed row inside the targeted block exits 2"
 assert_contains "$OUT" "slice: refusing to act on a malformed index" "link: the targeted block's malformed row is a slice: refusal"
 assert_contains "$OUT" "todo-bad-row-in-x.md:9" "link: the refusal names the malformed row's line"
-OUT="$("$PY" "$SLICE" link --index "$LINKF/todo-bad-row-in-x.md" 2>&1 >/dev/null)"
+OUT="$("$PY" "$SLICE" link --plan "$LINKF/todo-bad-row-in-x.md" 2>&1 >/dev/null)"
 CODE=$?
 assert_eq "2" "$CODE" "link: without --spec a malformed row in any block exits 2"
+
+printf '\n--- link --plans: every plan file of a directory, one block per file ---\n'
+
+PLANS="$LINKF/plans"
+OUT="$("$PY" "$SLICE" link --plans "$PLANS/clean" 2>&1)"
+CODE=$?
+OUT="${OUT//$'\r'/}"
+assert_eq "0" "$CODE" "link --plans: a clean plan directory exits 0"
+assert_eq "tests/fixtures/slice/ready/spec.md link: issue o/r#42 done: yes
+tests/fixtures/slice/link/other-spec.md link: linked plan.second-fixture o/r#43 done: no" "$OUT" \
+  "link --plans: one line per plan file that names a spec, the same lines as one file holding them all"
+OUT="$("$PY" "$SLICE" link --plans "$PLANS/clean" --spec "$LINKF/other-spec.md" 2>&1)"
+OUT="${OUT//$'\r'/}"
+assert_eq "link: linked plan.second-fixture o/r#43
+done: no" "$OUT" "link --plans --spec: finds the spec's block in whichever file holds it"
+OUT="$("$PY" "$SLICE" link --plans "$PLANS/same-spec" 2>&1)"
+CODE=$?
+assert_eq "2" "$CODE" "link --plans: two open plan files naming one spec exit 2"
+assert_contains "$OUT" "more than one plan block" "link --plans: the cross-file duplicate says why"
+assert_contains "$OUT" "same-spec/b.md:1" "link --plans: the cross-file duplicate names the other file"
+OUT="$("$PY" "$SLICE" link --plans "$PLANS/no-such-dir" 2>&1)"
+CODE=$?
+assert_eq "2" "$CODE" "link --plans: a missing plan directory exits 2"
+assert_contains "$OUT" "no such plan directory" "link --plans: a missing plan directory says why"
+OUT="$("$PY" "$SLICE" link --plan "$PLANS/clean/second-fixture.md" --plans "$PLANS/clean" 2>&1)"
+assert_eq "2" "$?" "link: --plan and --plans together are refused"
 
 printf '\n--- plan-block.md: the grammar a fresh block follows ---\n'
 

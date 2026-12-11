@@ -496,7 +496,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/code-graph-adoption.md`.
-Plan: `## Plan: Code-graph adoption, gated by a measured A/B` in `tasks/todo.md`, 9 slices, ready set <1, 3>.
+Plan: `## Plan: Code-graph adoption, gated by a measured A/B` in `tasks/plans/code-graph-adoption.md`, 9 slices, ready set <1, 3>.
 Files: README.md, install.sh, AGENTS.md, hooks/hooks.json, .agents/graphify.pin, .agents/hooks/session-start.sh, .agents/hooks/code-graph-hint.sh, .agents/references/code-navigation.md, .agents/skills/sync/SKILL.md, .agents/skills/how/references/explorer-prompt.md, .agents/skills/debug/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/quality-gate/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/eval/SKILL.md, .agents/skills/eval/scripts/grade-code-graph.py, codex/hooks/code_graph_hint.py, scripts/install-codex.sh, scripts/render-codex.py, evals/code-graph/**, tasks/eval-results/code-graph/**, tasks/code-graph-run.md, tasks/solutions/**/code-graph-*.md, tasks/backlog.md, tests/test-install-sh.sh, tests/test-session-start.sh, tests/test-code-graph-hint.sh, tests/test-grade-code-graph.sh, tests/test-code-graph-suite.sh, tests/test-code-graph-wiring.sh, tests/test-codex-install.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

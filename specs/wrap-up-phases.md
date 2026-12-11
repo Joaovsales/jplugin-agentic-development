@@ -38,8 +38,8 @@ implementation_paths:
 `/wrap-up-session` is organised as five named phases, run in order:
 
 1. **Bookkeeping**: the no-change exit, base-branch detection, `/learn`,
-   `/memory-maintain`, the `tasks/todo.md` register and its Session Summary
-   line, bug documents, project-context staleness, and the shortcut ledger.
+   `/memory-maintain`, the task register (`tasks/todo.md` and the plan file) and
+   the session's own summary file in `tasks/sessions/`, bug documents, project-context staleness, and the shortcut ledger.
 2. **Reconcile**: living-spec reconciliation, the changed verification map,
    and the E2E coverage gate.
 3. **Gate**: the closure loop starts here. The quality receipt is checked
@@ -175,7 +175,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/wrap-up-phases.md`.
-Plan: `## Plan: wrap-up-phases` in `tasks/todo.md`, 7 slices, ready set <1>.
+Plan: `## Plan: wrap-up-phases` in `tasks/plans/wrap-up-phases.md`, 7 slices, ready set <1>.
 Files: .agents/skills/wrap-up-session/**, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/quality-gate/SKILL.md, .agents/skills/tidy/SKILL.md, .agents/skills/memory-maintain/SKILL.md, .agents/skills/verify-evidence/SKILL.md, .agents/skills/verify-deployment/SKILL.md, .agents/skills/sync/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/task-registry/lanes/*.md, .agents/git-hooks/pre-push, .agents/agents/code-reviewer.md, .claude/agents/code-reviewer.md, README.md, specs/quality-receipt-closure.md, tests/test-doc-conventions.sh, tests/test-living-spec-reconciliation.sh, tests/test-routine-wrapup.sh, tests/test-routine-step-ledger.sh, tests/test-routine-escalation-handoff.sh, tests/test-sweep-routines.sh, tests/test-skill-invocation-chain.sh, tests/test-review-context.sh, tests/test-model-tiers.sh, tests/test-instruction-budget.sh, tests/test-closure.sh, tests/test-agents.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

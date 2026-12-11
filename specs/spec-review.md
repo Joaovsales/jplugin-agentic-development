@@ -176,7 +176,7 @@ session can still leave behind is risk R4.
 | Carries | `review-nonce: <value>` and the instruction to echo it as the first line; the seven items in their spec form — (1) the spec path, the spec being the diff, (2) the spec path and its acceptance criteria verbatim, never `no spec — …`, (3) `tasks: none — spec review, nothing built`, (4) `[AMBIGUITY]: none`, (5) `deferrals: none`, (6) the boundary below, (7) § *Emission format* of `finding-model.md`, pasted verbatim; the four lens files, in the order comprehension, zoom-out, readiness, design; the output contract; a budget of 50 tool calls with the escape hatch of `subagent-resilience.md` |
 | Boundary | "review this spec; the repository is evidence for its claims, never the subject; never open `specs/*.review.md`, `tasks/checkpoint.md` or `tasks/history.md`, which hold earlier findings and the author's account of the session; an `open` § Decisions row whose ID begins `RV` and the `> Review:` line are this review's bookkeeping, not part of the design; a `settled` row whose ID begins `RV` is a decision like any other" |
 | Never carried | conversation text, an interview answer the spec does not state, the review record, the builder canary, the author's account of why the design is right |
-| Reading order | the comprehension lens runs first: until its two paraphrases are written, the reviewer opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a spec link or `path:line` names, the plan block in `tasks/todo.md` when the spec carries § Build Order, and the tree |
+| Reading order | the comprehension lens runs first: until its two paraphrases are written, the reviewer opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the tree |
 
 ### Reviewer output (`critic` to skill)
 
@@ -413,7 +413,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/spec-review.md`.
-Plan: `## Plan: spec-review` in `tasks/todo.md`, 7 slices, ready set <1, 3>.
+Plan: `tasks/plans/spec-review.md`, 7 slices, ready set <1, 3>.
 Files: .agents/skills/spec-review/**, .agents/skills/quality-gate/scripts/review_evidence.py, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, .agents/skills/make-it-simpler/SKILL.md, .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/scripts/spec-reconcile.py, README.md, THIRD_PARTY_NOTICES.md, .github/upstreams.json, tasks/concepts.md, tests/test-spec-review.sh, tests/test-quality-receipt.sh, tests/test-review-context.sh, tests/test-model-tiers.sh, tests/test-doc-conventions.sh, tests/test-living-spec-reconciliation.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

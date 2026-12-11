@@ -27,7 +27,7 @@ MUST-FIX 0 · SHOULD-FIX 1 · NITPICK 2
 - **Phase** — `PLAN`, `BUILD`, `GATE`, `WRAP-UP` or `idle` from the skill
   running now (`skill.prompt`), plus the `/go` route when a `[ROUTE]` line was
   printed and the spec the build prompt named.
-- **Plan** — the active `## Plan:` block of `tasks/todo.md`: slices closed over
+- **Plan** — the active plan file `tasks/plans/<feature>.md` (`slice.py active`): slices closed over
   total (a slice is closed once its `> Handover:` exists), rows done over total,
   one line per slice.
 - **Agents** — every sub-agent as a tree indented by parent: a glyph (`◐`
@@ -50,9 +50,10 @@ when it has nothing.
 The status line reads `viz · <PHASE> · <skill> · slice k/N · ctx NN% · $X.XX ·
 agents R/T`, every unknown field left out.
 
-Three toasts, and no others: `session-viz: quality gate STOP (<fp8>)`,
-`session-viz: <type> dispatched on <model> (<tier>); model-routing says <tier>`
-and `session-viz: <type> dispatch missing contract item(s) <n, …>`. `HOLD` never
+Four toasts, and no others: `session-viz: quality gate STOP (<fp8>)`,
+`session-viz: <type> dispatched on <model> (<tier>); model-routing says <tier>`,
+`session-viz: <type> dispatch missing contract item(s) <n, …>` and
+`session-viz: active plan unknown — <slice.py's refusal>`. `HOLD` never
 toasts.
 
 ## Layout
@@ -63,7 +64,7 @@ hooks/hooks.json             names the one hooks module
 hooks/register.tsx           the shell: session.start, /session-viz, the Pane render composing the sections
 hooks/state.ts               every $.state atom, the status-line builder and shared helpers
 hooks/phase.tsx              the skill-to-phase map, the [ROUTE] parser, the recorded spec
-hooks/plan.tsx               the tasks/todo.md plan-block parser and re-read triggers
+hooks/plan.tsx               the active plan file's parser (slice.py active) and re-read triggers
 hooks/agents.tsx             the sub-agent tree, footprints and drill-down
 hooks/gates.tsx              findings, ambiguities, surfaces, the receipt reader, the STOP toast
 hooks/dispatch.tsx           the off-tier and contract-item checks on agent.spawn

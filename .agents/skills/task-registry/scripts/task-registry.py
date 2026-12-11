@@ -152,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--summary", help="one-paragraph summary (omit to keep an existing index summary)")
     parser.add_argument(
+        "--plan",
+        help="plan file (tasks/plans/<feature>.md) a new index row is added to (upsert); "
+        "omitted, a new row goes to tasks/todo.md. An existing row is edited where it is",
+    )
+    parser.add_argument(
         "--evidence", action="append", default=[],
         help="evidence line (upsert); repeatable",
     )
@@ -346,7 +351,9 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
             )
         except TaskModelError as exc:
             return (f"task-registry: {exc}", 2)
-        lines, code = upsert_task(registry, task, apply_writes, keep_summary=args.summary is None)
+        lines, code = upsert_task(
+            registry, task, apply_writes, keep_summary=args.summary is None, plan=args.plan
+        )
         return ("\n".join(lines), code)
     if command == "doctor":
         return _doctor(registry, args.config_fault), (1 if args.config_fault else 0)

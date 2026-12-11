@@ -37,7 +37,7 @@ mocking the thing under test, or editing outside the Surface to get green is not
 
 When a dispatch returns a `[BLOCKED]` line, `/build`:
 
-1. copies it verbatim into `tasks/todo.md` under the slice's heading as
+1. copies it verbatim into the plan file `tasks/plans/<feature>.md` under the slice's heading as
    `> Blocked: <reason> | tried: <…> | needs: <…>`, inside the slice's
    `> Handover:` blockquote;
 2. dispatches nothing more for that slice — no Step 3 fix attempt, no
@@ -67,7 +67,7 @@ the next `ready` lists it again.
 
 ## Outputs
 
-- `tasks/todo.md`: the `> Blocked:` line under the slice heading.
+- `tasks/plans/<feature>.md`: the `> Blocked:` line under the slice heading.
 - `slice.py ready` stdout: `blocked: <n> <name>` and `waits: <n> <name> on blocked <m>`
   lines alongside the existing `ready:` lines; exit 0.
 - A malformed `> Blocked:` line refuses readiness with exit 2 and `invalid: <n> blocked line malformed`; reason, tried and needs must all be nonempty.
@@ -91,7 +91,7 @@ the next `ready` lists it again.
 
 | # | Question | Decision | Source | Why |
 |---|---|---|---|---|
-| 1 | Where does the blocked state persist? | A `> Blocked:` line under the slice heading in `tasks/todo.md`, inside its handover blockquote | assumed | It survives compaction like the `> [AMBIGUITY]` lines, rides into the PR body's § Handovers with the blockquote, and needs no new file |
+| 1 | Where does the blocked state persist? | A `> Blocked:` line under the slice heading in the plan file `tasks/plans/<feature>.md`, inside its handover blockquote | assumed | It survives compaction like the `> [AMBIGUITY]` lines, rides into the PR body's § Handovers with the blockquote, and needs no new file |
 | 2 | How is re-dispatch prevented mechanically? | `slice.py ready` excludes a slice carrying `> Blocked:` and names its dependents as `waits:` | assumed | `/build` re-runs `ready` after every slice; without this the blocked slice is ready again on the next call |
 | 3 | Where is the `[BLOCKED]` line format defined? | `build/references/harness-dispatch.md` § *Blocked exit*, pointed at from the delegation prompt list in `build/SKILL.md` | assumed | The issue names that file, and `build/SKILL.md` is held to a 600-line budget |
 | 4 | Does a `[BLOCKED]` from a fix attempt count? | Yes — any dispatch serving the slice | assumed | The escalated fix is where an impossible slice burns its extra attempts |
@@ -127,7 +127,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/blocked-exit.md`.
-Plan: `## Plan: blocked-exit` in `tasks/todo.md`, 2 slices, ready set 1.
+Plan: `## Plan: blocked-exit` in `tasks/plans/blocked-exit.md`, 2 slices, ready set 1.
 Files: .agents/skills/slice/scripts/slice.py, .agents/skills/slice/references/plan-block.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/harness-dispatch.md, tests/test-slice.sh, tests/fixtures/slice/ready-blocked/**, tests/test-doc-conventions.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

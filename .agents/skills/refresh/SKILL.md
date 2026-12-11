@@ -35,7 +35,7 @@ hook writes automatically. Verify the file exists before continuing.
 A reset loses chat history, never disk. Before resetting, confirm everything
 needed to resume lives on disk:
 - `tasks/checkpoint.md` — just written (state + how-to-resume)
-- `tasks/todo.md` — task plan with completion marks
+- `tasks/todo.md` and `tasks/plans/<feature>.md` — the task index and the plan, with completion marks
 - `tasks/solutions/` — typed learnings (grep frontmatter, load only what's relevant)
 - `specs/<feature>.md` — the contract
 

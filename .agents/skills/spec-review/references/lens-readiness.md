@@ -19,7 +19,7 @@ an edge case behaves, which of two readings a sentence means — is a finding.
 
 ## Check the build order
 
-When the spec carries § Build Order, read the plan block in `tasks/todo.md`
+When the spec carries § Build Order, read its plan file, `tasks/plans/<feature>.md`,
 too, and report:
 
 - **A slice whose Surface cannot deliver its criteria**: a criterion that needs

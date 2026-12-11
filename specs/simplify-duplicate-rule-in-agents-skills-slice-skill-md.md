@@ -22,7 +22,7 @@ the grammar. The reference is the only place the rules are written.
 
 ## Inputs
 
-- `.agents/skills/slice/SKILL.md` § *4. Mint ids and write the plan block into `tasks/todo.md`*: the four grammar bullets under the fenced example.
+- `.agents/skills/slice/SKILL.md` § *4. Write the plan block into `tasks/plans/<feature>.md`*: the four grammar bullets under the fenced example.
 - `.agents/skills/slice/references/plan-block.md`: the one home.
 - `tests/test-doc-conventions.sh` § slice: three pins that read the bullets in `SKILL.md`.
 

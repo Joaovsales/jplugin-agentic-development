@@ -291,7 +291,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/diagram-skill.md`.
-Plan: `## Plan: diagram-skill` in `tasks/todo.md`, 7 slices, ready set <1, 3>.
+Plan: `## Plan: diagram-skill` in `tasks/plans/diagram-skill.md`, 7 slices, ready set <1, 3>.
 Files: .agents/skills/diagram/**, .agents/skills/how/SKILL.md, .agents/skills/how/references/explainer-prompt.md, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/tidy/SKILL.md, .github/upstreams.json, scripts/check-upstream-drift.py, install.sh, .gitignore, THIRD_PARTY_NOTICES.md, README.md, tests/test-diagram-skill.sh, tests/test-upstream-drift.sh, tests/test-install-sh.sh
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

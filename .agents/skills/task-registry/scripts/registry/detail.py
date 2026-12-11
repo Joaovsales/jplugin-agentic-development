@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
-from .index import IndexRow, TaskIndex, load_index
+from .index import IndexRow, TaskIndexSet, load_task_index
 from .model import Task
 from .providers.base import ProviderError, ProviderStatus, ProviderUnavailable, TrackerProvider
 
@@ -61,7 +61,7 @@ class Registry:
         self.provider = provider
         self.selection_reason = selection_reason
 
-    def local_index(self) -> TaskIndex:
+    def local_index(self) -> TaskIndexSet:
         """Permissive on purpose: reading is how a malformed index gets diagnosed.
 
         The strict variant belongs to the commands that *act* on the index, where
@@ -70,7 +70,7 @@ class Registry:
         file is broken -- and deny it for every task, over one bad row. The rows
         that failed to parse are surfaced as limitations instead; see `show`.
         """
-        return load_index(self.config.path(self.config.index_path), self.config.index_path)
+        return load_task_index(self.config.path, self.config.index_path)
 
     def external_tasks(self, report: Report) -> List[Task]:
         """Read the provider, degrading loudly rather than failing the whole run."""

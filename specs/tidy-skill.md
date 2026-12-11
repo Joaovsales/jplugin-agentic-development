@@ -80,7 +80,7 @@ its descendants.
 | `refs` | paths in backticks in `CLAUDE.md`, `README.md`, `AGENTS.md`, `PI_SETUP.md`, `.claude/project.md`, and every `SKILL.md` | a path that resolves nowhere, after trying the literal path and a basename search, minus the allowlist |
 | `worktrees` | `git worktree list`, `gh pr list --state merged` | a worktree whose branch is **provably** merged. Without forge access every worktree is report-only, because squash-merge is invisible to `git branch --merged` |
 | `strays` | `git status --porcelain --untracked-files=all`; files directly under `.claude/worktrees/` | transient droppings (`*.log`, `*.tmp`, `*.orig`, `*.rej`, `*.bak`, `*.swp`, `*.pyc`, `__pycache__`, `nul`, `hookout.txt`, `hookerr.txt`). Any other untracked file is WIP and is context, not a finding |
-| `registers` | `tasks/todo.md`, `tasks/checkpoint.md` | closed plan blocks older than the last two `## Session Summary` headings; a checkpoint older than the newest summary. `tasks/solutions/` is **not** read — `/memory-maintain` owns it |
+| `registers` | `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` | a `## Plan:` block or `## Session Summary` heading still in `tasks/todo.md` (the old layout; the remedy is the migration command); a checkpoint older than the newest `tasks/sessions/*.md`. A closed plan file is kept and never a finding. `tasks/solutions/` is **not** read — `/memory-maintain` owns it |
 
 Guards the suite already provides are **delegated, not duplicated**: tree parity
 (`test-skill-parity.sh`), the seven syncable-path copies (`test-syncable-paths.sh`),

@@ -1,7 +1,7 @@
 # Plan block grammar
 
-`/slice` writes one block per feature into `tasks/todo.md`. `/build` reads
-it top to bottom; `/wrap-up-session` reads its `> Spec:` line to reconcile
+`/slice` writes one block per feature into its own file, `tasks/plans/<feature>.md`.
+`/build` reads it top to bottom; `/wrap-up-session` reads its `> Spec:` line to reconcile
 the spec against what was built.
 
 ```markdown
@@ -51,7 +51,7 @@ action it performs itself.
 A block is **legacy** when any slice header row carries a `task-id:` marker
 (`<!-- task-id: … -->`): the slices were filed per row. `slice.py link` prints
 `legacy` for it, testing only for that text on the header row, never for `TDD:`
-children. `slice.py link --index tasks/todo.md` (no `--spec`) lists the state
+children. `slice.py link --plans tasks/plans/` (no `--spec`) lists the state
 of every block that names a spec.
 
 | Step | Treatment |
@@ -63,4 +63,4 @@ of every block that names a spec.
 | `/yolo` | resumes a legacy `TDD:` row like an open slice header |
 
 **Sunset:** retire this section, the `legacy` link state and the per-row paths
-above when no open `## Plan:` block in `tasks/todo.md` classifies as legacy.
+above when no open plan file in `tasks/plans/` classifies as legacy.

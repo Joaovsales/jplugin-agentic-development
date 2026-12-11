@@ -107,7 +107,7 @@ The prompt is built under `.agents/references/review-dispatch-contract.md` and c
   `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`;
 - the reading order: the comprehension lens runs first, and until its two paraphrases are written the reviewer
   opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a
-  spec link or `path:line` names, the plan block in `tasks/todo.md` when the spec carries § Build Order, and the
+  spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the
   tree;
 - the output contract below, stated last;
 - a budget of 50 tool calls with the escape hatch of `.agents/references/subagent-resilience.md` Rule 1: near the

@@ -42,22 +42,21 @@ blocking. Then run `/memory-maintain` (it self-gates).
 
 ### Task register
 
-- Mark completed items `[x]` in `tasks/todo.md`; detect duplicate `## Plan:`
-  headings, orphan unchecked tasks and stale plan blocks.
+- Mark completed items `[x]` in `tasks/todo.md` and the session's plan file; detect orphan unchecked tasks.
 - Read one task's full record only when a decision turns on it
   (`python3 .agents/skills/task-registry/scripts/task-registry.py show <task-reference>`),
   and paste none into the summary or commit message. External writes
   (`upsert --apply`) are a separate, explicitly authorized step.
-- **On a `routine/` branch**: write the routine's step list, each skipped step
-  keeping its row with `skip: <reason>` — `references/routines.md`
-  § *Step-ledger rows*.
-- `tasks/history.md` and `tasks/todo.md` record only facts known **before** the
-  push (Decision 7). CI, conflict-repair and deployment outcomes are never
-  written here — only in the PR body's `## Closure` section and the report.
-- Append `## Session Summary — [YYYY-MM-DD] [a1b2c3f..d4e5f6a]` with `Completed:`,
-  `Pending:` and `Carry-forward:` bullets, **both endpoints real short SHAs**: the
-  pre-push gate validates bare hex, so `HEAD` is rejected and the push recorded
-  as uncovered debt. Write the base and the last existing commit.
+- **On a `routine/` branch**: write the routine's step list, each skipped step keeping its row
+  with `skip: <reason>` — `references/routines.md` § *Step-ledger rows*.
+- The task files, the session file and `tasks/history.md` record only facts known **before**
+  the push (Decision 7). CI, conflict-repair and deployment outcomes are never written here —
+  only in the PR body's `## Closure` section and the report.
+- Write `## Session Summary — [YYYY-MM-DD] [a1b2c3f..d4e5f6a]` (`Completed:`, `Pending:`,
+  `Carry-forward:`) to `tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md`, never `tasks/todo.md`:
+  `<a>` is the start sha (7 chars), the slug `git branch --show-current | tr A-Z a-z | sed -E
+  's/[^a-z0-9]+/-/g'` (`detached` without a branch). **Both endpoints are real short SHAs**
+  (the pre-push gate rejects `HEAD`): write the base and the last existing commit.
 
 ### Bug documents and project context
 
@@ -84,14 +83,15 @@ any gate runs, so each spec edit ships with the change it documents. The
 procedure is `references/spec-reconcile.md`.
 
 ```bash
-python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover --base <base-branch> --json
+python3 .agents/skills/wrap-up-session/scripts/spec-reconcile.py discover --base <base-branch> [--session-spec specs/<feature>.md] --json
 ```
 
-Take the change set once, before any spec is written. Give each candidate
-exactly one outcome — `updated`, `unchanged` or `deferred` — and record each
-`deferred` one through `task-registry.py upsert --derive-id spec-reconciliation`.
-If that local record cannot be written, STOP wrap-up and end through
-§ *Terminal PR assertion*.
+Pass `--session-spec` with the spec the build prompt named, so its plan stays active once
+closed. Take the change set once, before any spec is written. Give each candidate exactly one
+outcome — `updated`, `unchanged` or `deferred` — and record each `deferred` one through
+`task-registry.py upsert --derive-id spec-reconciliation`, with `--plan <the plan file the build
+prompt named>` when this session built one (none: the row goes to `tasks/todo.md`). If that local
+record cannot be written, STOP wrap-up and end through § *Terminal PR assertion*.
 
 ### Changed verification map
 

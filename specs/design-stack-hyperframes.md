@@ -146,7 +146,7 @@ Build prompt:
 
 ```
 Invoke `/build` for `specs/design-stack-hyperframes.md`.
-Plan: `## Plan: design-stack-hyperframes` in `tasks/todo.md`, 4 slices, ready set <1, 2>.
+Plan: `## Plan: design-stack-hyperframes` in `tasks/plans/design-stack-hyperframes.md`, 4 slices, ready set <1, 2>.
 Files: .agents/skills/design-stack/**, .agents/skills/build/SKILL.md, README.md, tests/test-design-stack-install.sh, tests/test-design-stack-catalog.sh, tests/test-design-stack-brief.sh, tests/test-design-stack-video.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.

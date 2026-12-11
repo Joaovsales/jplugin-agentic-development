@@ -119,7 +119,7 @@ review exists to keep out. The prompt carries:
 - the seven items of `.agents/references/review-dispatch-contract.md` § *The seven items*:
   the diff, every relevant spec's path plus its acceptance criteria verbatim (or
   `no spec — <reason>`), the closed `tasks/todo.md` entries, the `[AMBIGUITY]`
-  batch (the plan block's `> [AMBIGUITY]` lines in `tasks/todo.md` when a build
+  batch (the plan file's `> [AMBIGUITY]` lines in `tasks/plans/<feature>.md` when a build
   persisted them, else this run's lines) and `TODO(shortcut):` markers (or
   `deferrals: none`), the introduced-only boundary, and the § *Emission format* of
   `finding-model.md`, pasted verbatim;

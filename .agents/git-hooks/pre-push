@@ -229,8 +229,12 @@ fi
 # Every code-producing session converges on a push, so this is the one place a
 # missing /wrap-up-session is observable regardless of which skill ran, or none.
 #
-# Evidence is the fingerprint /wrap-up-session § Task register writes to tasks/todo.md:
+# Evidence is the fingerprint /wrap-up-session § Task register writes to its
+# session file, tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<start sha>.md:
 #   ## Session Summary — [YYYY-MM-DD] [a1b2c3f..d4e5f6a]
+# tasks/todo.md, the old location, is still read for one release, so branches cut
+# before the move keep passing (specs/per-session-task-files.md, Decision 5; #551
+# drops it).
 #
 # The gate does no network I/O and reaches no tracker: it runs on every push,
 # including offline and in CI, and external task creation needs an approval
@@ -262,7 +266,7 @@ EOF
 # The wrap-up commit records a range ending before itself, so it can never be
 # inside its own fingerprint. Recognise it by the line it adds.
 introduces_summary() {
-  git diff-tree -p --no-commit-id -r "$1" -- tasks/todo.md 2>/dev/null \
+  git diff-tree -p --no-commit-id -r "$1" -- 'tasks/sessions/*.md' tasks/todo.md 2>/dev/null \
     | grep -q '^+## Session Summary'
 }
 
@@ -303,8 +307,10 @@ wrapup_gate() {
        _range="$_base..$_local_sha" ;;
   esac
 
-  # A repo without tasks/todo.md does not use this workflow. Stay silent.
-  _todo=$(git show "$_local_sha:tasks/todo.md" 2>/dev/null) || return 0
+  # A repo with neither tasks/todo.md nor tasks/sessions/ does not use this
+  # workflow. Stay silent.
+  git cat-file -e "$_local_sha:tasks/todo.md" 2>/dev/null \
+    || git cat-file -e "$_local_sha:tasks/sessions" 2>/dev/null || return 0
 
   _code=""
   for _c in $(git rev-list --no-merges "$_range" 2>/dev/null); do
@@ -317,7 +323,11 @@ wrapup_gate() {
   # Fingerprints. An endpoint that is not a real commit is named, never trusted:
   # silently ignoring it would let a typo widen coverage to everything.
   _covered=""
-  for _fp in $(printf '%s\n' "$_todo" \
+  # Every summary heading in the pushed tree, in either location, feeds the one
+  # loop below and its hex check. `git grep` on a tree reads committed content
+  # only, and -h drops the file names: a path is never parsed as a fingerprint.
+  _summaries=$(git grep -h -E '^## Session Summary' "$_local_sha" -- 'tasks/sessions/*.md' tasks/todo.md 2>/dev/null)
+  for _fp in $(printf '%s\n' "$_summaries" \
                  | grep -oE '^## Session Summary.*\[[^]]*\]' \
                  | grep -oE '\[[^]]*\]'); do
     _fp=${_fp#[}; _fp=${_fp%]}
@@ -325,8 +335,8 @@ wrapup_gate() {
     # not a fingerprint, and not a typo worth naming on every push.
     case "$_fp" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) continue ;; esac
     _start=${_fp%%..*}; _end=${_fp##*..}
-    # Endpoints must be bare hex before they reach git. tasks/todo.md is
-    # attacker-controllable in any repo you clone, and an endpoint beginning
+    # Endpoints must be bare hex before they reach git. A session file (and
+    # tasks/todo.md) is attacker-controllable in any repo you clone, and an endpoint beginning
     # with `-` would otherwise arrive at git as an option rather than a rev.
     # Validate at the trust boundary, not after.
     if [ "$_start" = "$_fp" ] || [ -z "$_start" ] || [ -z "$_end" ] \
