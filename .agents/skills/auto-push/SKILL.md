@@ -92,8 +92,15 @@ printing the build prompt for a fresh session, `/plan` asks exactly:
 
 > "Does this spec and plan meet your requirements? Once you confirm with **'y'**, I'll build, wrap up and push in this session."
 
-Everything before Step 6 — the interview, the spec, the plan `/slice`
-writes — runs unmodified.
+Everything before Step 6 — the interview, the spec, the `/spec-review` run,
+the plan `/slice` writes — runs unmodified.
+
+**No `y` crosses a `not ready:` line**
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
+handover*). When `/slice` prints `not ready: <ids>`, `/plan` asks no `y`: it
+shows each open row with its options, as its Step 4 does, and the user
+settles them first. `/slice` re-runs, and the `y` question is asked only once
+it prints no `not ready:` line.
 
 This is the **only** user prompt in the entire `/auto-push` flow.
 

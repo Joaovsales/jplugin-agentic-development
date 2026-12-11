@@ -1140,6 +1140,79 @@ assert_file_matches "$SDP_SKILL" '^Invoke `/grilling' \
 assert_file_matches "$SDP_SKILL" '^Invoke `/slice' \
   "design-planning: Step 3.5 invokes /slice"
 
+# --- /spec-review wiring (specs/spec-review.md AC9, AC10) -------------------
+# Both planners review every spec through /spec-review after /slice, re-run
+# /slice so the readiness gate sees the rows the review left, and state the
+# same three rules. No existing step is renumbered: /plan's review is Step 3.5,
+# /system-design-planning's stays Step 5.
+PLAN_35="$(awk '/^### 3\.5\. /{p=1} /^### 4\. Present/{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
+for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+  assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
+done
+assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
+for step in "### 3.5. Slice the Spec" "### 4. Self-review" "### 6. Render (MUST persist)" "### 7. Review Loop" "### 9. Hand off"; do
+  assert_file_contains "$SDP_SKILL" "$step" "spec-review: /system-design-planning keeps its step number — $step"
+done
+for pair in "PLAN_35:/plan Step 3.5:Step 3" "SDP_5:/system-design-planning Step 5:Step 3.5"; do
+  var="${pair%%:*}"; rest="${pair#*:}"; label="${rest%%:*}"; slice_step="${rest#*:}"
+  body="${!var}"
+  assert_contains "$body" "Invoke \`/spec-review specs/" "spec-review: $label invokes /spec-review"
+  assert_contains "$body" "then re-run $slice_step" "spec-review: $label re-runs $slice_step after the review"
+  assert_contains "$body" "**A refusal ends the step.**" "spec-review: $label states that a refusal ends the step"
+  assert_contains "$body" "print no build prompt" "spec-review: $label prints no build prompt on a refusal"
+  assert_contains "$body" "**Not ready is shown, not hidden.**" "spec-review: $label says what an attended not ready: shows"
+  assert_contains "$body" "prints that line in place of the build prompt" "spec-review: $label prints not ready: in place of the build prompt"
+  assert_contains "$body" "**A settled \`RV\` row is a change request.**" "spec-review: $label treats a settled RV row as a change request"
+  assert_contains "$body" "read it from the record's report" "spec-review: $label reads the edit from the record"
+  assert_contains "$body" "A change request large enough to doubt the review is a reason to run \`/spec-review\` again" \
+    "spec-review: $label names a large change request as a reason to review again"
+done
+assert_contains "$SDP_5" "for every spec" "spec-review: /system-design-planning reviews every spec, not only schema or contract changes"
+assert_contains "$SDP_5" "This skill dispatches no reviewer itself" "spec-review: /system-design-planning dispatches no reviewer itself"
+# The hand-over step itself carries the not ready: branch, so a planner that
+# reads only that step never prints a build prompt the gate refused.
+PLAN_6="$(awk '/^### 6\. Hand Over/{p=1;next} /^#{2,3} /{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_7="$(awk '/^### 7\. Review Loop/{p=1;next} /^#{2,3} /{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+for pair in "plan Step 6:$PLAN_6" "system-design-planning Step 7:$SDP_7"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "**Not ready.**" "spec-review: /$label carries the not ready: branch"
+  assert_contains "$body" "including one an earlier \`/slice\` run" "spec-review: /$label prints no stale build prompt"
+  assert_precedes "$body" "**Not ready.**" "Spec and plan are ready to be built" "spec-review: /$label checks not ready: before the ready message"
+done
+assert_contains "$SDP_5" "\`Review status:\` field of the \`> Origin:\` line keeps recording the human review" \
+  "spec-review: the Origin line's Review status stays the human review"
+assert_not_contains "$SDP_5" "review-dispatch-contract.md" "spec-review: /system-design-planning Step 5 no longer builds a dispatch prompt"
+SDP_ROUTING="$(awk '/^## Model Routing/{p=1} /^## The Process/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+SDP_INTEGRATION="$(awk '/^## Integration/{p=1} /^## Key Principles/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$SDP_ROUTING" "/spec-review" "spec-review: /system-design-planning § Model Routing names the skill"
+assert_contains "$SDP_INTEGRATION" "/spec-review" "spec-review: /system-design-planning § Integration names the skill"
+
+# --- spec-review: unattended callers (AC12) ---
+# No caller crosses a `not ready:` line: routines.md states the rule, and each
+# skill that overrides /plan names it beside its override. /yolo's Step 1
+# override answers open rows itself, so it states it never answers an RV row.
+ROUTINES_MD=".agents/skills/wrap-up-session/references/routines.md"
+CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' "$ROUTINES_MD" | tr -s '[:space:]' ' ')"
+assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: routines.md § Crossing the plan handover states the not ready: rule"
+assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: routines.md says no override answers an RV row"
+assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: routines.md says an unattended run builds nothing on not ready:"
+YOLO_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/yolo/SKILL.md" | tr -s '[:space:]' ' ')"
+AUTOPUSH_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/auto-push/SKILL.md" | tr -s '[:space:]' ' ')"
+SIMPLER_OV="$(awk '/^### Overrides/{p=1;next} /^## /{p=0} p' ".agents/skills/make-it-simpler/SKILL.md" | tr -s '[:space:]' ' ')"
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "make-it-simpler:$SIMPLER_OV"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "not ready:" "spec-review: /$label names the not ready: line beside its /plan override"
+  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at the routines.md rule"
+done
+assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
+assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
+assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
+assert_contains "$SIMPLER_OV" "it builds nothing" "spec-review: /make-it-simpler builds nothing on not ready:"
+
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example
 # specs/upsert-depends-on.md, so these target the actual invocation and

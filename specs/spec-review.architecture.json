@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "/spec-review: one fresh reviewer, four lens files, the existing gate",
+    "output": "specs/spec-review.architecture.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "all",
+      "entries": {
+        "backend": {
+          "label": "New"
+        },
+        "cloud": {
+          "label": "Changed"
+        },
+        "external": {
+          "label": "Unchanged"
+        },
+        "security": {
+          "label": "Unchanged gate"
+        },
+        "frontend": {
+          "visible": false
+        },
+        "database": {
+          "visible": false
+        },
+        "messagebus": {
+          "visible": false
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "planner",
+      "type": "cloud",
+      "label": "Planners",
+      "sublabel": "/plan, /system-design-planning",
+      "tag": "changed",
+      "pos": [
+        40,
+        190
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "review",
+      "type": "backend",
+      "label": "/spec-review",
+      "sublabel": "prompt, answers, fixes, RV rows",
+      "tag": "new",
+      "pos": [
+        370,
+        190
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "critic",
+      "type": "external",
+      "label": "critic",
+      "sublabel": "one fresh dispatch",
+      "tag": "unchanged",
+      "pos": [
+        650,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "lenses",
+      "type": "backend",
+      "label": "Lens files",
+      "sublabel": "comprehension, zoom-out, readiness, design",
+      "tag": "new",
+      "pos": [
+        930,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "spec",
+      "type": "external",
+      "label": "Spec",
+      "sublabel": "§ Decisions rows, Review line",
+      "tag": "gate rows land here",
+      "pos": [
+        650,
+        190
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "slice",
+      "type": "security",
+      "label": "/slice readiness",
+      "sublabel": "open row means no build prompt",
+      "tag": "gate",
+      "pos": [
+        930,
+        190
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "py",
+      "type": "backend",
+      "label": "spec_review.py",
+      "sublabel": "run number, nonce, legal answers",
+      "tag": "new",
+      "pos": [
+        370,
+        340
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "record",
+      "type": "backend",
+      "label": "Review record",
+      "sublabel": "answers, report verbatim",
+      "tag": "new",
+      "pos": [
+        40,
+        340
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "cloud",
+      "label": "review_evidence.py",
+      "sublabel": "output contract for any lens set",
+      "tag": "changed",
+      "pos": [
+        370,
+        490
+      ],
+      "size": [
+        170,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "planner",
+      "to": "review",
+      "label": "(1) spec path",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c2",
+      "from": "review",
+      "to": "py",
+      "label": "(2) begin (4) findings (6) record",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "c3",
+      "from": "review",
+      "to": "critic",
+      "label": "(3) one fresh dispatch",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "id": "c4",
+      "from": "critic",
+      "to": "lenses",
+      "label": "reads",
+      "variant": "dashed"
+    },
+    {
+      "id": "c5",
+      "from": "review",
+      "to": "spec",
+      "label": "(5) fixes, RV rows",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "c6",
+      "from": "py",
+      "to": "record",
+      "label": "(7) answers, report",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "c7",
+      "from": "py",
+      "to": "spec",
+      "label": "(8) Review line",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "c8",
+      "from": "py",
+      "to": "evidence",
+      "label": "checks",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "c9",
+      "from": "planner",
+      "to": "slice",
+      "label": "(9) re-run",
+      "fromSide": "left",
+      "toSide": "bottom",
+      "via": [
+        [
+          15,
+          222
+        ],
+        [
+          15,
+          610
+        ],
+        [
+          1015,
+          610
+        ]
+      ]
+    },
+    {
+      "id": "c10",
+      "from": "slice",
+      "to": "spec",
+      "label": "(10) reads open rows",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "The one idea",
+      "items": [
+        "One reviewer in a fresh context reads four lens files; no new persona is added",
+        "One pass and no re-check: an applied fix is taken on the author's word"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Who decides",
+      "items": [
+        "The existing /slice readiness gate decides whether a build prompt prints",
+        "The record is refused while a blocking finding has no open row"
+      ]
+    }
+  ]
+}
