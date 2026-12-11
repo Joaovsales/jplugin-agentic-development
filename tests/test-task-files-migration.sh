@@ -264,4 +264,13 @@ assert_exit 1 "from (new plan, taken name): exits 1"
 assert_contains "$output" "tasks/plans/beta.md: changed on both sides" "from (new plan, taken name): names the plan"
 assert_file_contains "$C/tasks/plans/beta.md" "master work" "from (new plan, taken name): master's plan file is kept"
 
+printf '\n--- a plan at the top of the file, and a spec name that is not kebab-case ---\n'
+T="$(fixture_repo)"; mkdir -p "$T/tasks"
+printf '# Plan: Top\n> Spec: specs/API_v2.md\n\n- [ ] top row <!-- task-id: top.one -->\n' > "$T/tasks/todo.md"
+git -C "$T" add -A && git -C "$T" commit -qm "old layout"
+migrate "$T"
+assert_exit 0 "migrate (top plan): exits 0"
+assert_file_not_matches "$T/tasks/todo.md" '^#{1,2} +Plan:' "migrate (top plan): an H1 plan opening the file is moved, not kept as its title"
+assert_file_contains "$T/tasks/plans/API_v2.md" "top row" "migrate (spec name): the plan file keeps the spec's file name, as /slice names it"
+
 finish

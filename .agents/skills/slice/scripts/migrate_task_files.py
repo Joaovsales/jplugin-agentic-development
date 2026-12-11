@@ -104,7 +104,7 @@ def split_sections(text: str) -> List[Section]:
     fence: Optional[str] = None
     for line in text.splitlines():
         match = FENCE_RE.match(line)
-        title = kind == "preamble" and line.startswith("# ") and not any(
+        title = kind == "preamble" and line.startswith("# ") and not PLAN_RE.match(line) and not any(
             prior.strip() and not MARKER_RE.match(prior) for prior in current
         )
         if fence is None and not match and not title and SECTION_RE.match(line):
@@ -154,7 +154,7 @@ def plan_slug(section: Section, sha: str) -> str:
     for line in section.lines:
         match = SPEC_RE.match(line)
         if match:
-            return slugify_id(match.group("feature")) or "plan"
+            return match.group("feature")
     return f"{slugify_id(PLAN_RE.match(section.lines[0]).group('name')) or 'plan'}-{sha[:7]}"
 
 

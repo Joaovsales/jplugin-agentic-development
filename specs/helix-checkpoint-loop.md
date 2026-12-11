@@ -175,7 +175,7 @@ helix.py close --spec PATH --index PATH --slice N -> ready_to_commit | refused
 helix.py verify --spec PATH --index PATH --slice N -> valid | missing | stale | invalid
 helix.py barrier --spec PATH --index PATH --slices IDS --evidence PATH -> recorded | refused
 helix.py verify-barrier --spec PATH --index PATH --slices IDS -> valid | missing | stale | invalid
-slice.py ready --index PATH --spec PATH -> ready set | refusal
+slice.py ready --plan PATH --spec PATH -> ready set | refusal
 ```
 
 | Aspect | Contract |
