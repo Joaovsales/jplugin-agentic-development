@@ -5,7 +5,7 @@
       "id": "pstack-verification-skills",
       "url": "https://github.com/cursor/plugins.git",
       "ref": "refs/heads/main",
-      "baseline": "68836ddaf5697224520f1847d90cdb90ca8babaa",
+      "baseline": "8b41f6814e682e6c9614ab8537724a0dc72bdc3a",
       "paths": [
         "pstack/LICENSE",
         "pstack/skills/create-verification-skill",
@@ -17,7 +17,7 @@
       "id": "pstack-eval-playbook",
       "url": "https://github.com/cursor/plugins.git",
       "ref": "refs/heads/main",
-      "baseline": "68836ddaf5697224520f1847d90cdb90ca8babaa",
+      "baseline": "8b41f6814e682e6c9614ab8537724a0dc72bdc3a",
       "paths": [
         "pstack/LICENSE",
         "pstack/skills/poteto-mode/playbooks/eval.md"
@@ -28,7 +28,7 @@
       "id": "pstack-how-why",
       "url": "https://github.com/cursor/plugins.git",
       "ref": "refs/heads/main",
-      "baseline": "12d587dfb20741cafc376c42c696c5f6e2a64487",
+      "baseline": "8b41f6814e682e6c9614ab8537724a0dc72bdc3a",
       "paths": [
         "pstack/LICENSE",
         "pstack/skills/how",
@@ -40,7 +40,7 @@
       "id": "mattpocock-skills",
       "url": "https://github.com/mattpocock/skills.git",
       "ref": "refs/heads/main",
-      "baseline": "c55ee46073ed923f86ce59a5eb3b6d895095d1b7",
+      "baseline": "5bcbabacf49c8158152a05ce361e0b5b846dd888",
       "paths": [
         "LICENSE",
         "skills/productivity/grilling/SKILL.md",

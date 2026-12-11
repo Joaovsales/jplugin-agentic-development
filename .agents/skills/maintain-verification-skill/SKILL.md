@@ -133,5 +133,5 @@ Run this pass when no scope argument is supplied.
 ## Provenance
 
 Adapted from pstack's `maintain-verification-skill` in `cursor/plugins`, revision
-`68836ddaf5697224520f1847d90cdb90ca8babaa`. The upstream MIT notice is bundled
+`8b41f6814e682e6c9614ab8537724a0dc72bdc3a`. The upstream MIT notice is bundled
 as `LICENSE.pstack`; repository-level provenance is in `THIRD_PARTY_NOTICES.md`.

@@ -51,7 +51,8 @@ Number each question and give your recommended answer on its own line:
 ➡️ <your recommended answer>
 ```
 
-Every question carries a recommendation. A question without one is either a
+Every question carries a recommendation, and is worded so that "yes" accepts
+it. A question without one is either a
 fact you should have looked up or a decision you are handing back unframed.
 Prefer multiple-choice bodies: they are faster to answer and leave less room
 for ambiguity.
@@ -84,7 +85,7 @@ recompute the next round from the reopened state.
 ### 6. End condition
 
 The session is done when the frontier is empty: every branch of the design
-tree visited, nothing left silently assumed. Do not act on the outcome until
+tree visited, every fact looked up, nothing left silently assumed. Do not act on the outcome until
 the user confirms you have reached a shared understanding.
 
 ### Resumable planning
@@ -133,7 +134,7 @@ carrying its ➡️ recommendation.
 
 Adapted from `skills/productivity/grilling/SKILL.md` in
 [mattpocock/skills](https://github.com/mattpocock/skills) at revision
-`c55ee46073ed923f86ce59a5eb3b6d895095d1b7`. The design tree, frontier rounds,
+`5bcbabacf49c8158152a05ce361e0b5b846dd888`. The design tree, frontier rounds,
 the round format and the facts-versus-decisions split are upstream's. The
 Scout-tier dispatch, the opt-out line and the dependency-reopen rule are local.
 The upstream MIT notice is bundled as `LICENSE.mattpocock`; repository-level

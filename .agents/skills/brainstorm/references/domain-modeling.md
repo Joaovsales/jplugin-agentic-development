@@ -4,7 +4,7 @@ Reference for `/brainstorm`. While `/grilling` runs the interview, these six
 moves run inside it: they sharpen the project's vocabulary and record the
 decisions that deserve recording, at the moment each one crystallises. This
 repository's glossary is `tasks/concepts.md` and its decision record is the
-typed learning store's knowledge track. Upstream's `CONTEXT.md` and `docs/adr/`
+typed learning store's knowledge track. Upstream's `GLOSSARY.md` and `docs/adr/`
 have no equivalent here and are not created.
 
 ## Challenge against the glossary
@@ -87,6 +87,6 @@ the date in frontmatter only.
 
 Adapted from `skills/engineering/domain-modeling/SKILL.md` in
 [mattpocock/skills](https://github.com/mattpocock/skills) at revision
-`c55ee46073ed923f86ce59a5eb3b6d895095d1b7` (MIT; see `THIRD_PARTY_NOTICES.md`).
+`5bcbabacf49c8158152a05ce361e0b5b846dd888` (MIT; see `THIRD_PARTY_NOTICES.md`).
 The six moves and the three decision gates are upstream's. The file targets,
 the `/learn` entry format and the overlap scoring are this repository's.

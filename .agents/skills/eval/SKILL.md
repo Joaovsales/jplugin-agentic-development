@@ -62,9 +62,24 @@ worse than no number, because it gets quoted.
 - The judge may know it is judging, but sees outputs by sanitized label only —
   never a model name, never a variant name.
 - One judge scores both variants in **one pass on one scale**. Two judge runs
-  drift in calibration and their scores do not compare.
+  drift in calibration and their scores do not compare. For pairwise judging,
+  swap the A/B order across two passes and count an order flip as a tie, to
+  cancel position bias; check whether the winners are simply the longer outputs.
 - Write the rubric (3–6 concrete criteria) **before** spawning anyone, and hold
   it back from candidates.
+
+## Size the design to the change
+
+Skip a full eval for a mechanical fix, and use only the controls that could
+change the merge decision. Before running, freeze the variants, prompts, checks,
+exclusion rule and promote threshold. Pair the variant against an unmodified
+control arm on the same prompts. Add a negative-control prompt when the edit
+could over-trigger or bloat unrelated work, and for a multi-part edit ablate it
+(a minimal subset, or leave one part out) so dead clauses do not ride along.
+Grade with deterministic checks first; a judge scores only what they cannot
+decide. Run at least two trials per cell when variance could flip the verdict,
+and call a gap inside the noise inconclusive. When runs drop out or ignore the
+variant, report totals over every assigned run before any per-protocol slice.
 
 ## Preconditions belong in the prompt, not the repo
 
@@ -254,9 +269,11 @@ the rubric and re-judge before trusting the result.
 
 ## Reply format
 
-what is under test · mode · rubric · per-run grades with transcript evidence ·
-judge verdict · your synthesis including every disagreement · cost · one
-recommendation (promote / keep / rewrite / delete / not measurable here).
+what is under test · mode · checks and rubric · per-run grades with transcript
+evidence · judge verdict (if run) · blinded baseline-vs-variant pairs when the
+output is prose or judgement · your synthesis including every disagreement ·
+cost · one recommendation (promote / trim / keep / rewrite / delete / not
+measurable here).
 
 ## Anti-patterns
 
@@ -276,9 +293,9 @@ recommendation (promote / keep / rewrite / delete / not measurable here).
 ## Provenance
 
 Adapted from pstack's `eval` playbook — `skills/poteto-mode/playbooks/eval.md`
-in `cursor/plugins`, revision `68836ddaf5697224520f1847d90cdb90ca8babaa`. The
-blinding non-negotiables and the transcript-over-self-report grading rule are
-upstream's. The two-mode scope, the precondition-in-the-prompt rule, and
+in `cursor/plugins`, revision `8b41f6814e682e6c9614ab8537724a0dc72bdc3a`. The
+blinding non-negotiables, the design-sizing rules and the
+transcript-over-self-report grading rule are upstream's. The two-mode scope, the precondition-in-the-prompt rule, and
 `grade-skill-loads.sh` are local additions for a sub-agent harness that cannot
 ablate a skill.
 

@@ -134,7 +134,7 @@ assert_file_contains THIRD_PARTY_NOTICES.md "pstack/skills/create-verification-s
   "provenance: creator source path"
 assert_file_contains THIRD_PARTY_NOTICES.md "pstack/skills/maintain-verification-skill/SKILL.md" \
   "provenance: maintainer source path"
-assert_file_contains THIRD_PARTY_NOTICES.md "68836ddaf5697224520f1847d90cdb90ca8babaa" \
+assert_file_contains THIRD_PARTY_NOTICES.md "8b41f6814e682e6c9614ab8537724a0dc72bdc3a" \
   "provenance: pinned revision"
 assert_file_contains README.md "cursor/plugins" "README: pstack source credit"
 

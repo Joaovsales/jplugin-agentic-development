@@ -31,6 +31,6 @@ skills can call it. The rule and its harness check are in `/writing-skills`
 
 Adapted from `skills/productivity/grill-me/SKILL.md` in
 [mattpocock/skills](https://github.com/mattpocock/skills) at revision
-`c55ee46073ed923f86ce59a5eb3b6d895095d1b7`. The upstream MIT notice is bundled
+`5bcbabacf49c8158152a05ce361e0b5b846dd888`. The upstream MIT notice is bundled
 as `LICENSE.mattpocock`; repository-level provenance is in
 `THIRD_PARTY_NOTICES.md`.

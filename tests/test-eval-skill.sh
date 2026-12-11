@@ -171,7 +171,7 @@ for tree in .agents; do
     "$tree/skills/eval: notice names the upstream copyright holder"
   assert_file_contains "$tree/skills/eval/SKILL.md" "poteto-mode/playbooks/eval.md" \
     "$tree/skills/eval: SKILL.md names the upstream source file"
-  assert_file_contains "$tree/skills/eval/SKILL.md" "68836ddaf5697224520f1847d90cdb90ca8babaa" \
+  assert_file_contains "$tree/skills/eval/SKILL.md" "8b41f6814e682e6c9614ab8537724a0dc72bdc3a" \
     "$tree/skills/eval: SKILL.md pins the adapted revision"
 done
 
