@@ -1,0 +1,11 @@
+## Plan: /tidy — harness hygiene skill
+> Spec: specs/tidy-skill.md
+> Branch: feat/tidy-skill off origin/master d6c5e5b — built in the shared clone on feat/system-design-planning (whose PR #125 had already merged), moved to its own worktree at wrap-up
+> Base: e7ab8fa. Skill only; the host routine (branch vocabulary, prompt, cadence) is out of scope.
+
+[x] TDD: tests/test-doc-conventions.sh RED — `/tidy` pin block over both tree copies: frontmatter tokens, eight check rows, "skipped with a note", neither-producer-nor-consumer + three tiers, `git log --diff-filter=D` + tasks/ specs/ exemption, `bash install.sh` + `--prune-skills` + never modifies, squash-merge + `git branch --merged`, filing block (`--derive-id tidy`, `--fold-title`, documentation/tech-debt labels, `discovered: tidy`), write-policy table + backlog not a destination, no tracker task API, Laws 1/3/9/10, `tasks/sweeps/` + six sections in order + opens no PR, `--report` and `--check`, allowlist entries carry a reason; registration in CLAUDE.md, README.md, session-start.sh (AC-2..AC-12)
+[x] TDD: GREEN -> write .agents/skills/tidy/SKILL.md — position in the routine contract, eight checks with surfaces, risk tiers, filing block, laws, inputs, outputs, edge cases, seed allowlist (AC-1..AC-11, AC-13: no script, no asset reference)
+[x] TDD: GREEN -> register `/tidy` in CLAUDE.md skills table, README.md skills table, .claude/hooks/session-start.sh SKILLS AVAILABLE; AGENTS.md carries no skills table at baseline, so that surface is skipped per the skill's own rule (AC-12)
+[x] TDD: copy byte-identical to .claude/skills/tidy/SKILL.md; test-skill-parity, test-skill-frontmatter, test-skill-references, test-syncable-paths green (AC-1, AC-13)
+[x] Verification: `/tidy --report` executed by hand against a clean detached worktree at the base commit; report captured to the build's evidence (not committed) and checked against the six live Problem-table rows (AC-14)
+[x] Verification: bash tests/run.sh — not fully green, but no regression: the changed tree fails the same 8 files / 148 assertions as a clean detached worktree at e7ab8fa (install-sh, routine-selectors, routine-skills, skill-invocation-chain, sync-retirement, task-registry, verification-skill-integration, upstream-drift), zero new failing assertion names; total assertions 3789 → 3903 (doc-conventions 521 → 620) (AC-15)
