@@ -35,10 +35,14 @@ command and environment is still reusable.
   try. `CACHED_SUITE_MARGIN_KIB` defaults to 2097152 (2 GiB).
 - Linux uses `MemAvailable` from `/proc/meminfo`; tests can substitute the
   source with `CACHED_SUITE_MEMINFO`. An additional slot requires a usable
-  peak RSS from a previous green run of the same command and environment,
-  and available memory at least as large as that peak plus the margin.
-  Live extra slots reserve their measured peaks until release, so simultaneous
-  admissions cannot use the same headroom. Sample the combined Linux process
+  peak RSS from a previous run of the same command and environment (its green
+  records, and the highest completed run, red or green, in `peak-<command>`), and
+  available memory at least as large as that peak, plus the margin, plus what
+  every live slot may still grow into: its published peak minus its current
+  process-tree RSS (#533). Every slot, slot 1 included, publishes its peak in
+  its owner line; a live slot without one admits no extra slot. A just-published
+  claim has allocated nothing yet, so simultaneous admissions cannot use the
+  same headroom. Sample the combined Linux process
   tree, and use GNU time when present to also measure short external commands.
 - The wrapper logs one waiting line with the holder's PID and start time, and
   one running line with the acquired slot when it starts the command. A
@@ -54,8 +58,8 @@ clone-wide manual recovery described in
 that encounters one stops at its next admission check. A disappearing live
 claim is tried again, and an ownerless directory can be claimed. A run
 releases only the owner it created. Missing memory evidence, a missing or
-unreadable memory source, and old green records without a peak all disable
-additional admission for that command. Waiters back off between checks, and
+unreadable memory source, old green records without a peak, and a live slot
+whose owner line carries no peak all disable additional admission. Waiters back off between checks, and
 the queue makes no ordering guarantee.
 
 ## Decisions
@@ -65,11 +69,13 @@ the queue makes no ordering guarantee.
 | 1 | Preserve the first claim path and recovery | settled | Existing worktrees and refusal consumers retain their contract. |
 | 2 | Sample aggregate Linux process-tree RSS and store it with green evidence | settled | The suite can run several test processes at once. |
 | 3 | Use bounded backoff in the wrapper | settled | Skills can wait on their own background task across worktrees. |
+| 4 | Reserve each live slot's remaining growth, not its whole peak, and slot 1's too | settled (#533) | `MemAvailable` already excludes what a slot holds; a suite that grew by 3 GiB after a second slot was admitted against slot 1's start-of-run footprint overcommitted memory. |
+| 5 | Record every completed run's peak, red or green, and never lower it | settled (#533) | A heavier suite fails as often as it passes; budgeting only from green runs left a 2.39 GiB record against a 3.5 GiB suite. A red run that stopped early (an import error) would otherwise erase the heavy evidence. |
 
 ## Acceptance Criteria
 
 1. With one slot and two queued wrappers, each waits and runs in turn. No two commands run together and the #415 exclusive-create regression remains covered.
-2. On Linux, an additional slot is admitted only at or above the recorded command peak plus margin. Missing evidence, low or absent memory, and non-Linux hosts wait for slot 1.
+2. On Linux, an additional slot is admitted only at or above the recorded command peak plus margin plus every live slot's remaining growth; a live slot with no published peak admits none. Missing evidence, low or absent memory, and non-Linux hosts wait for slot 1.
 3. A timeout reports the live holder and exits 3. Abandoned and indeterminate claims stop the queue immediately with the existing recovery instructions. Special paths and replacement owners are left alone.
 4. Green records retain cache reuse and include measurable RSS. Red runs and runs whose tree changed add no green evidence.
 5. The skills and AGENTS.md wait on the background task for full and targeted runs, and distinguish refusal from test failure.
