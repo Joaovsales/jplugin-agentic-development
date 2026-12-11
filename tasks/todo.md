@@ -1,3 +1,19 @@
+## Plan: Session recap
+> Spec: specs/session-recap.md
+- [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
+
+### Slice 1/4 — Session records
+- [ ] Session records — the reader extension and session_recap.py printing the week's records with their counted fields
+
+### Slice 2/4 — Cost, lanes and test wait
+- [ ] Cost, lanes and test wait — estimated cost, route source and lane, suite runs and test wait time on each record
+
+### Slice 3/4 — Trace and judge packet
+- [ ] Trace and judge packet — the capped trace and judge packet, and exit 2 on drift or an empty root
+
+### Slice 4/4 — Recap skill
+- [ ] Recap skill — SKILL.md with the week rule, rubric, Notion layout and issue rules, plus its README row
+
 ## Plan: single fresh-context reviewer for /quality-gate (#507)
 > Spec: specs/single-fresh-reviewer.md
 
