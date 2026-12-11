@@ -162,7 +162,7 @@ The `Sessions` database, one recap page per week, and up to three tasks through
 
 | ID | Question | Blocks | Needed from |
 |---|---|---|---|
-| Q1 | Which time zone does the operator's Monday 9 AM schedule use? | none | Joao |
+| Q1 | Which time zone does the operator's Monday 9 AM schedule use? | none | the operator |
 
 ## Build Order
 
