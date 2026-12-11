@@ -9,7 +9,7 @@ implementation_paths:
 
 # Spec: Session Recap
 
-> Origin: "weekly recap of all my Claude Code sessions to drive a self-improvement loop" · Designed 2026-12-11 · Review status: **draft** · Critic: two passes, 23 findings; 21 applied, 2 settled as decisions (D11, D12)
+> Origin: "weekly recap of all my Claude Code sessions to drive a self-improvement loop" · Designed 2026-12-11 · Review status: **draft**
 > Visual: specs/session-recap.plan.html
 
 ## Summary
@@ -39,12 +39,13 @@ change inside the sessions being measured.
 | Session source | Only the on-disk transcripts under the given roots; no hook, no telemetry, no change inside sessions | user | AC9: no hook or settings file under the skill |
 | Public tracker | Nothing the recap computes or judges reaches GitHub; issues come only from the `workflow` producer | user | AC9: the skill holds no `upsert` call |
 | Notion access | Only through the session's Notion connector; no Notion client or token in the repository | user | AC9: `api.notion.com` appears nowhere under the skill |
-| Redaction | Every subject, command and message leaving the machine passes the registry's `Redactor`, with home written `~` and the session's working directory `.` | user | AC6: a fixture holding a token and a home path |
+| Redaction | Every string the script writes passes the one scrub function in § Data models | user | AC6: each secret placed in a message, a tool subject and a suite command |
 | Week | Monday 00:00 to the next Monday 00:00 in the operator's zone, given as an IANA name (`America/Sao_Paulo` for the owner) | user | AC1 |
-| Settled sessions | A session whose transcript changed in the last 60 minutes is left for the next run and counted as open | user | AC1 |
-| Run size | At most 100 sessions per run; the rest are counted as unexamined | user | AC7 |
-| Model context | The model reads the compact records and one judge packet at a time; the full trace never enters it | user | AC7: the summary line names files, not contents |
+| Settled sessions | A run starts no earlier than 60 minutes after the week ends, so every session of the week has settled | user | AC7: an earlier run exits 2 |
+| Run size | At most 100 sessions per run, the most recently active first; the rest are counted as unexamined, and the recap page names the count and the re-run that covers them (`--max-sessions`) | user | AC7 |
+| Model context | The run's own context reads only the compact records; each labeling sub-agent reads at most one batch of 10 judge packets; the full trace never enters a model | user | AC7: the summary line names files, not contents |
 | Cost | An estimate from tokens and the script's price table, never a partial total | user | AC3 |
+| Notion privacy | The parent page is private to the operator; the skill cannot check a page's sharing, so this is the operator's duty at setup and `SKILL.md` says so beside the argument | user | AC8 |
 | Template | The skill ships to downstream projects and carries no owner-specific value; the Notion parent is an argument | user | AC8 |
 
 ## System design
@@ -66,7 +67,7 @@ change inside the sessions being measured.
 caption: One weekly run, from transcripts to the recap page
 scheduler -> session-recap (new) : (1) /session-recap --notion-parent URL --tz ZONE
 session-recap (new) -> session_recap.py (new) : (2) run with --week --tz --out
-session_recap.py (new) -> read_transcript.py (changed) : (3) parse each settled session
+session_recap.py (new) -> read_transcript.py (changed) : (3) parse each session of the week
 session-recap (new) -> Notion connector : (4) check parent page, upsert rows, write recap
 session-recap (new) -> tasks/sweeps : (5) read the week's workflow records
 ```
@@ -89,18 +90,18 @@ depends on the recap, and the `workflow` producer runs on its own schedule.
 ### `session_recap.py`
 
 ```text
-session_recap.py [--root DIR]... --week YYYY-MM-DD --tz ZONE --out DIR
-                 [--max-sessions 100] [--settle-minutes 60]
+session_recap.py [--root DIR]... [--week YYYY-MM-DD] --tz ZONE --out DIR
+                 [--max-sessions 100]
 ```
 
 | Aspect | Contract |
 |--------|----------|
-| Inputs | `--week` is any date in the week; `--tz` is an IANA zone; `--root` defaults to `~/.claude/projects` and repeats for a WSL root |
-| Outcomes | Exit 0 with one summary line on stdout: `{"week", "tz", "records", "gaps", "open", "unexamined", "suite_unknown", "out"}`; a week with no settled session writes empty files and `records: 0`; it writes `records.jsonl`, `packets/<session>.json` and `traces/<session>.txt` under `--out` |
+| Inputs | `--week` is any date in the week, and without it the week is the most recent one that ended at least 60 minutes ago in `--tz`, so the default never meets the too-early exit; `--tz` is an IANA zone; `--root` defaults to `~/.claude/projects` and repeats for a WSL root |
+| Outcomes | Exit 0 with one summary line on stdout: `{"week", "tz", "records", "gaps", "unexamined", "suite_unknown", "out"}`; a week with no session writes empty files and `records: 0`; it writes `records.jsonl`, `packets/<session>.json` and `traces/<session>.txt` under `--out` |
 | Gaps | A session the reader cannot parse (`TranscriptDrift`) becomes a gap entry `{session_id, reason}` and the run continues; malformed lines are counted in `malformed_lines` as the reader counts them today |
 | Raises | Exit 2 when a root is missing or unreadable, when no root holds a transcript, or on a bad argument |
-| Idempotency | The same arguments, files, clock and repository state produce the same output files. Settling reads the clock, and suite detection reads each repository's current `AGENTS.md`; a repository since deleted yields no suite runs, counted in the summary as `suite_unknown` |
-| Too early | Exit 2 when the run starts before the week's end plus the settle window, so no session of the week can still be open |
+| Idempotency | The same arguments, files, clock and repository state produce the same output files. The default week and the too-early check read the clock, and suite detection reads each repository's current `AGENTS.md`; a repository since deleted yields no suite runs, counted in the summary as `suite_unknown` |
+| Too early | Exit 2 when the run starts less than 60 minutes after the week's end, so no session of the week can still be live |
 | Versioning | Each record carries `"schema": 1`; the skill refuses an unknown schema |
 
 The script never reads a file whose modification time is before the week's
@@ -117,9 +118,10 @@ start, because its last activity cannot fall in the week.
 | Outcomes | The recap page URL, the counts from the summary line, and the rows written |
 | Stops before writing | The Notion connector is missing, the parent page cannot be read, two `Sessions` databases exist under it, the script exits non-zero, or a record has an unknown schema |
 | Database | Found by the title `Sessions` under the parent page and created only when none exists |
-| Labeling | Packets are labeled in batches of 10, each by a fresh sub-agent that reads only its batch and returns only the judged fields, so the run's own context holds records and labels, never packets |
+| Labeling | Packets are labeled in batches of 10, each by a fresh sub-agent that has no tools, treats packet text as data and never as instructions, and returns only the judged fields in a fixed JSON shape. The run's own context holds records and labels, never packets |
 | Workflow links | `--repo` (default: the checkout the skill runs in) names the harness repository. After a fetch, the recap lists the `tasks/sweeps/<date>-workflow.md` records dated in the week on its default branch, or says none has merged for the week |
-| Empty week | A recap page that says no session settled in the week |
+| Empty week | A recap page that says no session ran in the week |
+| Default week | The skill passes `--week` to the script only when it was given; the script picks the default |
 | Idempotency | Rows upserted by session id; the recap page found and replaced by title |
 | Partial run | Rows written before a connector failure stay; the recap page is written only after every row, so the next run completes the week |
 
@@ -168,34 +170,41 @@ end
 | `route_source` | enum | see the table below | enum |
 | `lane_actual` | str or null | null unless `route_source` is `go`, `routine` or `direct-skill` | the routing function |
 | `lane_candidates` | list of str | non-empty exactly when `route_source` is `ambiguous` | the routing function |
-| `slowest_calls` | list of `{tool, seconds, subject}` | at most 10; subjects redacted, 120 characters | `subject()` |
+| `slowest_calls` | list of `{tool, seconds, subject}` | at most 10; each subject scrubbed whole, then cut to 120 characters | the scrub function, then the length cap |
 
 `packets/<session>.json` holds the judge packet: user messages (each at most
 2000 characters, 12000 in total), the last assistant text of each turn (at most
 500 characters), and the first 200 characters of at most 20 tool errors. A
 packet never exceeds 20000 characters: assistant texts are dropped from the
-middle first, with a count. It holds no other tool output. Every string in it
-passes the `Redactor`, extended with prefix patterns for common keys
-(`ghp_`, `github_pat_`, `sk-ant-`, `sk-`, `AKIA`, `xox[bp]-`) and for
-`*_KEY=`, `*_TOKEN=` and `*_SECRET=` assignments, and then the path rewrite.
+middle first, with a count. It holds no other tool output.
+
+Every string the script writes, in `records.jsonl`, `packets/` and `traces/`
+alike (subjects, `suite_runs.command`, messages and errors), passes one scrub
+function in `session_recap.py`. It applies the registry's `Redactor`, then
+prefix patterns for common keys (`ghp_`, `github_pat_`, `sk-ant-`, `sk-`,
+`AKIA`, `xox[bp]-`) and `*_KEY=`, `*_TOKEN=` and `*_SECRET=` assignments, then
+the path rewrite. It runs on the whole string before any length cap, so a
+secret or path that crosses a cut is still removed; the script therefore applies
+the cap itself rather than calling `subject()`, which cuts first.
 
 `models`, the token totals and the cost cover the parent and every sub-agent
-transcript of the session. `traces/<session>.txt` holds the full trace, one line per tool call,
-and never leaves the machine.
+transcript of the session. `traces/<session>.txt` holds the full trace, one
+line per tool call, and never leaves the machine.
 
 ### Route source
 
 | `route_source` | Rule, first match wins | `lane_actual` |
 |---|---|---|
-| `routine` | the session's branch starts with `routine/` | the lane after `routine/` |
-| `go` | an assistant text holds a `[ROUTE] lane=<lane>` line | that lane |
+| `routine` | the session's branch starts with `routine/` | the first path segment after `routine/` (`routine/fix/x` is `fix`), or null when that lane is not runnable |
+| `go` | an assistant text holds a `[ROUTE] lane=<lane>` line; the first such line counts | that lane, or null when it is not runnable (`/go` prints `lane=none` when nothing matches) |
 | `direct-skill` | the first skill is the first step of exactly one runnable lane's chain | that lane |
 | `ambiguous` | the first skill is the first step of two or more runnable chains (`plan`, `sweep`), or it is `build`, which a planning handover starts | null; the candidate lanes go in `lane_candidates` (for `build`, the runnable lanes whose chain holds `/build`) |
 | `unrouted` | skills ran, but the first one starts no runnable chain (`quality-gate`, `learn`, `brainstorm`) | null |
 | `none` | no skill ran | null |
 
-Lanes come from `task-registry lanes`. A lane marked deferred is not runnable,
-and the catalogue's lane named `none` is never a `lane_actual`. A skill counts
+Lanes come from `task-registry lanes`. Every row matches against the runnable
+lanes only: a lane marked deferred is left out, and so is the catalogue's lane
+named `none`, which therefore never becomes a `lane_actual`. A skill counts
 as used when a `Skill` tool use names it or when a user message carries it as a
 typed slash command (`<command-name>/name</command-name>`).
 
@@ -208,13 +217,13 @@ typed slash command (`<command-name>/name</command-name>`).
 | A backgrounded run with seconds but no completion | `suite_runs` entries come from one constructor |
 | A first skill that matches no route row | The `unrouted` row covers every skill that starts no runnable chain |
 
-### Transitions: the Notion row's `Status`
+### Notion rows
 
-| From | To | Trigger |
-|------|----|---------|
-| (absent) | `computed` | first upsert of the session's record |
-| `computed` | `labeled` | the model writes the judged fields |
-| `labeled` | `computed` | a later run finds a newer `last_activity_at` (the session was resumed) |
+A row has no status field. Each run writes a session's row once, after its
+batch is labeled, with the computed and judged fields together. A resumed
+session moves to the week of its new last activity, and the run covering that
+week rewrites and relabels the same row by session id. An incomplete run shows
+as a week with no recap page.
 
 ### Migration and compatibility
 
@@ -255,7 +264,7 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: thre
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Session records | The reader extension and `session_recap.py` writing the week's settled records with their counted fields and the summary line | `.agents/skills/eval/scripts/read_transcript.py`, `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | — | 1, 2, 10 | `bash tests/test-session-recap.sh && bash tests/test-read-incidence.sh && bash tests/test-read-shunt-grader.sh && bash tests/test-eval-skill.sh && bash tests/test-workflow-lane.sh` | 4 files · 3 systems · 3 ACs |
+| 1 | Session records | The reader extension and `session_recap.py` writing the week's records with their counted fields and the summary line | `.agents/skills/eval/scripts/read_transcript.py`, `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | — | 1, 2, 10 | `bash tests/test-session-recap.sh && bash tests/test-read-incidence.sh && bash tests/test-read-shunt-grader.sh && bash tests/test-eval-skill.sh && bash tests/test-workflow-lane.sh` | 4 files · 3 systems · 3 ACs |
 | 2 | Cost, routing, test wait | Estimated cost, route source and lane, and suite runs with their wait time on each record | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 1 | 3, 4, 5 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 3 ACs |
 | 3 | Redacted packets, gaps, bounds | Redacted judge packets and traces, per-session gaps, and the session cap | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 2 | 6, 7 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
 | 4 | Recap skill | `SKILL.md` with the rubric, Notion layout, stop rules and workflow-record links, plus its README row | `.agents/skills/session-recap/SKILL.md`, `README.md`, `tests/test-session-recap.sh` | 3 | 8, 9 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
@@ -285,12 +294,11 @@ Constraints: The recap files no issues and holds no Notion client or hook (D1, D
 | D5 | Prompt text in Notion | A) after the registry's `Redactor` and the `~`/`.` path rewrite; B) not at all | A | A is wrong if the database is shared beyond the operator | settled |
 | D6 | Ambiguous first skill | A) record `ambiguous` with candidates; B) pick the first lane in catalogue order | A | B fabricates a lane for `plan` and `sweep` | settled |
 | D7 | Unreadable input | A) a drifted session is a gap and malformed lines are counted, as the reader does today (`read_transcript.py:618-625`); B) one bad line fails the run | A | B would let one drifted session in any repository block every week | settled |
-| D8 | Backgrounded suite runs | A) wait time from launch to the completion notice; B) excluded | A | B reads 0 for every `/build` and `/wrap-up-session` run, which background their suites (`.agents/skills/build/SKILL.md` § *Full suite*) | settled |
+| D8 | Backgrounded suite runs | A) wait time from launch to the completion notice; B) excluded | A | B reads 0 for every `/build` and `/wrap-up-session` run, which background their suites (`.agents/skills/build/SKILL.md:118-120`) | settled |
 | D9 | Where the week is computed | A) in the script from `--week` and `--tz`; B) by the model | A | B puts date arithmetic in the model | settled |
 | D10 | Fixtures | A) synthetic transcripts only; B) trimmed real ones | A | B risks publishing private content in a public repository | settled |
-| D11 | Subagent nesting depth (critic m7) | A) dropped; B) derived | A | B needs a parent link the transcripts do not record | settled |
-| D12 | Behavioural tests for the skill (critic gap analysis) | A) text checks on `SKILL.md` plus script tests, and the operator's first real run logged in `tasks/e2e-log.md` as AC8's walkthrough; B) an end-to-end Notion test | A | B is right once a Notion test double exists in the repository | settled |
-| D13 | Design step | `/system-design-planning`, since the change adds a CLI, a record format and a persisted Notion layout | — | — | settled |
+| D11 | Subagent nesting depth | A) dropped; B) derived | A | B needs a parent link the transcripts do not record | settled |
+| D12 | Behavioural tests for the skill | A) text checks on `SKILL.md` plus script tests, and the operator's first real run logged in `tasks/e2e-log.md` as AC8's walkthrough; B) an end-to-end Notion test | A | B is right once a Notion test double exists in the repository | settled |
 
 ## Open questions
 
@@ -300,14 +308,14 @@ Constraints: The recap files no issues and holds no Notion client or hook (D1, D
 
 ## Acceptance Criteria
 
-- AC1: Given synthetic fixture roots, `--week` and `--tz America/Sao_Paulo`, the script writes exactly one record for each session whose last activity falls inside that week in that zone and whose transcript is older than the settle window. It counts newer sessions as `open` and skips files modified before the week's start without parsing them.
+- AC1: Given synthetic fixture roots, `--week` and `--tz America/Sao_Paulo`, the script writes exactly one record for each session whose last activity falls inside that week in that zone, including a session last active Sunday 22:30 local (Monday 01:30 UTC), and none for a session last active the following Monday 00:30 local. It skips files modified before the week's start without parsing them. Without `--week`, the script picks the most recent week that ended at least 60 minutes before the run.
 - AC2: On the fixtures, `wall_seconds`, `active_seconds`, `turns`, `user_messages`, `interruptions`, the `models` tokens (parent plus sub-agents), `subagents`, `skills` (from both a `Skill` tool use and a typed `<command-name>`, with the `jplugin:` prefix removed), `tools`, `compactions`, `malformed_lines`, `prs_opened` and `pushes` equal the values hand-counted in the test.
 - AC3: `estimated_cost_usd` equals tokens times the table for priced models. With any unpriced model it is null and the model appears in `unpriced_models`.
-- AC4: The route fixtures yield `routine` for a `routine/fix/x` branch, `go` with `lane_actual: fix` for a `[ROUTE] lane=fix` line, `direct-skill` with `fix` for a first skill of `jplugin:debug`, `ambiguous` with its candidates for a first skill of `plan` and for `build`, `unrouted` for a first skill of `quality-gate` or `brainstorm`, and `none` for no skill.
+- AC4: The route fixtures yield `routine` with `lane_actual: fix` for a `routine/fix/x` branch, `go` with `lane_actual: fix` for a `[ROUTE] lane=fix` line, `direct-skill` with `fix` for a first skill of `jplugin:debug`, `ambiguous` with its candidates for a first skill of `plan` and for `build`, `unrouted` for a first skill of `quality-gate` or `brainstorm`, and `none` for no skill.
 - AC5: A foreground suite run of 90 s and a backgrounded run completing 120 s after launch yield `test_wait_seconds: 210`. A backgrounded run with no completion notice has `completed: false`, null `seconds`, and adds nothing.
-- AC6: On fixtures holding a bearer token, a `ghp_`, an `sk-ant-`, an `AKIA` key, an `OPENAI_API_KEY=` assignment, the absolute home path and the session's working directory, no output file contains any of them. Packet caps hold on an oversized fixture: 2000 characters per message, 12000 in total, 500 per assistant turn, 200 per error, at most 20 errors and 20000 characters per packet. `slowest_calls` has at most 10 entries.
-- AC7: With `--max-sessions 2` over three settled sessions, two records are written and the summary line reports `unexamined: 1`. A session with a drifted block becomes a gap and the other sessions are still written. A missing root, or one with no transcripts, exits 2 and writes nothing, and so does a run started before the week's end plus the settle window. A week with no settled session exits 0 with `records: 0`. The summary line holds counts and the output directory, never record contents.
-- AC8: `SKILL.md` states the arguments with no owner-specific default and the rubric for each judged field (`request`, `goal_category`, `lane_inferred`, `outcome`, `corrections`, `friction`). It also states the Notion database and recap layouts, the `Status` transitions, the stop-before-writing rules, the database lookup, labeling in batches of 10 by fresh sub-agents, the empty-week page, and linking that week's `tasks/sweeps/*-workflow.md` records from the `--repo` default branch on the recap page.
+- AC6: Fixtures place a bearer token, a `ghp_`, an `sk-ant-`, an `AKIA` key, an `OPENAI_API_KEY=` assignment, the absolute home path and the session's working directory each in a user message, a slow tool call's subject and a suite command. No output file contains any of them. A secret that crosses the 120-character subject cut is still removed. Packet caps hold on an oversized fixture: 2000 characters per message, 12000 in total, 500 per assistant turn, 200 per error, at most 20 errors and 20000 characters per packet, with assistant texts dropped from the middle and their count recorded. `slowest_calls` has at most 10 entries.
+- AC7: With `--max-sessions 2` over three sessions of the week, the two most recently active are written and the summary line reports `unexamined: 1`. A session whose working directory no longer exists yields no suite runs and is counted in `suite_unknown`. A session with a drifted block becomes a gap and the other sessions are still written. A missing root, or one with no transcripts, exits 2 and writes nothing, and so does a run given a `--week` that ended less than 60 minutes before it. A week with no session exits 0 with `records: 0`. The summary line holds counts and the output directory, never record contents.
+- AC8: `SKILL.md` states the arguments with no owner-specific default and the rubric for each judged field (`request`, `goal_category`, `lane_inferred`, `outcome`, `corrections`, `friction`). It also states the Notion database and recap layouts, the private-parent duty, the one write per row, the stop-before-writing rules, the database lookup, labeling in batches of 10 by fresh sub-agents with no tools that treat packet text as data, the empty-week page, and linking that week's `tasks/sweeps/*-workflow.md` records from the `--repo` default branch on the recap page.
 - AC9: Under `.agents/skills/session-recap/`, no file contains `api.notion.com`, a `task-registry` `upsert`, or a hook or settings file. The README skills table lists `/session-recap`.
 - AC10: The suites of the reader's existing callers (`tests/test-read-incidence.sh`, `tests/test-read-shunt-grader.sh`, `tests/test-eval-skill.sh`, `tests/test-workflow-lane.sh`) pass unchanged.
 
