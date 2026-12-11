@@ -139,7 +139,7 @@ dispatch and `/debug`'s fix step. The feature-issue upsert failing or going
 
 - **Path:** `.agents/skills/slice/scripts/slice.py`
 - **Hides:** how a spec's § Build Order, its § Interfaces and the plan block are cross-checked, and how a slice's done state is read from a new or a legacy block.
-- **Interface:** `slice.py validate --spec <spec> [--index tasks/todo.md]` refuses, with `<path>:<line>: <reason>`, a block whose slice count or names disagree with § Build Order, and a block with two feature links. `slice.py ready --index tasks/todo.md --spec <spec>` prints `ready: <n> <name>` then `  surface: <globs>` per ready slice.
+- **Interface:** `slice.py validate --spec <spec> [--index tasks/plans/<feature>.md]` refuses, with `<path>:<line>: <reason>`, a block whose slice count or names disagree with § Build Order, and a block with two feature links. `slice.py ready --index tasks/todo.md --spec <spec>` prints `ready: <n> <name>` then `  surface: <globs>` per ready slice.
 - **Alternative considered:** deriving a per-slice mode from § Interfaces `Path:` against the Surface. Not built (D23).
 - **Depth:** one command answers "what can start" without the caller reading the plan grammar.
 
@@ -240,7 +240,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert <id> --spec
 No migration. Legacy blocks keep their readers: the `TDD:` row patterns in
 `slice.py` (`OPEN_TDD_ROW_RE`, `slice.py:62`, and `_tdd_surface_problems`) and
 the registry index's older backticked form (`index.py:54-56`), until a later
-tidy removes them once no `tasks/todo.md` in this repo holds one. A new block's
+tidy removes them once no plan file in this repo holds one. A new block's
 header rows without ids are already accepted by the index (`index.py:195`), so a
 downstream project still on the old `/build` reads them, and `slice.py ready`
 keeps its one index-backed path for both forms.

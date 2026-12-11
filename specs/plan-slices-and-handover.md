@@ -149,7 +149,7 @@ Sizing: <N> slices. Ceiling: files > 8, systems > 2, ACs > 3. Over: <none | slic
   banner) count as that skill's system. A slice over the ceiling is allowed
   when the `Sizing:` line names it and says why; it is never silent.
 - **Validation** runs before anything is written:
-  `python3 .agents/skills/slice/scripts/slice.py validate --spec <spec>`
+  `python3 .agents/skills/slice/scripts/slice.py validate --spec <spec> --index tasks/plans/<feature>.md`
   refuses an intersecting pair with no blocker between them, a cycle, and a
   surface path outside `implementation_paths`, naming the slices or the path
   and exiting 1; an unreadable or malformed spec, a missing § Build Order, a
@@ -340,7 +340,7 @@ every row `user`. That is what lets `/plan` Step 1 carry them forward.
   plan written before this spec still builds.
 - **Ready set replaces the independence guess.** Before dispatch and after
   every slice closes:
-  `python3 .agents/skills/slice/scripts/slice.py ready --index tasks/todo.md --spec <spec>`
+  `python3 .agents/skills/slice/scripts/slice.py ready --plan tasks/plans/<feature>.md --spec <spec>`
   prints each ready slice with its surface and every intersecting pair among
   them. Disjoint ready slices dispatch in parallel with `isolation:
   "worktree"` when they write files. An intersecting pair without a blocker is
@@ -403,8 +403,8 @@ section lands in the commit message.
 | Feature idea, backlog item, or `#N` | user, `tasks/backlog.md`, a routine | `/plan` Step 0; `#N` through `task-registry show` |
 | Settled decisions | `specs/<feature>.md` § Decisions, or the conversation's `/grilling` run | `/plan` Step 1, `/system-design-planning` Step 1 |
 | ACs, `implementation_paths`, § Decisions | `specs/<feature>.md` | `/slice` |
-| Slice rows and `(blocked-by:)` | `tasks/todo.md` | `registry.index.TaskIndex` inside `slice.py` |
-| Blockers' handovers | `tasks/todo.md` `> Handover:` lines | `/build` |
+| Slice rows and `(blocked-by:)` | `tasks/plans/<feature>.md` | `registry.index.TaskIndex` inside `slice.py` |
+| Blockers' handovers | `tasks/plans/<feature>.md` `> Handover:` lines | `/build` |
 | Files a slice touched | `git diff --name-only <base>..HEAD` | `slice.py check` |
 
 ## Outputs
@@ -413,7 +413,7 @@ section lands in the commit message.
 |---|---|---|
 | Spec with § Decisions and § Build Order | `specs/<feature>.md` | the human reviewing it, `/build`, `/wrap-up-session` reconciliation |
 | Build prompt | § Build Order, and the planning session's last message | the human; the build session |
-| Plan block with `### Slice` sections and one feature link | `tasks/todo.md` | `/build`, the session banner |
+| Plan block with `### Slice` sections and one feature link | `tasks/plans/<feature>.md` | `/build`, the session banner |
 | One feature issue | local `tasks/details/` or the tracker | humans; `/wrap-up-session` closes it |
 | Ready set and overlap report | stdout of `slice.py ready` | `/build` dispatch |
 | Surface report | stdout of `slice.py check`; the handover | `/build` Phase 4.5 |
@@ -424,7 +424,7 @@ section lands in the commit message.
 ## Edge Cases
 
 - **No tracker.** The feature upsert records locally; `ready`, `check`, dispatch and
-  handovers all work from `tasks/todo.md`.
+  handovers all work from the plan file.
 - **Tracker unreachable.** `local-pending`, reported, never retried silently.
 - **Flat legacy plan.** One implicit slice; handover written at the end.
 - **One-slice plan.** A one-row table; the handover is still written.

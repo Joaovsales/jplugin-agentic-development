@@ -861,7 +861,7 @@ assert_file_contains .agents/skills/sync/SKILL.md "### Step 2 — Detect Remote 
 # flag `upsert` does not have) from creeping back in.
 SLICE_SKILL=.agents/skills/slice/SKILL.md
 for token in "name: slice" "disable-model-invocation: false" "harness: universal" \
-             "argument-hint:" "slice.py validate" \
+             "argument-hint:" "slice.py validate --spec <spec> --index tasks/plans/<feature>.md" \
              "✓ Build Order written:" "✓ Plan written:" \
              "✓ Visual written:" "Skipping visual-plan:" \
              "Spec and plan are ready to be built. Start a fresh session with this prompt:" \
@@ -1036,6 +1036,10 @@ assert_prose_contains "$YOLO_SKILL" 'pre-flight runs without `--approve`' \
   "filing-callers: yolo Phase B runs the pre-flight without --approve"
 assert_prose_contains "$YOLO_SKILL" '`slice.py active` (no `--spec`: the open plan file whose last commit is newest) prints a plan file → resume it' \
   "filing-callers: yolo resumes the plan file slice.py active names"
+assert_prose_contains "$YOLO_SKILL" 'Exit 2 means the active plan cannot be decided — open plans tied on their newest commit, a shallow clone, a malformed plan file: HALT (*No single plan to resume*), never resume.' \
+  "filing-callers: yolo halts when slice.py active cannot decide, never reading it as no work"
+assert_prose_contains "$YOLO_SKILL" '**No single plan to resume**: `slice.py active` exits 2.' \
+  "filing-callers: yolo names the No single plan to resume HALT"
 assert_file_not_matches "$YOLO_SKILL" '--file' \
   "filing-callers: yolo names no /slice --file"
 assert_file_contains "$YOLO_SKILL" "fresh session" \

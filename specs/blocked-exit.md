@@ -37,7 +37,7 @@ mocking the thing under test, or editing outside the Surface to get green is not
 
 When a dispatch returns a `[BLOCKED]` line, `/build`:
 
-1. copies it verbatim into `tasks/todo.md` under the slice's heading as
+1. copies it verbatim into the plan file `tasks/plans/<feature>.md` under the slice's heading as
    `> Blocked: <reason> | tried: <…> | needs: <…>`, inside the slice's
    `> Handover:` blockquote;
 2. dispatches nothing more for that slice — no Step 3 fix attempt, no
@@ -67,7 +67,7 @@ the next `ready` lists it again.
 
 ## Outputs
 
-- `tasks/todo.md`: the `> Blocked:` line under the slice heading.
+- `tasks/plans/<feature>.md`: the `> Blocked:` line under the slice heading.
 - `slice.py ready` stdout: `blocked: <n> <name>` and `waits: <n> <name> on blocked <m>`
   lines alongside the existing `ready:` lines; exit 0.
 - A malformed `> Blocked:` line refuses readiness with exit 2 and `invalid: <n> blocked line malformed`; reason, tried and needs must all be nonempty.

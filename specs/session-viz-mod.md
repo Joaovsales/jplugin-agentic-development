@@ -12,7 +12,7 @@ implementation_paths:
 
 A Claude Code mod (a plugin of function hooks) that shows how a jplugin session is
 going, in one docked pane: the workflow phase and the running skill, slice progress
-read from `tasks/todo.md`, the sub-agent tree with each agent's brief and footprint,
+read from the active plan file, the sub-agent tree with each agent's brief and footprint,
 and the quality gates — findings, the quality receipt, ambiguities, surface reports
 and dispatch checks. It observes and never intervenes. It is a standalone mod at
 `mods/session-viz/`, beside `mods/factory-board/`, whose Kanban it supersedes.
@@ -75,7 +75,7 @@ declares them):
 
 | Event | Fields read | Feeds |
 |---|---|---|
-| `session.start` | — | registers `/session-viz`, opens the pane, starts the 5 s `$.agent.list()` sync, reads `tasks/todo.md` once |
+| `session.start` | — | registers `/session-viz`, opens the pane, starts the 5 s `$.agent.list()` sync, reads the active plan file once |
 | `command.run` `{ command: 'session-viz' }` | — | opens the pane with `focus` |
 | `agent.spawn` | `prompt`, `description`, `subagentType`, `model`, `parentModel`, `parentAgentId`, `tool_use_id`; result `agentId`, `model` | a tree row and its brief; the two dispatch checks |
 | `turn.step` (async generator, `yield* next(e)`) | `agentId`, `index`, `messageCount`; result `answer` | step and message counts; `[ROUTE]` lines on the main loop |
@@ -87,7 +87,7 @@ declares them):
 | `ui.render` `{ component: 'Pane', requestId: 'session-viz' }` | `surface`, `props.bodyColumns`, `props.view.agentId` | the drawing |
 
 Engine calls: `$.agent.list()` (ids, types, descriptions, parents, statuses),
-`$.fs.read` and `$.fs.stat` (`tasks/todo.md`, `.git`, the receipt files),
+`$.fs.read` and `$.fs.stat` (the plan file, `.git`, the receipt files), `$.process.run` (`slice.py active`),
 `$.session.repo()` (the main working tree's root), `$.ui.open`, `$.ui.status`,
 `$.ui.toast`, `$.ui.scroll`, `$.ui.resolve(e)`, `$.command.register`,
 `$.clock.every`, and `$.state` through `atom`, `read` and `update` from
@@ -137,10 +137,11 @@ Files and text conventions parsed:
   segment after the last `:`.
 - **`[ROUTE]` printed mid-turn**: it is read off every main-loop `turn.step`
   result, not only the turn's final answer.
-- **No recorded spec**: the Plan section shows the last `## Plan:` block holding an
-  open `[ ]` row, else the last block, else `no plan block`.
-- **`tasks/todo.md` missing or unparseable**: the Plan section reads `no plan
-  block`; nothing is logged to the model and no hook fails.
+- **No recorded spec**: the Plan section shows the plan file `slice.py active
+  --display` names, else `no plan block`.
+- **No plan file, or one that does not parse**: the Plan section reads `no plan
+  block`; nothing is logged to the model and no hook fails. A refusal of `slice.py
+  active` is toasted.
 - **Detached HEAD, no `.git`, or a receipt file missing or malformed**: the Gates
   section reads `no receipt yet` or `receipt unreadable`; no toast.
 - **No surface** (`claude -p`, a desktop session before a page attaches): `$.ui.open`
@@ -162,7 +163,7 @@ Files and text conventions parsed:
   is 2.1.299 or later before the first validate and upgrades it when it is not
   (D15).
 - **Load**: one person, one session, at most a few hundred agents and a
-  `tasks/todo.md` of a few thousand lines; every parse is linear and runs on a
+  plan file of a few thousand lines; every parse is linear and runs on a
   change, never on a timer.
 
 ## Risks
@@ -213,10 +214,10 @@ Files and text conventions parsed:
 
 - `mods/session-viz/.claude-plugin/plugin.json` — manifest: `name` `session-viz`, `version` `0.1.0`, `description`, `"types": "./types/index.d.ts"`.
 - `mods/session-viz/hooks/hooks.json` — `{ "modules": ["./register.tsx"] }`.
-- `mods/session-viz/hooks/register.tsx` — `export const register: Register`: `session.start` (command, pane, sync timer, first `tasks/todo.md` read), `command.run`, `prompt.submit`, `session.measure`, `skill.prompt`, the `ui.render` Pane hook composing the sections and the status line builder; calls each section's `register<Section>(on)`.
+- `mods/session-viz/hooks/register.tsx` — `export const register: Register`: `session.start` (command, pane, sync timer, first plan-file read), `command.run`, `prompt.submit`, `session.measure`, `skill.prompt`, the `ui.render` Pane hook composing the sections and the status line builder; calls each section's `register<Section>(on)`.
 - `mods/session-viz/hooks/state.ts` — every `atom({ plugin: 'session-viz', key })` and shared helpers (`fit`, `seconds`, `lastSegment`).
 - `mods/session-viz/hooks/phase.tsx` — the skill-to-phase map (D8), the `[ROUTE]` parser, `PhaseSection`.
-- `mods/session-viz/hooks/plan.tsx` — `parsePlan(text, spec?)` over `tasks/todo.md` (D9), the re-read triggers, `PlanSection`.
+- `mods/session-viz/hooks/plan.tsx` — `parsePlan(text, spec?)` over the plan file `slice.py active --display` names (D9), the re-read triggers, `PlanSection`.
 - `mods/session-viz/hooks/agents.tsx` — `agent.spawn`, `turn.step` (generator), `turn.complete`, `tool.call` footprints and `AskUserQuestion` marks, the `$.agent.list()` merge, `AgentsSection` and `DrillDown`.
 - `mods/session-viz/hooks/gates.tsx` — finding, ambiguity, surface, `Verdict:` and `Receipt:` parsers; the receipt reader (D12); the STOP toast; `GatesSection`.
 - `mods/session-viz/hooks/dispatch.tsx` — the tier table and off-tier rule (D11), the seven-item markers (D10), their toasts, `DispatchIssues` drawn under Gates.
@@ -232,7 +233,7 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: 12 f
 |---|-------|----------|---------|------------|-----|--------|------|
 | 1 | Shell, phase and status line | The manifest, the `$.state` contract, the pane shell composing five section slots, the phase and `[ROUTE]` reader, the recorded spec and the status line | `mods/session-viz/.claude-plugin/plugin.json`, `mods/session-viz/hooks/hooks.json`, `mods/session-viz/hooks/register.tsx`, `mods/session-viz/hooks/state.ts`, `mods/session-viz/hooks/phase.tsx`, `mods/session-viz/hooks/agents.tsx`, `mods/session-viz/hooks/plan.tsx`, `mods/session-viz/hooks/gates.tsx`, `mods/session-viz/hooks/dispatch.tsx`, `mods/session-viz/hooks/register.test.ts`, `mods/session-viz/types/index.d.ts`, `mods/session-viz/README.md` | — | 1, 2, 3 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 12 files · 1 system · 3 ACs |
 | 2 | Agents tree and drill-down | The sub-agent tree with stage glyphs and statuses, per-agent footprints from tool calls and steps, and the press-to-open brief-plus-footprint drill-down | `mods/session-viz/hooks/agents.tsx`, `mods/session-viz/hooks/agents.test.ts` | 1 | 4, 5, 6 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 2 files · 1 system · 3 ACs |
-| 3 | Plan progress | The `tasks/todo.md` plan-block parser, the active-block choice and the re-read triggers behind the Plan section | `mods/session-viz/hooks/plan.tsx`, `mods/session-viz/hooks/plan.test.ts` | 1 | 7, 8 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 2 files · 1 system · 2 ACs |
+| 3 | Plan progress | The plan-file parser, the active-block choice and the re-read triggers behind the Plan section | `mods/session-viz/hooks/plan.tsx`, `mods/session-viz/hooks/plan.test.ts` | 1 | 7, 8 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 2 files · 1 system · 2 ACs |
 | 4 | Findings and receipt | Four-axis finding, ambiguity, surface and verdict parsing, the quality-receipt reader and the STOP toast behind the Gates section | `mods/session-viz/hooks/gates.tsx`, `mods/session-viz/hooks/gates.test.ts` | 1 | 9, 10 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 2 files · 1 system · 2 ACs |
 | 5 | Dispatch checks | The off-tier and missing-contract-item checks on every `agent.spawn`, their toasts and their rows under Gates | `mods/session-viz/hooks/dispatch.tsx`, `mods/session-viz/hooks/dispatch.test.ts` | 1 | 11, 12 | `claude plugin validate mods/session-viz && claude plugin test mods/session-viz` | 2 files · 1 system · 2 ACs |
 
