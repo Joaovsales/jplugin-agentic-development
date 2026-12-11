@@ -380,6 +380,7 @@ if [ "$(uname -s)" = Linux ]; then
   assert_eq 1 "$?" "peak: the red run's status passes through"
   assert_true "peak: a red run records its measured peak" -- \
     grep -Eq '^peak-rss-kib [1-9][0-9]*$' "$COMMON/cached-suite/peak-$(cmd_hash bash "$BOX/red-peak.sh")"
+  assert_not_contains "$(cat "$BOX/red-peak.log")" "No such file" "peak: a missing peak record is read silently"
   (cd "$FIX" && bash "$SCRIPT" -- bash "$BOX/red-peak.sh" >"$BOX/red-peak-2.log" 2>&1)
   assert_eq 1 "$?" "peak: the recorded peak is not reused as a green run"
   unset CACHED_SUITE_MEMINFO CACHED_SUITE_MARGIN_KIB

@@ -377,7 +377,7 @@ write_record() {  # write_record <path>: a timestamp line, then the measured pea
 # is not a tree hash, so it is never read as a green run.
 if [ -n "$peak" ]; then
   stored=0
-  { read -r _ && read -r _ stored; } < "$STORE/peak-$COMMAND_HASH" 2>/dev/null || stored=0
+  { read -r _ && read -r _ stored; } 2>/dev/null < "$STORE/peak-$COMMAND_HASH" || stored=0
   [[ "$stored" =~ ^[0-9]+$ ]] || stored=0
   if (( peak > stored )); then
     write_record "$STORE/peak-$COMMAND_HASH"
