@@ -172,7 +172,7 @@ reports `approve: declined`, and the HOLD ends through § *Terminal PR assertion
 ### Full suite
 
 Select the pre-push check with `python3 .agents/skills/wrap-up-session/scripts/batch.py mode wrap-up --base <base-branch>`.
-For `docs-only`, run no suite; the PR Closure reports its stderr `suite skipped:` line (`references/closure-actions.md` § *Docs-only skip*).
+For `docs-only`, run no suite; the PR body's `## Closure` section reports its stderr `suite skipped:` line (`references/closure-actions.md` § *Docs-only skip*).
 For `affected`, follow `.agents/skills/wrap-up-session/references/batch-close.md` § *Worker wrap-up*.
 For `full`, run lint/typecheck, unit, integration and e2e through
 `.agents/skills/build/scripts/cached-suite.sh -- <full-suite command>`.

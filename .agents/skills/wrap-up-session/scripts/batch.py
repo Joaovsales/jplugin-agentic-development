@@ -17,7 +17,7 @@ from gh_pr import GITHUB_URL_RE, GhError, ask, git, path, pull_query, read_pull,
 SKILLS = Path(__file__).resolve().parents[2]
 CACHED_SUITE = SKILLS / "build" / "scripts" / "cached-suite.sh"
 sys.path.insert(0, str(SKILLS / "task-registry" / "scripts"))
-from registry.globs import match_path  # noqa: E402
+from registry.globs import SpecPathError, match_path, validate_pattern  # noqa: E402
 
 END_MARKER = "<!-- jplugin-agentic-development:end -->"
 DOCS_ONLY_LINE = re.compile(r"^Docs only:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
@@ -184,10 +184,19 @@ def close_batch(base: str, integration: str, numbers: list[str], command: list[s
 
 
 def docs_only_patterns(agents_md: str) -> list[str] | None:
-    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared."""
+    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared.
+
+    A glob this program cannot interpret raises SpecPathError: it would match
+    nothing, and the skip would stay off without a word.
+    """
     _, marker, project = agents_md.partition(END_MARKER)
     found = DOCS_ONLY_LINE.findall(project if marker else agents_md)
-    return found[-1].split() if found else None
+    if not found:
+        return None
+    globs = found[-1].split()
+    for glob in globs:
+        validate_pattern(glob.removeprefix("!"), "AGENTS.md `Docs only:`")
+    return globs
 
 
 def docs_only_skip(base: str) -> str | None:
@@ -209,7 +218,8 @@ def docs_only_skip(base: str) -> str | None:
     if not current.is_file() or docs_only_patterns(current.read_text(encoding="utf-8")) != declared:
         return None
     changed = sorted(set(
-        git("-c", "core.quotePath=false", "diff", "--name-only", merge_base).splitlines()
+        # --no-renames: a moved file counts at both paths, so code moved under docs/ is not docs.
+        git("-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", merge_base).splitlines()
         + git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard").splitlines()
     ) - {""})
     include = [p for p in declared if not p.startswith("!")]
@@ -246,11 +256,12 @@ def main(argv: list[str]) -> int:
         if args.base and args.phase != "wrap-up":
             mode.error("--base applies to wrap-up only")
         if args.base:
+            # Scope that cannot be verified is not docs-only: say why, then use the usual policy.
             try:
                 reason = docs_only_skip(args.base)
-            except (GhError, OSError) as exc:
-                print(f"batch: {exc}", file=sys.stderr)
-                return 2
+            except (GhError, OSError, SpecPathError) as exc:
+                print(f"batch: docs-only not checked: {exc}", file=sys.stderr)
+                reason = None
             if reason:
                 print(f"batch: {reason}", file=sys.stderr)
                 print("docs-only")

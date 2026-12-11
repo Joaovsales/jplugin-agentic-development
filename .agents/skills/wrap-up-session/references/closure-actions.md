@@ -297,5 +297,7 @@ marks an exception such as the paths a test reads. `batch.py mode wrap-up --base
 base, committed or not, matches an include glob and no exception. The line
 is read from the merge base's own `AGENTS.md`, so a branch cannot widen it
 for itself, and a branch that edits it runs the suite. The skip never asks
-`cached-suite.sh` for a slot and writes no green record. Mixed or unknown
-scope prints the usual `full` or `affected`.
+`cached-suite.sh` for a slot and writes no green record. A rename counts at
+both paths. Mixed scope prints the usual `full` or `affected`, and so does a
+scope it cannot verify (a base that does not resolve, a glob it cannot read),
+after a `docs-only not checked:` line on stderr.

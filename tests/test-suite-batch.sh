@@ -239,6 +239,8 @@ mkdir -p "$STORE/lock" && printf '%s 0\n' "$$" > "$STORE/lock/owner"
 assert_eq docs-only "$(docs_mode)" "docs-only: every changed path matches the declaration"
 assert_file_contains "$DOCS.err" "suite skipped: all 2 changed path(s)" "docs-only: the reason counts the paths"
 assert_file_contains "$DOCS.err" ":AGENTS.md" "docs-only: the reason names the base's declaration"
+assert_eq "lock" "$(ls -A "$STORE")" "docs-only: the skip writes no suite record"
+assert_eq "$$ 0" "$(cat "$STORE/lock/owner")" "docs-only: the skip leaves the held slot alone"
 rm -rf "$STORE"
 printf 'd\n' > "$DOCS/docs/new.md"
 assert_eq docs-only "$(docs_mode)" "docs-only: an untracked docs file keeps the skip"
@@ -257,9 +259,20 @@ git -C "$DOCS" add -A && git -C "$DOCS" commit -qm excluded
 assert_eq full "$(docs_mode)" "docs-only: a path under a ! exception runs the suite"
 
 docs_branch widened
-sed -i 's|^Docs only: .*|Docs only: **|' "$DOCS/AGENTS.md"; printf 'y\n' >> "$DOCS/src/app.py"
+# Only the declaration changes, and AGENTS.md itself matches `*.md`: the
+# comparison with the base's line is the only thing that runs the suite.
+sed -i 's|^Docs only: .*|Docs only: docs/** *.md|' "$DOCS/AGENTS.md"
 git -C "$DOCS" commit -qam widen
 assert_eq full "$(docs_mode)" "docs-only: a branch that changes the declaration runs the suite"
+
+docs_branch moved
+git -C "$DOCS" mv src/app.py docs/app.md && git -C "$DOCS" commit -qm move
+assert_eq full "$(docs_mode)" "docs-only: code moved under a docs glob runs the suite"
+
+docs_branch unknown-base
+assert_eq full "$(cd "$DOCS" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base no-such-ref 2>"$DOCS.err")" \
+  "docs-only: a base that cannot be resolved keeps the usual policy"
+assert_file_contains "$DOCS.err" "docs-only not checked" "docs-only: the unverified scope is named"
 
 docs_branch undeclared
 git -C "$DOCS" checkout -q master && sed -i '/^Docs only:/d' "$DOCS/AGENTS.md" && git -C "$DOCS" commit -qam undeclare
@@ -267,6 +280,11 @@ git -C "$DOCS" checkout -q -B undeclared-docs
 printf 'b\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
 assert_eq full "$(docs_mode)" "docs-only: no declaration keeps the full suite"
 assert_eq affected "$(cd "$DOCS" && JPLUGIN_BATCH_ID=sample "$PY" "$BATCH" mode wrap-up --base master 2>/dev/null)" "docs-only: no declaration keeps the batch policy"
+git -C "$DOCS" checkout -q master && printf 'Docs only: docs/{a,b}/**\n' >> "$DOCS/AGENTS.md" && git -C "$DOCS" commit -qam unreadable
+git -C "$DOCS" checkout -q -B unreadable-docs
+printf 'c\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq full "$(docs_mode)" "docs-only: an unreadable glob keeps the full suite"
+assert_file_contains "$DOCS.err" "docs-only not checked" "docs-only: an unreadable glob is refused out loud"
 run "$PY" "$BATCH" mode baseline --base master
 assert_exit 2 "docs-only: --base is refused for the build baseline"
 
