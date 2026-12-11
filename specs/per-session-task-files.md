@@ -85,7 +85,7 @@ New files are new paths, so they never conflict.
 
 | # | Question | Decision | Source | Why |
 |---|---|---|---|---|
-| 1 | Where does a plan block live? | `tasks/plans/<feature>.md`, one rule for spec and no-spec plans alike | open (recommended) | A new path per feature cannot conflict. Embedding the plan in `specs/<feature>.md` would put mutable progress in a reviewed document and still need a second place for no-spec plans. |
+| 1 | Where does a plan block live? | `tasks/plans/<feature>.md`, one rule for spec and no-spec plans alike | user (2026-12-11) | A new path per feature cannot conflict. Embedding the plan in `specs/<feature>.md` would put mutable progress in a reviewed document and still need a second place for no-spec plans. |
 | 2 | Where does a session summary live? | `tasks/sessions/<date>-<branch-slug>.md` | open | Same reason. The summary's commit range already identifies the session. |
 | 3 | What happens to closed blocks? | Archived once into `tasks/archive/todo-2026-12.md`, never rewritten again | open | Keeps them greppable without keeping them in the index. Git history holds the rest. Deleting them outright is the simpler alternative. |
 | 4 | Keep the index under the GitHub provider? | Yes, for now. A later issue can drop it where the tracker is the source. | assumed | Out of scope, and it changes `/task-registry`'s contract. |
