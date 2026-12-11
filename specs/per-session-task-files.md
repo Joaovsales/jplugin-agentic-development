@@ -5,13 +5,35 @@ implementation_paths:
   - .agents/skills/slice/SKILL.md
   - .agents/skills/slice/references/plan-block.md
   - .agents/skills/slice/scripts/slice.py
+  - .agents/skills/slice/scripts/migrate_task_files.py
   - .agents/skills/build/SKILL.md
   - .agents/skills/wrap-up-session/SKILL.md
+  - .agents/skills/wrap-up-session/references/routines.md
+  - .agents/skills/wrap-up-session/scripts/spec-reconcile.py
+  - .agents/skills/task-registry/scripts/registry/config.py
+  - .agents/skills/task-registry/scripts/registry/index.py
+  - .agents/skills/task-registry/scripts/registry/upsert.py
   - .agents/skills/tidy/SKILL.md
+  - .agents/skills/sync/SKILL.md
+  - .agents/skills/yolo/SKILL.md
+  - .agents/skills/checkpoint/SKILL.md
   - .agents/git-hooks/pre-push
   - .agents/hooks/session-start.sh
+  - .agents/hooks/pre-compact.sh
   - mods/session-viz/hooks/plan.tsx
   - tasks/todo.md
+  - tasks/plans/**
+  - tasks/sessions/**
+  - tests/test-slice.sh
+  - tests/test-pre-push-gate.sh
+  - tests/test-session-start.sh
+  - tests/test-pre-compact.sh
+  - tests/test-living-spec-reconciliation.sh
+  - tests/test-routine-step-ledger.sh
+  - tests/test-gitattributes.sh
+  - tests/test-task-registry-regressions.sh
+  - tests/test-task-files-merge.sh
+  - tests/test-task-files-migration.sh
 ---
 
 # Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md
@@ -19,7 +41,7 @@ implementation_paths:
 ## Behavior
 
 Each feature's plan block and each session's summary live in their own file.
-`tasks/todo.md` keeps only index rows. Two branches that each run a full
+`tasks/todo.md` keeps only the index rows that belong to no plan. Two branches that each run a full
 plan → build → wrap-up cycle then merge into master with no conflict, on GitHub
 as well as locally.
 
@@ -33,54 +55,104 @@ end of `tasks/todo.md`:
 - The file is now 3,506 lines, with 66 plan blocks and 133 session summaries.
   Most blocks are fully checked, which #143 has flagged since 2026-09-16.
 
-New files are new paths, so they never conflict.
+A new file only conflicts with another branch that creates the same path, so
+every new name below carries a part no other branch can produce (§ Edge Cases).
+
+An **index row** is any line `/task-registry` parses as a row (`- [ ]`, `[~]`,
+`[!]`, `[x]`, with or without a `task-id:` marker), wherever it sits today:
+under the index, inside a `## Plan:` block, or under a `## Session Summary`,
+`## Tidy:` or `## Deferred` heading. About 24 open rows sit under those last
+three kinds of heading today.
 
 | Content | Today | After |
 |---|---|---|
-| `## Plan: <feature>` block, handovers, `> Blocked:` lines | appended to `tasks/todo.md` | `tasks/plans/<feature>.md`, with one block per file and the same grammar |
-| `## Session Summary — [date] [a..b]` | appended to `tasks/todo.md` | `tasks/sessions/<YYYY-MM-DD>-<branch-slug>.md` |
+| `## Plan: <feature>` block, its feature row, handovers, `> Blocked:` lines | appended to `tasks/todo.md` | `tasks/plans/<feature>.md`, with one block per file and the same grammar |
+| rows a session adds while a plan is active (deferrals, spec-reconciliation upserts) | appended to `tasks/todo.md` | the active plan file |
+| `## Session Summary — [date] [a..b]` | appended to `tasks/todo.md` | `tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md`, `<a>` the range's start sha, 7 characters |
 | routine step ledgers | appended to `tasks/todo.md` | in the session file |
-| index rows (id, title, status, link) | `tasks/todo.md` | `tasks/todo.md` (unchanged) |
+| index rows that belong to no plan | `tasks/todo.md` | `tasks/todo.md` (unchanged) |
+
+`/task-registry` reads its index from `tasks/todo.md` and every
+`tasks/plans/*.md` together (Decision 6). An id found in two files is a load
+error, as a duplicate within one file is today.
 
 ## Inputs
 
-- The feature slug `/slice` already derives from the spec path (`specs/<feature>.md`)
-  or the no-spec title.
+- The feature slug `/slice` already derives from the spec path (`specs/<feature>.md`).
+  A no-spec plan's slug is its title slug plus `-<sha>`, the 7-character `HEAD`
+  sha when `/slice` runs.
 - The branch name and the session's commit range that `/wrap-up-session` already
-  computes.
+  computes. The **branch slug** is the branch name lowercased, with every run of
+  characters outside `[a-z0-9]` replaced by `-`; a detached `HEAD` gives `detached`.
 
 ## Outputs
 
 - `tasks/plans/<feature>.md`: exactly the block grammar in
-  `slice/references/plan-block.md`, starting with `## Plan: <feature>`.
-- `tasks/sessions/<date>-<branch-slug>.md`: the `## Session Summary — …` heading
+  `slice/references/plan-block.md`, starting with `## Plan: <feature>`, followed by
+  any rows the session added while the plan was active. `/wrap-up-session` deletes
+  the file once every row in it is `[x]` (Decision 7).
+- `tasks/sessions/<date>-<branch-slug>-<a>.md`: the `## Session Summary — …` heading
   and its bullets, plus a routine's step ledger.
-- A one-time migration commit:
-  - Open plan blocks move to `tasks/plans/`.
-  - Closed blocks and old summaries are deleted. Git history keeps them; the
-    migration commit's message names the commit before it, so `git show <sha>:tasks/todo.md` finds them.
-  - `tasks/todo.md` is left with index rows only. This closes #143.
+- `migrate_task_files.py`, which rewrites a `tasks/todo.md` that still holds
+  `## Plan:` blocks or `## Session Summary` headings:
+  - It refuses when `tasks/todo.md` has uncommitted changes, so `HEAD` holds the
+    exact text it migrates.
+  - Every open row outside a `## Plan:` block is lifted into the index part of
+    `tasks/todo.md` first, keeping its order, before any section is deleted.
+  - Open plan blocks move to `tasks/plans/`; closed blocks, summaries and
+    the emptied `## Tidy:` and `## Deferred` sections are deleted.
+  - It writes `<!-- task files migrated from <sha> -->` as the first line of
+    `tasks/todo.md` and prints the same sha, the pre-migration `HEAD`, so
+    `git show <sha>:tasks/todo.md` finds the deleted history whoever commits it.
+  - It is idempotent: a second run finds nothing to move and changes nothing.
+  - In this repository it lands as one commit, which closes #143.
 
 ## Edge Cases
 
-- **Two sessions on one branch on the same day** append to the same session file.
-  Only that branch writes it, so this cannot conflict.
+- **Two sessions on one branch on the same day** have different start shas, so
+  they write two session files. Two clones on the same branch name, or a reused
+  branch name, differ in the start sha too.
+- **Name collisions.** `feat/a-b` and `feat-a/b` share a branch slug but not a
+  start sha. Two no-spec plans titled alike differ in their `HEAD` sha. Two
+  branches that add the same spec path already conflict on the spec itself.
 - **Re-slicing a feature** replaces its plan file section by section, as the
   block is replaced in place today. There is never a second file for one feature.
+- **Rows added outside a plan.** A row upserted with no active plan, such as a
+  manual `/task-registry upsert`, is still appended to `tasks/todo.md`. Two such
+  rows on two branches still conflict. The plan cycle never adds one, so AC 1
+  holds; this one-line conflict is the residual case.
 - **Adjacent index-row edits.** Two PRs that flip neighbouring rows in
   `tasks/todo.md` can still conflict, because git treats touching hunks as a
   conflict. This is rare compared with append/append, and a one-line conflict.
   Decision 4 covers removing the index under the GitHub provider.
 - **The pre-push wrap-up gate** looks for an added `## Session Summary` line in
   `tasks/todo.md` today. It looks in any added or changed `tasks/sessions/*.md`
-  instead. It accepts the old location for one release, so branches cut before
-  the change are not recorded as debt.
-- **Readers of the "active plan"** need a new rule for which plan is current.
-  These are the session banner, session-viz's plan pane and `slice.py ready`/`link`.
-  The current plan is the plan file whose spec the session recorded (as session-viz
-  does today); failing that, the most recently modified plan file with an open row.
-- **A downstream project mid-feature** at upgrade time: `/sync` runs the
-  migration once, so an open block keeps its rows and handovers.
+  instead, and accepts the old location for one release, so branches cut before
+  the change are not recorded as debt. Both locations feed the one fingerprint
+  loop that refuses an endpoint that is not bare hex, so a session file a cloned
+  repository carries cannot pass an option to git.
+- **The active plan.** The session banner, session-viz's plan pane, `/yolo`'s
+  resume check, the pre-compact snapshot and `spec-reconcile.py`'s session spec
+  all use one rule. The active plan is the plan file whose spec the session
+  recorded; failing that, the plan file with an open slice header row whose last
+  commit is newest (`git log -1 --format=%ct -- <file>`), an uncommitted file
+  counting as newest; failing that, none. File mtimes are never read, because a
+  clone or checkout sets them arbitrarily. Closed plan files are deleted
+  (Decision 7), so there is no "else the last closed plan": session-viz shows no
+  plan pane and `spec-reconcile.py` falls back to its path-only discovery, as it
+  does today with no plan block.
+- **The session banner** shows the first `[~]`, else the first `[ ]`, row across
+  `tasks/todo.md` and the active plan file, in that order.
+- **A branch cut before the migration** that merges after it conflicts on
+  `tasks/todo.md`. It resolves by taking master's file and running
+  `migrate_task_files.py --from <its own todo.md>`, which moves its open plan block
+  and summary into new files and lifts its new open rows. Because the script is
+  idempotent, re-running it on master afterwards changes nothing.
+- **A downstream project at upgrade time.** `/sync` detects a `tasks/todo.md`
+  that still holds `## Plan:` blocks or `## Session Summary` headings and prints
+  the one migration command. It never runs it, as `/sync` Step 6.5 never migrates the
+  learning store for the user. An open block keeps its rows and handovers when
+  the user runs it.
 
 ## Decisions
 
@@ -91,42 +163,69 @@ New files are new paths, so they never conflict.
 | 3 | What happens to closed blocks? | Deleted by the migration commit. Git history keeps them. | user (2026-12-11) | Nothing to maintain. An archive file would only duplicate what `git log -p tasks/todo.md` already holds. |
 | 4 | Keep the index under the GitHub provider? | Yes, for now. A later issue can drop it where the tracker is the source. | assumed | Out of scope, and it changes `/task-registry`'s contract. |
 | 5 | How long is the old summary location accepted? | One release, then the gate reads only `tasks/sessions/` | assumed | Branches already open at the change keep passing the gate. |
+| 6 | Where does a plan's feature row live? | In its plan file. `/task-registry` reads `tasks/todo.md` and `tasks/plans/*.md` as one index; an update edits the file that holds the row, and a new row goes to the active plan file when the caller names it (`upsert --plan <file>`), else to `tasks/todo.md` | assumed | A feature row left in `tasks/todo.md` would be one new appended line per plan, the conflict this spec removes. `/build`'s upsert finds the row `/slice` wrote, so the link lands beside the plan. |
+| 7 | What happens to a closed plan file? | `/wrap-up-session` deletes it once every row in it is `[x]`. Git history keeps it. | assumed, following Decision 3 | `tasks/plans/` then holds only open work, so the #143 problem cannot move there. `/tidy`'s `registers` check flags a plan file left with every row closed. |
+| 8 | Does `/sync` run the migration downstream? | No. It detects the old layout and prints the command. | assumed | `/sync` never commits and never migrates project-owned files for the user; the script records its own recovery sha instead. |
 
 ## Acceptance Criteria
 
 1. A fixture repository with two branches that each run `/slice`, `/build`
-   and `/wrap-up-session` for different features merges both into master with no
-   conflict. `git merge-tree` shows none. The same holds for the GitHub
-   mergeability check, which ignores `.gitattributes`.
-2. `slice.py validate`, `ready`, `link` and `check` read and write
-   `tasks/plans/<feature>.md`. `/build` handovers and `> Blocked:` lines land there.
-3. The session banner, session-viz's plan pane and `/tidy` find the active plan
-   under the rule in § Edge Cases.
-4. The pre-push wrap-up gate accepts a summary in `tasks/sessions/`, and accepts
-   one in `tasks/todo.md` for one release.
-5. After migration, `tasks/todo.md` holds only index rows, every open row and
-   handover survives in its plan file, and #143's check passes.
-6. `/sync` runs the migration once in a downstream project and is a no-op afterwards.
+   and `/wrap-up-session` for different features, each adding a feature row and a
+   deferral row, merges both into master with no conflict. `git merge-tree` shows
+   none. With no merge driver configured for these paths, `git merge-tree` is
+   GitHub's mergeability result, so a test also asserts that no `.gitattributes`
+   `merge=` attribute matches `tasks/todo.md`, `tasks/plans/**` or `tasks/sessions/**`.
+2. `slice.py ready --plan <file>` and `link --plan <file>` read
+   `tasks/plans/<feature>.md`, and `link --plans tasks/plans/` lists every plan
+   file. `/slice` writes the block there, and `/build` handovers and `> Blocked:`
+   lines land there. `validate` and `check` read no plan file and are unchanged.
+3. The session banner, session-viz's plan pane, `/yolo`, the pre-compact hook and
+   `spec-reconcile.py` pick the same active plan under § Edge Cases, on a fresh
+   clone as well as on the working tree that wrote it.
+4. The pre-push wrap-up gate accepts a summary in `tasks/sessions/`, accepts one
+   in `tasks/todo.md` for one release, and refuses a non-hex fingerprint endpoint
+   in either.
+5. After migration, every open row anywhere in the old `tasks/todo.md` survives:
+   plan rows and handovers in their plan file, every other row in the index part
+   of `tasks/todo.md`. The file holds no `## Plan:` or `## Session Summary`
+   heading, its first line names the pre-migration sha, and `/tidy`'s `registers`
+   check, redefined against `tasks/plans/`, reports nothing.
+6. `/sync` reports the old layout and the migration command without running it,
+   and reports nothing once the project is migrated. A second migration run
+   changes nothing.
+7. `/task-registry upsert` finds a feature row in a plan file, links it there and
+   adds no row to `tasks/todo.md`.
 
 ## Implementation Paths
 
-- `slice/scripts/slice.py`: `--index` becomes `--plan` (the plan file). `link --index`
-  lists the state of every plan file.
+- `slice/scripts/slice.py`: `ready` and `link` take `--plan <file>` in place of
+  `--index`; `link --plans <dir>` lists every plan file.
+- `task-registry/scripts/registry/{config,index,upsert}.py`: one index over
+  `tasks/todo.md` and `tasks/plans/*.md`, edits in place, `upsert --plan`.
+  `detail.py` and `escalation.py` load through the same function and change with it.
 - `slice/SKILL.md`, `slice/references/plan-block.md`, `build/SKILL.md`,
-  `wrap-up-session/SKILL.md`, `tidy/SKILL.md`: name the new paths.
-- `.agents/git-hooks/pre-push`: the wrap-up gate's evidence location.
-- `.agents/hooks/session-start.sh` and `mods/session-viz/hooks/plan.tsx`: the
-  active-plan rule.
-- A one-time migration script under `slice/scripts/`, run by `/sync`.
-- Tests: `test-slice.sh`, `test-pre-push-gate.sh`, `test-session-start.sh`, the
-  session-viz plan tests, and a new two-branch merge fixture for AC 1.
+  `wrap-up-session/SKILL.md`, `wrap-up-session/references/routines.md`,
+  `tidy/SKILL.md`, `yolo/SKILL.md`, `checkpoint/SKILL.md`: name the new paths;
+  wrap-up deletes a closed plan file; tidy's `registers` check reads `tasks/plans/`.
+- `wrap-up-session/scripts/spec-reconcile.py`: `session_spec` uses the active-plan rule.
+- `.agents/git-hooks/pre-push`: the wrap-up gate's evidence location, through the
+  existing hex check.
+- `.agents/hooks/session-start.sh`, `.agents/hooks/pre-compact.sh` and
+  `mods/session-viz/hooks/plan.tsx`: the active-plan rule.
+- `slice/scripts/migrate_task_files.py`, and `sync/SKILL.md`'s detection.
+- Tests: `test-slice.sh`, `test-task-registry-regressions.sh`,
+  `test-pre-push-gate.sh`, `test-session-start.sh`, `test-pre-compact.sh`,
+  `test-living-spec-reconciliation.sh`, `test-routine-step-ledger.sh`,
+  `test-gitattributes.sh`, the session-viz plan tests, and two new files:
+  `test-task-files-merge.sh` (AC 1) and `test-task-files-migration.sh` (AC 5, 6).
 
 ## Build Order (proposed, for /slice)
 
-1. **Plan files.** `slice.py` and the skills write and read `tasks/plans/`, the
-   active-plan rule lands in the banner and session-viz, and the two-branch merge
-   fixture is added.
-2. **Session files.** `/wrap-up-session` writes `tasks/sessions/`, and the
-   pre-push gate reads both locations.
+1. **Plan files.** `slice.py`, `/task-registry` and the skills write and read
+   `tasks/plans/`, the active-plan rule lands in every reader, and a plan-files-only
+   merge test is added.
+2. **Session files.** `/wrap-up-session` writes `tasks/sessions/` and deletes
+   closed plan files, the pre-push gate reads both locations, and the full-cycle
+   two-branch fixture for AC 1 is added. It needs both slices to go green.
 3. **Migration.** The script is written, this repository's `tasks/todo.md` is
-   migrated, and `/sync` runs the script downstream.
+   migrated, and `/sync` detects the old layout downstream.
