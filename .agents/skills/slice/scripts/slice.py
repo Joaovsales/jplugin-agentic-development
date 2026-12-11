@@ -1033,7 +1033,7 @@ def build_parser() -> argparse.ArgumentParser:
     where.add_argument("--plans", help="the plan directory, tasks/plans/: every *.md in it is read")
     link_parser.add_argument("--spec", help="path to the spec; omitted, every plan block that names a spec is listed")
 
-    active_parser = sub.add_parser("active", help="Print the active plan file, or nothing when no plan is active.")
+    active_parser = sub.add_parser("active", help="Print the active plan file, or nothing when no plan is open; exit 2 when it cannot be decided.")
     active_parser.add_argument("--plans", default=PLANS_DIR, help="the plan directory (default: tasks/plans)")
     active_parser.add_argument("--spec", help="the spec the session recorded; its plan file is active whatever its state")
     active_parser.add_argument(
