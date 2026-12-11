@@ -1,3 +1,19 @@
+## Plan: Session recap
+> Spec: specs/session-recap.md
+- [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
+
+### Slice 1/4 — Session records
+- [ ] Session records — the reader extension and session_recap.py writing the week's settled records with their counted fields and the summary line
+
+### Slice 2/4 — Cost, routing, test wait
+- [ ] Cost, routing, test wait — estimated cost, route source and lane, and suite runs with their wait time on each record
+
+### Slice 3/4 — Redacted packets, gaps, bounds
+- [ ] Redacted packets, gaps, bounds — redacted judge packets and traces, per-session gaps, and the session cap
+
+### Slice 4/4 — Recap skill
+- [ ] Recap skill — SKILL.md with the rubric, Notion layout, stop rules and workflow-record links, plus its README row
+
 ## Plan: single fresh-context reviewer for /quality-gate (#507)
 > Spec: specs/single-fresh-reviewer.md
 
@@ -3504,3 +3520,8 @@ PR #529 delta review tightened batch bug-closure evidence, known-fix ordering, b
 ## Session Summary — 2026-12-09 [5faf319..3e7e636]
 
 PR #529 final review makes the reusable sync detect the builder migration from the shipped build routing table and identify project-local builder replacements in the manual PR. Debug issue intake ranks the issue proposal ahead of a different learned fix, with both behind the failing regression test.
+
+## Session Summary — [2026-12-11] [776b518..4ef1638]
+- Completed: Architecture spec and four-slice plan for `/session-recap`, revised through two critic passes and three quality-gate passes.
+- Pending: Build in a fresh session with the build prompt in the spec's § Build Order; the owner reviews draft PR #549.
+- Carry-forward: No valid quality receipt for the spec, by the owner's choice; the build's gate reviews the code. OpenTelemetry for cloud sessions is a later addition.
