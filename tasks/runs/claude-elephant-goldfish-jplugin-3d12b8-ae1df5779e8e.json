@@ -1,5 +1,5 @@
 {
-  "base_sha": "88111e068ba1c9040455ce73113afd0b2a814f6f",
+  "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
   "branch": "claude/elephant-goldfish-jplugin-3d12b8",
   "cost_usd": "unknown",
   "decisions": [],
@@ -10,9 +10,9 @@
     "reviewer": "claude-opus-5-5"
   },
   "parent_run_id": null,
-  "pr": null,
-  "recorded_at": "2026-12-11T20:27:47Z",
-  "run_id": "claude-elephant-goldfish-jplugin-3d12b8-88111e068ba1",
+  "pr": 558,
+  "recorded_at": "2026-12-11T21:14:44Z",
+  "run_id": "claude-elephant-goldfish-jplugin-3d12b8-ae1df5779e8e",
   "schema": "run-ledger/1",
   "slices": [
     {
