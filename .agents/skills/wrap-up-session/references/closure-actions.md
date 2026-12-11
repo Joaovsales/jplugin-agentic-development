@@ -287,3 +287,15 @@ code. A `.gitattributes` with `merge=union` on those files removes the mechanica
 conflict but not the semantic one: two sessions that each allocate the next
 `BUG-NNN` produce duplicate IDs with no marker to catch it. After merging, scan
 the register for repeated IDs before trusting it.
+
+## Docs-only skip
+
+A project opts in with one line below the `AGENTS.md` end marker, such as
+`Docs only: docs/** *.md !docs/examples/**`: space-separated globs, where a leading !
+marks an exception such as the paths a test reads. `batch.py mode wrap-up --base
+<base-branch>` prints `docs-only` when every path changed since the merge
+base, committed or not, matches an include glob and no exception. The line
+is read from the merge base's own `AGENTS.md`, so a branch cannot widen it
+for itself, and a branch that edits it runs the suite. The skip never asks
+`cached-suite.sh` for a slot and writes no green record. Mixed or unknown
+scope prints the usual `full` or `affected`.
