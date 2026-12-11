@@ -8,21 +8,15 @@
 #      resolve to a file that exists, tried skill-dir-first then repo-root.
 #      A renamed or deleted asset otherwise breaks a skill silently.
 #
-#   2. SELF-CONTAINMENT — a path inside an EXECUTED command must resolve from the
-#      project root, which is where the Bash tool's cwd actually is. Two shapes are
-#      forbidden in executable fences:
-#        - `../other-skill/...`      relative traversal out of the skill
-#        - `.claude/skills/...`      names a tree the template ships nothing under
-#      A traversal resolves outside the repo entirely and is simply broken. The
-#      template no longer ships anything under `.claude/skills/` -- Claude Code
-#      loads skills from `.agents/skills/` through the `jplugin` plugin -- so an
-#      executed path naming that tree resolves nothing and stays forbidden.
+#   2. SELF-CONTAINMENT — an EXECUTED command may not name `.claude/skills/...`:
+#      the template ships nothing under that tree -- Claude Code loads skills from
+#      `.agents/skills/` through the `jplugin` plugin -- so it resolves nothing.
 #
-#      `.agents/skills/...` in an executed command is ALLOWED. It is the
-#      canonical tree, checked into this repo, so it is always present -- this is
-#      how a skill legitimately reaches a shared script in a sibling skill, and
-#      `scripts/` is not among `/sync`'s syncable paths, so relocating those
-#      scripts to the repo root would strand them downstream.
+#      `<this skill>/../other-skill/...` is how a skill reaches a sibling's file:
+#      the harness reports the skill's directory, and every install lays the
+#      skills out side by side (specs/plugin-resolved-payload.md). Its `../` tail
+#      must resolve from the skill directory, executed or not; that a skill names
+#      no harness file from the project is `test-skill-paths.sh`'s invariant.
 #
 # "Executed" is decided by FENCE LANGUAGE, not by fence membership: this repo has
 # 173 unlabeled fences that are data listings (path tables, templates, sample
@@ -68,7 +62,7 @@ scan_tokens() {
     }
     {
       line = $0
-      while (match(line, /\.\.\/[A-Za-z0-9_.\/-]+|\.(agents|claude)\/skills\/[A-Za-z0-9_.\/-]+|\.agents\/references\/[A-Za-z0-9_.\/-]+|(references|scripts|assets|templates)\/[A-Za-z0-9_.*?\/-]+/)) {
+      while (match(line, /<jplugin root>\/[A-Za-z0-9_.\/-]+|\.\.\/[A-Za-z0-9_.\/-]+|\.(agents|claude)\/skills\/[A-Za-z0-9_.\/-]+|\.agents\/references\/[A-Za-z0-9_.\/-]+|(references|scripts|assets|templates)\/[A-Za-z0-9_.*?\/-]+/)) {
         tok = substr(line, RSTART, RLENGTH)
         line = substr(line, RSTART + RLENGTH)
         # Trim trailing markdown/punctuation the regex absorbs. Done here rather
@@ -98,13 +92,15 @@ for tree in $TREES; do
       is_glob "$tok" && continue
 
       case "$tok" in
+        "<jplugin root>/"*)
+          # Two levels above a skill: the install's root, `.agents` here.
+          assert_file_exists "${tree%/skills}/${tok#<jplugin root>/}" \
+            "RefInt: $md:$lineno ref $tok resolves from the jplugin root"
+          ;;
         ../*)
-          if [ "$executable" = "1" ]; then
-            fail "SelfContain: $md:$lineno executes escaping path $tok"
-          else
-            assert_file_exists "$skill_dir/$tok" \
-              "RefInt: $md:$lineno prose ref $tok resolves"
-          fi
+          # `<this skill>/../<other>/…`: the install-relative form, executed or not.
+          assert_file_exists "$skill_dir/$tok" \
+            "RefInt: $md:$lineno ref $tok resolves from the skill directory"
           ;;
         .claude/skills/*)
           if [ "$executable" = "1" ]; then

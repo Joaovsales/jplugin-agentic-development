@@ -718,6 +718,31 @@ printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "
 startup "$ADOPT_PLUGIN" "${BANNER[@]}"
 assert_contains "$output" "has no jplugin-agentic-development managed block" \
   "Banner: adopting (plugin enabled) with no AGENTS.md at all -> the missing-block line"
+# --- Installed pre-push refresh (specs/plugin-resolved-payload.md D4) --------
+# A plugin update reaches the hook copy with no /sync: an adopting repository
+# that runs the workflow's pre-push gets the install's hook and scanner.
+SCAN_SRC="$LIVE_CHECKOUT/.agents/skills/wrap-up-session/scripts"
+STALE_HOOK="$(fixture_repo)"
+mkdir -p "$STALE_HOOK/.claude"
+printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$STALE_HOOK/.claude/settings.json"
+printf '#!/bin/sh\n# an older copy that ran unattended_scan from the repository\n' > "$STALE_HOOK/.git/hooks/pre-push"
+startup "$STALE_HOOK" "${BANNER[@]}"
+assert_files_identical "$LIVE_CHECKOUT/.agents/git-hooks/pre-push" "$STALE_HOOK/.git/hooks/pre-push" \
+  "Pre-push refresh: a stale workflow hook is replaced by the install's"
+assert_files_identical "$SCAN_SRC/unattended_scan.py" "$STALE_HOOK/.git/hooks/jplugin/unattended_scan.py" \
+  "Pre-push refresh: the scanner lands beside it"
+assert_files_identical "$SCAN_SRC/unattended-scan-rules.json" "$STALE_HOOK/.git/hooks/jplugin/unattended-scan-rules.json" \
+  "Pre-push refresh: the rules land beside it"
+assert_not_contains "$output" "pre-push" "Pre-push refresh: a refresh prints nothing"
+OWN_HOOK="$(fixture_repo)"
+mkdir -p "$OWN_HOOK/.claude"
+printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$OWN_HOOK/.claude/settings.json"
+printf '#!/bin/sh\nnpm test\n' > "$OWN_HOOK/.git/hooks/pre-push"
+startup "$OWN_HOOK" "${BANNER[@]}"
+assert_eq "$(printf '#!/bin/sh\nnpm test')" "$(cat "$OWN_HOOK/.git/hooks/pre-push")" \
+  "Pre-push refresh: a project's own pre-push is never replaced"
+assert_file_absent "$OWN_HOOK/.git/hooks/jplugin" "Pre-push refresh: ... and gets no scanner copy"
+
 # Orphaned project.md: CLAUDE.md is the pointer, so nothing imports it (a CI-only
 # sync leaves exactly this state); the line is printed until /sync moves it.
 ORPHAN="$(fixture_repo)"
@@ -784,32 +809,56 @@ assert_contains "$output" "TEMPLATE DRIFT" \
 assert_contains "$output" "1 item(s) differ" \
   "Drift: the block counts as one item"
 
-# --- sync-keep: a differing file the project owns is "kept", not drift --------
-# The matcher is sync-retire.py's --keep-filter, the one /sync's overwrite and
-# retirement use, read from the project's own copy.
+# --- A vendored harness file is not drift; the vendoring line names it (AC8) --
+# specs/plugin-resolved-payload.md. The harness runs from the install, so a
+# copy under .agents/ differs from the template without being anything /sync
+# writes. The banner names a copy that differs from the install this hook
+# belongs to (the repository's .agents here), skips the project's own skill and
+# a .claude/sync-keep match, and prints nothing once the copies are gone.
 KTEMPLATE="$(fixture_repo)"
 KPROJECT="$(fixture_repo)"
-mkdir -p "$KPROJECT/.claude"
-for d in "$KTEMPLATE" "$KPROJECT"; do
-  mkdir -p "$d/.agents/skills/sync/scripts" "$d/.agents/skills/verify-evidence/scripts"
-  cp .agents/skills/sync/scripts/sync-retire.py "$d/.agents/skills/sync/scripts/"
-  write_agents "$d/AGENTS.md" "RULE v1" "rules"; printf '@AGENTS.md\n' > "$d/CLAUDE.md"
-  printf 'template\n' > "$d/.agents/skills/verify-evidence/scripts/visual_check.py"
-done
-printf 'project customisation\n' > "$KPROJECT/.agents/skills/verify-evidence/scripts/visual_check.py"
+mkdir -p "$KPROJECT/.agents/skills/sync/scripts" "$KPROJECT/.agents/skills/mine" "$KPROJECT/.agents/references"
+write_agents "$KTEMPLATE/AGENTS.md" "RULE v1" "rules"; printf '@AGENTS.md\n' > "$KTEMPLATE/CLAUDE.md"
+write_agents "$KPROJECT/AGENTS.md" "RULE v1" "rules"; printf '@AGENTS.md\n' > "$KPROJECT/CLAUDE.md"
+cp "$LIVE_CHECKOUT/.agents/skills/sync/SKILL.md" "$KPROJECT/.agents/skills/sync/SKILL.md"
+printf 'an older release\n' > "$KPROJECT/.agents/skills/sync/scripts/sync-retire.py"
+printf 'an older release\n' > "$KPROJECT/.agents/references/finding-model.md"
+printf 'the project'"'"'s own skill\n' > "$KPROJECT/.agents/skills/mine/SKILL.md"
 git -C "$KTEMPLATE" add -A && git -C "$KTEMPLATE" commit -qm init
 git -C "$KPROJECT" add -A && git -C "$KPROJECT" commit -qm init
 git -C "$KPROJECT" remote add workflow "$KTEMPLATE"
 drift_banner "$KPROJECT"
-assert_contains "$output" "TEMPLATE DRIFT" "Keep: with no sync-keep the customised file is drift (non-vacuity)"
-printf '%s\n' '.agents/skills/verify-evidence/scripts/visual_check.py' > "$KPROJECT/.claude/sync-keep"
+assert_not_contains "$output" "TEMPLATE DRIFT" "Vendored: a vendored copy that differs from the template is not drift"
+assert_contains "$output" "VENDORED HARNESS FILES — 2 file(s)" "Vendored: the two copies that differ from the install are counted"
+assert_contains "$output" ".agents/references/finding-model.md" "Vendored: the line names a differing copy"
+assert_not_contains "$output" ".agents/skills/sync/SKILL.md" "Vendored: a copy identical to the install is not named"
+assert_not_contains "$output" "mine/SKILL.md" "Vendored: the project's own skill, which the install does not ship, is not named"
+mkdir -p "$KPROJECT/.claude"
+printf '%s\n' '.agents/references/finding-model.md' > "$KPROJECT/.claude/sync-keep"
 drift_banner "$KPROJECT"
-assert_not_contains "$output" "TEMPLATE DRIFT" "Keep: a file matching sync-keep is not drift"
-assert_contains "$output" "kept by project — 1 synced file(s)" "Keep: it is listed separately as kept"
-printf 'template v2\n' > "$KTEMPLATE/.agents/skills/verify-evidence/scripts/other.py"
-git -C "$KTEMPLATE" add -A && git -C "$KTEMPLATE" commit -qm other
+assert_contains "$output" "VENDORED HARNESS FILES — 1 file(s)" "Vendored: a sync-keep match is not counted"
+assert_not_contains "$output" "finding-model.md" "Vendored: a sync-keep match is not named"
+git -C "$KPROJECT" rm -rq .agents/skills/sync .agents/references
 drift_banner "$KPROJECT"
-assert_contains "$output" "1 item(s) differ" "Keep: a non-kept difference still counts, the kept file does not"
+assert_not_contains "$output" "VENDORED HARNESS FILES" "Vendored: silent once the copies are gone"
+# The plugin's own checkout, opened with the hook running from another install
+# (a cached release): its edited .agents/ is the install under development, not
+# a vendored copy, and its pre-push hook is never replaced by the release's.
+TCHECKOUT="$(fixture_repo)"
+mkdir -p "$TCHECKOUT/.agents/references" "$TCHECKOUT/.agents/git-hooks" "$TCHECKOUT/.claude-plugin"
+printf '{\n  "name": "jplugin",\n  "author": {"name": "someone"}\n}\n' > "$TCHECKOUT/.claude-plugin/plugin.json"
+printf 'edited since the release\n' > "$TCHECKOUT/.agents/references/finding-model.md"
+printf '#!/bin/sh\n# unattended_scan, edited since the release\n' > "$TCHECKOUT/.agents/git-hooks/pre-push"
+mkdir -p "$TCHECKOUT/.agents/skills"
+git -C "$TCHECKOUT" add -A && git -C "$TCHECKOUT" commit -qm init
+cp "$TCHECKOUT/.agents/git-hooks/pre-push" "$TCHECKOUT/.git/hooks/pre-push"
+drift_banner "$TCHECKOUT"
+assert_contains "$output" "SESSION START" "Template checkout: the banner prints (non-vacuity)"
+assert_not_contains "$output" "VENDORED HARNESS FILES" \
+  "Template checkout: the working tree's .agents/ is the install, not a vendored copy"
+assert_files_identical "$TCHECKOUT/.agents/git-hooks/pre-push" "$TCHECKOUT/.git/hooks/pre-push" \
+  "Template checkout: the working tree's pre-push hook is not replaced by another install's"
+assert_contains "$output" "SESSION START" "Vendored: the banner still prints (non-vacuity)"
 
 # --- Stale plugin install: warn with the exact commands, never run them ------
 # specs/plugin-staleness-check.md. On 2026-09-29 the installed record sat at an

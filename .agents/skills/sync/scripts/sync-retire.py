@@ -226,6 +226,11 @@ def parse_syncable_roots(text: str, origin: str) -> Tuple[List[str], List[str]]:
     of the one list `tests/test-syncable-paths.sh` already pins, instead of an
     eighth hand-maintained duplicate of it.
 
+    Every root may be retired: since the harness files run from the install
+    (specs/plugin-resolved-payload.md), `/sync` checks out no directory, and
+    every vendored copy downstream is retired against template history. A block
+    with no directory root of either kind is still refused.
+
     The block's file entries (`CLAUDE.md`, `.claude/settings.json`) are dropped:
     retirement is undefined for a file — it has no project-only paths inside it
     — and the checkout step already handles them.
@@ -245,7 +250,7 @@ def parse_syncable_roots(text: str, origin: str) -> Tuple[List[str], List[str]]:
                 continue
             target = retired if description.startswith(RETIRED_MARKER) else live
             target.append(_validate_root(entry, origin))
-    if not live:
+    if not live and not retired:
         raise RetireError(
             f"{origin}: no `## Syncable Paths` doc block with directory roots — "
             f"cannot determine what to scan"
@@ -644,7 +649,9 @@ def compute_plan(repo: str, ref: Optional[str], directory: Optional[str]) -> Pla
     # `.claude/skills/verify-<app>/**`, and the root changing status must not
     # turn every one of them into a usage error.
     patterns = read_keep_patterns(repo, [*live, *retired])
-    plan = _live_plan(template, live, patterns)
+    # No live root is no inventory to compare: `usable_roots` would read that as
+    # an empty template and refuse it, and there is nothing to bootstrap.
+    plan = _live_plan(template, live, patterns) if live else Plan(roots=[], source=source)
     outcome = retired_root_plan(template, retired, patterns)
     return dataclasses.replace(
         plan,
@@ -814,8 +821,8 @@ def _live_plan(template: Template, roots: Sequence[str], patterns: Optional[List
             skipped_roots=skipped,
         )
     retire, kept, unmatched = split_by_allowlist(project_only, patterns)
-    # A pattern naming a file the template still ships protects it from being
-    # overwritten (`--keep-filter`); that is a live entry, not a stale one.
+    # A pattern naming a file the template still ships keeps a vendored copy of
+    # it from being retired; that is a live entry, not a stale one.
     unmatched = [p for p in unmatched if not any(match_path(p, t) for t in known)]
     # A pattern under a skipped root matched nothing because nothing under that
     # root was scanned -- not because it went stale. The two need different
@@ -1090,10 +1097,9 @@ def _prune_upwards(repo: str, relative_dir: str, roots: Sequence[str]) -> None:
 def keep_filter(repo: str, paths: Sequence[str]) -> List[Tuple[bool, str]]:
     """Mark each path as kept by the project (`True`) or open to sync (`False`).
 
-    The one reading of `.claude/sync-keep` outside retirement: /sync Step 5
-    (overwrite) and the session-start drift check both call it, so a path is
-    "the project's own" by the same matcher everywhere. No file means nothing is
-    kept.
+    The one reading of `.claude/sync-keep` outside retirement: the session-start
+    vendored-harness check calls it, so a path is "the project's own" by the same
+    matcher as Step 6.4's retirement. No file means nothing is kept.
     """
     patterns = read_keep_patterns(repo, None) or []
     return [(any(match_path(pat, path) for pat in patterns), path) for path in paths]

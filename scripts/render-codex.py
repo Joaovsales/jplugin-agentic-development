@@ -111,7 +111,11 @@ def _legacy_agent(name: str, description: str, instructions: str) -> str:
 
 
 def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path] = None,
-                  preview: bool = False, adopt_legacy: bool = False) -> None:
+                  preview: bool = False, adopt_legacy: bool = False,
+                  jplugin_root: Optional[Path] = None) -> None:
+    """Render each persona to a Codex agent. A persona names the shared references
+    as `<jplugin root>/references/…`; given the install root, the rendered agent
+    names them by its absolute path, so a Codex agent needs no brief to find them."""
     try:
         policy = load_policy()
     except PolicyError as exc:
@@ -121,6 +125,8 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
         if source.name == "README.md":
             continue
         name, description, instructions = parse_agent(source)
+        if jplugin_root is not None:
+            instructions = instructions.replace("<jplugin root>", str(jplugin_root))
         agents[name] = (description, instructions, None)
     agents.update({name: (*details, None) for name, details in EXTRA_AGENTS.items()})
     role_tiers = {role["name"]: role["tier"] for role in policy["roles"]}
@@ -285,6 +291,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path)
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--adopt-legacy", action="store_true")
+    parser.add_argument("--jplugin-root", type=Path)
     parser.add_argument(
         "--merge-hooks",
         dest="hooks_args",
@@ -297,7 +304,7 @@ def main() -> None:
         parser.error("choose exactly one rendering operation")
     if args.agents_args:
         render_agents(Path(args.agents_args[0]), Path(args.agents_args[1]), args.config,
-                      args.preview, args.adopt_legacy)
+                      args.preview, args.adopt_legacy, args.jplugin_root)
     else:
         merge_hooks(Path(args.hooks_args[0]), args.hooks_args[1:])
 

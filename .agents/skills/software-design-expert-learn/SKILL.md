@@ -116,7 +116,7 @@ Call the skill via the Skill tool with the path to your JSON. It will render the
 If you cannot use the Skill tool, run the generator directly:
 
 ```bash
-python3 .agents/skills/html-presentation/scripts/generate-presentation.py \
+python3 <this skill>/../html-presentation/scripts/generate-presentation.py \
     --input tasks/design-review.json \
     --mode report \
     --output tasks/design-review.html

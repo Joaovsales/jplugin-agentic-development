@@ -13,7 +13,7 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 ## 1. Explain
 
-Spawn one read-only sub-agent that explores and explains in one pass. It runs at Ceiling tier (`.agents/references/model-routing.md`): the `general-purpose` agent on Claude Code, and pass no `model`. On Codex, spawn the managed `code-reviewer` role as the Ceiling explainer. On Pi, never pass per-call model params for routine routing; `subagents.agentOverrides` resolves them (exceptions: `.agents/references/model-routing.md` § *Rules*). Give it the user's question and this brief:
+Spawn one read-only sub-agent that explores and explains in one pass. It runs at Ceiling tier (`<this skill>/../../references/model-routing.md`): the `general-purpose` agent on Claude Code, and pass no `model`. On Codex, spawn the managed `code-reviewer` role as the Ceiling explainer. On Pi, never pass per-call model params for routine routing; `subagents.agentOverrides` resolves them (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*). Give it the user's question and this brief:
 
 > You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase.
 

@@ -1,12 +1,14 @@
 ---
 name: sync
-description: Pull latest skills, hooks, agents, and config from the jplugin-agentic-development template repo.
+description: Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files.
 harness: universal
 ---
 
 # /sync — Sync Workflow Updates from Template Repo
 
-Pull the latest skills, hooks, agents, and config from the `jplugin-agentic-development` template repo into the current project.
+Write what a project still receives from the `jplugin-agentic-development` template, the `AGENTS.md` managed block, the `CLAUDE.md` pointer and the plugin declaration in `.claude/settings.json`, and remove the project's vendored copies of the harness files.
+
+Skills, references, hooks, git hooks and personas run from the install, not the project (`specs/plugin-resolved-payload.md`): `<jplugin root>` is the plugin on Claude Code and `~/.agents` on Codex and Pi. A release reaches every project when the install updates; `/sync` is needed only when the managed block or the settings change, and once to remove the copies an earlier sync vendored.
 
 ## Layered Configuration Model
 
@@ -17,7 +19,7 @@ One instruction file per project, `AGENTS.md`, read by every harness. `/sync` re
 | `AGENTS.md` — the managed block, `<!-- jplugin-agentic-development:begin -->` to `<!-- jplugin-agentic-development:end -->` | Shared rules: workflow, principles, review taxonomy, task tracking, code economy | Yes | **Yes — replaced wholesale by `scripts/sync-managed-block.py`** |
 | `AGENTS.md` — below the end marker | Team-shared project rules, the `Task tracking instructions:` pointer, `## Deployment Targets` | Yes | **Never** |
 | `CLAUDE.md` | The single line `@AGENTS.md` — Claude Code's import of the same file | Yes | **Rewritten whenever it differs** |
-| `.agents/skills/`, `.agents/agents/`, `.agents/references/` | Canonical skills, personas and protocol references — readable by any harness | Yes | **Yes** |
+| `.agents/skills/`, `.agents/agents/`, `.agents/references/`, `.agents/hooks/`, `.agents/git-hooks/`, `.claude/agents/` | Vendored copies of the harness files an earlier sync checked out. They run from the install now | Yes, until removed | **Removed** — listed and deleted on confirmation (Step 6.4), except `.claude/sync-keep` paths and the project's own skills |
 | `CLAUDE.local.md` | Personal per-project overrides (Claude Code, loaded natively) | No (gitignored) | **Never** |
 | `~/.pi/agent/AGENTS.md` | Cross-project personal (Pi) | N/A (global) | **Never** |
 
@@ -31,14 +33,18 @@ Claude Code follows the `@AGENTS.md` import; Pi and Codex read `AGENTS.md` nativ
 ## Automatic Drift Notification
 
 The `session-start.sh` hook checks the `workflow` remote once per 24h and prints a
-one-line `🔄 TEMPLATE DRIFT` notice at session start when syncable paths differ
-from `workflow/<default-branch>`. Differing files that match `.claude/sync-keep`
-are the project's own: they are counted separately in a `kept by project` line
-and never trigger the notice. It does **not** modify files — it only nudges
+one-line `🔄 TEMPLATE DRIFT` notice at session start when the managed block, the
+`CLAUDE.md` pointer or `.claude/settings.json` differ from
+`workflow/<default-branch>`. It does **not** modify files — it only nudges
 you to run `/sync`.
 
+A second line, `📦 VENDORED HARNESS FILES`, names a project that still carries
+copies of harness files that differ from the install it runs. The copies are
+dead weight, and Codex loads a vendored skill beside the installed one; Step 6.4
+removes them. The line needs no remote and prints nothing once they are gone.
+
 **Where the hook is registered:** in the plugin's `hooks/hooks.json`, against
-`.agents/hooks/session-start.sh` — once, for every project the plugin is enabled in,
+`<jplugin root>/hooks/session-start.sh` — once, for every project the plugin is enabled in,
 together with `PreCompact` and `Stop`. Neither `.claude/settings.json` nor `install.sh`
 registers any of the three. Hooks from every source merge and all run, so a project
 file that still carries an entry pointing at `.claude/hooks/<name>.sh` would fire the
@@ -69,7 +75,9 @@ rm .claude/.sync-check-cache
 
 ## Syncable Paths
 
-These are the files/directories managed by the workflow template.
+These are the files and directories the workflow template has ever placed in a
+project. Only the three files at the top are still written; every directory is
+`RETIRED`, because its contents run from the install.
 
 > **This block is machine-parsed** — by `scripts/sync-retire.py`, which reads it
 > for the roots it scans, and by `tests/test-syncable-paths.sh`, which pins the
@@ -80,6 +88,7 @@ These are the files/directories managed by the workflow template.
 > the next one — the parsers are fence-unaware and would read the line as a root.
 > A right-hand column that begins `RETIRED` marks a root the script scans for
 > retirement but `/sync` never checks out; keep the marker first on that line.
+> Every directory row is one: a vendored copy under it is removed in Step 6.4.
 > One that begins `MANAGED` marks a file `/sync` writes through
 > `scripts/sync-managed-block.py` instead of checking out: it is in no diff
 > list, because the project's own text below the end marker differs by design.
@@ -87,33 +96,34 @@ These are the files/directories managed by the workflow template.
 ```
 AGENTS.md             → MANAGED — the block between the markers is replaced by scripts/sync-managed-block.py (Step 5); the project's text below the end marker is never touched
 CLAUDE.md             → Pointer: the single line @AGENTS.md, written by the same script (Step 5), never checked out
-.agents/skills/       → Canonical skills (harness-neutral)
-.agents/agents/       → Canonical sub-agent personas (harness-neutral, discovered by pi-subagents)
-.agents/references/   → Protocol references read at dispatch time: finding model, review dispatch contract, model routing
-.agents/hooks/        → Lifecycle hook scripts (session-start, pre-compact, session-stop), run by the plugin's hooks/hooks.json
-.claude/skills/       → RETIRED — the jplugin plugin reads .agents/skills/; kept so /sync retires downstream copies
-.claude/hooks/        → RETIRED — the scripts moved to .agents/hooks/ and run from the plugin; kept so /sync retires downstream copies
-.claude/agents/       → Subagent definitions (Claude Code only)
-.claude/browsers/     → Browser adapter runbooks read by /verify-evidence --scope e2e
-.claude/settings.json → plugin declaration (Claude Code only — registers no hook, see above)
-.agents/git-hooks/    → Git hooks (harness-agnostic; installed separately, see below)
+.claude/settings.json → plugin declaration, merged by Step 5 (Claude Code only — registers no hook, see above)
+.agents/skills/       → RETIRED — the skills run from the install (the plugin, or ~/.agents/skills); a project's own skill stays
+.agents/agents/       → RETIRED — the canonical personas install with the plugin and, for Pi, under ~/.pi/agent/agents/
+.agents/references/   → RETIRED — the protocol references are read from the install
+.agents/hooks/        → RETIRED — the plugin's hooks/hooks.json runs the installed lifecycle scripts
+.agents/git-hooks/    → RETIRED — the pre-push hook installs from the jplugin root (see below)
+.claude/agents/       → RETIRED — the plugin names these as its agents (Claude Code only)
+.claude/browsers/     → RETIRED — the browser runbooks ship with the install
+.claude/skills/       → RETIRED — the jplugin plugin reads its own skills; kept so /sync retires downstream copies
+.claude/hooks/        → RETIRED — the scripts run from the plugin; kept so /sync retires downstream copies
 ```
 
-**`.agents/git-hooks/pre-push` needs an install step, not just a sync.** Syncing
-updates the file in the tree; git runs the copy under `git rev-parse --git-path hooks`.
-`install.sh` writes the git *template* dir, which applies only to repositories
-created afterwards — so an already-cloned project keeps running whatever hook it
-had, or none. Refresh it explicitly after every sync:
+**The pre-push hook is installed, not synced.** Git runs the copy under
+`git rev-parse --git-path hooks`, and the hook runs without a model, so it reads
+its scanner from a copy beside it (`<hooks>/jplugin/`). `install.sh` seeds the git
+*template* dir, which applies only to repositories created afterwards, so an
+already-cloned project gets the hook here, once:
 
 ```bash
-hooks="$(git rev-parse --path-format=absolute --git-path hooks)"
-mkdir -p "$hooks" && cp .agents/git-hooks/pre-push "$hooks/pre-push" && chmod +x "$hooks/pre-push"
+bash "<this skill>/../../git-hooks/pre-push" --install "$(git rev-parse --path-format=absolute --git-path hooks)"
 ```
 
-`--git-path hooks` works from a linked worktree (where `.git` is a file, so
-`.git/hooks/` does not exist) and honours `core.hooksPath`. Idempotent, and one
-copy covers every worktree since they share the hooks dir.
-Skipping it is how a gate ends up present in the tree and wired nowhere.
+After that the session-start hook refreshes the copy whenever it differs from the
+install, so a plugin update reaches it with no sync. `--git-path hooks` works
+from a linked worktree (where `.git` is a file, so `.git/hooks/` does not exist)
+and honours `core.hooksPath`. Idempotent, and one copy covers every worktree
+since they share the hooks dir. Skipping it is how a gate ends up in the install
+and wired nowhere.
 
 **Never sync** (project-specific state):
 - `AGENTS.md` below the end marker — project rules, the task-tracking pointer, Deployment Targets (only the block above it is written)
@@ -121,10 +131,9 @@ Skipping it is how a gate ends up present in the tree and wired nowhere.
 - `CLAUDE.local.md` — personal per-project overrides (gitignored)
 - `tasks/` — project-specific task state
 - `specs/` — project-specific feature specs
-- `.claude/sync-keep` — the paths the project owns: Step 5 never overwrites a
-  match that already exists, the drift check lists it as `kept` instead of drift,
-  and Step 6.4 never retires it. One glob list, one matcher
-  (`sync-retire.py --keep-filter`) for all three. It
+- `.claude/sync-keep` — the paths the project owns: the vendored-harness line
+  never names a match, and Step 6.4 never retires it. One glob list, one matcher
+  (`sync-retire.py --keep-filter`) for both. It
   needs no exclusion mechanism of its own, and the reason is structural rather than a list
   to keep in step: every syncable root under `.claude/` is a *subdirectory*,
   while `sync-keep` is a file directly under `.claude/`, so it lies outside all
@@ -190,94 +199,85 @@ If using manual diff mode, use the `"$WORKFLOW_CLONE"` checkout from Step 1 as t
 
 ### Step 3 — Show What Changed
 
-Compare the syncable paths between the current project and the template source.
+Compare what `/sync` still writes between the current project and the template source.
 
 **If git remote mode:**
 ```bash
-# Show changed files in syncable paths only
 # Note: use two-dot diff (not three-dot) — template and project have unrelated histories,
 # so HEAD...workflow/$WORKFLOW_BRANCH fails with "no merge base"
-git diff workflow/$WORKFLOW_BRANCH --stat -- .agents/skills/ .agents/agents/ .agents/references/ .agents/hooks/ .agents/git-hooks/ .claude/agents/ .claude/browsers/ .claude/settings.json CLAUDE.md
+git diff workflow/$WORKFLOW_BRANCH --stat -- .claude/settings.json CLAUDE.md
 ```
 
 Then show the full diff:
 ```bash
-git diff workflow/$WORKFLOW_BRANCH -- .agents/skills/ .agents/agents/ .agents/references/ .agents/hooks/ .agents/git-hooks/ .claude/agents/ .claude/browsers/ .claude/settings.json CLAUDE.md
+git diff workflow/$WORKFLOW_BRANCH -- .claude/settings.json CLAUDE.md
 ```
 
 **If manual diff mode:**
-For each syncable path, compare using `diff -rq` between the project and `"$WORKFLOW_CLONE"`.
+Compare the same two files with `diff` between the project and `"$WORKFLOW_CLONE"`.
+
+**The scripts run from this skill's own directory.** `/sync` calls
+`<this skill>/scripts/sync-managed-block.py` and `<this skill>/scripts/sync-retire.py`,
+written as absolute paths, the copies that came with the skill text now running.
+The template source supplies only data: its `AGENTS.md`, its `.claude/settings.json`
+and the history Step 6.4 reads. So the preview and the apply always run one
+version of each script, and a project with no `.agents/` runs them too.
 
 **Managed block preview (both modes):** `AGENTS.md` is in neither list above —
 the project's own text below its end marker differs from the template's by
 design, so a whole-file diff is noise. Preview what Step 5 will write with the
-script's `--dry-run`, run from the template's copy for the same reason the
-retirement preview below is:
+script's `--dry-run`:
 
 ```bash
 SYNC_TMP="$(mktemp -d)"
-git show "workflow/$WORKFLOW_BRANCH:.agents/skills/sync/scripts/sync-managed-block.py" > "$SYNC_TMP/sync-managed-block.py"
 git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" > "$SYNC_TMP/AGENTS.md"
-python3 "$SYNC_TMP/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
+python3 "<this skill>/scripts/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
   --target AGENTS.md --claude-md CLAUDE.md --migrate .claude/project.md --dry-run
 ```
 
-In manual-diff mode run
-`python3 "$WORKFLOW_CLONE/.agents/skills/sync/scripts/sync-managed-block.py"`
-with `--source "$WORKFLOW_CLONE/AGENTS.md"` instead. It prints `would AGENTS.md:
-replaced|appended|unchanged`, `would CLAUDE.md: written|unchanged` and `would
-migration: moved <n> section(s), .claude/project.md deleted` or `would migration:
-nothing to move`; show all three lines in the summary — the migration line is
-how the user approves the deletion Step 6.6 performs.
+In manual-diff mode pass `--source "$WORKFLOW_CLONE/AGENTS.md"` instead. It
+prints `would AGENTS.md: replaced|appended|unchanged`, `would CLAUDE.md:
+written|unchanged` and `would migration: moved <n> section(s), .claude/project.md
+deleted` or `would migration: nothing to move`; show all three lines in the
+summary — the migration line is how the user approves the deletion Step 6.6
+performs.
 
-**Retirement preview (both modes):** the diff above covers additions and
-modifications. Deletions come from the retirement pass, which is a dry run here
-so its output is part of the summary the user approves — nothing is written
-until Step 6.4:
+**Retirement preview (both modes):** the vendored copies Step 6.4 removes are
+listed by the retirement pass, which is a dry run here so its output is part of
+the summary the user approves — nothing is deleted until Step 6.4:
 
 ```bash
-set -o pipefail
-git show "workflow/$WORKFLOW_BRANCH:.agents/skills/sync/scripts/sync-retire.py" \
-  | python3 - --from-ref "workflow/$WORKFLOW_BRANCH"
+python3 "<this skill>/scripts/sync-retire.py" --from-ref "workflow/$WORKFLOW_BRANCH"
 ```
 
-In manual-diff mode run
-`python3 "$WORKFLOW_CLONE/.agents/skills/sync/scripts/sync-retire.py"` with
-`--from-dir "$WORKFLOW_CLONE"` instead. Show every line it prints; the retire
-list is never abbreviated.
+In manual-diff mode pass `--from-dir "$WORKFLOW_CLONE"` instead. Show every line
+it prints; the retire list is never abbreviated. Before Step 5 has written the
+plugin declaration, a project that does not enable the plugin yet shows a
+`retired roots:` line instead of the list: until then its copies are the only
+skills it has.
 
 **Set the variables in the same command that uses them.** `$WORKFLOW_BRANCH` and
 `$WORKFLOW_CLONE` are assigned in Step 1, and shell state does not survive
 between separate tool calls — so re-derive or re-state them here rather than
-assuming they are still set. `set -o pipefail` is not decoration either: without
-it a failed `git show` feeds `python3 -` an empty program, which exits **0**
-having printed nothing, and the retirement gate silently does not run. The
-script rejects an empty `--from-dir` with exit 2 for the same reason.
-
-**Both forms run the template's copy of the script, never the project's.** The
-project may not have one: Step 5 is what checks `.agents/skills/` out, so on the
-sync that first delivers this script the project's path does not exist yet —
-which is every downstream project's first sync. Reading it from the template
-also settles the version question Step 6.4 raises, since the preview and the
-deletion then come from the same revision.
+assuming they are still set. The script rejects an empty `--from-dir` with exit 2.
 
 ### Step 4 — Present Changes to User
 
 Summarize the changes in a clear table:
 
 ```
-| File                          | Status   | Summary                    |
-|-------------------------------|----------|----------------------------|
-| .agents/skills/sync/SKILL.md  | NEW      | New sync skill              |
-| .claude/agents/planner.md     | MODIFIED | Updated planning prompts    |
-| AGENTS.md (managed block)     | MODIFIED | Block replaced by the script |
+| File                              | Status   | Summary                          |
+|-----------------------------------|----------|----------------------------------|
+| AGENTS.md (managed block)         | MODIFIED | Block replaced by the script     |
+| .claude/settings.json             | MODIFIED | Plugin declaration merged        |
+| .agents/skills/build/ (9 files)   | REMOVE   | Vendored copy; runs from install |
 ```
 
 Then ask the user:
 
 > **What would you like to sync?**
 > 1. **All changes** — apply everything
-> 2. **Pick files** — choose specific files to sync
+> 2. **Pick files** — choose which of the managed block, the pointer and the settings to write
 > 3. **Preview only** — just show the diffs, don't apply anything
 > 4. **Abort** — cancel sync
 
@@ -289,79 +289,52 @@ mechanism.
 
 ### Step 5 — Apply Changes
 
-**Honour `.claude/sync-keep` first.** A template file matching a `sync-keep`
-glob that already exists in the project is the project's own: it is not
-overwritten. Filter `<selected-files>` through the one shared matcher (the
-template's copy, as in Step 6.4) and drop what it marks `kept`:
+`/sync` checks out no file. It writes three, each through its own path below:
+the managed block and the pointer through the script, and the settings through
+the merge. Neither `AGENTS.md`, `CLAUDE.md` nor `.claude/settings.json` is ever
+copied over: each holds text that is the project's own.
 
-```bash
-printf '%s\n' <selected-files> | python3 "$SYNC_TMP/sync-retire.py" --keep-filter
-# each line is `kept<TAB>path` or `sync<TAB>path`
-```
-
-Check out only the `sync` paths. For each `kept` path that exists in the project,
-report it as `kept by project` in the summary, with `git diff workflow/$WORKFLOW_BRANCH --stat -- <path>`
-so the owner sees how far it is from the template and can merge by hand. A kept
-path that does **not** exist in the project is still copied in — the project
-owns what it has, not what it lacks. With no `.claude/sync-keep` nothing is kept.
-(Fetch the script first: `git show "workflow/$WORKFLOW_BRANCH:.agents/skills/sync/scripts/sync-retire.py" > "$SYNC_TMP/sync-retire.py"`, creating `SYNC_TMP` with `mktemp -d` as below; in manual-diff mode use the clone's copy.)
-
-**If git remote mode (recommended for "all changes"):**
-```bash
-git checkout workflow/$WORKFLOW_BRANCH -- <selected-files-not-kept>
-```
-
-**If manual diff mode or selective sync:**
-Copy files from the source to the project, overwriting existing files.
-
-For each applied file, briefly note what changed.
-
-**Write the managed block and the pointer.** `AGENTS.md` and `CLAUDE.md` are
-never in `<selected-files>`: checking either out would replace the project's
-own rules with the template's. The script is their only write path — it
-replaces the text between the markers (appending a block when the project has
-none, recognising the markers written before the repository was renamed), copies every
-byte outside them unchanged, and rewrites `CLAUDE.md` to the single line
-`@AGENTS.md` whenever it differs. Both land in the same run, so no downstream
-session ever loads the pointer without the block:
+**Write the managed block and the pointer.** The script is their only write
+path — it replaces the text between the markers (appending a block when the
+project has none, recognising the markers written before the repository was
+renamed), copies every byte outside them unchanged, and rewrites `CLAUDE.md` to
+the single line `@AGENTS.md` whenever it differs. Both land in the same run, so
+no downstream session ever loads the pointer without the block:
 
 ```bash
 SYNC_TMP="$(mktemp -d)"
-git show "workflow/$WORKFLOW_BRANCH:.agents/skills/sync/scripts/sync-managed-block.py" > "$SYNC_TMP/sync-managed-block.py"
 git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" > "$SYNC_TMP/AGENTS.md"
-python3 "$SYNC_TMP/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
+python3 "<this skill>/scripts/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
   --target AGENTS.md --claude-md CLAUDE.md
 ```
 
-In manual-diff mode point `--source` at `"$WORKFLOW_CLONE/AGENTS.md"` and run
-the clone's copy of the script. Report its two outcome lines (`AGENTS.md:
-replaced|appended|unchanged`, `CLAUDE.md: written|unchanged`). Exit 2 means a
-malformed marker pair in the project's `AGENTS.md` (unmatched or duplicated);
-nothing was written — show the message, which names the file and line, and
-stop the sync there.
+In manual-diff mode point `--source` at `"$WORKFLOW_CLONE/AGENTS.md"`. Report its
+two outcome lines (`AGENTS.md: replaced|appended|unchanged`, `CLAUDE.md:
+written|unchanged`). Exit 2 means a malformed marker pair in the project's
+`AGENTS.md` (unmatched or duplicated); nothing was written — show the message,
+which names the file and line, and stop the sync there.
 
 **Merge the plugin declaration.** The template's `.claude/settings.json`
 declares the `jplugin-agentic-development` marketplace under
 `extraKnownMarketplaces` and enables `jplugin@jplugin-agentic-development` under
-`enabledPlugins`. Step 5 merges those two keys into the project's existing
-`.claude/settings.json` rather than overwriting it — the project's own `env` block and any
-project-specific keys stay as they are. The one thing it removes is a
+`enabledPlugins`, and allows `Read` of the plugin's cache directory under
+`permissions.allow`, so a skill reads its own references without a prompt for
+each file outside the project. Step 5 merges those keys into the project's existing
+`.claude/settings.json` rather than overwriting it — the project's own `env` block, its
+own allow rules and any project-specific keys stay as they are. The one thing it removes is a
 `SessionStart`, `PreCompact` or `Stop` entry whose command names
 `.claude/hooks/<name>.sh`: those scripts now run from the plugin's
 `hooks/hooks.json`, and an entry left beside that registration fires the same
 event twice — the checkpoint flush has no guard against it (D16). The entry
 goes whether or not the script still exists; Step 6.4 retires the script in the
-same run. `.claude/settings.json` is never in `<selected-files>`: the merge
-below is its only write path, so the checkout above cannot replace the
-project's file. It writes no `ref`: a
+same run. The merge below is the file's only write path: the file is
+never in `<selected-files>`, the files picked in Step 4. It writes no `ref`: a
 marketplace `ref` must be a branch or tag (a commit sha does not clone), so the
 source floats on the template's default branch and the plugin's `version` in
 `.claude-plugin/plugin.json` is the pin — `version` pins what Claude Code caches
 for the project, and it refreshes that copy only when the template bumps it.
-Skill bodies and the scripts they call can diverge between a `version` bump and
-the project's next sync: Claude Code refreshes the cached skills on the project's
-next open, while the scripts they invoke by project path stay at the last `/sync`.
-Sync promptly after a bump — `/sync` is what closes that window.
+A skill and the scripts it calls come from that one cached copy, so a bump
+reaches the project on its next open, with no sync.
 
 The declaration itself is read from the template's copy, never restated here,
 so the template's `.claude/settings.json` stays its single source.
@@ -374,6 +347,11 @@ path = ".claude/settings.json"
 settings = json.load(open(path, encoding="utf-8"))
 for key in ("extraKnownMarketplaces", "enabledPlugins"):
     settings.setdefault(key, {}).update(template.get(key, {}))
+# Union, never replace: the project's own allow rules stay, in their order.
+allow = template.get("permissions", {}).get("allow", [])
+if allow:
+    mine = settings.setdefault("permissions", {}).setdefault("allow", [])
+    mine.extend(rule for rule in allow if rule not in mine)
 # D16: hooks/hooks.json registers these three; a project entry still pointing at
 # one of the three retired template scripts would fire the same event twice. A
 # project's own .claude/hooks/<name>.sh is not retired (Step 6.4 keeps the file
@@ -397,7 +375,7 @@ PY
 
 In manual-diff mode pass `$(cat "$WORKFLOW_CLONE/.claude/settings.json")` instead.
 Run it on every sync so a renamed marketplace or plugin id lands in the project.
-Beyond the retired hook entries the merge deletes nothing: after a rename, remove
+Beyond the retired hook entries the merge deletes nothing, an allow rule included: after a rename, remove
 the old marketplace and plugin keys by hand, or every synced project keeps
 enabling an id that no longer resolves.
 
@@ -408,68 +386,60 @@ enabling an id that no longer resolves.
    - Suggested message: `chore: sync workflow updates from jplugin-agentic-development`
 3. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
 
-4. If the sync brought `.agents/agents/builder.md` in place of `backend-developer`, `frontend-developer` and `code-debugger` (1.8.43), tell the user before the next `/build`. On Pi, add a `builder` key to `subagents.agentOverrides` (`PI_SETUP.md` § *Settings*); without it `builder` falls through to `defaultModel`, the Scout tier. Keep the three old keys until every project on the machine has synced. On Codex, re-run the template's Codex installer (`install-codex.sh` in its checkout) so the `builder` role renders. The old role files stay installed and keep their own instructions for projects not yet synced; the agent policy maps their names to `builder`.
+4. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills, personas included. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
 
-### Step 6.4 — Retired Path Removal
+### Step 6.4 — Vendored Copy Removal
 
-A sync copies files in; it never deletes. A project that installed a skill the
-template has since retired keeps running the stale copy indefinitely, and the
-retired copy still carries whatever rule got it retired. `deslop` is the live
-example: it was folded into `/quality-gate` and deleted, yet a project that
-installed it keeps running the stale copy.
+Earlier syncs checked the harness files out into the project. They run from the
+install now, so a project's copy is dead weight: nothing calls it, Codex loads a
+vendored skill beside the installed one, and the copy still carries whatever
+rule a later release changed. This step lists the copies and, on the user's
+confirmation in Step 4, deletes them.
 
-Which paths are retired is **recorded, not judged**. A path that exists in the
-project but not in the template is either retired upstream or project-specific;
-nothing in either repository used to answer which, so the answer was re-derived
-on every run and two syncs from one template commit could produce different
-trees. The project now owns `.claude/sync-keep` — newline-delimited glob
-patterns naming the paths under syncable roots that belong to it — and the
-retirement set is set arithmetic over that file:
+Which paths are removed is **recorded, not judged**. Every directory in
+§ Syncable Paths is a `RETIRED` root, scanned and never checked out, and a file
+under one is removed only when its bytes match something the template once
+shipped at that path, so nothing is removed that `git checkout` could not bring
+back. Three kinds of file stay:
 
-    retire = project paths under syncable roots
-           - template paths under the same roots
-           - paths matching a sync-keep pattern
+- **the project's own** — a skill or persona at a path the template never used,
+  such as a `verify-<app>` skill `/create-verification-skill` wrote; it never
+  matches template history, with or without a `sync-keep` entry
+- **an edited copy** — the edit makes it the project's, and it may not even be
+  committed yet. It no longer runs: the installed skill calls its own sibling.
+  Move the change into a project-owned skill or file (`specs/plugin-resolved-payload.md`
+  D5), then delete the copy; until then the session banner names it
+- **a `.claude/sync-keep` match** — the paths the project registered as its own
 
-**A `RETIRED` root is scanned, never checked out.** `.claude/skills/` is marked
-`RETIRED` in § Syncable Paths: the plugin reads `.agents/skills/` directly, so
-Step 5 no longer copies anything there, and the copies earlier syncs left behind
-are retired here — but only a file whose bytes match something the template once
-shipped at that path. A project-local skill under that root
-(a `verify-<app>` skill an earlier `/create-verification-skill` mirrored there) is never a candidate,
-with or without a `sync-keep` entry. Nothing under the retired root enters the
-plan while the project's `.claude/settings.json` does not enable
-`jplugin@jplugin-agentic-development`: until it does, those copies are the only
-skills the project has. The report says so in one `retired roots:` line naming
-the file and Step 5. In the Step 3 preview that is the expected state — Step 5
-has not run yet — and the live-root list is unaffected; here it means the
-settings write was skipped, so run it and re-run. A retired root never counts
-toward the one-empty-root budget, so the template having nothing under it is
-the expected state, not the "incomplete source" refusal. The running session
-cached its plugins at startup, so once the copies are gone the skills return on
-the next session start, not in this one.
+Nothing under a retired root enters the plan while the project's
+`.claude/settings.json` does not enable `jplugin@jplugin-agentic-development`:
+until it does, on Claude Code those copies are the only skills the project has.
+The report says so in one `retired roots:` line naming the file and Step 5. In
+the Step 3 preview that is the expected state for a project that never enabled
+the plugin — Step 5 has not run yet; here it means the settings write was
+skipped, so run it and re-run. A retired root never counts toward the
+one-empty-root budget, so the template having nothing under it is not the
+"incomplete source" refusal. The running session cached its plugins at startup,
+so once the copies are gone the skills return on the next session start, not in
+this one.
 
 Apply it. This is the same command Step 3 already ran as a dry run, plus
 `--apply`:
 
 ```bash
-set -o pipefail
-git show "workflow/$WORKFLOW_BRANCH:.agents/skills/sync/scripts/sync-retire.py" \
-  | python3 - --from-ref "workflow/$WORKFLOW_BRANCH" --apply
+python3 "<this skill>/scripts/sync-retire.py" --from-ref "workflow/$WORKFLOW_BRANCH" --apply
 ```
 
-In manual-diff mode run
-`python3 "$WORKFLOW_CLONE/.agents/skills/sync/scripts/sync-retire.py"` with
-`--from-dir "$WORKFLOW_CLONE"`; the two modes produce the same retirement set
-for the same template content. The `set -o pipefail` and same-command variable
-rules from Step 3 apply here unchanged — more so, because this run deletes. Report every line the script prints — the retire list is the
-record of what was destroyed, so it is never abbreviated.
+In manual-diff mode pass `--from-dir "$WORKFLOW_CLONE"`; the two modes produce
+the same set for the same template content. The same-command variable rule from
+Step 3 applies here unchanged — more so, because this run deletes. Report every
+line the script prints — the retire list is the record of what was destroyed,
+so it is never abbreviated.
 
-**Re-read the list here, do not rely on the Step 3 preview.** The tree changed
-underneath it: Step 5 checked out `.agents/skills/`, so paths that were retire
-candidates at Step 3 may no longer be. The list printed here is the
-authoritative one, and it is printed before anything is deleted. Running the
-template's copy in both steps — rather than the project's, which Step 5
-overwrites midway — is what keeps the two runs the same version of the script.
+**Re-read the list here, do not rely on the Step 3 preview.** Step 5 wrote the
+plugin declaration in between, so a project that did not enable the plugin at
+Step 3 has its copies in the plan only now. The list printed here is the
+authoritative one, and it is printed before anything is deleted.
 
 **Pattern syntax.** Each non-blank, non-`#` line in `.claude/sync-keep` is one
 glob, matched against the whole path, case-sensitively:
@@ -489,16 +459,6 @@ nothing, so write the `**` form above rather than `.agents/skills/sync/`. A
 pattern that matches nothing in a given run is reported as `unmatched:` — not an
 error, but usually a stale entry that has stopped protecting what it names.
 
-**Project-local content under a syncable root belongs in `sync-keep`.** Other
-skills write there — `/create-verification-skill` generates a `verify-<app>`
-skill into `.agents/skills/` — and nothing
-registers those paths automatically. Once a project has promoted its candidate,
-anything generated afterwards is a retire candidate on the next sync. It is
-always reported before deletion, so nothing is lost silently, but the operator
-is the only thing standing between a generated skill and removal. When this run
-reports a retire path the project deliberately created, add it to
-`.claude/sync-keep` rather than re-creating it after every sync.
-
 **A non-zero exit means one of three different things.** They need different
 responses, so read the message rather than the code:
 
@@ -506,42 +466,12 @@ responses, so read the message rather than the code:
 |------|---------|----------|
 | `2` | usage — no source, both sources, or an empty one | fix the invocation; nothing was read |
 | `1` + `sync-keep line N:` | the allowlist has an unusable pattern | fix that line; nothing was deleted |
-| `1` + `candidate already exists` | a previous bootstrap run left `.claude/sync-keep.candidate` | review and promote it, or delete it; nothing was deleted |
 | `1` + `refusing to retire a root` | the template source is wrong, or a declared root is genuinely empty upstream | check the ref before anything else |
 | `1` + `FAILED:`/`UNPRUNED:` | deletion ran and part of it did not land | the `deleted:` lines are the record; re-run after fixing permissions |
 
 Only the last one has deleted anything. **Do not treat a non-zero exit as
-permission to skip the step** — retirement not running is the state this feature
+permission to skip the step** — copies left in place are the state this step
 exists to end.
-
-**A project with no `.claude/sync-keep` is in bootstrap.** It still loses what
-the template retired: a file byte-identical to something the template once
-shipped at that path was template content, not this project's, and the
-template's git history is the record that says so — no hand-maintained list of
-retired names, and no model asked to classify. Those are reported as
-`retire: <path> (was template content, retired upstream)` and deleted under
-`--apply`.
-
-Provenance is per **content**, not per path and not per skill name. Three cases
-that look retirable and are not:
-
-- a synced file this project **edited** afterwards — the edit makes it the
-  project's, and the edit may not even be committed yet
-- a file this project **wrote itself** at a path the template happens to have
-  used once (`.claude/hooks/pre-commit.sh` is a name both reach for)
-- a retired skill sitting at a path the template never used — an older sync that
-  wrote it elsewhere, or a hand copy
-
-All three stay candidates. The script deletes a file only when its bytes match
-something the template actually shipped there, so nothing is removed that
-`git checkout` could not have restored anyway.
-
-Only paths the template **never** carried are held back for a human. For those
-the script retires nothing, reports `bootstrap: required`, and under `--apply` writes
-`.claude/sync-keep.candidate` — never `.claude/sync-keep` itself. Promoting the
-candidate is the human's confirming act; until that file exists, this step
-deletes nothing *of unknown origin*, and additions and modifications still sync
-normally.
 
 If the template's history cannot be read, the script says
 `provenance: unavailable (<reason>)` and retires nothing at all, rather than
@@ -558,34 +488,24 @@ template commit could yield two different retirement sets.
 
 The depth that matters is the **template revision's**, not the project's. A
 project that is itself a `--depth 1` checkout — what CI does by default — still
-gets full provenance, as long as the ref it syncs from carries its history. A
-second
-`--apply` while the candidate is still sitting there exits 1 rather than
-overwriting it, so the routine "I have not promoted it yet" case is an error by
-design — promote the file or delete it.
-
-**A declared root the template has no files under is skipped, not fatal.** It is
-reported as `skipped: <root>` and nothing under it is retired — upstream may have
-emptied it legitimately, and two roots here hold a single file each, so one
-commit removing that file must not disable retirement everywhere. More than one
-empty root is refused outright: upstream retires roots one release at a time,
-while a truncated checkout empties several at once, and retiring against that
-would delete the project's copy of each.
+gets full provenance, as long as the ref it syncs from carries its history.
 
 The script scans only what the § Syncable Paths block above declares, reading it
 from the template rather than the project so a stale branch cannot narrow the
-scan. It never deletes an untracked file, and it fails loudly — deleting
+scan. It still supports a live root, one the template checks out, with a
+bootstrap `.claude/sync-keep.candidate` for paths of unknown origin, but the
+block declares none. It never deletes an untracked file, and it fails loudly — deleting
 nothing — on an invalid `sync-keep` pattern or a syncable root the template
 cannot vouch for.
 
 Retired content was folded into surviving skills, not dropped: `simplify` and
 `deslop` → `/quality-gate` Phase 1 and Phase 2; `verify-e2e` → `/verify-evidence --scope e2e`; `route` → the routine contract
-at `.agents/skills/wrap-up-session/references/routines.md`, plus
+at `<this skill>/../wrap-up-session/references/routines.md`, plus
 `task-registry select`/`claim` and `/wrap-up-session` § *The Pull Request*.
 
 ### Step 6.5 — Unmigrated Learning Store Check
 
-/sync replaces the managed block and the skills, so a project can end up with new
+The installed skills update with every release, so a project can end up with new
 skills pointing at `tasks/solutions/` while its learnings still sit in the old
 monolithic store. Detect and tell the user — never migrate for them:
 
@@ -625,7 +545,7 @@ On a hit:
 
 > ⚠ `tasks/todo.md` still holds plan blocks or session summaries. Commit any
 > change to it, then run
-> `python3 .agents/skills/slice/scripts/migrate_task_files.py` and commit the
+> `python3 <this skill>/../slice/scripts/migrate_task_files.py` and commit the
 > result as one commit. It moves every plan block to `tasks/plans/`, keeps every
 > open row, and writes the pre-migration sha on the file's first line so
 > `git show <sha>:tasks/todo.md` recovers what it deleted.
@@ -742,5 +662,5 @@ commands; the installer strips those guards as well as legacy report hooks.
 - **`CLAUDE.md` is rewritten, never merged**: it holds the single line `@AGENTS.md`. A downstream `CLAUDE.md` that still carries the old inline rules is replaced by the pointer in the same Step 5 run that writes the block, so no session ever loads the pointer alone. `CLAUDE.local.md` is loaded by Claude Code natively and needs no import line.
 - **`AGENTS.md` missing in the target project**: the script creates it with the block alone (`AGENTS.md: appended`); project rules go below the end marker afterwards.
 - **settings.json merge**: If the project has custom hooks in `.claude/settings.json`, show both versions and help the user merge rather than overwrite. Syncing this file installs no hook — the three lifecycle events come from the plugin's `hooks/hooks.json` (see Automatic Drift Notification). The Step 5 merge removes only an entry whose command names `.claude/hooks/<name>.sh`; a project's own hooks stay.
-- **New files**: Files that exist in the template but not the project are shown as NEW and can be added.
-- **Deleted files**: Files that exist in the project's `.claude/` but NOT in the template are flagged — they may be project-specific additions (don't remove them).
+- **A project with no `.agents/`**: nothing to remove; Step 6.4 prints `retire: (none)`. The project runs entirely from the install.
+- **The template repository itself**: its `.agents/` *is* the install (`<jplugin root>` is the repo's `.agents`), so `/sync` is never run here.

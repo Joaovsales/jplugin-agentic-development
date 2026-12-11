@@ -446,8 +446,8 @@ rm -rf "$QD"
 assert_file_contains "$REPO/install.sh" 'git-path hooks' \
   "install.sh: installs into the current repo, not only the template dir"
 assert_file_contains "$REPO/.agents/skills/sync/SKILL.md" \
-  'cp .agents/git-hooks/pre-push' \
-  "sync: refreshes the hook in an already-cloned repo"
+  '<this skill>/../../git-hooks/pre-push" --install' \
+  "sync: installs the hook from the install in an already-cloned repo"
 
 # The deprecated second pre-push script is gone: two pre-push scripts in one
 # tree is an invitation to edit the dormant one.
@@ -470,7 +470,7 @@ assert_contains "$OUT" "$CODE" "Hostile fingerprint: does not widen coverage"
 
 # ── § unattended-scan: a high hit refuses an unattended push (#444) ──────────
 # A push of a `routine/` branch, or any push made with UNATTENDED_SCAN=1, runs
-# .agents/skills/wrap-up-session/scripts/unattended_scan.py over the lines the
+# the installed copy of unattended_scan.py (beside the hook) over the lines the
 # push adds and the session transcript; exit 1 (a high hit) or 2 (the scan could
 # not run) blocks it, SKIP_PREPUSH=1 notwithstanding. CLAUDE_CODE_SESSION_ID is
 # cleared so `--transcript auto` never reads the session running this suite.
@@ -488,6 +488,7 @@ scan_repo() {
   git clone --bare -q "$_d" "$_origin"
   git -C "$_d" remote add origin "$_origin"
   git -C "$_d" push -q origin HEAD:refs/heads/master
+  bash "$HOOK" --install "$_d/.git/hooks" || exit 1
   printf '%s' "$_d"
 }
 
@@ -503,11 +504,11 @@ commit_line() {
 # for one ref. Sets OUT (stderr) and HOOK_RC, like run_hook.
 push_hook() {
   _d="$1"; _ref="$2"; _local="$3"; _remote="$4"; shift 4
-  cp "$HOOK" "$_d/hook"; chmod +x "$_d/hook"
+  cp "$HOOK" "$_d/.git/hooks/pre-push"; chmod +x "$_d/.git/hooks/pre-push"
   _url=$(git -C "$_d" remote get-url origin 2>/dev/null) || _url="$_d/missing.git"
   ( cd "$_d" && printf '%s %s %s %s\n' "$_ref" "$_local" "$_ref" "$_remote" \
       | env -u CLAUDE_CODE_SESSION_ID -u UNATTENDED_SCAN -u UNATTENDED_SCAN_TRANSCRIPT "$@" \
-          ./hook origin "$_url" >/dev/null 2>"$_d/.stderr" )
+          .git/hooks/pre-push origin "$_url" >/dev/null 2>"$_d/.stderr" )
   HOOK_RC=$?
   OUT="$(cat "$_d/.stderr")"
 }
@@ -566,10 +567,28 @@ assert_eq "1" "$HOOK_RC" "Unattended scan: a high hit in the transcript is refus
 assert_contains "$OUT" "git-history-rewrite" "Unattended scan: the transcript refusal names the rule"
 
 D="$(new_repo scanmissing)"
+_origin="$(fixture_dir)"; git clone --bare -q "$D" "$_origin"
+git -C "$D" remote add origin "$_origin"; git -C "$D" push -q origin HEAD:refs/heads/master
 commit_line "$D" notes.txt "no scanner here"
 push_hook "$D" "$ROUTINE" "$(sha "$D")" "$ZERO"
 assert_eq "1" "$HOOK_RC" "Unattended scan: a scan that cannot run blocks the push"
 assert_contains "$OUT" "BLOCKED: unattended scan" "Unattended scan: the cannot-run refusal names the scan"
+assert_contains "$OUT" "pre-push --install" "Unattended scan: the refusal says how to install the scanner"
+
+# AC7 (specs/plugin-resolved-payload.md): a project that vendors no .agents/ is
+# scanned by the copy `--install` put beside the hook.
+D="$(new_repo scannovendor)"
+_origin="$(fixture_dir)"; git clone --bare -q "$D" "$_origin"
+git -C "$D" remote add origin "$_origin"; git -C "$D" push -q origin HEAD:refs/heads/master
+run bash "$HOOK" --install "$D/.git/hooks"
+assert_exit 0 "Installed scanner: --install succeeds"
+assert_file_exists "$D/.git/hooks/jplugin/unattended_scan.py" "Installed scanner: the scanner lands beside the hook"
+assert_file_exists "$D/.git/hooks/jplugin/unattended-scan-rules.json" "Installed scanner: its rules land with it"
+assert_file_absent "$D/.agents" "Installed scanner: the fixture vendors no .agents/"
+commit_line "$D" scripts/setup.sh "$HIT"
+push_hook "$D" "$ROUTINE" "$(sha "$D")" "$ZERO"
+assert_eq "1" "$HOOK_RC" "Installed scanner: an unattended push with a high hit is refused with no .agents/"
+assert_contains "$OUT" "pipe-to-shell" "Installed scanner: the installed rules found the hit"
 
 # A pushed tree and dirty checkout cannot choose the code or built-ins that scan it.
 for target in unattended_scan.py unattended-scan-rules.json; do
@@ -770,7 +789,7 @@ PYTHON
   assert_contains "$output" "unattended-scan: 0 high, 0 medium" "Fork point: server $change leaves the branch diff clean"
   assert_not_contains "$output" "[MUST-FIX" "Fork point: server $change is not attributed to the branch"
   if [ "$change" = scanner ]; then
-    assert_contains "$output" "SERVER-ANCHOR-SNAPSHOT" "Fork point: policy still executes from the newer server anchor"
+    assert_not_contains "$output" "SERVER-ANCHOR-SNAPSHOT" "Fork point: policy executes from the installed copy, never a repository revision"
   fi
   assert_eq "$(sha "$D")" "$(git --git-dir="$ORIGIN" rev-parse --verify "$ROUTINE" 2>/dev/null)" \
     "Fork point: server $change permits the exact routine head remotely"

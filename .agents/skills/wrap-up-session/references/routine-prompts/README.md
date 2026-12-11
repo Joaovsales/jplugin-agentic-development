@@ -70,4 +70,4 @@ Configure once per project:
   scheduling anything.
 
 The same checklist is the *Unattended routines* section of
-`.agents/skills/task-registry/references/configuration.md`.
+`<this skill>/../task-registry/references/configuration.md`.

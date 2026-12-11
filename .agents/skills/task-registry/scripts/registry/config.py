@@ -27,7 +27,13 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 CONFIG_DEFAULT_PATH = "docs/task-tracking.md"
-CONFIG_TEMPLATE_PATH = ".agents/skills/task-registry/templates/task-tracking.md"
+#: The install's skills tree, found from this file rather than the working
+#: directory: a project that does not vendor `.agents/` has none of its own
+#: (specs/plugin-resolved-payload.md). In this repository the two are one tree.
+INSTALL_SKILLS = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+)
+CONFIG_TEMPLATE_PATH = os.path.join(INSTALL_SKILLS, "task-registry", "templates", "task-tracking.md")
 #: Searched in order, first hit wins. `AGENTS.md` is the project's instruction
 #: file — the pointer sits below the managed block's end marker. `.claude/
 #: project.md` is where projects declared it before the single instruction
@@ -117,9 +123,10 @@ DEFAULT_KIND_PRECEDENCE: Tuple[str, ...] = (
 #: "non-skippable for every routine without exception".
 TERMINAL_ROUTINE_SKILL = "/wrap-up-session"
 
-#: Where a chain's skills are looked for: the canonical tree, which Claude Code
-#: loads through the jplugin plugin and Pi and Codex read directly.
-SKILL_ROOTS = (".agents/skills",)
+#: Where a chain's skills are looked for: the install's tree, then the
+#: project's own `.agents/skills` for a skill the project ships itself. An
+#: absolute root ignores the project root it is joined to.
+SKILL_ROOTS = (INSTALL_SKILLS, ".agents/skills")
 
 #: Written before a routine branches, and skipped when already present.
 DEFAULT_CLAIM_LABEL = "in-progress"

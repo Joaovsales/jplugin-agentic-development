@@ -52,9 +52,9 @@ echo '{}' > .claude/settings.json
 git add . && git commit -qm mixed
 
 out="$(summarize HEAD^ HEAD)"
-assert_eq 'project_sync:.agents/git-hooks/pre-push, .claude/settings.json, .claude/skills/retired.txt, AGENTS.md
-plugin_only:
-other:app/old-hook' "$out" "mixed diff includes both sides of a rename, retirement, settings and managed rules"
+assert_eq 'project_sync:.claude/settings.json, AGENTS.md
+plugin_only:.agents/git-hooks/pre-push, .claude/skills/retired.txt
+other:app/old-hook' "$out" "settings and managed rules call for a sync; a harness file under a RETIRED root reaches the project with the plugin"
 assert_eq '' "$(git status --porcelain)" "the comparison leaves the worktree and index clean"
 
 run "$TEST_PYTHON" "$SCRIPT" missing HEAD

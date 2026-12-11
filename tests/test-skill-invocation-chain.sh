@@ -60,7 +60,7 @@ for tree in $TREES; do
     "Chain: $tree/system-design-planning reads issues through task-registry"
   assert_file_matches "$f" '^Invoke `/slice' \
     "Chain: $tree/system-design-planning invokes /slice"
-  assert_file_contains "$f" ".agents/skills/visual-plan/scripts/plan_render.py" \
+  assert_file_contains "$f" "/visual-plan/scripts/plan_render.py" \
     "Chain: $tree/system-design-planning renders through plan_render.py"
   assert_file_contains "$f" "### 9. Hand off" \
     "Chain: $tree/system-design-planning hands off to /build"

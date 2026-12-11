@@ -97,7 +97,7 @@ printf '\n--- /sync reports the old layout ---\n'
 assert_contains "$SYNC_CHECK" "tasks/todo.md" "sync: Step 6.5.1 carries a detection command"
 sync_check "$R"
 assert_contains "$output" "old layout: tasks/todo.md" "sync: the old layout is reported"
-assert_prose_contains "$SYNC_SKILL" 'python3 .agents/skills/slice/scripts/migrate_task_files.py' \
+assert_prose_contains "$SYNC_SKILL" 'python3 <this skill>/../slice/scripts/migrate_task_files.py' \
   "sync: the report prints the migration command"
 assert_prose_contains "$SYNC_SKILL" 'never run it' "sync: the migration is never run for the user"
 

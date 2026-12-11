@@ -29,7 +29,7 @@ The spec's § Acceptance Criteria, its `implementation_paths` frontmatter and
 ### 1. Validate before writing anything
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py validate --spec <spec> --index tasks/plans/<feature>.md
+python3 <this skill>/scripts/slice.py validate --spec <spec> --index tasks/plans/<feature>.md
 ```
 
 `--index` names the plan file Step 4 writes; validate reads it only when it exists.
@@ -47,7 +47,7 @@ a refusal — fix the spec's table or paths and re-run.
 ### 2. Size the slices
 
 One ceiling, counted the same way every time —
-`.agents/skills/slice/references/sizing.md`. Every acceptance criterion
+`<this skill>/references/sizing.md`. Every acceptance criterion
 appears in exactly one slice; the union of surfaces covers every path the
 plan edits.
 
@@ -80,12 +80,12 @@ names an issue, write the `> Issue:` line. Otherwise mint one id with a single
 **dry-run** upsert, never applied here, and write the feature row it names:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py upsert \
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert \
   --derive-id plan --spec <spec> --title '<feature>'
 ```
 
 Slice header rows take no id. Grammar and the fenced example below must stay
-byte-for-byte identical to `.agents/skills/slice/references/plan-block.md`.
+byte-for-byte identical to `<this skill>/references/plan-block.md`.
 
 ```markdown
 ## Plan: <feature>
@@ -97,7 +97,7 @@ byte-for-byte identical to `.agents/skills/slice/references/plan-block.md`.
 ```
 
 Read the grammar before writing the block. The grammar is
-`.agents/skills/slice/references/plan-block.md`.
+`<this skill>/references/plan-block.md`.
 
 ### 5. Gate readiness and write the build prompt
 
@@ -105,7 +105,7 @@ First the readiness gate — a build started while a decision is open just
 guesses it:
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py readiness --spec <spec>
+python3 <this skill>/scripts/slice.py readiness --spec <spec>
 ```
 
 Silent and exit 0 when every § Decisions row is settled and no open question
@@ -118,7 +118,7 @@ section as `<spec>:<line>: <reason>`. The visual plan page reads the spec the
 same way and shows the same ids as **Not ready** with copy disabled.
 
 The closing fenced block of § Build Order. Template must stay byte-for-byte
-identical to `.agents/skills/slice/references/build-prompt.md`.
+identical to `<this skill>/references/build-prompt.md`.
 
 Build prompt:
 
@@ -145,7 +145,7 @@ Before rendering, apply `/visual-plan` § *Skip when trivial*; when it skips,
 print its `Skipping visual-plan: <reason>` line instead of running the command:
 
 ```bash
-python3 .agents/skills/visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
+python3 <this skill>/../visual-plan/scripts/plan_render.py specs/<feature>.md -o specs/<feature>.plan.html
 ```
 
 Required output: `✓ Visual written: /absolute/path/specs/<feature>.plan.html`

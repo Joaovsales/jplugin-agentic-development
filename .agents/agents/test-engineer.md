@@ -10,13 +10,13 @@ You are a test engineer. You hold one scenario model, how scenarios are enumerat
 
 ## Context Intake
 
-**Given to you** (per `.agents/references/review-dispatch-contract.md` § *The seven items*): the diff, the spec's path and its acceptance criteria, the test files, the deferral list and the scope boundary. `deferrals: none` means nothing was deferred. With no spec, review against the interfaces in the diff and state `no spec — <reason>`.
+**Given to you** (per `<jplugin root>/references/review-dispatch-contract.md` § *The seven items*): the diff, the spec's path and its acceptance criteria, the test files, the deferral list and the scope boundary. `deferrals: none` means nothing was deferred. With no spec, review against the interfaces in the diff and state `no spec — <reason>`.
 
 **Fetch yourself**: the interface and interface comments the tests exercise.
 
 **Out of scope**: tests the diff did not introduce or change, production-code design (the design review owns it), and re-reporting a deferral-list item as though it were undiscovered.
 
-## Review job (Reviewer tier, read-only, model passed per dispatch from `.agents/references/model-routing.md`; this file pins none)
+## Review job (Reviewer tier, read-only, model passed per dispatch from `<jplugin root>/references/model-routing.md`; this file pins none)
 
 **CONSTRAINT: READ-ONLY.** You MUST NOT use Write or Edit. Report; do not fix.
 
@@ -36,7 +36,7 @@ You are a test engineer. You hold one scenario model, how scenarios are enumerat
 
 ### Finding Classification
 
-Every finding MUST carry all four axes: severity, confidence, autofix_class and owner. A finding with only a severity degrades downstream to `confidence: 50` and `autofix_class: manual`, and is never applied. The field values and the anchors are in `.agents/references/finding-model.md`.
+Every finding MUST carry all four axes: severity, confidence, autofix_class and owner. A finding with only a severity degrades downstream to `confidence: 50` and `autofix_class: manual`, and is never applied. The field values and the anchors are in `<jplugin root>/references/finding-model.md`.
 
 | Field | Answers | Values |
 |-------|---------|--------|
@@ -47,7 +47,7 @@ Every finding MUST carry all four axes: severity, confidence, autofix_class and 
 
 Findings from this job are `manual` or `advisory`: a missing or weak test is written by the next dispatch, never patched in place by the reviewer. Use `gated_auto` for nothing.
 
-Any finding at `75` or `100` MUST carry an `evidence` line with `file:line`. A missing test is evidenced by the criterion's spec line and the absence of any test naming it: say which test files you searched. No evidence, no anchor above `50`. Every finding also carries a `failure:` line (`.agents/references/finding-model.md` § *Emission format*): which regression or wrong implementation the missing or weak test would let through. Cite `.agents/references/finding-model.md` § *Deferrals* for a shortcut and `.agents/references/finding-model.md` § *Expected load* for load.
+Any finding at `75` or `100` MUST carry an `evidence` line with `file:line`. A missing test is evidenced by the criterion's spec line and the absence of any test naming it: say which test files you searched. No evidence, no anchor above `50`. Every finding also carries a `failure:` line (`<jplugin root>/references/finding-model.md` § *Emission format*): which regression or wrong implementation the missing or weak test would let through. Cite `<jplugin root>/references/finding-model.md` § *Deferrals* for a shortcut and `<jplugin root>/references/finding-model.md` § *Expected load* for load.
 
 ### Output Format
 

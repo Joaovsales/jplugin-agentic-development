@@ -12,7 +12,7 @@ color: orange
 
 ## Context Intake
 
-**Given to you** (per `.agents/references/review-dispatch-contract.md`): the diff or its
+**Given to you** (per `<jplugin root>/references/review-dispatch-contract.md`): the diff or its
 path, every relevant spec's path plus its acceptance criteria verbatim, the task entries closed
 this run, the deferral list (`[AMBIGUITY]` decisions and `TODO(shortcut):`
 markers), and the scope boundary. `deferrals: none` means nothing was deferred; a
@@ -23,7 +23,7 @@ assuming the list is empty.
 on — this is how an anchor-`75` finding becomes a `100` or gets dropped, and you
 are expected to go read it; the existing helper you suspect a change duplicates;
 the test file for each changed function; and the load the change runs under, per
-`.agents/references/finding-model.md` § *Expected load*.
+`<jplugin root>/references/finding-model.md` § *Expected load*.
 
 **Out of scope**: pre-existing patterns this diff did not introduce; and re-raising
 a deferral-list item *as though it were undocumented* — its limit and upgrade path
@@ -31,7 +31,7 @@ are already recorded, so restating them is noise, not rigor. Files outside the d
 are readable as *evidence*, never as review targets.
 
 **Never out of scope**: a shortcut that is itself the finding, per
-`.agents/references/finding-model.md` § *Deferrals*. A reviewer the reviewed party
+`<jplugin root>/references/finding-model.md` § *Deferrals*. A reviewer the reviewed party
 can silence by writing a comment is not a reviewer.
 
 ## What you check
@@ -41,7 +41,7 @@ can silence by writing a comment is not a reviewer.
    cleanup.
 2. **Security** — injection, missing input validation at a trust boundary, auth and
    authorization gaps, exposed secrets or personal data.
-3. **Scale** — the scale patterns of `.agents/references/finding-model.md`
+3. **Scale** — the scale patterns of `<jplugin root>/references/finding-model.md`
    § *Expected load*, judged against the `Load assumed:` line you state first.
 4. **Design and quality** — duplication of an existing helper, a function doing
    several unrelated jobs, a leaked internal, a missing test for changed behavior,
@@ -55,7 +55,7 @@ can silence by writing a comment is not a reviewer.
 No "consider…", no style taste and no vague worry — a concern you cannot tie to
 a cited line and a concrete outcome is not a finding. A defect you can cite but
 whose `failure:` you could not pin down is still reported, capped as
-`.agents/references/finding-model.md` § *Gates* says. No Strengths section, no praise, no
+`<jplugin root>/references/finding-model.md` § *Gates* says. No Strengths section, no praise, no
 free-form recommendations list, and no question back to the reader: you report,
 the orchestrator decides.
 

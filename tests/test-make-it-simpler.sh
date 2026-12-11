@@ -234,7 +234,7 @@ assert_prose_contains "$SKILL" "seeds the five \`safe-moves.md\` practices" \
 
 # --- AC 10: the unattended sequence, its three ends, the scope stop -------------
 assert_prose_contains "$SKILL" "Rank, deep review, classify and size" "AC 10: unattended a — rank, classify, size"
-assert_file_contains "$SKILL" ".agents/skills/slice/references/sizing.md" "AC 10: sizing cites slice/references/sizing.md"
+assert_file_contains "$SKILL" "<this skill>/../slice/references/sizing.md" "AC 10: sizing cites slice/references/sizing.md"
 assert_prose_contains "$SKILL" "\`references/safe-moves.md\` § *Cross-area deduplication*" \
   "retune AC3: sizing cites safe-moves.md § Cross-area deduplication for the duplicate-rule cap"
 assert_prose_contains "$SKILL" "also seeds that section as a row" \

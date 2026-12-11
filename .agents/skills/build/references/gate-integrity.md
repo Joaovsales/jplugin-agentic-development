@@ -2,7 +2,7 @@
 
 A slice must not pass by weakening the checks that judge it
 (contract: `specs/gate-integrity.md`). `/build` runs
-`.agents/skills/quality-gate/scripts/gate-integrity.py` twice per slice: once
+`<this skill>/../quality-gate/scripts/gate-integrity.py` twice per slice: once
 before dispatch to record what the checks looked like, once at Slice Close to
 compare against that record.
 
@@ -11,7 +11,7 @@ compare against that record.
 Before each dispatch (once per parallel batch), record the **gate base** tree id:
 
 ```bash
-python3 .agents/skills/quality-gate/scripts/gate-integrity.py --snapshot
+python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot
 ```
 
 Slice Close judges against it, never an earlier slice's edits — an earlier
@@ -22,7 +22,7 @@ so the next slice is not blamed for it. If `--snapshot` fails, record
 ## At Slice Close
 
 ```bash
-python3 .agents/skills/quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>
+python3 <this skill>/../quality-gate/scripts/gate-integrity.py --base <gate-base> --spec <spec> --slice <n>
 ```
 
 It hashes every protected file against the dispatch gate base, never the session

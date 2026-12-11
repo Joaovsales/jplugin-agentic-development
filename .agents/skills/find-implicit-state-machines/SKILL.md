@@ -45,7 +45,7 @@ One run completes Phases 1–3. Re-running refreshes the file: keep a machine's
    every writer and reader — `grep -n` the variable, the setter, the enum. A machine
    usually spans files the scan ranked low; follow it there. On a large repository
    (more than ~15 candidates), dispatch one sub-agent per cluster of related files
-   (Reviewer tier, `.agents/references/model-routing.md`), each returning draft
+   (Reviewer tier, `<this skill>/../../references/model-routing.md`), each returning draft
    findings in the Phase 2 shape, and verify every cited line yourself before it
    enters the file.
 4. **What counts.** A machine is one piece of state (a variable, field, column,

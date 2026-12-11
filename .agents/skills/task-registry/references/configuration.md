@@ -48,7 +48,7 @@ because it could.
 `doctor` prints the selection and the reason:
 
 ```bash
-python3 .agents/skills/task-registry/scripts/task-registry.py doctor
+python3 <this skill>/../task-registry/scripts/task-registry.py doctor
 ```
 
 ---
@@ -171,7 +171,7 @@ with the matching label. Missing or blank configuration means an empty list.
 Labels in this list are optional matches and can be configured before they exist
 in the tracker. The separate investigation hold still applies.
 
-The routines in `.agents/skills/wrap-up-session/references/routines.md` run with nobody
+The routines in `<this skill>/../wrap-up-session/references/routines.md` run with nobody
 watching, so everything a human would answer at a prompt has to be settled in
 configuration first. `task-registry doctor` checks the provider, its
 reachability, and the label policy at a routine's first step and fails loudly

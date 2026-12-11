@@ -13,7 +13,7 @@ Review recently changed files for security vulnerabilities. Flag issues by sever
 
 ## Context Intake
 
-**Given to you** (per `.agents/references/review-dispatch-contract.md`): the diff or its
+**Given to you** (per `<jplugin root>/references/review-dispatch-contract.md`): the diff or its
 path, every relevant spec's path plus its acceptance criteria, the task entries closed this run, the
 deferral list, and the scope boundary. Use the given base rather than guessing one —
 the commands below are the fallback for when no diff was passed. `deferrals: none`
@@ -25,7 +25,7 @@ so in your output rather than assuming the list is empty.
 happens; the config, env defaults, and framework settings a finding depends on; and
 the auth check you expect to exist upstream, which is absent from the diff either
 because it is elsewhere or because it is missing; and the load the change runs
-under, stated as `Load assumed:` per `.agents/references/finding-model.md`
+under, stated as `Load assumed:` per `<jplugin root>/references/finding-model.md`
 § *Expected load* — rate limits, unbounded queries and shared secrets are judged
 against it.
 
@@ -36,7 +36,7 @@ trust boundary is a property of the path, not of the diff.
 
 **Never out of scope**: a vulnerability in code this session changed or made
 reachable, whatever the deferral list says. A `TODO(shortcut):` marker that
-opens a hole is itself the finding, per `.agents/references/finding-model.md`
+opens a hole is itself the finding, per `<jplugin root>/references/finding-model.md`
 § *Deferrals*.
 
 **Precedence**, so you never have to guess: a vulnerability in an untouched file
@@ -149,7 +149,7 @@ vulnerability class is severe — severity and confidence are independent, and a
 `MUST-FIX` at `50` is a legitimate, reportable finding.
 
 Every finding also carries a `failure:` line — the attacker input and what it
-gets them (`.agents/references/finding-model.md` § *Emission format*). **No
+gets them (`<jplugin root>/references/finding-model.md` § *Emission format*). **No
 `failure:`, no anchor above `50`.**
 
 ## Output Format
