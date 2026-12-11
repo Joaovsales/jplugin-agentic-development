@@ -15,7 +15,23 @@ implementation_paths:
   - scripts/install-codex.sh
   - README.md
   - PI_SETUP.md
+  - .agents/skills/**/scripts/*.py
+  - .agents/skills/**/scripts/**/*.py
+  - .agents/hooks/*.sh
+  - .claude-plugin/plugin.json
+  - install.sh
+  - scripts/render-codex.py
+  - specs/unattended-scan.md
   - tests/test-skill-paths.sh
+  - tests/test-syncable-paths.sh
+  - tests/test-plugin-manifest.sh
+  - tests/test-session-start.sh
+  - tests/test-sync-keep.sh
+  - tests/test-sync-retirement-*.sh
+  - tests/test-codex-install.sh
+  - tests/test-install-sh.sh
+  - tests/test-pre-push-gate.sh
+  - tasks/e2e-log.md
 ---
 
 # Spec: Run harness files from the install, not from the project
@@ -34,14 +50,17 @@ user-scope install:
 - Codex and Pi load it from `~/.agents/skills`, which `scripts/install-codex.sh` fills.
 
 But the text reaches its scripts and references through paths relative to the project.
-`.agents/skills` has 309 of them across 70 files:
+On 2026-12-11, the Markdown under `.agents/skills` held 327 of them across 62 files, and
+`.agents/references` and `.agents/agents` held 31 more. By kind:
 
-| Kind | Count | Example |
-|---|---|---|
-| a skill's own file | 124 | `python3 .agents/skills/quality-gate/scripts/receipt.py` |
-| another skill's file | 114 | `python3 .agents/skills/task-registry/scripts/task-registry.py` (29), `wrap-up-session` (26), `build` (16), `slice` (16) |
-| `.agents/references/` | 64 | `.agents/references/finding-model.md` |
-| `.agents/hooks/`, `.agents/agents/` | 19 | |
+| Kind | Example |
+|---|---|
+| a skill's own file | `python3 .agents/skills/quality-gate/scripts/receipt.py` |
+| another skill's file | `python3 .agents/skills/task-registry/scripts/task-registry.py`, and `wrap-up-session`, `build` and `slice` scripts |
+| `.agents/references/` | `.agents/references/finding-model.md` |
+| `.agents/hooks/`, `.agents/agents/` | |
+
+Slice 1's allowlist is built from the real offenders, not from this count.
 
 So new skill text calls files that the project's vendored copy does not have yet. In 1.8.33,
 `quality-gate/scripts/review_evidence.py` was missing this way. The vendored copy is the only
@@ -107,13 +126,26 @@ These relative paths are the same in every row of the table above, so no resolve
 - **The pre-push git hook** runs without a model, so it cannot interpret a relative path. It is
   installed from `R` together with the scanner and the rules it needs (Decision 4).
 - **Scripts that read project files.** Scripts keep taking the project from the working
-  directory. Five scripts read `.agents/...` relative to the working directory, and that path is
-  meant to be harness-owned: `registry/config.py`, `design-stack/catalog.py`,
-  `make-it-simpler/signals.py`, `unattended_scan.py` and its rules file. They switch to
-  `__file__`-relative paths. `signals.py`'s list of always-loaded project files stays relative
-  to the working directory.
-- **A harness that reports no skill directory.** The model cannot resolve `S`. Slice 1 checks
-  each harness first (Decision 1), and the session banner says so if a harness fails it.
+  directory. Two read a harness-owned file that way, and change:
+  - `task-registry/scripts/registry/config.py`: `SKILL_ROOTS` checks a routine chain's skills,
+    which may be the harness's or the project's own (Decision 3). It looks in the install
+    root, found from `__file__`, and then in the project's `.agents/skills`.
+  - `make-it-simpler/scripts/signals.py`: the `/<skill>` lookup (`.agents/skills/<name>/SKILL.md`)
+    and the `.agents/hooks/session-start.sh` entry of `ALWAYS_LOADED` resolve from the install
+    root. `AGENTS.md` and `CLAUDE.md` stay relative to the working directory.
+  Three that look similar do not change. `design-stack/scripts/catalog.py` reads paths inside a
+  verified release directory. `unattended_scan.py` already loads its built-in rules through
+  `__file__`, and its other `.agents/…` constants are a project-owned rules file and the
+  repository paths that diff targets are matched against.
+- **A harness that reports no skill directory.** The model cannot resolve `S`, and skills fail
+  in a project with no `.agents/`. This is a release gate, not a runtime check: slice 1 probes
+  each harness (Decision 1), and a harness that fails the probe keeps the vendored layout until it
+  passes. No banner reports it, because nothing at session start can see how a model resolves a
+  path.
+- **Pi personas.** Pi's `pi-subagents` discovers personas per project in `.agents/agents/`
+  (PI_SETUP.md § *Sub-Agent Routing in Pi*). Slice 1 checks whether it also reads a user-scope
+  directory. If it does, `install-codex.sh` installs the canonical personas there. If not, Pi
+  projects keep `.agents/agents/` through `/sync`, the one vendored path left (Decision 6).
 
 ## Decisions
 
@@ -122,20 +154,21 @@ These relative paths are the same in every row of the table above, so no resolve
 | 1 | How does skill text name its own files? | Relative to the skill's directory, written as `<this skill>/scripts/x.py`. The model substitutes the directory it was given. There is no resolver script and no environment variable. | user (2026-12-11) | Removes the vendored copy without adding a mechanism. `${CLAUDE_SKILL_DIR}` works only on Claude Code and would expand to nothing in a Codex or Pi shell. Slice 1 checks on each harness that the model resolves the placeholder. |
 | 2 | Does a script call carry the resolved path or a variable? | The resolved absolute path, as the model writes it in the command | user (2026-12-11) | `CLAUDE_PLUGIN_ROOT` is exported to hooks and MCP servers, not to the Bash tool (code.claude.com/docs/en/plugins/components). A variable would need a harness-specific setup. |
 | 3 | What stays in the project? | The `AGENTS.md` managed block, the `CLAUDE.md` pointer, `.claude/settings.json`, project-owned skills and agents, and `sync-keep` entries | issue #509 | Only what is genuinely the project's. |
-| 4 | Where does the pre-push hook get its scanner? | The install step copies `pre-push`, `unattended_scan.py` and its rules from `R` into `$(git rev-parse --git-path hooks)/jplugin/`. The hook reads them there, not from `git show <base>:…`. | user (2026-12-11) | The copy sits outside the working tree, so a pushing agent cannot change it. That is the guarantee the base-snapshot gave, with no git plumbing. Each `/sync` or install refreshes it. |
+| 4 | Where does the pre-push hook get its scanner? | The install step copies `pre-push`, `unattended_scan.py` and its rules from `R` into `$(git rev-parse --git-path hooks)/jplugin/`, and `install.sh` seeds the same `jplugin/` copy into the git template directory, so a fresh clone has it. The hook reads them there, not from `git show <anchor>:…`. The session-start hook refreshes the copy whenever it differs from `R`, so a plugin update reaches it without `/sync`. | user (2026-12-11), accepting a weaker guarantee | This is weaker than today. The anchor-commit read gave a scanner the pusher could not change. The copy under the hooks directory is local, so an agent can overwrite it, just as it can already overwrite `.git/hooks/pre-push`. The owner accepted moving it into that same residual-gap class, and `specs/unattended-scan.md`'s known gaps say so. The hook's check-gate-edit check still flags a push that edits the scanner or its rules where they are in the repository (this template, a project still vendoring). A project with no vendored copy has nothing there to edit. |
 | 5 | How does a project customise a harness file now? | It doesn't patch the harness copy. It ships a project-owned skill or file under a name the harness does not use. `sync-keep` keeps meaning "never delete or overwrite mine". | user (2026-12-11) | Patching a shared install per project would bring back the per-project copy. #493's project-owned validator is the pattern. |
-| 6 | Do personas ship with the plugin? | Yes. `.claude/agents` and `.agents/agents` move to the plugin's `agents/`, where `${CLAUDE_PLUGIN_ROOT}` is substituted in agent content. Codex gets them from the existing render. This holds until #548 folds the personas into skills. | user (2026-12-11) | Personas cite `.agents/references/…`, so they hit the same problem. Keeping them vendored keeps one sync PR per release. Folding them into skills is separate work, so its review-quality check does not ride on this refactor. |
+| 6 | Do personas ship with the plugin? | Yes. `.claude/agents/` (the Claude Code copy, which keeps its model pins) is the plugin's agent directory, named in `plugin.json`. `.agents/agents/` stays the canonical, unpinned source: `render-codex.py` renders Codex agents from it, and Pi gets it as the Edge Cases say. Persona text names a shared reference as `<jplugin root>/references/<file>`, and every dispatch brief states the jplugin root (`S/../..` from the dispatching skill), so the same text works on every harness with no substitution. This holds until #548 folds the personas into skills. | user (2026-12-11); the source trees and the path form are assumed | Personas cite `.agents/references/…`, so they hit the same problem. Keeping them vendored keeps one sync PR per release. Folding them into skills is separate work, so its review-quality check does not ride on this refactor. |
 | 7 | What becomes of the managed block? | It names no harness path. It says where the install lives and points to skills by name. It is the only per-project payload left. | issue #509 (point 5) | A block that rarely changes means a sync PR only when the rules change. |
 | 8 | Who removes the vendored copies? | `/sync` lists them and removes them after the user confirms, keeping `sync-keep` paths. `sync-template.yml` never deletes (unchanged). Its PR body names the copies that `/sync` would remove. | assumed | Follows the workflow's never-delete rule (#492) and `/sync`'s existing retirement step. |
-| 9 | How is the rule enforced? | `tests/test-skill-paths.sh` fails on any `.agents/(skills\|references\|hooks\|agents)/` path in skill, reference, persona or managed-block text. The template's own `tests/` and `scripts/` are exempt. | assumed | Without the test, habit brings the old paths back. The count above is the baseline. |
+| 9 | How is the rule enforced? | `tests/test-skill-paths.sh` checks skill, reference, persona and managed-block text two ways. It fails on a project-relative path that names a file `R` ships, such as `.agents/skills/build/scripts/slice.py`; a mention of a directory (`/sync` listing vendored `.agents/skills/` copies) or of a project-owned file is not such a path. It also fails on a skill-relative or `<jplugin root>` path that does not resolve to a file in `R`, so a rewrite to a bare `scripts/x.py` cannot pass. The template's own `tests/` and `scripts/` are exempt. | assumed | Without the test, habit brings the old paths back, and a check that only looks for the old form passes a broken new one. |
 
 ## Acceptance Criteria
 
 1. No skill, reference, persona or managed-block text names a harness-owned file by a
    project-relative path. `tests/test-skill-paths.sh` enforces this and reports the offending line.
 2. A fixture project with no `.agents/` directory runs `/build`, `/quality-gate` and
-   `/wrap-up-session` on Claude Code from the plugin. Each step's scripts run from the install,
-   which the run ledger shows.
+   `/wrap-up-session` on Claude Code from the plugin. Any project-relative call would fail there,
+   because the path does not exist, so a completed run shows that every script ran from the
+   install. The walkthrough, with the commands it ran, is recorded in `tasks/e2e-log.md`.
 3. On Codex and on Pi, the same fixture runs the same three skills from `~/.agents` after
    `install-codex.sh`. Where a harness cannot be driven in CI, the walkthrough is recorded in
    `tasks/e2e-log.md`.
@@ -151,11 +184,28 @@ These relative paths are the same in every row of the table above, so no resolve
    install, and prints nothing once they are gone.
 9. README and PI_SETUP describe the layout and the one-time migration.
 
+## Tests per criterion
+
+| AC | Test |
+|---|---|
+| 1 | `tests/test-skill-paths.sh` (new) |
+| 2, 3 | `tasks/e2e-log.md` walkthroughs; the fixture is a project with no `.agents/` |
+| 4 | `tests/test-plugin-manifest.sh`: the fixture's skill text and the script it calls come from one plugin version, and raising it changes both |
+| 5 | `tests/test-sync-keep.sh`, `tests/test-sync-retirement-*.sh`, `tests/test-syncable-paths.sh` |
+| 6 | `tests/test-codex-install.sh` |
+| 7 | `tests/test-pre-push-gate.sh`, `tests/test-install-sh.sh` (the template directory seed) |
+| 8 | `tests/test-session-start.sh` |
+| 9 | `tests/test-doc-conventions.sh` token checks |
+
 ## Implementation Paths
 
 - Skill, reference and persona text: rewrite paths to the skill-relative form, mechanically
   where possible (a script, reviewed by hand).
-- Five scripts: switch harness-owned reads to `__file__`-relative paths.
+- `registry/config.py` and `make-it-simpler/signals.py`: resolve harness-owned reads from the
+  install root (Edge Cases).
+- `.claude-plugin/plugin.json`: name `.claude/agents/` as the plugin's agents (Decision 6).
+- `scripts/render-codex.py`: render the `<jplugin root>` form for Codex (Decision 6).
+- `specs/unattended-scan.md`: add the hooks-directory copy to the known gaps (Decision 4).
 - `scripts/install-codex.sh`: install the full `R` layout.
 - `.agents/git-hooks/pre-push`, plus the `/sync` and `install.sh` hook install step: install the
   hook with its scanner (Decision 4).
@@ -163,18 +213,16 @@ These relative paths are the same in every row of the table above, so no resolve
   vendored copies.
 - `.agents/hooks/session-start.sh`: replace the drift check over vendored skills with the
   "still vendoring" note.
-- The plugin `agents/` directory (Decision 6).
 - The `AGENTS.md` managed block (Decision 7).
-- `tests/test-skill-paths.sh`, plus updates to `tests/test-syncable-paths.sh`,
-  `tests/test-plugin-manifest.sh` and `tests/test-session-start.sh`.
+- The tests in § *Tests per criterion*.
 
-## Build Order (proposed, for /slice)
+## Proposed slicing (input to /slice, not a Build Order)
 
 1. **Probe and convention.** Confirm Decision 1 on Claude Code, Codex and Pi with one skill
-   that calls its own script and another skill's script. Write `tests/test-skill-paths.sh` with
-   today's offenders as an allowlist that may only shrink.
-2. **Rewrite the text.** Move skills, references and personas to the skill-relative form, which
-   empties the allowlist. Fix the five scripts.
+   that calls its own script and another skill's script, and check Pi's persona discovery. Write
+   `tests/test-skill-paths.sh` with today's offenders as an allowlist that may only shrink.
+2. **Rewrite the text.** Move skills, references and personas to the skill-relative and
+   `<jplugin root>` forms, which empties the allowlist. Fix the two scripts.
 3. **Install the layout.** Make `install-codex.sh` install the full layout, ship personas from
    the plugin, and install the pre-push hook with its scanner.
 4. **Stop vendoring.** Change `/sync`, `sync-template.yml`, the managed block, the session
