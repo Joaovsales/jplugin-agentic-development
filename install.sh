@@ -34,7 +34,8 @@
 # earlier version of it wrote (step 4) — each list shown first, each deleted only
 # after you answer y. Anything else under ~/.claude/ is never touched. Under
 # ~/.agents/ it removes, without asking, only unchanged copies of files the
-# template no longer ships, listing them first (scripts/prune-superseded.sh).
+# template no longer ships, listing them first (scripts/prune-superseded.sh);
+# retired personas in ~/.agents/agents/ are only named.
 
 set -euo pipefail
 
@@ -481,7 +482,13 @@ cp -r "$REPO_DIR/.agents/"* "$HOME/.agents/"
 ok "copied" "~/.agents/ ($(find "$HOME/.agents/skills" -name 'SKILL.md' | wc -l | tr -d ' ') skills)"
 # The copy never deletes, so a file the template moved or removed would stay at
 # its old path for good (#475). Only unchanged template copies are removed.
-bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents" .agents
+# Personas are left out: projects not yet synced still dispatch a retired one,
+# so the notice below names them instead.
+for sub in "$REPO_DIR"/.agents/*/; do
+  sub="$(basename "$sub")"
+  [ "$sub" = agents ] && continue
+  bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents/$sub" ".agents/$sub"
+done
 # A retired skill whose files were all unchanged is gone after the prune. One
 # with an edited file stays beside its replacement for Pi and Codex. Named, never
 # deleted: ~/.agents/ may hold the user's own skills too.

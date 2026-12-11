@@ -71,8 +71,10 @@ assert_eq 0 "$STATUS" "shallow: exits 0"
 assert_file_exists "$H4/skills/gone/SKILL.md" "shallow: nothing is removed without history"
 assert_contains "$OUT" "has no full git history" "shallow: says why nothing was checked"
 
-assert_file_contains "$REPO/install.sh" 'prune-superseded.sh" "$REPO_DIR" "$HOME/.agents" .agents' \
-  "install.sh prunes ~/.agents after copying"
+assert_file_contains "$REPO/install.sh" 'prune-superseded.sh" "$REPO_DIR" "$HOME/.agents/$sub" ".agents/$sub"' \
+  "install.sh prunes each ~/.agents subtree after copying"
+assert_file_contains "$REPO/install.sh" '[ "$sub" = agents ] && continue' \
+  "install.sh leaves retired personas to the named-only notice"
 assert_file_contains "$REPO/scripts/install-codex.sh" 'prune-superseded.sh" "$REPO_DIR" "$AGENTS_HOME/skills" .agents/skills' \
   "install-codex.sh prunes ~/.agents/skills after copying"
 
