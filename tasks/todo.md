@@ -3520,3 +3520,8 @@ PR #529 delta review tightened batch bug-closure evidence, known-fix ordering, b
 ## Session Summary — 2026-12-09 [5faf319..3e7e636]
 
 PR #529 final review makes the reusable sync detect the builder migration from the shipped build routing table and identify project-local builder replacements in the manual PR. Debug issue intake ranks the issue proposal ahead of a different learned fix, with both behind the failing regression test.
+
+## Session Summary — [2026-12-11] [776b518..4ef1638]
+- Completed: Architecture spec and four-slice plan for `/session-recap`, revised through two critic passes and three quality-gate passes.
+- Pending: Build in a fresh session with the build prompt in the spec's § Build Order; the owner reviews draft PR #549.
+- Carry-forward: No valid quality receipt for the spec, by the owner's choice; the build's gate reviews the code. OpenTelemetry for cloud sessions is a later addition.
