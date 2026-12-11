@@ -683,6 +683,9 @@ assert_eq "$todo_before" "$(cat "$F_PLAN/tasks/todo.md")" "Plan files: upsert --
 reg upsert loose.second --repo "$F_PLAN" --title 'No plan named' --apply >/dev/null 2>&1
 assert_contains "$(cat "$F_PLAN/tasks/todo.md")" "task-id: loose.second" \
   "Plan files: a new row with no --plan still goes to tasks/todo.md"
+reg upsert loose.third --repo "$F_PLAN" --title 'Empty plan named' --plan "" --apply >/dev/null 2>&1
+assert_contains "$(cat "$F_PLAN/tasks/todo.md")" "task-id: loose.third" \
+  "Plan files: an empty --plan (slice.py active printed nothing) goes to tasks/todo.md"
 
 show_out="$(reg show alpha.deferral --repo "$F_PLAN" 2>&1)"
 assert_contains "$show_out" "Deferred while alpha was active" "Plan files: show reads a row held in a plan file"

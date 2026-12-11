@@ -200,7 +200,7 @@ The log IS the memory. A fresh context can resume the loop by reading this file 
 
 Exit cleanly when:
 
-- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md` and no open plan file (`slice.py active` prints nothing) and no leftover `[ ]` tasks in `tasks/todo.md`.
+- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md`, no plan file is open (`slice.py link --plans tasks/plans` prints no `done: no`) and no leftover `[ ]` tasks in `tasks/todo.md`.
 - **Iteration cap**: 10 iterations completed (prevents runaway loops). User can re-invoke `/yolo` to continue.
 
 HALT (escalate to user) when:
@@ -208,6 +208,7 @@ HALT (escalate to user) when:
 - **Circuit breaker**: 3 consecutive iteration FAILs. Surface the last 3 failure modes from `tasks/yolo-log.md` and stop.
 - **Unrecoverable pre-flight**: dirty tree, red baseline, protected branch.
 - **Push permanently rejected**: branch protection, permission denied (network errors retry per `/wrap-up-session`).
+- **No single plan to resume**: a plan file is open but `slice.py active` prints nothing (open plans tied on their newest commit). Report the open plans `link --plans` lists and stop.
 
 When halting, write a final entry to `tasks/yolo-log.md` titled `## HALT — <reason>` with diagnostic context. Do not silently exit.
 

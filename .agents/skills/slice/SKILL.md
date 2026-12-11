@@ -29,8 +29,10 @@ The spec's § Acceptance Criteria, its `implementation_paths` frontmatter and
 ### 1. Validate before writing anything
 
 ```bash
-python3 .agents/skills/slice/scripts/slice.py validate --spec <spec>
+python3 .agents/skills/slice/scripts/slice.py validate --spec <spec> --index tasks/plans/<feature>.md
 ```
+
+`--index` names the plan file Step 4 writes; validate reads it only when it exists.
 
 Refuses, naming the slices or the path, on: two slices whose surfaces
 intersect with no blocker between them (directly or transitively), a cycle,
