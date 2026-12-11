@@ -54,6 +54,7 @@ if _SLICE_SCRIPTS not in sys.path:
     sys.path.insert(0, _SLICE_SCRIPTS)
 
 from slice import SliceError, active_plan  # noqa: E402  (path must be set up first)
+from registry.index import PLANS_DIR  # noqa: E402
 
 LEGACY_HEADING = "## Files Likely Involved"
 
@@ -291,7 +292,7 @@ def session_spec(repo: str, spec_dir: str, recorded: Optional[str] = None) -> Op
     exists to remove.
     """
     try:
-        plan = active_plan(os.path.join(repo, "tasks", "plans"), repo, recorded)
+        plan = active_plan(os.path.join(repo, PLANS_DIR), repo, recorded)
     except SliceError as exc:
         raise SpecPathError(f"tasks/plans: {exc}") from exc
     if plan is None:

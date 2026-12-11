@@ -51,7 +51,7 @@ from registry.globs import (  # noqa: E402  (path must be set up first)
     read_implementation_paths,
     validate_pattern,
 )
-from registry.index import IndexRow, IndexUnreadable, Problem, load_index, read_text  # noqa: E402
+from registry.index import PLANS_DIR, IndexRow, IndexUnreadable, Problem, load_index, read_text  # noqa: E402
 from registry.providers import keyword_reference  # noqa: E402
 
 BUILD_ORDER_HEADING = "## Build Order"
@@ -864,12 +864,17 @@ def git_lines(repo: str, *args: str) -> List[str]:
 def _recency(repo: str, paths: Sequence[str]) -> Dict[str, Tuple[int, int]]:
     """How recently each of `paths` changed, by git alone: `(1, 0)` uncommitted, else `(0, <commit time>)`.
 
-    Two git processes for the whole directory, however many plan files it keeps.
+    Three git processes for the whole directory, however many plan files it keeps.
     File mtimes are never read: a clone or a checkout sets them arbitrarily, so the
     same tree would pick a different plan on another machine.
     """
-    relative = {os.path.relpath(path, repo).replace(os.sep, "/"): path for path in paths}
-    directories = sorted({os.path.dirname(name) or "." for name in relative})
+    toplevel, shallow = git_lines(repo, "rev-parse", "--show-toplevel", "--is-shallow-repository")
+    # git prints paths from the top level, which `repo` (a project in a subdirectory) need not be.
+    relative = {
+        os.path.relpath(os.path.realpath(path), os.path.realpath(toplevel)).replace(os.sep, "/"): path
+        for path in paths
+    }
+    directories = sorted({os.path.dirname(os.path.relpath(path, repo)) or "." for path in paths})
     # `-z`: paths unquoted, and a rename's destination is its own record (the source follows it).
     records = "\0".join(git_lines(repo, "status", "--porcelain", "-z", "-uall", "--", *directories)).split("\0")
     dirty, skip = set(), False
@@ -881,7 +886,7 @@ def _recency(repo: str, paths: Sequence[str]) -> Dict[str, Tuple[int, int]]:
         skip = record[0] in "RC"
     keys: Dict[str, Tuple[int, int]] = {relative[name]: (1, 0) for name in relative if name in dirty}
     committed = len(keys) < len(relative)  # a branch with no commit yet has only uncommitted plans
-    if committed and git_lines(repo, "rev-parse", "--is-shallow-repository") == ["true"]:
+    if committed and shallow == "true":
         raise SliceError(
             "a shallow clone cannot date its plan files, so the active plan is unknown: "
             "run `git fetch --unshallow`, or name the spec with --spec"
@@ -1017,7 +1022,7 @@ def build_parser() -> argparse.ArgumentParser:
     link_parser.add_argument("--spec", help="path to the spec; omitted, every plan block that names a spec is listed")
 
     active_parser = sub.add_parser("active", help="Print the active plan file, or nothing when no plan is active.")
-    active_parser.add_argument("--plans", default="tasks/plans", help="the plan directory (default: tasks/plans)")
+    active_parser.add_argument("--plans", default=PLANS_DIR, help="the plan directory (default: tasks/plans)")
     active_parser.add_argument("--spec", help="the spec the session recorded; its plan file is active whatever its state")
     active_parser.add_argument(
         "--display", action="store_true",

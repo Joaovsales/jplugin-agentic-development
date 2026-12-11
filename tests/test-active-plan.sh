@@ -122,4 +122,14 @@ assert_contains "$output" "git fetch --unshallow" "active: the refusal names the
 active "$SHALLOW" --spec specs/tie-b.md
 assert_eq "tasks/plans/tie-b.md" "$output" "active --spec: a recorded spec needs no history"
 
+printf '\n--- a project in a subdirectory of its git repository ---\n'
+MONO="$(fixture_repo)"
+mkdir -p "$MONO/sub/tasks/plans"
+plan_file "$MONO/sub/tasks/plans/a.md" a " "
+commit_at "$MONO" 1700000000 a
+plan_file "$MONO/sub/tasks/plans/b.md" b " "
+commit_at "$MONO" 1700000100 b
+active "$MONO/sub"
+assert_eq "tasks/plans/b.md" "$output" "active: git's top-level paths match a project rooted in a subdirectory"
+
 finish

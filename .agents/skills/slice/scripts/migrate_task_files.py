@@ -56,12 +56,11 @@ _TASK_REGISTRY_SCRIPTS = os.path.normpath(
 if _TASK_REGISTRY_SCRIPTS not in sys.path:
     sys.path.insert(0, _TASK_REGISTRY_SCRIPTS)
 
-from registry.index import TaskIndex, read_text, write_text  # noqa: E402  (path must be set up first)
+from registry.index import PLANS_DIR as PLANS, TaskIndex, read_text, write_text  # noqa: E402  (path must be set up first)
 from registry.model import slugify_id  # noqa: E402
 from slice import SliceError, git_lines  # noqa: E402  (this directory is on sys.path when run as a script)
 
 TODO = os.path.join("tasks", "todo.md")
-PLANS = os.path.join("tasks", "plans")
 SESSIONS = os.path.join("tasks", "sessions")
 MARKER_RE = re.compile(r"^<!-- task files migrated from (?P<sha>[0-9a-f]{7,40}) -->$")
 #: The headings that start a section; any other `## ` heading stays inside the section above it.
