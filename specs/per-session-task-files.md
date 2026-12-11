@@ -99,8 +99,9 @@ error, as a duplicate within one file is today.
     exact text it migrates.
   - Every open row outside a `## Plan:` block is lifted into the index part of
     `tasks/todo.md` first, keeping its order, before any section is deleted.
-  - Open plan blocks move to `tasks/plans/`; closed blocks, summaries and
-    the emptied `## Tidy:` and `## Deferred` sections are deleted.
+  - Every plan block, open or closed, moves to its own file in `tasks/plans/`
+    (Decision 3). Summaries and the emptied `## Tidy:` and `## Deferred` sections
+    are deleted.
   - It writes `<!-- task files migrated from <sha> -->` as the first line of
     `tasks/todo.md` and prints the same sha, the pre-migration `HEAD`, so
     `git show <sha>:tasks/todo.md` finds the deleted history whoever commits it.
@@ -138,16 +139,18 @@ error, as a duplicate within one file is today.
   commit is newest (`git log -1 --format=%ct -- <file>`), an uncommitted file
   counting as newest; failing that, none. File mtimes are never read, because a
   clone or checkout sets them arbitrarily. A closed plan file is kept
-  (Decision 7) but is never active, so `/yolo` resumes nothing and
-  `spec-reconcile.py` falls back to its path-only discovery, as it does today
-  with no plan block. Only session-viz's plan pane goes one step further, as it
-  does today: with no active plan it shows the closed plan file whose last commit
-  is newest.
+  (Decision 7). It can be active only through the first clause: at wrap-up after a
+  finished build, the session's recorded spec still names its plan, so
+  `spec-reconcile.py` keeps the spec link it has today. With no recorded spec a
+  closed plan is never active, so `/yolo` resumes nothing and `spec-reconcile.py`
+  falls back to its path-only discovery. Session-viz's plan pane is the one
+  reader that goes further, as it does today: with no active plan it displays the
+  closed plan file whose last commit is newest.
 - **The session banner** shows the first `[~]`, else the first `[ ]`, row across
   `tasks/todo.md` and the active plan file, in that order.
 - **A branch cut before the migration** that merges after it conflicts on
   `tasks/todo.md`. It resolves by taking master's file and running
-  `migrate_task_files.py --from <its own todo.md>`, which moves its open plan block
+  `migrate_task_files.py --from <its own todo.md>`, which moves its plan block
   and summary into new files and lifts its new open rows. Because the script is
   idempotent, re-running it on master afterwards changes nothing.
 - **A downstream project at upgrade time.** `/sync` detects a `tasks/todo.md`
@@ -162,11 +165,11 @@ error, as a duplicate within one file is today.
 |---|---|---|---|---|
 | 1 | Where does a plan block live? | `tasks/plans/<feature>.md`, one rule for spec and no-spec plans alike | user (2026-12-11) | A new path per feature cannot conflict. Embedding the plan in `specs/<feature>.md` would put mutable progress in a reviewed document and still need a second place for no-spec plans. |
 | 2 | Where does a session summary live? | `tasks/sessions/<date>-<branch-slug>-<a>.md`, `<a>` the session's start sha | user (2026-12-11); the start-sha suffix was added in review and approved with the spec | Same reason. The summary's commit range already identifies the session. |
-| 3 | What happens to closed blocks? | Deleted by the migration commit. Git history keeps them. | user (2026-12-11) | Nothing to maintain. An archive file would only duplicate what `git log -p tasks/todo.md` already holds. |
+| 3 | What happens to closed blocks at migration? | Each moves to its own plan file, as an open block does. | user (2026-12-11), revised with Decision 7 | One rule for every plan, whenever it closed: Decision 7 keeps a plan that closes after the migration, so deleting one that closed before it would treat the same content two ways. The migration also gets simpler, with no open-or-closed branch. |
 | 4 | Keep the index under the GitHub provider? | Yes, for now. #550 drops it where the tracker is the source. | user (2026-12-11) | Out of scope, and it changes `/task-registry`'s contract. |
 | 5 | How long is the old summary location accepted? | One release, then the gate reads only `tasks/sessions/` (#551) | user (2026-12-11) | Branches already open at the change keep passing the gate. |
 | 6 | Where does a plan's feature row live? | In its plan file. `/task-registry` reads `tasks/todo.md` and `tasks/plans/*.md` as one index; an update edits the file that holds the row, and a new row goes to the active plan file when the caller names it (`upsert --plan <file>`), else to `tasks/todo.md` | assumed | A feature row left in `tasks/todo.md` would be one new appended line per plan, the conflict this spec removes. `/build`'s upsert finds the row `/slice` wrote, so the link lands beside the plan. |
-| 7 | What happens to a closed plan file? | It stays in `tasks/plans/`, with its handovers. Nothing deletes it. | user (2026-12-11) | A kept plan is easier to read back than one recovered from git history, and keeping it needs no wrap-up step. Separate files never conflict, and every reader skips a closed plan through the active-plan rule, so a growing directory costs nothing. |
+| 7 | What happens to a closed plan file? | It stays in `tasks/plans/`, with its handovers. Nothing deletes it. | user (2026-12-11) | A kept plan is easier to read back than one recovered from git history, and keeping it needs no wrap-up step. Separate files never conflict, and a closed plan sits in its own file, so it cannot bury open work the way closed blocks do in `tasks/todo.md` (#143). The cost is growth that is accepted: `/task-registry` parses every plan file on each load and `link --plans` lists them all, one small file per feature (66 to date). The active-plan readers skip closed plans. |
 | 8 | Does `/sync` run the migration downstream? | No. It detects the old layout and prints the command. | assumed | `/sync` never commits and never migrates project-owned files for the user; the script records its own recovery sha instead. |
 
 ## Acceptance Criteria
@@ -183,7 +186,8 @@ error, as a duplicate within one file is today.
    lines land there. `validate` and `check` read no plan file and are unchanged.
 3. The session banner, session-viz's plan pane, `/yolo`, the pre-compact hook and
    `spec-reconcile.py` pick the same active plan under § Edge Cases, on a fresh
-   clone as well as on the working tree that wrote it.
+   clone as well as on the working tree that wrote it. With no active plan,
+   session-viz alone displays the newest closed plan.
 4. The pre-push wrap-up gate accepts a summary in `tasks/sessions/`, accepts one
    in `tasks/todo.md` for one release, and refuses a non-hex fingerprint endpoint
    in either.
@@ -191,7 +195,8 @@ error, as a duplicate within one file is today.
    plan rows and handovers in their plan file, every other row in the index part
    of `tasks/todo.md`. The file holds no `## Plan:` or `## Session Summary`
    heading, its first line names the pre-migration sha, and `/tidy`'s `registers`
-   check, which no longer looks for closed plan blocks, reports nothing.
+   check, which no longer looks for closed plan blocks and dates the checkpoint
+   against the newest `tasks/sessions/*.md`, reports nothing.
 6. `/sync` reports the old layout and the migration command without running it,
    and reports nothing once the project is migrated. A second migration run
    changes nothing.
@@ -208,7 +213,8 @@ error, as a duplicate within one file is today.
 - `slice/SKILL.md`, `slice/references/plan-block.md`, `build/SKILL.md`,
   `wrap-up-session/SKILL.md`, `wrap-up-session/references/routines.md`,
   `tidy/SKILL.md`, `yolo/SKILL.md`, `checkpoint/SKILL.md`: name the new paths;
-  tidy's `registers` check drops its closed-plan-block condition.
+  tidy's `registers` check drops its closed-plan-block condition and dates the
+  checkpoint against the newest `tasks/sessions/*.md`.
 - `wrap-up-session/scripts/spec-reconcile.py`: `session_spec` uses the active-plan rule.
 - `.agents/git-hooks/pre-push`: the wrap-up gate's evidence location, through the
   existing hex check.
