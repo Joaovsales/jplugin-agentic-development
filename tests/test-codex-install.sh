@@ -486,4 +486,21 @@ assert_not_contains "$(cat "$RBOX/install.log")" "dir-agent" "install: an unread
 assert_contains "$(cat "$RBOX/install.log")" "installed canonical skills" \
   "install: unreadable and non-UTF-8 entries never abort the install"
 
+# #475: --preview lists what the real run would prune and removes nothing; the
+# real run then removes the unchanged copy of a file the template moved.
+PCASE="$BOX/prune-preview"
+stale=.agents/skills/build/references/subagent-resilience.md
+gone="$(git -C "$REPO" log --full-history --diff-filter=D -1 --format=%H -- "$stale" 2>/dev/null)"
+if [ -n "$gone" ] && [ "$(git -C "$REPO" rev-parse --is-shallow-repository)" != true ]; then
+  mkdir -p "$PCASE/home/.codex" "$PCASE/home/.agents/skills/build/references"
+  git -C "$REPO" show "$gone^:$stale" > "$PCASE/home/.agents/skills/build/references/subagent-resilience.md"
+  HOME="$PCASE/home" CODEX_HOME="$PCASE/home/.codex" AGENTS_HOME="$PCASE/home/.agents" bash "$INSTALL" --preview > "$PCASE/preview.log" 2>&1
+  assert_contains "$(cat "$PCASE/preview.log")" "would remove 1 file(s)" "prune preview: the removal is listed"
+  assert_file_exists "$PCASE/home/.agents/skills/build/references/subagent-resilience.md" "prune preview: nothing is removed"
+  HOME="$PCASE/home" CODEX_HOME="$PCASE/home/.codex" AGENTS_HOME="$PCASE/home/.agents" bash "$INSTALL" > "$PCASE/install.log" 2>&1
+  assert_file_absent "$PCASE/home/.agents/skills/build/references/subagent-resilience.md" "prune: the real run removes it"
+else
+  skip "prune preview: needs full history for $stale"
+fi
+
 finish

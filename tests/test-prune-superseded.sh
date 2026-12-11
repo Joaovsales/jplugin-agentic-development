@@ -71,11 +71,36 @@ assert_eq 0 "$STATUS" "shallow: exits 0"
 assert_file_exists "$H4/skills/gone/SKILL.md" "shallow: nothing is removed without history"
 assert_contains "$OUT" "has no full git history" "shallow: says why nothing was checked"
 
-assert_file_contains "$REPO/install.sh" 'prune-superseded.sh" "$REPO_DIR" "$HOME/.agents/$sub" ".agents/$sub"' \
-  "install.sh prunes each ~/.agents subtree after copying"
-assert_file_contains "$REPO/install.sh" '[ "$sub" = agents ] && continue' \
-  "install.sh leaves retired personas to the named-only notice"
-assert_file_contains "$REPO/scripts/install-codex.sh" 'prune-superseded.sh" "$REPO_DIR" "$AGENTS_HOME/skills" .agents/skills' \
-  "install-codex.sh prunes ~/.agents/skills after copying"
+# --keep leaves a subtree to someone else; --list removes nothing; a top-level
+# file and a whole retired directory are reached from the root; a symlink and a
+# non-git source are never acted on.
+mkdir -p "$T/.agents/agents" "$T/.agents/retired"
+printf 'old persona\n' > "$T/.agents/agents/old.md"
+printf 'old top\n' > "$T/.agents/WORKFLOW.md"
+printf 'old dir\n' > "$T/.agents/retired/x.md"
+commit v4
+git -C "$T" rm -rq .agents/agents/old.md .agents/WORKFLOW.md .agents/retired
+commit v5
+H5="$(fixture_dir)"
+mkdir -p "$H5/agents" "$H5/retired"
+printf 'old persona\n' > "$H5/agents/old.md"; printf 'old top\n' > "$H5/WORKFLOW.md"; printf 'old dir\n' > "$H5/retired/x.md"
+ln -s "$H5/WORKFLOW.md" "$H5/link.md"
+OUT="$(bash "$PRUNE" --list "$T" "$H5" .agents --keep .agents/agents 2>&1)"
+assert_contains "$OUT" "would remove 2 file(s) under $H5" "list: the plan is printed"
+assert_file_exists "$H5/WORKFLOW.md" "list: nothing is removed"
+bash "$PRUNE" "$T" "$H5" .agents --keep .agents/agents >/dev/null 2>&1
+assert_file_absent "$H5/WORKFLOW.md" "prune: a top-level file the template deleted is removed"
+assert_file_absent "$H5/retired" "prune: a whole retired directory is removed"
+assert_file_exists "$H5/agents/old.md" "keep: a path under --keep is never removed"
+H6="$(fixture_dir)"; printf 'old top\n' > "$H6/real.md"; ln -s "$H6/real.md" "$H6/WORKFLOW.md"
+bash "$PRUNE" "$T" "$H6" .agents >/dev/null 2>&1
+assert_true "symlink: an installed symlink is never removed" -- test -L "$H6/WORKFLOW.md"
+NOGIT="$(fixture_dir)"; cp -r "$T/.agents" "$NOGIT/"
+H7="$(fixture_dir)"; printf 'old top\n' > "$H7/WORKFLOW.md"
+OUT="$(bash "$PRUNE" "$NOGIT" "$H7" .agents 2>&1)"
+assert_file_exists "$H7/WORKFLOW.md" "no git: nothing is removed"
+assert_contains "$OUT" "has no full git history" "no git: says why nothing was checked"
+run bash "$PRUNE" "$T" "$H7" .agents --keep
+assert_exit 2 "usage: --keep without a path is refused"
 
 finish

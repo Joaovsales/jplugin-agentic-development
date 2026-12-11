@@ -62,7 +62,10 @@ PYTHON_BIN="$("$PYTHON_BIN" -c 'import sys; print(getattr(sys, "_base_executable
 RENDER_ARGS=(--agents "$REPO_DIR/.agents/agents" "$CODEX_HOME/agents" --config "$CODEX_HOME/config.toml")
 if [ -n "$MODE" ]; then RENDER_ARGS+=("$MODE"); fi
 "$PYTHON_BIN" "$RENDERER" "${RENDER_ARGS[@]}"
-if [ "$MODE" = --preview ]; then exit 0; fi
+if [ "$MODE" = --preview ]; then
+  bash "$REPO_DIR/scripts/prune-superseded.sh" --list "$REPO_DIR" "$AGENTS_HOME/skills" .agents/skills
+  exit 0
+fi
 
 mkdir -p "$AGENTS_HOME/skills" "$CODEX_HOME/hooks"
 cp -r "$REPO_DIR/.agents/skills/." "$AGENTS_HOME/skills/"

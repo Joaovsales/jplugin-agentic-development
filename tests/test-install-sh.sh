@@ -325,6 +325,22 @@ assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
   "agents: a persona the template never carried is never named"
 assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
 assert_file_exists "$h/.agents/agents/code-debugger.md" "agents: ... or from ~/.agents/agents/"
+# #475: install.sh removes an unchanged copy of a file the template deleted,
+# a top-level ~/.agents file included, and keeps the user's own files there.
+gone="$(git -C "$REPO" log --full-history --diff-filter=D -1 --format=%H -- .agents/WORKFLOW.md 2>/dev/null)"
+if [ -n "$gone" ]; then
+  git -C "$REPO" show "$gone^:.agents/WORKFLOW.md" > "$h/.agents/WORKFLOW.md"
+  printf 'mine\n' > "$h/.agents/my-notes.md"
+  rerun_install "$box" "" prune.log
+  unless_shallow assert_file_absent "$h/.agents/WORKFLOW.md" \
+    "prune: install.sh removes an unchanged copy of a file the template deleted"
+  unless_shallow assert_contains "$(cat "$box/prune.log")" "the template no longer ships" \
+    "prune: install.sh prints the removal before it happens"
+  assert_file_exists "$h/.agents/my-notes.md" "prune: the user's own file under ~/.agents survives"
+  assert_file_exists "$h/.agents/agents/code-debugger.md" "prune: a retired persona is left to the notice"
+else
+  skip "prune: install.sh removes a deleted template file (no history for .agents/WORKFLOW.md)"
+fi
 # A config directory with a space: the printed command still names each path whole.
 sbox="$(run_install "" --with-claude)"; spaced="$sbox/my home/.claude"
 mkdir -p "$spaced/agents"; shipped_persona .claude code-debugger > "$spaced/agents/code-debugger.md" || true

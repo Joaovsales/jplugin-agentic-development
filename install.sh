@@ -484,11 +484,7 @@ ok "copied" "~/.agents/ ($(find "$HOME/.agents/skills" -name 'SKILL.md' | wc -l 
 # its old path for good (#475). Only unchanged template copies are removed.
 # Personas are left out: projects not yet synced still dispatch a retired one,
 # so the notice below names them instead.
-for sub in "$REPO_DIR"/.agents/*/; do
-  sub="$(basename "$sub")"
-  [ "$sub" = agents ] && continue
-  bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents/$sub" ".agents/$sub"
-done
+bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents" .agents --keep .agents/agents
 # A retired skill whose files were all unchanged is gone after the prune. One
 # with an edited file stays beside its replacement for Pi and Codex. Named, never
 # deleted: ~/.agents/ may hold the user's own skills too.
