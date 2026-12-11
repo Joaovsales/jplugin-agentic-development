@@ -191,12 +191,12 @@ becomes an edit to the spec or a row in *Decisions* — never a remark in chat.
 
 ### 5. Adversarial pass (conditional)
 
-**Item 7 is read, not remembered.** Before dispatching, resolve `finding-model.md` in
-order — the project's `.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`
-on Claude Code (the skill body and the reference then come from the same plugin version),
-then `~/.agents/references/` on Pi and Codex — and paste its § *Emission format* into the
-prompt verbatim. When all three are missing, stop before dispatch:
-`review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`. Never dispatch a reviewer with no output format.
+**Item 7 is read, not remembered.** Before dispatching, read
+`<this skill>/../../references/finding-model.md`, the copy installed with this skill, so
+the skill body and the reference come from one release on every harness, and paste its
+§ *Emission format* into the prompt verbatim. A project's vendored `.agents/references/`
+is never read. When the file is missing, stop before dispatch:
+`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`. Never dispatch a reviewer with no output format.
 
 When any slice changes a persisted schema or an external contract, dispatch
 `critic` under `<this skill>/../../references/review-dispatch-contract.md`. Item 1 has no empty

@@ -32,10 +32,9 @@ engine inline. The cost is stated, not hidden: every finding this run files has 
 `75` becomes a `100`.
 
 The engine's output format is `<this skill>/../../references/finding-model.md` § *Emission format*,
-read at run time with the resolution order the dispatching skills use — the project's
-`.agents/references/`, then `${CLAUDE_PLUGIN_ROOT}/.agents/references/`, then
-`~/.agents/references/`. When all three are missing the sweep stops before filing anything:
-`review dispatch refused: finding-model.md not found in .agents/references/, ${CLAUDE_PLUGIN_ROOT}/.agents/references/, ~/.agents/references/ — run /sync`.
+read at run time from the copy installed with this skill, as the dispatching skills read it.
+When it is missing the sweep stops before filing anything:
+`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`.
 
 Tracker access is only ever through `/task-registry`. This skill never calls a
 tracker CLI or REST API for task state — the coupling guard in
