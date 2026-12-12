@@ -16,7 +16,7 @@ Carry-forward:
 Step ledger:
 1. `task-registry doctor` — ok
 2. `/make-it-simpler --unattended` rank/review/file — ok; 0 new candidates filed (cues dropped on deep review; closed ids #372/#368 skipped)
-3. `select --routine simplify` → #437; `claim` ok; branch `routine/simplify/437-tidy-checks-heading`
+3. `select --routine simplify` → #437; `claim` ok; branch `routine/simplify/437-tidy-heading-names` (the earlier name held the stale, closed #438 branch)
 4. Lane step 1 `/make-it-simpler #437` — before-proof, scope check (minor, 1 slice), spec — ok
 5. Lane step 2 `/plan` — skip: the spec carries § Decisions and a one-slice § Build Order; no plan file is needed for a one-slice change under `/make-it-simpler` § *Overrides*
 6. Lane step 3 `/build` — ok (one slice, inline)
