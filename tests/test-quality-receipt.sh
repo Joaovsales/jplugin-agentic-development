@@ -651,4 +651,62 @@ assert_refused 2 "receipt: not a fingerprint" "approve: a non-hex fingerprint ex
   receipt_in "$REPO6" approve --fingerprint "../../../escape" --by mallory
 assert_file_not_matches "$BOX/escape.json" "mallory" "approve: never writes outside the receipt store"
 
+# ===========================================================================
+printf '\n--- review contract: a lens set other than the gate'"'"'s (specs/spec-review.md AC1) ---\n'
+# ===========================================================================
+
+# contract_check <lens set, comma-separated> <review text file> — runs
+# review_evidence's contract and findings parser against that lens set and
+# prints `ok` plus one line per finding, or `refused: <message>` with exit 2.
+contract_check() {
+  "$PY" -B - "$(dirname "$RECEIPT")" "$1" "$2" <<'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import review_evidence as rv
+lenses = tuple(sys.argv[2].split(","))
+with open(sys.argv[3], encoding="utf-8") as handle:
+    text = handle.read()
+try:
+    found = rv.review_findings(text, lenses)
+except rv.EvidenceError as error:
+    print(f"refused: {error}")
+    sys.exit(2)
+print("ok")
+for finding in found:
+    print(finding["number"], finding["severity"], finding["confidence"],
+          finding["autofix_class"], finding["owner"], finding["lens"])
+PYEOF
+}
+
+SPEC_FINDING='[MUST-FIX | confidence: 100 | autofix_class: manual | owner: human] specs/x.md:12 — the path does not exist'
+SPEC_LENSES="comprehension,zoom-out,readiness,design"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: 1 finding\n\n1. %s (lens: readiness)\n  failure: x\n2. [NITPICK | confidence: 50 | autofix_class: advisory | owner: agent] specs/x.md:3 — wording (lens: design)\n' "$SPEC_FINDING" > "$BOX/four-ok.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-ok.txt"
+assert_exit 0 "contract: a four-lens review that keeps the contract is accepted for the four-lens set"
+assert_contains "$output" "1 MUST-FIX 100 manual human readiness" "review_findings: reports finding 1's number, four axes and lens"
+assert_contains "$output" "2 NITPICK 50 advisory agent design" "review_findings: reports finding 2's number, four axes and lens"
+
+run contract_check "structure,deslop,security,design,tests" "$BOX/four-ok.txt"
+assert_exit 2 "contract: the same four-lens review is refused against the gate's five lenses"
+
+printf 'comprehension: none\nzoom-out: none\ndesign: 1 finding\n\n1. %s (lens: design)\n' "$SPEC_FINDING" > "$BOX/four-missing.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-missing.txt"
+assert_exit 2 "contract: a four-lens review with a missing lens line is refused"
+assert_contains "$output" "missing lens line: readiness" "contract: the refusal names the missing four-set lens"
+
+printf 'comprehension: none\nzoom-out: 2 findings\nreadiness: none\ndesign: none\n\n1. %s (lens: zoom-out)\n' "$SPEC_FINDING" > "$BOX/four-miscount.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-miscount.txt"
+assert_exit 2 "contract: a four-lens review whose count disagrees is refused"
+assert_contains "$output" "zoom-out: the lens line says 2, but 1 findings name it" "contract: the miscount refusal names the four-set lens and both counts"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: none\n\n1. %s\n' "$SPEC_FINDING" > "$BOX/four-untagged.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-untagged.txt"
+assert_exit 2 "contract: a four-lens finding with no lens tag is refused"
+assert_contains "$output" "finding 1 names no lens" "contract: the untagged refusal names the finding"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: none\n\n1. %s (lens: structure)\n' "$SPEC_FINDING" > "$BOX/four-foreign.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-foreign.txt"
+assert_exit 2 "contract: a finding tagged with a lens outside the set is refused as untagged"
+
 finish

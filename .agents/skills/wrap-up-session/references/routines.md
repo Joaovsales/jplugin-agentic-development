@@ -298,6 +298,13 @@ handover one of three ways:
   ` — handed over: build prompt` to each lane line after the planner step, and
   its reply precedes the prompt. The build session runs those steps.
 
+**No caller crosses a `not ready:` line.** When `/slice` prints
+`not ready: <ids>` in place of the build prompt — a `/spec-review` row left
+`open`, or a review that did not run — every way above stops there: an
+attended run puts the rows to the user, and an unattended one builds nothing
+and reports the line. An override never answers a row whose ID begins `RV`;
+only the user settles one, on option A or B.
+
 An in-place build runs in a context the planning already fills, which is the
 case `/build` § *Who implements a slice* delegates for: its slices usually go to
 a sub-agent with a fresh context. The `plan` lane stops at its planner, so none

@@ -2318,6 +2318,15 @@ Command: `task-registry claim verify.refusal --routine fix --apply --report <pat
 Journey: Submit a local claim for a task carrying an excluded label. The CLI exits 1, stderr is empty, and the report matches stdout byte for byte. The GitHub cases pin the same refusal contract for an exclusion visible at lookup and one observed only on the pre-write read. Both cases leave the tracker untouched.
 Result: PASS
 
+## CLI Walkthrough — /spec-review live run on a copy of its own spec (AC11) — 2026-12-11 86a9b1d
+
+### One goldfish dispatch, checked, answered and recorded
+
+Tier: CLI-FUNCTIONAL
+Command: `spec_review.py begin`, `findings` and `record` on `<scratch>/ac11/specs/spec-review.md`, a copy of `specs/spec-review.md`, with the working directory in this worktree; one `critic` dispatch in a fresh context (session model, high effort, no model passed) carrying the prompt of `.agents/skills/spec-review/SKILL.md` § *The reviewer prompt*.
+Journey: `begin` printed `run: 1` and the nonce pair and wrote nothing in the worktree. The reviewer returned eight findings in the output contract (comprehension 1, zoom-out 1, readiness 2, design 4) with both paraphrases first. Its final message was taken verbatim from its own transcript under `~/.claude/projects/.../subagents/`, where it arrives as the `message` input of a hand-back tool call. `findings` on that outcome exited 0 and printed eight `<n> <severity> <confidence> <class> <owner> <lens>` lines, so the nonce, the absent canary and the lens lines held on a real Claude Code transcript. The author compared the paraphrases (both matched), applied findings 2, 3, 4 and 8 to the copy, declined 5, 6 and 7 with reasons, answered the MUST-FIX 1 `open` because its fix would change settled D7, and wrote row `RV1-1`. `record` wrote `spec-review.review.md` beside the copy and the `> Review:` line as the last line of the blockquote under its title; `slice.py readiness` on the copy then printed `not ready: RV1-1`.
+Printed: `Review: run 1 · 8 findings — 4 applied, 3 declined, 1 open` · `open: RV1-1` · `Paraphrase: matches` · `re-run /slice <copy>` (not run: `/slice` on a scratch copy would write a second plan block into this repository's `tasks/todo.md`).
+Result: PASS
 ## E2E Walkthrough — harness files run from the install — 2026-12-11
 
 Spec: `specs/plugin-resolved-payload.md` (AC2, AC3)

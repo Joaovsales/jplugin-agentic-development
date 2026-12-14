@@ -60,7 +60,7 @@ from registry.index import PLANS_DIR as PLANS, TaskIndex, read_text, write_text 
 from registry.model import slugify_id  # noqa: E402
 from slice import SliceError, git_lines  # noqa: E402  (this directory is on sys.path when run as a script)
 
-TODO = os.path.join("tasks", "todo.md")
+TODO = "tasks/todo.md"  # posix: it is also a `git show <rev>:<path>` path, which takes no backslash
 SESSIONS = os.path.join("tasks", "sessions")
 MARKER_RE = re.compile(r"^<!-- task files migrated from (?P<sha>[0-9a-f]{7,40}) -->$")
 #: The headings that start a section; any other `## ` heading stays inside the section above it.
@@ -266,7 +266,7 @@ def migrate_from(repo: str, source: str) -> List[str]:
         expected = incoming if before is None else plan_text(Section("plan", tuple(before.splitlines())))
         if os.path.exists(path) and read_text(path) not in (expected, incoming):
             raise MigrationError(
-                f"{os.path.relpath(path, repo)}: changed on both sides since {fork[:7]}; "
+                f"{_shown(path, repo)}: changed on both sides since {fork[:7]}; "
                 "merge that plan by hand, then re-run; nothing was written"
             )
         moved.append((path, incoming))
@@ -305,6 +305,10 @@ def migrate_from(repo: str, source: str) -> List[str]:
     return written
 
 
+def _shown(path: str, repo: str) -> str:
+    """A repository-relative path as the messages print it: posix on every host."""
+    return os.path.relpath(path, repo).replace(os.sep, "/")
+
 # ----------------------------------------------------------------------- CLI
 
 
@@ -320,7 +324,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         if args.source:
             for path in migrate_from(repo, args.source):
-                print(f"migrate: wrote {os.path.relpath(path, repo)}")
+                print(f"migrate: wrote {_shown(path, repo)}")
             return 0
         sha = migrate(repo)
     except (MigrationError, SliceError, OSError) as exc:

@@ -56,6 +56,21 @@
       "ref": "refs/tags/v3.2.0",
       "baseline": "208acba8d412335185b2056fedf54b3405df43fb",
       "source_notice": "THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "id": "elephant-goldfish-model",
+      "url": "https://github.com/google/elephant-goldfish-model.git",
+      "ref": "refs/heads/main",
+      "baseline": "70406c4d22cc7ea8299637c2c5b44625c48b3f08",
+      "paths": [
+        "LICENSE",
+        "agents/comprehension.md",
+        "agents/zoom_out.md",
+        "agents/implementation_readiness.md",
+        "resources/document_standards/zoom-out-standard.md",
+        "resources/document_standards/implementation-readiness-standard.md"
+      ],
+      "source_notice": "THIRD_PARTY_NOTICES.md"
     }
   ]
 }
