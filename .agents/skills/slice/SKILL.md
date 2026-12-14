@@ -117,11 +117,14 @@ line in place of the prompt and exits non-zero. `review missing` means the
 spec requires a `/spec-review` (`slice.py review-trigger` names why,
 specs/spec-review-trigger.md) and carries no `> Review: run <n>` line; a
 `> Review: skipped` line never satisfies it, and any run line does, however
-the spec changed after it. The page does not show `review missing`: it cannot
-know `--unattended`.
+the spec changed after it.
 A question whose `Blocks` is `none` never gates. Exit 2 names a malformed
 section as `<spec>:<line>: <reason>`. The visual plan page reads the spec the
-same way and shows the same ids as **Not ready** with copy disabled.
+same way and shows the same decision and question ids as **Not ready** with
+copy disabled. It never shows `review missing`, which it cannot compute without
+`--unattended`: when that is the only refusal the page carries no build prompt
+and no **Not ready** ids, and the `not ready: review missing` line `/slice`
+prints is the record — run `/spec-review`, then `/slice` again.
 
 The closing fenced block of § Build Order. Template must stay byte-for-byte
 identical to `<this skill>/references/build-prompt.md`.
@@ -157,7 +160,8 @@ python3 <this skill>/../visual-plan/scripts/plan_render.py specs/<feature>.md -o
 Required output: `✓ Visual written: /absolute/path/specs/<feature>.plan.html`
 
 It runs after the readiness gate, so the page carries the prompt fence Step 5
-wrote, or shows the same ids as **Not ready** when the gate refused. A refusal
+wrote, or shows the decision and question ids as **Not ready** when the gate
+refused on them (never `review missing`, Step 5). A refusal
 prints `<spec>:<line>: <reason>` and writes no page: fix that line in the spec
 and re-run `/slice`. Every re-run re-renders, so the page and its spec hash
 never trail the spec a change request edited. The page is committed beside

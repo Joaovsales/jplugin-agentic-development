@@ -523,30 +523,38 @@ def review_criteria(spec_path: str, unattended: bool, tree: str = ".") -> List[s
     return criteria + _shared_script_labels(surface, tree)
 
 
+def _spec_review():
+    """The spec-review script module, which owns where the `> Review:` line lives (D11)."""
+    sys.dont_write_bytecode = True  # importing spec_review must leave no __pycache__ in its skill
+    if _SPEC_REVIEW_SCRIPTS not in sys.path:
+        sys.path.insert(0, _SPEC_REVIEW_SCRIPTS)
+    import spec_review  # noqa: E402  (path set up above)
+
+    return spec_review
+
+
 def review_run(spec_path: str) -> Optional[int]:
-    """The run number of the spec's `> Review: run <n>` line, or None: a `skipped` line is no run (D8)."""
-    for line in _without_fences(read_text(spec_path)).splitlines():
-        match = REVIEW_RUN_RE.match(line)
-        if match:
-            return int(match.group("run"))
-    return None
+    """The run number of the `> Review: run <n>` line under the spec's title, or None.
+
+    A `skipped` line is no run (D8), and neither is a Review line quoted in the
+    spec's body: the line is read where `with_review_line` writes it.
+    """
+    line = _spec_review().review_line(read_text(spec_path))
+    match = REVIEW_RUN_RE.match(line or "")
+    return int(match.group("run")) if match else None
 
 
 def _write_skip_line(spec_path: str) -> None:
     """Write `> Review: skipped — <reason>` under the spec's title, in the spec's own line endings."""
-    sys.dont_write_bytecode = True  # importing spec_review must leave no __pycache__ in its skill
-    if _SPEC_REVIEW_SCRIPTS not in sys.path:
-        sys.path.insert(0, _SPEC_REVIEW_SCRIPTS)
-    from spec_review import Refused, with_review_line, write_atomic  # noqa: E402  (path set up above)
-
+    spec_review = _spec_review()
     with open(spec_path, encoding="utf-8", newline="") as handle:
         text = handle.read()
     try:
-        updated = with_review_line(text, f"> Review: skipped — {REVIEW_SKIP_REASON}")
-    except Refused as exc:
+        updated = spec_review.with_review_line(text, f"> Review: skipped — {REVIEW_SKIP_REASON}")
+    except spec_review.Refused as exc:
         raise SliceError(f"{spec_path}: {exc}")
     if updated != text:
-        write_atomic(os.path.abspath(spec_path), updated)
+        spec_review.write_atomic(os.path.abspath(spec_path), updated)
 
 
 def cmd_review_trigger(args: argparse.Namespace) -> int:

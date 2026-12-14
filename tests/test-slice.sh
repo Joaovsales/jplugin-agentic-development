@@ -782,6 +782,9 @@ assert_exit 0 "review-trigger (AC3): a reviewed spec exits 0 whatever the criter
 assert_eq "review: done — run 3" "$output" "review-trigger (AC3): names the run"
 assert_files_identical "$TRIG/done-before.md" "$TRIG/done.md" "review-trigger (AC3): a reviewed spec is not written"
 
+trigger_spec "$TRIG/body-quote.md" "src/a/x.py" "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · x.review.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/body-quote.md" --unattended
+assert_eq "review: required — unattended run" "$output" "review-trigger: a Review line quoted in the body is no run — only the title blockquote's counts"
 trigger_spec "$TRIG/unattended.md" "src/a/x.py"
 cp "$TRIG/unattended.md" "$TRIG/unattended-before.md"
 run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/unattended.md" --unattended

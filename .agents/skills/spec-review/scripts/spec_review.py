@@ -281,6 +281,38 @@ def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]
     return "\n".join(lines) + "\n"
 
 
+def _title_quote(lines: List[str]) -> Tuple[int, int, int]:
+    """(title, first, end) of the blockquote under the spec's `# ` title: lines[first:end]
+    are its `>` lines, empty (first == end) when the title has none. Refused with no title."""
+    start = 0
+    if lines and lines[0].strip() == "---":
+        start = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
+    title = next((i for i in range(start, len(lines)) if lines[i].startswith("# ")), None)
+    if title is None:
+        raise Refused("spec-review refused: the spec has no '# ' title line to put the Review line under")
+    first = title + 1
+    while first < len(lines) and not lines[first].strip():
+        first += 1
+    end = first
+    while end < len(lines) and lines[end].startswith(">"):
+        end += 1
+    return title, first, end
+
+
+def review_line(text: str) -> Optional[str]:
+    """The `> Review:` line of the blockquote under the spec's title, or None.
+
+    Read where `with_review_line` writes it, so a Review line quoted in the
+    spec's body never stands for one. A spec with no `# ` title has none.
+    """
+    lines = text.replace("\r\n", "\n").split("\n")
+    try:
+        _title, first, end = _title_quote(lines)
+    except Refused:
+        return None
+    return next((q for q in lines[first:end] if REVIEW_LINE.match(q)), None)
+
+
 def with_review_line(text: str, line: str) -> str:
     """The spec with `line` as the last line of the blockquote under its title,
     replacing any earlier `> Review:` line there.
@@ -291,19 +323,8 @@ def with_review_line(text: str, line: str) -> str:
     """
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.replace("\r\n", "\n").split("\n")
-    start = 0
-    if lines and lines[0].strip() == "---":
-        start = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
-    title = next((i for i in range(start, len(lines)) if lines[i].startswith("# ")), None)
-    if title is None:
-        raise Refused("spec-review refused: the spec has no '# ' title line to put the Review line under")
-    first = title + 1
-    while first < len(lines) and not lines[first].strip():
-        first += 1
-    if first < len(lines) and lines[first].startswith(">"):
-        end = first
-        while end < len(lines) and lines[end].startswith(">"):
-            end += 1
+    title, first, end = _title_quote(lines)
+    if end > first:
         quote = [q for q in lines[first:end] if not REVIEW_LINE.match(q)] + [line]
         lines[first:end] = quote
     else:
