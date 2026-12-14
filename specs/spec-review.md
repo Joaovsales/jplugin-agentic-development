@@ -35,8 +35,9 @@ readiness and design. No new persona is added. The author answers every finding,
 and a small script writes the answers and the reviewer's report into a sidecar
 beside the spec. Both planners call the skill after `/slice`. The decision not
 to miss: there is one pass and no re-check, so an applied fix is taken on the
-author's word, and only a MUST-FIX the author did not apply, or a review that
-did not run, keeps the build prompt from printing.
+author's word, and only a finding the author left `open` — every MUST-FIX it did
+not apply, and any lesser finding it puts to the user — or a review that did
+not run keeps the build prompt from printing.
 
 ## Problem
 
@@ -82,7 +83,7 @@ inventive-catalyst reviewers, and vendoring any upstream file.
 | No new persona | the change adds no file under `.agents/agents/` or `.claude/agents/` and edits none | user | `git diff --stat` of the build; `tests/test-agents.sh` is untouched and passes |
 | Reviewer isolation | the reviewer's prompt never carries conversation text, an interview answer the spec does not state, the review record, or the author's account of why the design is right | user | `spec_review.py` refuses a transcript that carries the builder canary; `tests/test-spec-review.sh` pins the never-carried list in the skill |
 | Cost per run | one reviewer dispatch, and one more only when the first returns no report or breaks the output contract | user | `spec_review.py record` accepts exactly one pass |
-| The gate | a MUST-FIX the author did not apply, or a review that did not run, leaves an `open` row; a lesser finding leaves one only when the author puts it to the user | user | `spec_review.py record` refuses a blocking answer with no `open` row; one fixture per cause |
+| The gate | a finding the author left `open` — every MUST-FIX it did not apply, and any lesser finding it puts to the user — or a review that did not run leaves an `open` row | user | `spec_review.py record` refuses a blocking answer with no `open` row; one fixture per cause |
 | No silent pass | a review with no verified report is recorded `not run`, never as zero findings; a missing `finding-model.md` is a review that did not run; there is no inline review | user | fixture: an outcome with `"dispatch": "inline"` is refused; the skill's not-run causes are pinned as wording |
 | A settled decision is not overridden | a finding whose fix would change what a `settled` § Decisions row decides is never applied: a MUST-FIX is `open`, and a lesser finding is declined naming the row or put to the user | inferred | pinned as skill wording in `tests/test-spec-review.sh` |
 | `/quality-gate` keeps its behaviour | `receipt.py` and the gate's five lenses accept and refuse what they do today. Its policy hash changes once, because `review_evidence.py` is a policy file, so a branch open when this merges needs one full gate run | inferred | `tests/test-quality-receipt.sh` passes unedited apart from its new cases |
@@ -441,7 +442,7 @@ Constraints:
 | D4 | Lenses | A) four: comprehension, zoom-out, readiness, design, B) three, leaving design to `critic`'s own protocol | A | `critic.md` is kept for good and its protocol covers what the design lens asks | settled (inferred — the design lens carries what Step 5's conditional pass looked for, so the skill does not depend on the persona's text) |
 | D5 | When the review runs | A) both planners, the same lenses, B) `/system-design-planning` only, C) standalone only | A | below-the-bar specs prove too small to be worth a Ceiling dispatch | settled |
 | D6 | Passes | A) one fresh pass and no re-check, B) one fresh pass, then resumed scoped re-checks, cap 3, C) fresh passes until one is clean | A | applied fixes are found wrong often enough in the build to pay for a re-check | settled (inferred — changed from B: master's gate has no re-check, and the 2026-12-11 learning records that passes over a spec do not converge; the reviewer may reopen) |
-| D7 | What blocks the build prompt | A) a MUST-FIX the author did not apply, or a review that did not run, B) nothing, C) any unapplied finding | A | SHOULD-FIX findings turn out to cause build failures | settled |
+| D7 | What blocks the build prompt | A) a finding the author left `open` — every MUST-FIX it did not apply, and any lesser finding it puts to the user — or a review that did not run, B) nothing, C) any unapplied finding | A | SHOULD-FIX findings turn out to cause build failures | settled (owner, 2026-12-14: reworded in answer to RV1-1 to state what the code does; the rule is unchanged) |
 | D8 | A finding the author thinks is wrong | A) no tie-break agent: a MUST-FIX becomes an `open` row the user settles, and a lesser finding is declined with a reason, B) a `critic` tie-break as in `/quality-gate` Phase 3 | A | unattended runs stop too often on MUST-FIX findings that are wrong | settled (inferred — the user is present in a planning session; the reviewer may reopen) |
 | D9 | Where the record lives | A) a sidecar `specs/<feature>.review.md`, B) a section in the spec, C) outside the tree, as quality receipts are | A | reviewers are no longer given the spec file whole | settled |
 | D10 | Who writes the `RV` rows | A) the skill, with `record` refusing while a blocking finding has no `open` row, B) the script | A | a run is found that stopped before writing its rows and still printed a build prompt | settled (inferred — changed from B; the reviewer may reopen) |
