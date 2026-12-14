@@ -12,6 +12,9 @@
 # § Invariants, "Each hook event fires once"). The plugin's hooks.json is now the
 # only registration, and .claude/settings.json carries none of the three events
 # (tests/test-settings-json.sh pins that half).
+
+# The unpushed-commit warning is registered on SessionEnd, not Stop: Claude Code
+# fires Stop after every reply, and the warning is about the session ending.
 #
 # The command string is tested, not only the scripts (D20). The scripts' own
 # tests run them by path and would never exercise the registration: a quoting
@@ -51,12 +54,12 @@ print("top-level:", " ".join(sorted(data)))
 PY
 )"
 assert_contains "$shape" "valid" "hooks.json: is valid JSON"
-assert_contains "$shape" "events: PreCompact SessionStart Stop" \
-  "hooks.json: registers exactly the three events — SessionStart, PreCompact, Stop"
+assert_contains "$shape" "events: PreCompact SessionEnd SessionStart" \
+  "hooks.json: registers exactly the three events — SessionStart, PreCompact, SessionEnd"
 assert_contains "$shape" "top-level: hooks" \
   "hooks.json: the only top-level key is hooks"
 
-for event in SessionStart PreCompact Stop; do
+for event in SessionStart PreCompact SessionEnd; do
   line="$(printf '%s\n' "$shape" | grep "^$event: ")"
   assert_contains "$line" "n=1 type=command" \
     "hooks.json: $event registers exactly one command hook"
@@ -70,7 +73,7 @@ done
 commands="$("$TEST_PYTHON" - "$HOOKS_JSON" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
-for event in ("SessionStart", "PreCompact", "Stop"):
+for event in ("SessionStart", "PreCompact", "SessionEnd"):
     for group in data["hooks"][event]:
         for hook in group["hooks"]:
             print(event + "\t" + hook["command"])
