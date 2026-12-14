@@ -28,12 +28,15 @@ const BRIEFS: ReadonlyArray<{ label: string; needle: string; route: Route; revie
 
 type Brief = (typeof BRIEFS)[number]
 
+/** How much of a prompt's opening names the brief it follows (and a tie-break). */
+const OPENING = 600
+
 /**
- * The brief a dispatch prompt names first, undefined when it names none. A prompt opens with the brief to follow, so
- * a later mention, such as a spec quoting another brief's path, does not decide the route.
+ * The brief a dispatch prompt's opening names first, undefined when it names none. A prompt opens with the brief to
+ * follow, so a later mention, such as a diff or spec quoting another brief's path, does not decide the route.
  */
 function briefOf(prompt: string | undefined): Brief | undefined {
-  const text = (prompt ?? '').toLowerCase()
+  const text = (prompt ?? '').slice(0, OPENING).toLowerCase()
   let first: { brief: Brief; at: number } | undefined
   for (const brief of BRIEFS) {
     const at = text.indexOf(brief.needle)
@@ -89,7 +92,7 @@ export function offTier(e: { model?: string; parentModel: string; prompt?: strin
  */
 export function missingContractItems(prompt: string): number[] {
   const text = prompt.toLowerCase()
-  if (briefOf(prompt)?.reviewer !== true || text.includes('tie-break')) return []
+  if (briefOf(prompt)?.reviewer !== true || text.slice(0, OPENING).includes('tie-break')) return []
   return ITEM_PRESENT.flatMap((present, index) => (present(text) ? [] : [index + 1]))
 }
 
