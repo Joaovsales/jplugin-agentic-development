@@ -17,6 +17,20 @@ assert_prose_contains "$TDD" "It passes at once: the test is wrong or the behavi
 assert_file_not_matches "$TDD" 'passes immediately' \
   "tdd: the red-flag list no longer sends a passing test to delete-and-restart"
 
+# --- /build reads plan rows from tasks/plans/, never tasks/todo.md ----------
+GO="$(under_test .agents/skills/go/SKILL.md)"
+CANDIDATES="$(under_test .agents/skills/build/references/candidates.md)"
+QG="$(under_test .agents/skills/quality-gate/SKILL.md)"
+SLICE="$(under_test .agents/skills/slice/scripts/slice.py)"
+assert_file_not_matches "$GO" '`/build` executes every' \
+  "go: the no-checkbox rule is not justified by /build reading tasks/todo.md"
+assert_file_not_matches "$CANDIDATES" 'under its heading in `tasks/todo.md`' \
+  "build candidates: a slice opts in inside its plan file"
+assert_file_not_matches "$QG" 'tasks in tasks/todo.md are done' \
+  "quality-gate: the description names the plan file"
+assert_file_not_matches "$SLICE" 'default="tasks/todo.md"|`## Plan:` block in `tasks/todo.md`' \
+  "slice.py: neither the docstring nor --index points at tasks/todo.md"
+
 # --- unattended runs never wait on an answer --------------------------------
 assert_prose_contains "$REVIEW" "In an unattended run (the \`babysit\` lane, a routine, \`/yolo\`) nobody will answer." \
   "receive-review: names the unattended case"
@@ -28,5 +42,7 @@ assert_prose_contains "$HTML" "In an unattended run nobody will answer: pick the
   "html-presentation: picks a takeaway when unattended"
 assert_file_contains "$HTML" "[AMBIGUITY]" \
   "html-presentation: emits an [AMBIGUITY] line when unattended"
+assert_file_not_matches "$HTML" 'the input is incomplete — ask for it\.$' \
+  "html-presentation: the Constraints list carries the unattended branch too"
 
 finish

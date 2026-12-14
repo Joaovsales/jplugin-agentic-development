@@ -1023,7 +1023,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument(
         "--index",
         help="the plan file holding the spec's `## Plan:` block, tasks/plans/<feature>.md; its feature link "
-        "and TDD rows are checked when it already exists, and omitted nothing is checked",
+        "and TDD rows are checked when it already exists; when omitted, nothing is checked",
     )
 
     ready_parser = sub.add_parser("ready", help="List the slices ready to dispatch right now.")

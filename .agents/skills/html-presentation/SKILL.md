@@ -123,7 +123,7 @@ All keys except `title` and `sections` are optional.
 ## Constraints
 
 - Five sections at most: long documents get skimmed.
-- Extract the takeaway yourself; when you cannot, the input is incomplete — ask for it.
+- Extract the takeaway yourself; when you cannot, ask for it, or in an unattended run pick one and emit an `[AMBIGUITY]` line (*The Iron Law*).
 - Default to a report. Slides work only with one idea per screen.
 - Self-contained: system fonts and inline CSS, no remote fonts or CDN libraries.
 - Every code block carries a one-line caption.

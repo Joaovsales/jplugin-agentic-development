@@ -12,7 +12,7 @@
 # § Invariants, "Each hook event fires once"). The plugin's hooks.json is now the
 # only registration, and .claude/settings.json carries none of the three events
 # (tests/test-settings-json.sh pins that half).
-
+#
 # The unpushed-commit warning is registered on SessionEnd, not Stop: Claude Code
 # fires Stop after every reply, and the warning is about the session ending.
 #
