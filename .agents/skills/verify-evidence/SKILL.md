@@ -120,8 +120,9 @@ Unit tests prove functions work. E2E walkthroughs prove features work.
 
 ### Project-local verification skill resolution
 
-Discover `verify-*` entries in the canonical `.agents/skills/` tree; a project-local
-copy left under `.claude/skills/` from before the plugin is a mirror, not a candidate.
+Discover `verify-*` entries in the project's `.agents/skills/` and `.claude/skills/`
+trees. A name present in both is one skill, read from `.agents/skills/`: the
+`.claude/skills/` entry is a copy left from before the plugin.
 
 - With **exactly one project-local `verify-<app>` skill**, read it and use its
   grounded Launch, Doctor, Drive, Evidence, Cleanup, and Helpers contract. Its

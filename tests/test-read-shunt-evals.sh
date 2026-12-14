@@ -136,9 +136,10 @@ done
 
 for c in $LARGE_CASES; do
   assert_file_matches "$SUITE/$c/case.yaml" "^tags: \[large\]" "$c: tagged large"
-  assert_file_contains "$SUITE/$c/graders/parent-read.md" "type: tool_used" "$c: parent-read indicator grader present"
-  assert_file_contains "$SUITE/$c/graders/parent-read.md" "tool: Read" "$c: parent-read indicator watches Read"
 done
+# Every grader counts toward the score, and a whole-file parent read is not a
+# failed task: parent reads are measured from the transcripts by grade-read-shunt.py.
+assert_eq "" "$(find "$SUITE" -path '*/graders/*.md' -exec grep -l '^type: tool_used' {} + 2>/dev/null)" "no tool_used indicator grader counts toward the score"
 for c in $CONTROL_CASES; do
   assert_file_matches "$SUITE/$c/case.yaml" "^tags: \[control\]" "$c: tagged control"
 done

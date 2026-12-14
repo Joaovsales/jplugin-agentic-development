@@ -2,6 +2,7 @@
 name: sync
 description: Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files.
 harness: universal
+disable-model-invocation: true
 ---
 
 # /sync — Sync Workflow Updates from Template Repo

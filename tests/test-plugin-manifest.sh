@@ -177,11 +177,15 @@ assert_sweep_empty "rename: no bare /verify reference survives in any tracked fi
 
 # --- 9. one tree, one namespace sentence (spec § Decisions, AC 1, AC 9) -----
 # The byte-identical `.claude/skills/` copy is gone: Claude Code loads
-# `.agents/skills/` through the plugin. Skill bodies stay harness-neutral (no
+# `.agents/skills/` through the plugin. `.claude/skills/` now holds only the
+# skills this repository runs for itself (#565), never a copy of a plugin skill. Skill bodies stay harness-neutral (no
 # `jplugin:` literal — Pi and Codex have no namespace), and the AGENTS.md managed
 # block states the mapping exactly once so a reader of `/name` knows what to type.
-assert_file_absent .claude/skills \
-  "one tree: .claude/skills/ no longer exists in the template"
+for dir in .claude/skills/*/; do
+  [ -d "$dir" ] || continue
+  assert_file_absent ".agents/skills/$(basename "$dir")" \
+    "one tree: .claude/skills/$(basename "$dir") is this repository's own skill, not a copy of a plugin skill"
+done
 assert_sweep_empty "one tree: no skill body, agent persona or PI_SETUP.md hardcodes the jplugin: namespace" \
   AGENTS.md -- grep -rlF 'jplugin:' -- .agents/skills .claude/agents PI_SETUP.md
 assert_eq "1" "$(grep -cF 'is typed `/jplugin:name`' AGENTS.md)" \

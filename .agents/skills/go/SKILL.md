@@ -1,6 +1,6 @@
 ---
 name: go
-description: "Natural-language front door for interactive work. Give it a goal in plain words — a question about the code, a defect, a rename, a slowness, an open PR to drive green, or a feature — and it picks one lane from the shared lane catalogue, prints a [ROUTE] line, records the lane's steps in tasks/todo.md, and runs the existing skills that lane names. Use when starting any interactive task and the right slash command is not obvious. Triggers on: 'how does X work', 'this is broken', 'rename/extract/dedupe', 'this is slow', 'get PR #N green', 'add support for'."
+description: "Natural-language front door: give a goal in plain words and it picks one lane from the lane catalogue, prints a [ROUTE] line and runs the skills that lane names. Use when starting interactive work and the right slash command is not obvious."
 argument-hint: "<goal — free text; may carry #issue, a PR URL or number, pasted error text, or a constraint>"
 disable-model-invocation: false
 harness: universal
@@ -187,8 +187,8 @@ effective chain. Interactive-only lanes ship as written.
 
 ## When NOT to use
 
-- **From a routine host.** `/sweep`, `/tidy`, `/yolo`, `/auto-push`, and the
-  scheduled routines choose their lane from a label or a fixed pipeline. There
+- **From a routine host.** `/sweep`, `/yolo`, `/auto-push`, and the scheduled
+  routines choose their lane from a label or a fixed pipeline. There
   is no prompt to match, and `tests/test-go-lanes.sh` pins that none of them
   names `/go`.
 - **When the skill is already obvious.** Typing `/plan` or `/debug` directly is

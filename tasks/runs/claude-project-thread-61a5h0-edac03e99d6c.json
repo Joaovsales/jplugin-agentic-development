@@ -1,0 +1,35 @@
+{
+  "base_sha": "edac03e99d6c9fb0d0ee4e2603bc2c780125a71c",
+  "branch": "claude/project-thread-61a5h0",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 570,
+  "recorded_at": "2026-12-14T13:55:17Z",
+  "run_id": "claude-project-thread-61a5h0-edac03e99d6c",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "256b3746-b615-5834-9f01-4e1a35d7a64f",
+      "tokens": {
+        "claude-haiku-5-5": {
+          "cache_read": 40707,
+          "cache_write_1h": 0,
+          "cache_write_5m": 37936,
+          "input": 4,
+          "output": 1554
+        },
+        "claude-opus-5-5": {
+          "cache_read": 32192415,
+          "cache_write_1h": 323071,
+          "cache_write_5m": 271604,
+          "input": 300,
+          "output": 96324
+        }
+      }
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
