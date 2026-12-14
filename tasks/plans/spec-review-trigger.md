@@ -1,6 +1,6 @@
 ## Plan: spec-review-trigger
 > Spec: specs/spec-review-trigger.md
-- [ ] spec-review-trigger <!-- task-id: plan.specs-spec-review-trigger-md --> ([#573](https://github.com/Joaovsales/jplugin-agentic-development/issues/573))
+- [x] spec-review-trigger <!-- task-id: plan.specs-spec-review-trigger-md --> ([#573](https://github.com/Joaovsales/jplugin-agentic-development/issues/573))
 
 ### Slice 1/5 — Trigger command
 - [x] Trigger command — `slice.py review-trigger` reads the heading, section, slice-count and `--unattended` criteria, writes the skip line through the now-public `with_review_line`, and reports a done review

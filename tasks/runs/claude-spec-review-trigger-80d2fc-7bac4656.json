@@ -1,0 +1,30 @@
+{
+  "base_sha": "7bac4656",
+  "branch": "claude/spec-review-trigger-80d2fc",
+  "decisions": [],
+  "human_result": null,
+  "models": {
+    "ceiling": "claude-opus-5-5"
+  },
+  "parent_run_id": null,
+  "pr": null,
+  "recorded_at": "2026-12-14T18:26:48Z",
+  "run_id": "claude-spec-review-trigger-80d2fc-7bac4656",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "3ce493c6-b659-4a79-a7d8-aa641a56ee1c",
+      "tokens": {
+        "claude-opus-5-5": {
+          "cache_read": 56657225,
+          "cache_write_1h": 436406,
+          "cache_write_5m": 492101,
+          "input": 588,
+          "output": 181656
+        }
+      }
+    }
+  ],
+  "slices": [],
+  "spec": "specs/spec-review-trigger.md"
+}
