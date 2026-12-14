@@ -9,24 +9,38 @@ const gates = atom({ plugin: 'session-viz', key: 'gates' } as const, emptyGates(
 
 type Tier = 'planner' | 'builder' | 'scout'
 
-/** How each persona is routed (`.agents/references/model-routing.md` § Agents, § Floors): a pinned tier, `inherit` the session model, or `critic`'s planner floor. */
-const ROUTING: Readonly<Record<string, Tier | 'inherit' | 'planner-floor'>> = {
-  planner: 'planner',
-  builder: 'builder',
-  // Retired names that projects not yet synced past 1.8.43 still dispatch; checked like `builder` until they are gone.
-  'backend-developer': 'builder',
-  'frontend-developer': 'builder',
-  'code-debugger': 'builder',
-  'frontend-design-validator': 'builder',
-  'context-document-optimizer': 'builder',
-  'code-reviewer': 'inherit',
-  'security-reviewer': 'inherit',
-  'software-design-expert-review': 'inherit',
-  critic: 'planner-floor',
-}
+type Route = Tier | 'inherit' | 'planner-floor'
 
-/** The personas whose dispatch must carry the seven contract items (review-dispatch-contract § The seven items). */
-const REVIEWERS: ReadonlySet<string> = new Set(['code-reviewer', 'critic', 'security-reviewer', 'software-design-expert-review'])
+/**
+ * The briefs a dispatch prompt names and how each is routed (`.agents/references/model-routing.md` § Agents, § Floors):
+ * a pinned tier, `inherit` the session model, or the adversarial review's planner floor. `reviewer` marks the briefs
+ * whose dispatch must carry the seven contract items (review-dispatch-contract § The seven items). A brief is named by
+ * its path (`references/<brief>`), the security review by its skill.
+ */
+const BRIEFS: ReadonlyArray<{ label: string; needle: string; route: Route; reviewer: boolean }> = [
+  { label: 'adversarial-review', needle: 'references/adversarial-review.md', route: 'planner-floor', reviewer: true },
+  { label: 'red-flags', needle: 'references/red-flags.md', route: 'inherit', reviewer: true },
+  { label: 'reviewer', needle: 'references/reviewer.md', route: 'inherit', reviewer: true },
+  { label: 'security-scan', needle: '/security-scan', route: 'inherit', reviewer: true },
+  { label: 'lens-tests', needle: 'references/lens-tests.md', route: 'builder', reviewer: true },
+  { label: 'delegated-slice', needle: 'references/delegated-slice.md', route: 'builder', reviewer: false },
+]
+
+type Brief = (typeof BRIEFS)[number]
+
+/**
+ * The brief a dispatch prompt names first, undefined when it names none. A prompt opens with the brief to follow, so
+ * a later mention, such as a spec quoting another brief's path, does not decide the route.
+ */
+function briefOf(prompt: string | undefined): Brief | undefined {
+  const text = (prompt ?? '').toLowerCase()
+  let first: { brief: Brief; at: number } | undefined
+  for (const brief of BRIEFS) {
+    const at = text.indexOf(brief.needle)
+    if (at >= 0 && (first === undefined || at < first.at)) first = { brief, at }
+  }
+  return first?.brief
+}
 
 /** Each contract item as the test over a lower-cased prompt that says it is present, in item order 1..7. */
 const ITEM_PRESENT: ReadonlyArray<(text: string) => boolean> = [
@@ -48,34 +62,30 @@ export function tierOf(model: string): Tier | undefined {
   return undefined
 }
 
-/** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the builder's own return it answers. */
+/** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the delegated slice's own return it answers. */
 const ESCALATION_MARKER = 'fix failed twice:'
 
-/** The personas an escalated fix goes to: `builder`, and the retired debugger that unsynced projects still escalate to. */
-const ESCALATES: ReadonlySet<string> = new Set(['builder', 'code-debugger'])
-
 /** The off-tier issue text for one spawn (toasted with the mod's prefix), undefined when the dispatch follows model-routing (spec D11). */
-export function offTier(e: { subagentType: string; model?: string; parentModel: string; prompt?: string }): string | undefined {
-  const type = lastSegment(e.subagentType)
-  const routing = ROUTING[type]
-  if (routing === undefined || e.model === undefined) return undefined
+export function offTier(e: { model?: string; parentModel: string; prompt?: string }): string | undefined {
+  const brief = briefOf(e.prompt)
+  if (brief === undefined || e.model === undefined) return undefined
   const tier = tierOf(e.model)
-  const says = (expected: string): string => `${type} dispatched on ${e.model} (${tier ?? 'unknown'}); model-routing says ${expected}`
-  if (routing === 'inherit') return says('inherit')
-  if (routing === 'planner-floor') {
+  const says = (expected: string): string => `${brief.label} dispatched on ${e.model} (${tier ?? 'unknown'}); model-routing says ${expected}`
+  if (brief.route === 'inherit') return says('inherit')
+  if (brief.route === 'planner-floor') {
     const parent = tierOf(e.parentModel)
     return tier === 'planner' && parent !== 'planner' ? undefined : says('inherit')
   }
-  if (tier === undefined || tier === routing) return undefined
+  if (tier === undefined || tier === brief.route) return undefined
   // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
   // /build starts the escalated brief with the `fix failed twice:` line it answers; a quote elsewhere is not one.
-  const escalated = ESCALATES.has(type) && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
-  return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(routing)
+  const escalated = brief.label === 'delegated-slice' && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
+  return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(brief.route)
 }
 
-/** The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other type. */
-export function missingContractItems(subagentType: string, prompt: string): number[] {
-  if (!REVIEWERS.has(lastSegment(subagentType))) return []
+/** The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other dispatch. */
+export function missingContractItems(prompt: string): number[] {
+  if (briefOf(prompt)?.reviewer !== true) return []
   const text = prompt.toLowerCase()
   return ITEM_PRESENT.flatMap((present, index) => (present(text) ? [] : [index + 1]))
 }
@@ -92,11 +102,12 @@ export function registerDispatch(on: On): void {
   // Every spawn names a type; the matcher keeps this registration distinct from the agents section's.
   on('agent.spawn', { subagentType: /./ }, async ($, e, next) => {
     const started = await next(e)
-    const type = lastSegment(e.subagentType)
+    const brief = briefOf(e.prompt)
+    const type = brief === undefined ? lastSegment(e.subagentType) : brief.label
     const issues: DispatchIssue[] = []
     const tierText = offTier(e)
     if (tierText !== undefined) issues.push({ kind: 'off-tier', type, text: tierText })
-    const missing = missingContractItems(e.subagentType, e.prompt)
+    const missing = missingContractItems(e.prompt)
     if (missing.length > 0) {
       issues.push({ kind: 'contract', type, text: `${type} dispatch missing contract item(s) ${missing.join(', ')}` })
     }

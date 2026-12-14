@@ -61,97 +61,98 @@ function spawn($: Engine, s: Spawn) {
   })
 }
 
-test('tiers: a pinned persona on another tier toasts, a ceiling persona on any model toasts, the critic floor and unlisted types are silent, each toast is a Gates row', async ($, on) => {
+/** A dispatch prompt that names a brief by the path the skills give it. */
+const names = (brief: string, rest = ''): string => `Read <jplugin root>/references/${brief} and follow it.\n${rest}`
+
+const REVIEW = names('reviewer.md', FULL_PROMPT)
+const ADVERSARIAL = names('adversarial-review.md', FULL_PROMPT)
+const SLICE = names('delegated-slice.md', 'implement slice 2')
+
+test('tiers: a pinned brief on another tier toasts, a ceiling brief on any model toasts, the adversarial floor and unnamed briefs are silent, each toast is a Gates row', async ($, on) => {
   const w = world(on)
 
-  const result = await spawn($, { subagentType: 'builder', model: 'opus' })
+  const result = await spawn($, { subagentType: 'general-purpose', model: 'opus', prompt: SLICE })
   expect(result).toMatchObject({ agentId: 'agent-1' })
-  await spawn($, { subagentType: 'jplugin:code-reviewer', model: 'sonnet', prompt: FULL_PROMPT })
-  await spawn($, { subagentType: 'critic', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: FULL_PROMPT })
-  await spawn($, { subagentType: 'planner', model: 'opus' })
+  await spawn($, { subagentType: 'general-purpose', model: 'sonnet', prompt: REVIEW })
+  await spawn($, { subagentType: 'general-purpose', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: ADVERSARIAL })
   await spawn($, { subagentType: 'general-purpose', model: 'haiku' })
-  await spawn($, { subagentType: 'builder' })
-  await spawn($, { subagentType: 'builder', model: 'sonnet' })
-  await spawn($, { subagentType: 'critic', model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: FULL_PROMPT })
+  await spawn($, { subagentType: 'general-purpose', prompt: SLICE })
+  await spawn($, { subagentType: 'general-purpose', model: 'sonnet', prompt: SLICE })
+  await spawn($, { subagentType: 'general-purpose', model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: ADVERSARIAL })
   await w.clock.settle()
 
-  // The critic's planner floor (the one allowed override) and the tier of a model string, as pure checks.
-  const critic = { subagentType: 'jplugin:critic', model: 'opus' }
-  expect(offTier({ ...critic, parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  expect(offTier({ ...critic, parentModel: 'claude-haiku-5' })).toBeUndefined()
-  expect(offTier({ ...critic, parentModel: 'a-custom-model' })).toBeUndefined()
-  expect(offTier({ ...critic, parentModel: 'claude-opus-5-5' })).toBe('critic dispatched on opus (planner); model-routing says inherit')
+  // The adversarial review's planner floor (the one allowed override) and the tier of a model string, as pure checks.
+  const adversarial = { model: 'opus', prompt: ADVERSARIAL }
+  expect(offTier({ ...adversarial, parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  expect(offTier({ ...adversarial, parentModel: 'claude-haiku-5' })).toBeUndefined()
+  expect(offTier({ ...adversarial, parentModel: 'a-custom-model' })).toBeUndefined()
+  expect(offTier({ ...adversarial, parentModel: 'claude-opus-5-5' })).toBe('adversarial-review dispatched on opus (planner); model-routing says inherit')
+  // The tie-break names the reviewer brief too; the adversarial brief decides its route.
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: names('adversarial-review.md', names('reviewer.md')) })).toBeUndefined()
+  // The brief a prompt names first routes it: a slice whose spec quotes the reviewer brief is still a slice.
+  expect(offTier({ model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: names('delegated-slice.md', 'spec: edit quality-gate/references/reviewer.md') })).toBeUndefined()
+  expect(missingContractItems(names('delegated-slice.md', 'spec: edit quality-gate/references/reviewer.md'))).toEqual([])
+  // The security review is named by its skill, and is a Ceiling review under the contract.
+  const security = 'Run /security-scan on the diff.'
+  expect(offTier({ model: 'sonnet', parentModel: 'claude-opus-5-5', prompt: security })).toBe('security-scan dispatched on sonnet (builder); model-routing says inherit')
+  expect(missingContractItems(security)).toEqual([1, 2, 3, 4, 5, 6, 7])
   expect(tierOf('Claude-Opus-5-5')).toBe('planner')
   expect(tierOf('haiku')).toBe('scout')
   expect(tierOf('gpt-x')).toBeUndefined()
-  expect(offTier({ subagentType: 'planner', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  expect(offTier({ subagentType: 'builder', model: 'gpt-x', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  expect(offTier({ subagentType: 'Explore', model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
+  expect(offTier({ model: 'gpt-x', parentModel: 'claude-sonnet-5-5', prompt: SLICE })).toBeUndefined()
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'explore the repo' })).toBeUndefined()
   // An escalated fix (its brief answers a `fix failed twice:` return) runs on the planner alias below a planner-tier session.
-  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'fix failed twice: tried X | Y' })).toBeUndefined()
-  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-opus-5-5', prompt: 'fix failed twice: tried X | Y' })).toBe(
-    'builder dispatched on opus (planner); model-routing says builder',
+  const escalated = `fix failed twice: tried X | Y\n${SLICE}`
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: escalated })).toBeUndefined()
+  expect(offTier({ model: 'opus', parentModel: 'claude-opus-5-5', prompt: escalated })).toBe(
+    'delegated-slice dispatched on opus (planner); model-routing says builder',
   )
-  // The brief starts with the marker; a brief that only quotes the builder's return format is not an escalation.
-  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: '  Fix failed twice: tried X | Y' })).toBeUndefined()
-  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'debug the parser; return `fix failed twice: …` if it fails twice' })).toBe(
-    'builder dispatched on opus (planner); model-routing says builder',
+  // The brief starts with the marker; a brief that only quotes the return format is not an escalation.
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: `  Fix failed twice: tried X | Y\n${SLICE}` })).toBeUndefined()
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: names('delegated-slice.md', 'return `fix failed twice: …` if it fails twice') })).toBe(
+    'delegated-slice dispatched on opus (planner); model-routing says builder',
   )
-  expect(offTier({ subagentType: 'builder', model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'implement slice 2' })).toBe(
-    'builder dispatched on opus (planner); model-routing says builder',
-  )
-  // Retired names keep their check while unsynced projects still dispatch them.
-  for (const legacy of ['backend-developer', 'frontend-developer', 'code-debugger']) {
-    expect(offTier({ subagentType: legacy, model: 'opus', parentModel: 'claude-sonnet-5-5' })).toBe(
-      `${legacy} dispatched on opus (planner); model-routing says builder`,
-    )
-    expect(offTier({ subagentType: legacy, model: 'sonnet', parentModel: 'claude-sonnet-5-5' })).toBeUndefined()
-  }
 
   expect(w.toasts).toEqual([
-    'session-viz: builder dispatched on opus (planner); model-routing says builder',
-    'session-viz: code-reviewer dispatched on sonnet (builder); model-routing says inherit',
-    'session-viz: critic dispatched on sonnet (builder); model-routing says inherit',
+    'session-viz: delegated-slice dispatched on opus (planner); model-routing says builder',
+    'session-viz: reviewer dispatched on sonnet (builder); model-routing says inherit',
+    'session-viz: adversarial-review dispatched on sonnet (builder); model-routing says inherit',
   ])
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /dispatched on opus \(planner\)/ }), surface).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /code-reviewer dispatched on sonnet/ }), surface).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^⚠ critic dispatched on sonnet/ }), surface).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⚠ reviewer dispatched on sonnet/ }), surface).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⚠ adversarial-review dispatched on sonnet/ }), surface).toBeDefined()
     await ui.unmount()
   }
 })
 
-test('escalation: only builder and the retired code-debugger carry an escalated fix; another builder-tier persona with the same opening still toasts', async ($, on) => {
+test('escalation: only a delegated slice carries an escalated fix; a reviewer brief with the same opening still toasts', async ($, on) => {
   const w = world(on)
 
-  const escalated = 'fix failed twice: tried X | Y'
-  await spawn($, { subagentType: 'builder', model: 'opus', prompt: escalated })
-  await spawn($, { subagentType: 'jplugin:code-debugger', model: 'opus', prompt: escalated })
-  await spawn($, { subagentType: 'frontend-design-validator', model: 'opus', prompt: escalated })
-  await spawn($, { subagentType: 'backend-developer', model: 'opus', prompt: escalated })
+  const marker = 'fix failed twice: tried X | Y\n'
+  await spawn($, { subagentType: 'general-purpose', model: 'opus', prompt: marker + SLICE })
+  await spawn($, { subagentType: 'general-purpose', model: 'opus', prompt: marker + names('lens-tests.md', FULL_PROMPT) })
   await w.clock.settle()
 
-  expect(w.toasts).toEqual([
-    'session-viz: frontend-design-validator dispatched on opus (planner); model-routing says builder',
-    'session-viz: backend-developer dispatched on opus (planner); model-routing says builder',
-  ])
+  expect(w.toasts).toEqual(['session-viz: lens-tests dispatched on opus (planner); model-routing says builder'])
 })
 
-test('contract: a reviewer prompt with all seven markers is silent, one missing items 5 and 6 toasts once, a general-purpose spawn is silent', async ($, on) => {
+test('contract: a reviewer prompt with all seven markers is silent, one missing items 5 and 6 toasts once, a dispatch naming no review brief is silent', async ($, on) => {
   const w = world(on)
 
-  await spawn($, { subagentType: 'code-reviewer', prompt: FULL_PROMPT })
+  await spawn($, { subagentType: 'general-purpose', prompt: REVIEW })
   await spawn($, { subagentType: 'general-purpose', prompt: 'no markers at all' })
+  await spawn($, { subagentType: 'general-purpose', prompt: SLICE })
   await w.clock.settle()
   expect(w.toasts).toEqual([])
-  expect(missingContractItems('critic', 'no spec — a pure change')).toEqual([1, 3, 4, 5, 6, 7])
+  expect(missingContractItems(names('adversarial-review.md', 'no spec — a pure change'))).toEqual([1, 3, 4, 5, 6, 7])
 
-  const partial = FULL_PROMPT.replace('deferrals: none', '').replace('boundary: review issues introduced by this session', '')
-  await spawn($, { subagentType: 'jplugin:code-reviewer', prompt: partial })
+  const partial = REVIEW.replace('deferrals: none', '').replace('boundary: review issues introduced by this session', '')
+  await spawn($, { subagentType: 'general-purpose', prompt: partial })
   await w.clock.settle()
-  expect(w.toasts).toEqual(['session-viz: code-reviewer dispatch missing contract item(s) 5, 6'])
+  expect(w.toasts).toEqual(['session-viz: reviewer dispatch missing contract item(s) 5, 6'])
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })

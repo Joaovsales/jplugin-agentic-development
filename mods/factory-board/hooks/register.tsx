@@ -23,10 +23,13 @@ const COLUMNS: ReadonlyArray<{ stage: Stage; title: string }> = [
 
 const MIN_COLUMN = 16
 
-/** Which factory stage an agent definition works in, by its name. */
-function stageOfType(type: string): Stage {
+/**
+ * Which factory stage an agent works in: by its definition's name, and for a review by its description too, since
+ * the workflow dispatches every review as a general agent (`.agents/references/model-routing.md` § Agents).
+ */
+function stageOfType(type: string, description: string): Stage {
   const name = type.toLowerCase()
-  if (/review|critic|security|validator/.test(name)) return 'review'
+  if (/review|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
   if (/plan|explore|scout|grill/.test(name)) return 'plan'
   return 'build'
 }
@@ -35,7 +38,7 @@ function stageOfType(type: string): Stage {
 function stageOf(card: Card, isAsking: boolean): Stage {
   if (isAsking) return 'human'
   if (card.status !== 'running') return card.ambiguities > 0 ? 'human' : 'done'
-  return stageOfType(card.type)
+  return stageOfType(card.type, card.description)
 }
 
 function statusOf(engineStatus: AgentInfo['status']): Card['status'] {
