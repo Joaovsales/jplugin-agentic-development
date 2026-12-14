@@ -1456,3 +1456,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-12] — /tidy check headings are names (#437)
 - Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
 - Learnings captured: none (safe-moves 1 already states the rule).
+
+### [2026-12-14] — Remove prompt scaffolding (#567)
+- Key changes: No skill or reference states a tool-call budget; `/yolo` and `/auto-push` keep every gate as a plain rule and lose their all-caps law blocks, excuse tables and red-flag lists; compression-layer read rules are pasted only when a layer is present and the 400-line Read rule is gone; the managed block's Quality Gate names the per-criterion test instead of a coverage percentage; `/receive-review` states how to respond instead of listing banned phrases; issue numbers and incident stories leave six rule texts; the unattended pre-push refusal no longer names `--no-verify`. The core plugin-eval suite showed no score drop.
+- Learnings captured: none.
