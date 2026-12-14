@@ -81,8 +81,8 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
   documents in the same module; `tasks/project-context.md` `[ARCHITECTURE]`
   and `[PROTECTION]` when present.
 
-When more than three modules are involved, dispatch one scout per module with a
-tool-call budget — `<this skill>/../../references/subagent-resilience.md`.
+When more than three modules are involved, dispatch one scout per module with an
+escape hatch — `<this skill>/../../references/subagent-resilience.md`.
 
 Output: a *current-state* ASCII sketch. A path or symbol you did not read is
 written `NEW` or `UNVERIFIED`, never presented as fact.

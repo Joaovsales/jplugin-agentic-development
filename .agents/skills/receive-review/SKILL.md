@@ -25,22 +25,10 @@ WHEN receiving code review feedback:
 6. IMPLEMENT: One item at a time, test each
 ```
 
-## Forbidden Responses
+## How to Respond
 
-**NEVER use performative agreement:**
-- "You're absolutely right!"
-- "Great point!" / "Excellent feedback!"
-- "Thanks for catching that!"
-- "Let me implement that now" (before verification)
-- ANY gratitude expression toward feedback
-
-**INSTEAD:**
-- Restate the technical requirement
-- Ask clarifying questions
-- Push back with technical reasoning if wrong
-- Just start working — actions speak louder than words
-
-**If you catch yourself about to write "Thanks":** DELETE IT. State the fix instead.
+Answer feedback with its technical substance: restate the requirement, ask what is unclear, push
+back with reasons when it is wrong, or fix it and say what changed.
 
 ## Handling Unclear Feedback
 
@@ -212,26 +200,13 @@ Push back when:
 
 ## Acknowledging Correct Feedback
 
-When feedback IS correct:
-```
-CORRECT: "Fixed. [Brief description of what changed]"
-CORRECT: "Good catch — [specific issue]. Fixed in [location]."
-CORRECT: [Just fix it and show the diff]
-
-WRONG: "You're absolutely right!"
-WRONG: "Great point!"
-WRONG: ANY gratitude expression
-```
+When feedback is correct, fix it and say what changed and where: "Fixed. [what changed, in
+which file]."
 
 ## Gracefully Correcting Your Pushback
 
-If you pushed back and were wrong:
-```
-CORRECT: "You were right — I checked [X] and it does [Y]. Implementing now."
-WRONG: Long apology or defending why you pushed back
-```
-
-State the correction factually and move on.
+If you pushed back and were wrong, say what you checked and what you found ("I checked [X] and
+it does [Y]. Implementing now."), then implement it.
 
 ## Common Mistakes
 

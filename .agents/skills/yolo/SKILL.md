@@ -24,16 +24,27 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
 
 ---
 
-## The Iron Law
+## The Rules
 
-```
-NO USER PROMPTS BETWEEN PHASES.
-PLAN AUTO-CONFIRMS. BUILD RUNS TO COMPLETION. WRAP-UP COMMITS AND PUSHES.
-THE LOOP ONLY EXITS ON: BACKLOG EMPTY, CIRCUIT BREAKER, OR USER INTERRUPT.
-ALWAYS RUN IN A WORKTREE.
-```
+The user said yes by invoking `/yolo`, so the loop asks them nothing between phases: the plan
+confirms itself, the build runs to completion, and wrap-up commits and pushes. The loop ends only
+on a condition in § *Termination Conditions* or a user interrupt.
 
-If you find yourself about to ask "should I proceed?" — you are violating yolo mode. The user already said yes by invoking `/yolo`.
+- A gap in the spec does not become a question. Pick the conservative reading, record it as an
+  `assumed` row in the spec's § Decisions, and emit the `[AMBIGUITY]` line from `AGENTS.md` §
+  *Ambiguity Protocol*.
+- Tests always run: `/build`'s baseline and wrap-up's full suite are what keep the circuit
+  breaker honest.
+- A MUST-FIX, or a quality receipt that is not GO or approved HOLD, marks the iteration FAIL and
+  blocks its push. The circuit breaker decides what happens next.
+- Never push to `main`, `master` or `develop`.
+- State lives in `tasks/yolo-log.md`, not in context: every iteration gets its entry before the
+  next one starts, and the next iteration starts only once this one's commits are pushed or its
+  FAIL is logged with the reason they were not.
+- New work goes through Phase A. `/build` runs without `/plan` only to resume a plan left open by
+  an earlier iteration.
+- Mark a backlog item `[x]` only when it was built.
+- The whole loop runs in a worktree (§ *Isolation*).
 
 ---
 
@@ -42,7 +53,7 @@ If you find yourself about to ask "should I proceed?" — you are violating yolo
 Enter a worktree **before the first `/plan`**, and stay in it for the whole loop.
 `/build` Step 0.5 treats this as a decision; here it is not one.
 
-The reason is the Iron Law itself. No user prompts means nobody is watching, and
+The reason is that no user prompts means nobody is watching, and
 an unattended loop is exactly when another session — or automation on a
 schedule — checks out a different branch in the shared clone and rewrites the
 files underneath a running edit. Supervised, you notice. Here you do not, and
@@ -59,7 +70,7 @@ that trusts a false green will happily build on top of it for hours.
 
 ---
 
-## When to Use — and When NOT to
+## When to Use — and When not to
 
 | Use `/yolo` when… | Use something else when… |
 |---|---|
@@ -74,9 +85,9 @@ that trusts a false green will happily build on top of it for hours.
 
 Before entering the loop:
 
-1. **Branch safety**: Confirm we are NOT on `main`, `master`, or `develop`. If we are: STOP and ask user for a feature branch name.
-2. **Clean tree**: Run `git status --short`. If uncommitted changes exist that aren't from this session, STOP and ask user how to handle them.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+1. **Branch safety**: Confirm we are not on `main`, `master`, or `develop`. If we are, stop and ask user for a feature branch name.
+2. **Clean tree**: Run `git status --short`. If uncommitted changes exist that aren't from this session, stop and ask user how to handle them.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 4. **Idea capture**: Write the user's idea verbatim to `tasks/yolo-idea.md` (overwrite any previous). This is the source-of-truth prompt that survives context resets.
 5. **Initialize log**: Create `tasks/yolo-log.md` if missing, with this header:
    ```markdown
@@ -84,7 +95,7 @@ Before entering the loop:
    > Append-only. One entry per iteration. State lives here, not in context.
    ```
 
-If any pre-flight check fails, STOP. Do not proceed with partial guards.
+If any pre-flight check fails, stop. Do not proceed with partial guards.
 
 ---
 
@@ -142,7 +153,7 @@ Invoke the `/plan` skill on the current work item, with the following overrides:
 | Step 3 — Slice the spec | Run normally. `/slice` writes § Build Order and the plan block to `tasks/plans/<feature>.md`. |
 | Step 3.5 — Review the spec | Run normally: `/spec-review` dispatches its reviewer and asks nothing. If `/slice` then prints `not ready: <ids>`, do not cross it (`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*): write `## HALT — not ready: <ids>` to `tasks/yolo-log.md` with each open row's finding and stop the loop. |
 | Step 4 — Present | Run normally — it asks nothing anyway. |
-| Step 5 — Divergence check | Run normally. If divergence found, log it to `tasks/yolo-log.md` and proceed — do NOT prompt user. |
+| Step 5 — Divergence check | Run normally. If divergence found, log it to `tasks/yolo-log.md` and proceed — do not prompt the user. |
 | Step 6 — Hand over | Prints no prompt; Phase B invokes `/build` in place instead of waiting for a fresh session to pick up the build prompt. |
 
 After Phase A: `specs/<feature>.md` and `tasks/plans/<feature>.md` must exist on disk with the new plan block.
@@ -212,30 +223,6 @@ HALT (escalate to user) when:
 - **No single plan to resume**: `slice.py active` exits 2. Report its stderr, which names the tied plans or the refusal, and stop.
 
 When halting, write a final entry to `tasks/yolo-log.md` titled `## HALT — <reason>` with diagnostic context. Do not silently exit.
-
----
-
-## Common Rationalizations — Reject These
-
-| Excuse | Reality |
-|---|---|
-| "The user might want to review this plan first" | They opted into yolo. Run the plan auto-confirmed. |
-| "I'll skip the test suite to save time" | The baseline check is the ONLY thing keeping the circuit breaker honest. |
-| "This spec ambiguity needs a clarifying question" | Pick the conservative interpretation, document it in the spec, proceed. |
-| "MUST-FIX failed but I'll push anyway" | No. Mark iteration FAIL. Let the circuit breaker decide. |
-| "I'll keep the plan + build + wrap state in my head between iterations" | No. Write to `tasks/yolo-log.md`. Context is volatile; disk is not. |
-| "I'll just run /build directly without /plan" | Only valid when resuming leftover `[ ]` tasks from a prior iteration. New work items go through Phase A. |
-| "The loop already ran once — I'm done" | Check the backlog. If items remain, loop again. |
-
----
-
-## Red Flags — STOP
-
-- About to send an `AskUserQuestion` between phases → STOP, you're breaking yolo mode.
-- About to push to `main`/`master` → STOP, wrong branch.
-- About to start iteration N+1 while previous iteration's commits haven't been pushed → STOP, fix push first.
-- `tasks/yolo-log.md` missing an entry for the last iteration → STOP, log before continuing.
-- About to mark backlog items `[x]` that weren't actually built → STOP, that's lying.
 
 ---
 
