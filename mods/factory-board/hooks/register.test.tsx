@@ -21,7 +21,7 @@ const SPAWN = {
   tool_use_id: 'tu-1',
   prompt: 'Review slice 3.',
   description: 'review slice 3',
-  subagentType: 'code-reviewer',
+  subagentType: 'general-purpose',
   provider: { plugin: 'engine', tier: 'core' as const },
   parentModel: 'claude-sonnet-5-5',
   background: true,
@@ -44,7 +44,7 @@ test('a spawned agent is a card in its stage column, moves on completion, and op
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /^REVIEW 1$/ })).toBeDefined()
-    expect((await ui.find({ key: 'card:agent-1' }))?.text).toContain('code-reviewer · review slice 3')
+    expect((await ui.find({ key: 'card:agent-1' }))?.text).toContain('general-purpose · review slice 3')
     await ui.unmount()
   }
 
@@ -64,12 +64,12 @@ test('a spawned agent is a card in its stage column, moves on completion, and op
 
     const pressed = await ui.press({ key: 'card:agent-1' })
     expect(pressed?.element).toBe('card:agent-1')
-    expect(await ui.find({ type: 'Text', text: /^code-reviewer · review slice 3$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^general-purpose · review slice 3$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /done · 12s · agent agent-1 · 1 \[AMBIGUITY\]/ })).toBeDefined()
     expect(await ui.find({ text: /Looks fine, two nits/ })).toBeDefined()
 
     await ui.press({ key: 'card:agent-1' })
-    expect(await ui.find({ type: 'Text', text: /^code-reviewer · review slice 3$/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^general-purpose · review slice 3$/ })).toBeUndefined()
     await ui.unmount()
   }
 })

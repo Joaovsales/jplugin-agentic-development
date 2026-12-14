@@ -46,7 +46,7 @@ request do not invoke HyperFrames.
 
 Included in the delegation prompt of Phase 1 Step 1.
 
-- For frontend implementation and `frontend-design-validator`, the exact
+- For frontend implementation, the exact
   project `DESIGN.md` path and contents, selected catalog references, and
   approved concept path and SHA-256 when present. Include the project's own
   launch, test and visual verification commands; do not assume fixed paths,

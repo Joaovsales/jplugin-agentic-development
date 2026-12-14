@@ -20,11 +20,8 @@ assert_file_contains "$build" 'SelectionRequired' 'build rejects missing existin
 assert_file_contains "$build" 'ConceptReviewRequired' 'build requires concept approval'
 assert_file_contains "$build" 'tasks/design-approvals/<feature>.json' 'build records approval receipt'
 assert_file_contains "$build" 'prompt_sha256' 'receipt binds owner prompt'
-assert_file_contains "$repo/.agents/skills/build/SKILL.md" 'frontend-design-validator' 'design validation dispatch'
-for agent in builder frontend-design-validator; do
-  assert_file_contains "$repo/.agents/agents/$agent.md" 'DESIGN.md' "$agent reads brief"
-  assert_file_contains "$repo/.agents/agents/$agent.md" 'concept' "$agent reads concept"
-  assert_file_contains "$repo/.claude/agents/$agent.md" 'DESIGN.md' "$agent Claude mirror reads brief"
-  assert_file_contains "$repo/.claude/agents/$agent.md" 'concept' "$agent Claude mirror reads concept"
-done
+assert_file_contains "$repo/.agents/skills/build/SKILL.md" 'references/delegated-slice.md' 'a delegated UI slice reads the delegated-slice brief'
+slice_brief="$repo/.agents/skills/build/references/delegated-slice.md"
+assert_file_contains "$slice_brief" 'DESIGN.md' "the delegated-slice brief reads the design brief"
+assert_file_contains "$slice_brief" 'concept' "the delegated-slice brief reads the concept"
 finish

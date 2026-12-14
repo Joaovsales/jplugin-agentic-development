@@ -296,26 +296,29 @@ box="$(run_install "" --with-claude)"; h="$box/home"; plant_legacy "$h"
 # A retired template skill copied into ~/.agents/skills/ by an earlier install
 # stays beside its replacement for Pi and Codex: named, never deleted.
 mkdir -p "$h/.agents/skills/deslop"; touch "$h/.agents/skills/deslop/SKILL.md"
-# A retired persona copied by an earlier install stays dispatchable beside its
-# replacement: named, never deleted — ~/.claude/agents/ may hold the user's own.
-# Only an unchanged copy the template shipped gets a removal command, and only for
-# after every project has synced; a same-name file with other content is left alone.
-mkdir -p "$h/.claude/agents" "$h/.agents/agents"
+# A retired persona copied by an earlier install is named, never deleted —
+# ~/.claude/agents/ may hold the user's own.
+# Only an unchanged copy the template shipped gets a removal command; a same-name
+# file with other content is left alone. Pi's copies came from .agents/agents/.
+mkdir -p "$h/.claude/agents" "$h/.agents/agents" "$h/.pi/agent/agents"
 shipped_persona() {  # shipped_persona TREE NAME — the last version the template shipped
   local gone; gone="$(git -C "$REPO" log --diff-filter=D -1 --format=%H -- "$1/agents/$2.md" 2>/dev/null)"
   [ -n "$gone" ] && git -C "$REPO" show "$gone^:$1/agents/$2.md" 2>/dev/null
 }
 shipped_persona .claude code-debugger > "$h/.claude/agents/code-debugger.md" || true
 shipped_persona .agents code-debugger > "$h/.agents/agents/code-debugger.md" || true
+shipped_persona .agents code-debugger > "$h/.pi/agent/agents/code-debugger.md" || true
 printf 'my own debugger, customised\n' > "$h/.claude/agents/backend-developer.md"
 touch "$h/.claude/agents/my-own-agent.md"
 rerun_install "$box" "y" legacy.log
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "retired template agents still installed, unchanged: code-debugger" \
   "agents: an unchanged retired template persona left installed is named"
-unless_shallow assert_contains "$(cat "$box/legacy.log")" "keep them until every project" \
-  "agents: the notice says to keep retired personas until every project has synced"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "no skill of this release dispatches them" \
+  "agents: the notice says no skill dispatches a retired persona"
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "$h/.agents/agents/code-debugger.md" \
   "agents: the ~/.agents/agents copy is named in the removal command too"
+unless_shallow assert_contains "$(cat "$box/legacy.log")" "$h/.pi/agent/agents/code-debugger.md" \
+  "agents: the ~/.pi/agent/agents copy is named in the removal command too"
 unless_shallow assert_contains "$(cat "$box/legacy.log")" "not a copy the template shipped" \
   "agents: a customised file under a retired name is reported as unverified"
 unless_shallow assert_not_contains "$(grep 'rm -f' "$box/legacy.log" || true)" "backend-developer" \
@@ -325,6 +328,7 @@ assert_not_contains "$(cat "$box/legacy.log")" "my-own-agent" \
   "agents: a persona the template never carried is never named"
 assert_file_exists "$h/.claude/agents/code-debugger.md" "agents: ... and never deleted from ~/.claude/agents/"
 assert_file_exists "$h/.agents/agents/code-debugger.md" "agents: ... or from ~/.agents/agents/"
+assert_file_exists "$h/.pi/agent/agents/code-debugger.md" "agents: ... or from ~/.pi/agent/agents/"
 # #475: install.sh removes an unchanged copy of a file the template deleted,
 # a top-level ~/.agents file included, and keeps the user's own files there.
 gone="$(git -C "$REPO" log --full-history --diff-filter=D -1 --format=%H -- .agents/WORKFLOW.md 2>/dev/null)"

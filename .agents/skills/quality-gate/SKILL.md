@@ -111,10 +111,12 @@ transcript carrying it proves the reviewer inherited your context.
 
 ### 1.2 Dispatch the reviewer
 
-Dispatch the `code-reviewer` agent in a **fresh context**. A fork is never a
+Dispatch a general agent at Ceiling tier in a **fresh context**. A fork is never a
 reviewer: it inherits the builder's conversation, which is exactly the prior the
 review exists to keep out. The prompt carries:
 
+- the reviewer's brief to read first, `<this skill>/references/reviewer.md`, by its
+  absolute path;
 - `review-nonce: <value>`, and the instruction to echo it as the output's first line;
 - the seven items of `<this skill>/../../references/review-dispatch-contract.md` § *The seven items*:
   the diff, every relevant spec's path plus its acceptance criteria verbatim (or
@@ -159,7 +161,7 @@ Record the harness's dispatch id and the path of the reviewer's own transcript
 
 ### 1.4 Depth knob: a second pass
 
-For a high-risk diff, dispatch a second `code-reviewer` the same way, in its own
+For a high-risk diff, dispatch a second reviewer the same way, in its own
 fresh context, with the same prompt. Merge its findings with the first pass's and
 deduplicate them: two findings on the same `file:line` with the same defect are
 one finding. A finding keeps its pass-qualified id, `1.3` or `2.1`. Two passes
@@ -198,9 +200,10 @@ reviewed.
 **Mandate**: "Who is right about a disputed finding?" — runs only when Phase 2
 disputed one.
 
-Dispatch the `critic` agent in a fresh context, never a fork, with the
-`review-nonce:` line, the disputed findings verbatim, each dispute's reason, and
-the code they cite. Nothing else: the undisputed findings are not its business.
+Dispatch a general agent at Ceiling tier with a planner floor, in a fresh context,
+never a fork, with the brief `<this skill>/../../references/adversarial-review.md`
+(§ *Tie-break*), the `review-nonce:` line, the disputed findings verbatim, each
+dispute's reason, and the code they cite. Nothing else: the undisputed findings are not its business.
 It answers one line per disputed finding:
 
 ```
@@ -248,7 +251,7 @@ python3 <this skill>/scripts/receipt.py write --outcome "$outcome" [--parent <fi
 
 | Outcome field | Value |
 |---------------|-------|
-| `review` | `{"dispatch": "dispatched" \| "inline", "reason"?, "passes": [{"agent", "dispatch_id", "transcript", "output"}], "disputes"?: [{"finding", "reason"}], "tiebreak"?: {"agent", "dispatch_id", "transcript", "output"}}` — `reason` is required when inline; an inline pass needs only `agent` and `output` |
+| `review` | `{"dispatch": "dispatched" \| "inline", "reason"?, "passes": [{"agent", "dispatch_id", "transcript", "output"}], "disputes"?: [{"finding", "reason"}], "tiebreak"?: {"agent", "dispatch_id", "transcript", "output"}}` — `agent` is the agent type the harness dispatched (`general-purpose`, a Codex role, a Pi agent), never `fork`; `reason` is required when inline; an inline pass needs only `agent` and `output` |
 | `unresolved` | every finding in `Reported, not applied`, four-axis, with `location` (`file:line`), `summary` and, when it came from the review, its `id` |
 | `tests` | Phase 4's record |
 | `scope` | `"full"`, or the `--scope` path list — which requires `--parent <fingerprint>` |
@@ -268,9 +271,11 @@ a delta receipt, for each ancestor's, ending `(inherited from <fp8>)`.
 
 ## Claude Code Enhancements
 
-Dispatch the reviewer with the Agent tool, `subagent_type: code-reviewer`, and
-the tie-break with `subagent_type: critic`. Both are Ceiling tier: pass no
-`model`, so they inherit the session model. Never pass `subagent_type: fork`.
+Dispatch the reviewer and the tie-break with the Agent tool,
+`subagent_type: general-purpose`. The reviewer is Ceiling tier: pass no `model`, so
+it inherits the session model. The tie-break carries a planner floor: pass the
+planner alias only when the session model is below planner tier. Never pass
+`subagent_type: fork`.
 The Agent tool's result names the agent id; the transcript is
 `subagents/agent-<id>.jsonl` under the session's project directory.
 
@@ -303,13 +308,13 @@ Load assumed: [who and how many run this] (source: [path | none found])
 
 Phase 0 — Gate Integrity: [clean / N findings / not checked — <reason>]
 
-Phase 1 — Review: [dispatched code-reviewer <id> / 2 passes <id>, <id> / inline — <reason>]
+Phase 1 — Review: [dispatched <id> / 2 passes <id>, <id> / inline — <reason>]
   structure: [none | N findings]   deslop: [...]   security: [...]   design: [...]   tests: [...]
 
 Phase 2 — Applied: [N fixes — list with file:line and finding id]   Disputed: [ids | none]
   Tests: [PASS / FAIL — N reverted]
 
-Phase 3 — Tie-break: [critic <id>: 1.3 UPHOLD, 2.1 REJECT | not run — no dispute]
+Phase 3 — Tie-break: [<id>: 1.3 UPHOLD, 2.1 REJECT | not run — no dispute]
 
 Phase 4 — Tests: [<affected-test command> exit N on tree <tree8>]
 

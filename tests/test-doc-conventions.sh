@@ -17,7 +17,7 @@ under_test .agents/skills >/dev/null
 # Every swept root must exist — the `|| true` below absorbs grep's no-match
 # exit, but it would also absorb a missing-path error, letting a renamed root
 # silently shrink the sweep's coverage.
-for root in .agents .claude/agents \
+for root in .agents \
             CLAUDE.md AGENTS.md README.md install.sh project-template; do
   assert_file_exists "$root" "M3: sweep root $root exists (sweep coverage intact)"
 done
@@ -28,7 +28,7 @@ SWEEP_CTL="$(fixture_dir)"
 for old in "tasks/memory.md" "tasks/lessons.md" "tasks/bugs.md"; do
   printf 'see %s for details\n' "$old" > "$SWEEP_CTL/m3.md"
   assert_sweep_empty "M3: no live reference to $old" "$SWEEP_CTL/m3.md" \
-    -- grep -rlF --exclude-dir=worktrees "$old" -- .agents .claude/agents \
+    -- grep -rlF --exclude-dir=worktrees "$old" -- .agents \
       CLAUDE.md AGENTS.md README.md install.sh project-template
 done
 for f in .agents/skills/checkpoint/SKILL.md \
@@ -339,8 +339,8 @@ assert_file_not_matches ".agents/references/finding-model.md" '^## Independence 
 assert_contains "$(flatten .agents/references/finding-model.md)" "Verification is the only promotion" \
   "M1: finding-model.md makes verification the only promotion"
 printf 'see finding-model.md § *Independence Accounting* and § *Dispatch Disclosure*\n' > "$SWEEP_CTL/independence.md"
-assert_sweep_empty "M1: nothing under .agents, .claude/agents or AGENTS.md cites Independence Accounting or Dispatch Disclosure" \
-  "$SWEEP_CTL/independence.md" -- grep -rnE 'Independence Accounting|Dispatch Disclosure' -- .agents .claude/agents AGENTS.md
+assert_sweep_empty "M1: nothing under .agents or AGENTS.md cites Independence Accounting or Dispatch Disclosure" \
+  "$SWEEP_CTL/independence.md" -- grep -rnE 'Independence Accounting|Dispatch Disclosure' -- .agents AGENTS.md
 
 taxonomy="$(sed -n '/^## Review Gate Taxonomy/,/^## Core Principles/p' AGENTS.md | tr -d '\r' | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$taxonomy" "agreement between reviewers promotes nothing" \
@@ -559,7 +559,7 @@ done
 printf 'depends on agent-reach\n' > "$SWEEP_CTL/agent-reach.md"
 assert_sweep_empty "lightpanda: agent-reach is not a dependency anywhere outside specs/" "$SWEEP_CTL/agent-reach.md" \
   -- grep -rl --exclude-dir=worktrees "agent-reach" -- \
-    .agents .claude/agents AGENTS.md CLAUDE.md install.sh project-template
+    .agents AGENTS.md CLAUDE.md install.sh project-template
 
 # --- task-registry: the tracker abstraction ----------------------------------
 # The capability is worth nothing if a workflow skill can still reach a tracker
@@ -2005,7 +2005,6 @@ assert_true "wrap-up phases: the scan saw the section citations it exists to che
 # Codex installation and route inspection are discoverable without touching
 # personal configuration. The doctor command is implemented in the next slice.
 for command in 'bash scripts/install-codex.sh --preview' \
-               'bash scripts/install-codex.sh --adopt-legacy' \
                'python3 scripts/agent-policy explain --harness codex' \
                'python3 scripts/agent-policy doctor --harness codex'; do
   assert_file_contains README.md "$command" \
@@ -2026,25 +2025,18 @@ done
 assert_file_not_matches "$BUILD_SKILL" 'Steps 1–4' "build: no stale Steps 1–4 reference"
 assert_not_contains "$(cat .agents/skills/build/references/harness-dispatch.md)" "Design-mode" \
   "revert: harness-dispatch carries no design-mode section"
-assert_file_contains "AGENTS.md" "\`test-engineer\`" "AGENTS.md § Agents names test-engineer"
 assert_not_contains "$(cat AGENTS.md)" "stub → Write → freeze → implement" \
   "revert: AGENTS.md Workflow step 4 names no design-mode loop"
 
 # --- slice 12: test adequacy, now the gate's tests lens (AC14, #507) ---------
-# The test-engineer dispatch folded into the one reviewer's tests lens; the
-# persona stays as a standalone review holding the same model.
+# The test-adequacy review is the one reviewer's tests lens.
 TESTS_LENS="$(flatten .agents/skills/quality-gate/references/lens-tests.md)"
 for token in "An AC with no test" "An edge case neither tested nor defined away" \
-             "A test that reaches past the interface" "With no spec" "(lens: tests)" "test-engineer"; do
+             "A test that reaches past the interface" "With no spec" "(lens: tests)"; do
   assert_contains "$TESTS_LENS" "$token" "quality-gate tests lens: mentions '$token'"
 done
-assert_file_contains ".agents/references/review-dispatch-contract.md" "test-engineer" \
-  "review-dispatch-contract: names test-engineer among dispatched reviewers"
-for f in .agents/agents/test-engineer.md .claude/agents/test-engineer.md; do
-  TE_TEXT="$(cat "$f")"
-  assert_not_contains "$TE_TEXT" "Write job" "revert: $f has no Write job"
-  assert_not_contains "$TE_TEXT" "> Frozen:" "revert: $f reads no freeze line"
-done
+assert_not_contains "$TESTS_LENS" "Write job" "revert: the tests lens has no Write job"
+assert_not_contains "$TESTS_LENS" "> Frozen:" "revert: the tests lens reads no freeze line"
 # --- slice 13: gate fixes (AC15, AC16, D17) ----------------------------------
 P1="$(flatten .agents/skills/quality-gate/references/lens-structure.md)"
 P2="$(flatten .agents/skills/quality-gate/references/lens-deslop.md)"
@@ -2138,15 +2130,11 @@ for token in "You are the owner and long-term maintainer of this codebase" \
 done
 assert_contains "$CHANGING" "how an existing feature behaves" \
   "ownership: the summary names behaviour changes"
-for f in .agents/agents/builder.md .claude/agents/builder.md; do
-  for token in "## Finishing work" "Do not stop while you still owe work the brief asked for" \
-               "when you have gone as far as you usefully can" "## Your report" \
-               "without having seen your tool calls" "fix failed twice:"; do
-    assert_prose_contains "$f" "$token" "builder: $f says '$token'"
-  done
+for token in "## Your report" "without having seen your tool calls" "fix failed twice:"; do
+  assert_prose_contains .agents/skills/build/references/delegated-slice.md "$token" "delegated slice: the brief says '$token'"
 done
-assert_prose_contains .agents/skills/build/SKILL.md 'a builder that returns `fix failed twice:`' \
-  "escalation: /build routes a builder's fix-failed-twice return to the fail-twice rule"
+assert_prose_contains .agents/skills/build/SKILL.md 'a dispatch that returns `fix failed twice:`' \
+  "escalation: /build routes a dispatch's fix-failed-twice return to the fail-twice rule"
 assert_prose_contains .agents/skills/build/SKILL.md "when no stronger model exists" \
   "escalation: /build asks instead of re-running a fix on the model that failed"
 assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
@@ -2184,9 +2172,9 @@ for gate in 'The only question is the approval at the plan step' 'Nothing is pus
 done
 # A count of calls is a budget unless it is one of the two prose uses below.
 budget_hits="$(grep -rnE '[0-9]+(-| )(tool[- ])?calls?\b|[0-9]+-call\b' --include='*.md' \
-  .agents/skills .agents/references .agents/agents .claude/agents .claude/skills 2>/dev/null \
+  .agents/skills .agents/references .claude/skills 2>/dev/null \
   | grep -vE 'N\+1 calls|5 calls hide' || true)"
-assert_eq "" "$budget_hits" "scaffolding: no skill, reference or agent states a tool-call budget number"
+assert_eq "" "$budget_hits" "scaffolding: no skill or reference states a tool-call budget number"
 RESILIENCE_FILE=.agents/references/subagent-resilience.md
 assert_file_not_matches "$RESILIENCE_FILE" '400 lines' "scaffolding: the 400-line Read rule is gone"
 assert_prose_contains "$RESILIENCE_FILE" "only when a compression layer is present" \
@@ -2199,22 +2187,16 @@ for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
     "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
 done
 
-assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to `builder` with the `diagnose` work type' \
+assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to a Builder-tier agent with the `diagnose` work type' \
   "debug: a delegated Phase 1 investigates without fixing"
-for f in .agents/agents/builder.md .claude/agents/builder.md; do
-  assert_prose_contains "$f" "edit no source file, and report the root cause" "builder: $f has a diagnose work type that does not fix"
-done
+assert_prose_contains .agents/skills/build/references/delegated-slice.md "edit no source file, and report the root cause" "delegated slice: the diagnose work type does not fix"
 
 assert_prose_contains .agents/skills/debug/SKILL.md "never as a fixed bug" \
   "debug: Phase 3 does not claim a fixed bug before the full suite"
 assert_file_contains .agents/skills/debug/SKILL.md "Full suite: [not run here" \
   "debug: the report does not fill a full-suite line Phase 3 never ran"
-assert_prose_contains PI_SETUP.md "Upgrading from 1.8.42 or earlier: add the \`builder\` key" \
-  "pi: the overrides example carries the builder migration note"
 assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
-  "pi: the migration note says why builder needs its own override"
-assert_prose_contains PI_SETUP.md "Keep \`backend-developer\`, \`frontend-developer\` and \`code-debugger\` until every" \
-  "pi: the migration note keeps the retired overrides until every project has synced"
+  "pi: the overrides note says why every tier builtin needs its own override"
 assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
   "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
 
@@ -2305,12 +2287,10 @@ assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### Wh
   "prove-it: the issue fix block sits inside Phase 2, before the fix is verified"
 DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
 assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
-for tree in .agents .claude; do
-  assert_prose_contains "$tree/agents/builder.md" "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
-    "prove-it: $tree builder's debug work type writes the failing test first"
-  assert_prose_contains "$tree/agents/builder.md" "A known fix in the brief still needs that failing test." \
-    "prove-it: $tree builder's debug work type requires a red test for a known fix too"
-done
+assert_prose_contains .agents/skills/build/references/delegated-slice.md "Reproduce it with a regression test that fails on the reported symptom before you edit any source" \
+  "prove-it: the delegated debug work type writes the failing test first"
+assert_prose_contains .agents/skills/build/references/delegated-slice.md "A known fix in the brief still needs that failing test." \
+  "prove-it: the delegated debug work type requires a red test for a known fix too"
 
 # /build loads prerequisite handovers and rechecks the UI approval on the
 # inline path too, not only in the delegation prompt (PR #529 review item 6).
