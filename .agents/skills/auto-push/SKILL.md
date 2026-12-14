@@ -51,7 +51,9 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
 
 ## The Rules
 
-The user makes one decision: they approve the plan. Everything after it runs without them.
+The user makes one decision: they approve the plan. Settling the open `/spec-review` rows a
+`not ready:` line names is part of that decision, made before the `y` (Phase A). Everything after it
+runs without them.
 
 - The only question is the approval at the plan step (Phase A). After the `y`, ask nothing more
   until the final report: details the plan did not cover go into its follow-ups, and the branch
@@ -113,7 +115,8 @@ shows each open row with its options, as its Step 4 does, and the user
 settles them first. `/slice` re-runs, and the `y` question is asked only once
 it prints no `not ready:` line.
 
-This is the **only** user prompt in the entire `/auto-push` flow.
+This is the **only** user prompt in the entire `/auto-push` flow; settling a `not ready:` line's
+rows happens inside it, before the `y`.
 
 **Approval handling**:
 

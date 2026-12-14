@@ -221,6 +221,7 @@ HALT (escalate to user) when:
 - **Unrecoverable pre-flight**: dirty tree, red baseline, protected branch.
 - **Push permanently rejected**: branch protection, permission denied (network errors retry per `/wrap-up-session`).
 - **No single plan to resume**: `slice.py active` exits 2. Report its stderr, which names the tied plans or the refusal, and stop.
+- **Spec not ready**: `/slice` prints `not ready: <ids>` after `/spec-review` (Phase A, Step 3.5). Write `## HALT — not ready: <ids>` to `tasks/yolo-log.md` with each open row's finding and stop: only the user settles a row whose ID begins `RV`.
 
 When halting, write a final entry to `tasks/yolo-log.md` titled `## HALT — <reason>` with diagnostic context. Do not silently exit.
 
