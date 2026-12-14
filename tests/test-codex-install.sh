@@ -458,10 +458,10 @@ assert_files_identical "$RBOX/code-debugger.before" "$RCODEX/agents/code-debugge
 ( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
 assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
   "install: retired personas under the current and the pre-rename marker are named"
-assert_contains "$(cat "$RBOX/install.log")" "keep them until every project has synced" \
-  "install: the notice says to keep retired personas until every project has synced"
-assert_contains "$(cat "$RBOX/install.log")" "with the instructions these files carry" \
-  "install: the notice says an unsynced dispatch still runs the retired file's own instructions"
+assert_contains "$(cat "$RBOX/install.log")" "no skill of this release dispatches them" \
+  "install: the notice says no skill dispatches a retired persona"
+assert_not_contains "$(cat "$RBOX/install.log")" "keep them until every project has synced" \
+  "install: the notice no longer says to keep retired personas"
 assert_contains "$(cat "$RBOX/install.log")" "the agent policy maps code-debugger to builder" \
   "install: the successor comes from the policy's [retired_roles] table"
 assert_not_contains "$(cat "$RBOX/install.log")" "maps old-agent" \

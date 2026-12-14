@@ -103,8 +103,7 @@ def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
             stale.append(path)
     if stale:
         print("NOTE: retired jplugin agents still installed: " + " ".join(p.stem for p in stale))
-        print("      projects not yet synced past this release still dispatch them,")
-        print("      with the instructions these files carry; keep them until every project has synced.")
+        print("      no skill of this release dispatches them; remove the ones you did not edit.")
         print("      a marker does not show whether you edited them, so no removal command is printed:")
         for path in stale:
             print(f"        {path}")

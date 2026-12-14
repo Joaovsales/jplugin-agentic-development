@@ -484,8 +484,8 @@ cp -r "$REPO_DIR/.agents/"* "$HOME/.agents/"
 ok "copied" "~/.agents/ ($(find "$HOME/.agents/skills" -name 'SKILL.md' | wc -l | tr -d ' ') skills)"
 # The copy never deletes, so a file the template moved or removed would stay at
 # its old path for good (#475). Only unchanged template copies are removed.
-# Personas are left out: projects not yet synced still dispatch a retired one,
-# so the notice below names them instead.
+# Personas are left out: ~/.agents/agents/ may hold the user's own agents, so
+# step 3 names the retired template copies instead of pruning them.
 bash "$REPO_DIR/scripts/prune-superseded.sh" "$REPO_DIR" "$HOME/.agents" .agents --keep .agents/agents
 # A retired skill whose files were all unchanged is gone after the prune. One
 # with an edited file stays beside its replacement for Pi and Codex. Named, never

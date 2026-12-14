@@ -26,9 +26,10 @@ reviewer prompt carries the branch's `review-nonce:`, the builder holds a canary
 that never enters a prompt, and `receipt.py write` refuses a transcript that lacks
 the nonce or carries the canary, or a pass whose `agent` is `fork`.
 
-Every reviewer dispatch (the `/quality-gate` reviewer and tie-break, the
+Every reviewer dispatch (the `/quality-gate` reviewer, the
 adversarial review, a design, security or test adequacy review) must carry all seven
-(a test adequacy review also takes the test files alongside item 2):
+(a test adequacy review also takes the test files alongside item 2). The `/quality-gate`
+tie-break is not one: it takes only the disputed findings Phase 3 gives it.
 
 | # | Item | Why the reviewer cannot supply it itself |
 |---|------|------------------------------------------|
