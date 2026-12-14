@@ -56,7 +56,7 @@ Placement rules for a local tier:
 
 A per-call model param does not select the local model for one dispatch: on
 Pi the only sanctioned per-call `model` is the escalated-fix exception in
-*Rules* below (#371), so a local model is placed per agent through
+*Rules* below, so a local model is placed per agent through
 `subagents.agentOverrides`.
 
 ## Ceiling

@@ -57,7 +57,7 @@ Every finding any layer emits carries the four axes of the *Finding Model* — `
 ## Quality Gate
 
 Before marking any task complete, confirm:
-- All relevant tests pass, and new code has ≥80% test coverage
+- All relevant tests pass, and every acceptance criterion has a test that exercises it
 - Every user-facing acceptance criterion has an e2e walkthrough in `tasks/e2e-log.md` (`/verify-evidence --scope e2e`)
 - No linting or type errors
 - Code passes the `/quality-gate` review — its structure lens (Clean Code and SOLID), its design lens, and its security lens — and introduces no security vulnerability

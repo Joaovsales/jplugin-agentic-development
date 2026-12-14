@@ -1,9 +1,8 @@
 # Safe moves
 
 The five practices every spec `/make-it-simpler` writes carries as § Decisions
-rows, so the build and the design review hold the simplification to them. They
-came out of the wrap-up-phases rewrite (#204), where each one was a regression
-caught late. § *Cross-area deduplication* is a sixth row, seeded only for a task
+rows, so the build and the design review hold the simplification to them.
+§ *Cross-area deduplication* is a sixth row, seeded only for a task
 sized through it.
 
 1. **Headings are names only.** A heading says what the section is, never a
