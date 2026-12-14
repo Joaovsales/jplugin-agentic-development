@@ -17,8 +17,9 @@ implementation_paths:
 
 Every `/build` session, and every rework run after review, writes one JSON
 record to `tasks/runs/<run-id>.json`: the spec, the base SHA, the model per
-tier, each slice's attempts and three outcomes, the sessions that recorded it with the tokens each billed, the parent
-run it reworks, and the human result of its pull request. `run_ledger.py
+tier, each slice's attempts and three outcomes, the sessions that recorded it
+with the tokens each billed, the parent run it reworks, and the human result
+of its pull request. `run_ledger.py
 stats` recalculates first-pass rate, attempts per merged PR and cost per
 merged PR from those files alone. The decision not to miss: the human result
 has its own command, `decide`, and `record` has no option that sets it, so no
@@ -40,7 +41,7 @@ the report over it. Out of scope: reading PR state from GitHub automatically
 | Totals are derived | `stats` reads only the per-run files; no file stores a running total | issue | `tests/test-run-ledger.sh` § stats: deleting a record changes the report |
 | Idempotent by run id | recording the same run twice leaves every `stats` count unchanged and the record file byte-identical | issue | § idempotent |
 | A final human decision is final | `merged` and `closed` are never replaced; `record` cannot set `human_result` at all | issue | § human decision |
-| Unknown is not zero | missing tokens or cost are stored as the string `unknown` and an aggregate over any unknown value prints `unknown` with a count | issue | § unknown |
+| Unknown is not zero | a session whose tokens could not be read stores the string `unknown`, a run with no session counts as missing, and an aggregate over any missing value prints `unknown` with a count | issue | § unknown |
 | The three outcomes are #441's | slice outcomes reuse `slice_outcome.py`'s values and its `derive()`; a label inconsistent with its results is refused | issue (depends on #441) | § record validation |
 | A bad record is loud | an unreadable, wrong-schema or misnamed file makes `stats` exit 1 naming the file; nothing is skipped silently | inferred | § stats refuses a malformed record |
 | Rollback | deleting `tasks/runs/` and the Phase 6 call restores the prior behaviour; no other store reads the ledger | inferred | no migration exists |
@@ -247,7 +248,7 @@ Constraints: record has no human-result option (D3); outcomes reuse slice_outcom
 - AC1: `run_ledger.py stats` prints `first_pass_rate`, `attempts_per_merged_pr` and `cost_per_merged_pr` derived from the records in the ledger directory, and removing a record changes the report.
 - AC2: recording the same run twice — the same `record` call run again — leaves the record file byte-identical and every `stats` count unchanged.
 - AC3: once a run is decided `merged` or `closed`, `decide` with another result exits 1 and a later `record` of the same run keeps the decision; `record` accepts no human-result option.
-- AC4: a run recorded without tokens or cost stores `"unknown"` for each, and `stats` prints `cost_per_merged_pr=unknown` and `tokens_per_merged_pr=unknown` with the count of merged PRs missing them, never `0`.
+- AC4: a run recorded with no session stores an empty `sessions` list, a session whose transcript could not be read stores `"tokens": "unknown"`, and `stats` prints `cost_per_merged_pr=unknown` and `tokens_per_merged_pr=unknown` with the count of merged PRs missing them, never `0`.
 - AC5: `/build` Phase 6 records the run through `run_ledger.py record`; `/receive-review` decides the parent `changes_requested` and records the rework with `--parent`; `.agents/skills/build/references/run-ledger.md` names every caller, including the merger's `decide`.
 
 ## Implementation Paths
