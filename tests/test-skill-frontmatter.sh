@@ -70,4 +70,29 @@ EOF
   done
 done
 
+# --- A slash-only skill is loaded by nothing (#565) ---------------------------
+# `disable-model-invocation: true` takes a skill out of the listing, and the
+# Skill tool then refuses it. A skill, lane step or routine prompt that runs it
+# would fail at runtime with every test green, so each one is checked here.
+# The patterns are the invocation shapes the tree uses: "run `/x`", "invoke
+# `/x`", and a numbered step that starts with `/x`.
+invokes() {  # <name> <path>... — print the lines that run /<name> as a step
+  local name="$1"; shift
+  grep -rnE "([Rr]un|[Ii]nvoke)s? \`/$name([ \`]|$)|^[0-9]+\. \`/$name([ \`]|$)" -- "$@" 2>/dev/null
+}
+LOADERS=".agents/skills .claude/skills"
+assert_true "Slash-only: the invocation pattern finds Run \`/tidy\` (positive control)" -- \
+  test -n "$(invokes tidy .agents/skills/wrap-up-session/references/routine-prompts/tidy.md)"
+assert_true "Slash-only: the invocation pattern finds invoke \`/start-qa\` (positive control)" -- \
+  test -n "$(invokes start-qa .agents/skills/verify-evidence/SKILL.md)"
+for md in .agents/skills/*/SKILL.md .claude/skills/*/SKILL.md; do
+  [ -f "$md" ] || continue
+  awk 'NR == 1 && /^---/ { fm = 1; next } fm && /^---/ { exit } fm' "$md" \
+    | grep -q '^disable-model-invocation: true' || continue
+  name="$(basename "$(dirname "$md")")"
+  # shellcheck disable=SC2086 — LOADERS is a word list on purpose.
+  hits="$(invokes "$name" $LOADERS | grep -v "^$(dirname "$md")/")"
+  assert_eq "" "$hits" "Slash-only: nothing runs /$name, which sets disable-model-invocation: true"
+done
+
 finish

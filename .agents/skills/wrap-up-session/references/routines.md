@@ -418,6 +418,7 @@ architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ### `tidy` — steps
 
+Template repository only: `/tidy` lives in its `.claude/skills/`, not in the plugin.
 Lens: harness hygiene. Engine: every `/tidy` check — `suite`, `inventory`,
 `retired`, `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
 `shortcuts`, `tools` (the list is `/tidy` § *The checks*;

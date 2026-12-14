@@ -84,21 +84,15 @@ environment are the scheduler's, not this file's.
 
 ### The checks
 
-Each check names the surfaces it reads. A surface that does not exist in the host
-repository — a downstream project has no `README.md` skills table, no `AGENTS.md`
-table — is **skipped with a note** in the report, never a finding. One skill serves the
-template and its descendants, with one difference. A descendant is any checkout
-whose `origin` is not the template repository
-(`github.com/Joaovsales/jplugin-agentic-development`). There the managed block
-of `AGENTS.md` is replaced by `/sync`, so `inventory` treats it as read-only
-(report, never edit), and the descendant's own allowlist entries live
-in `.claude/tidy-allowlist` — one `path — reason` per line, same format — read
-in addition to the seed list at the end of this file.
+Each check names the surfaces it reads. A surface that does not exist in the
+checkout is **skipped with a note** in the report, never a finding. The skill ships
+only in the template repository's `.claude/skills/`, so a run is always in the
+template or a mirror of it.
 
 | Check | Reads | Finds |
 |-------|-------|-------|
 | `suite` | the project's test runner, discovered the way `/wrap-up-session` § *Full suite* does (`package.json`, `Makefile`, `pyproject.toml`, `TESTING.md`; in this repository, `tests/run.sh`) | a red suite. Ordered first; nothing is fixed on a red baseline. No runner → **inconclusive** |
-| `inventory` | `.agents/skills/` (the canonical tree; Claude Code loads it through the `jplugin` plugin) ↔ the skills table in `README.md` (table rows whose first cell is a backticked `/<name>`; the one catalog — the `AGENTS.md` managed block carries none and the session banner lists no skills); this repository's own skills under `.claude/skills/` (`/tidy`, `/verify-task-registry`) do not ship in the plugin and have no row | a skill present in one surface and absent from another, **in either direction**. A directory with no row is Tier 0 in the template repository — the row is determined by its `description`, and the fix is `python3 <template-clone>/scripts/render-skills-table.py`, which rewrites the whole table between the `<!-- skills-table:begin -->` / `<!-- skills-table:end -->` markers from the frontmatter (its `--check` is the drift test `tests/test-skills-table.sh` runs) — and Tier 1 in a descendant, where the README is the descendant's own. A row naming a skill in neither tree is skipped when the *Allowlist* names it (`graphify` is registered on purpose), otherwise Tier 1: it may be a global-only skill the surface's prose still relies on, so the remedy (remove the row, or vendor the skill) is printed, not applied |
+| `inventory` | `.agents/skills/` (the canonical tree; Claude Code loads it through the `jplugin` plugin) ↔ the skills table in `README.md` (table rows whose first cell is a backticked `/<name>`; the one catalog — the `AGENTS.md` managed block carries none and the session banner lists no skills); this repository's own skills under `.claude/skills/` (`/tidy`, `/verify-task-registry`) do not ship in the plugin and have no row | a skill present in one surface and absent from another, **in either direction**. A directory with no row is Tier 0 in the template repository — the row is determined by its `description`, and the fix is `python3 scripts/render-skills-table.py`, which rewrites the whole table between the `<!-- skills-table:begin -->` / `<!-- skills-table:end -->` markers from the frontmatter (its `--check` is the drift test `tests/test-skills-table.sh` runs). A row naming a skill in neither tree is skipped when the *Allowlist* names it (`graphify` is registered on purpose), otherwise Tier 1: it may be a global-only skill the surface's prose still relies on, so the remedy (remove the row, or vendor the skill) is printed, not applied |
 | `retired` | `git log --no-renames --diff-filter=D --name-only --format= -- '.agents/skills/*/SKILL.md' '.claude/skills/*/SKILL.md'` — the retired set is *computed from history* over the canonical tree and `.claude/skills/`, never typed, minus every name that still has a `SKILL.md` in either tree (a skill moved between them is live) — against every file outside `tasks/` and `specs/` | a retired skill still named **as live**: a banner line, a table row, a `/build` delegation, a hook that branches on it, an install or sync copy list. `tasks/` and `specs/` are history and exempt |
 | `installed` | `~/.claude/agents/`, `~/.agents/` against what `install.sh` would write from `HEAD`; `~/.claude/plugins/installed_plugins.json` for the `jplugin@jplugin-agentic-development` record; `~/.claude/skills/` for pre-plugin copies of template names; the copies an earlier `install.sh` wrote and nothing reads now — a `~/.claude/CLAUDE.md` with the template header in its first five lines or a pointer-only `@AGENTS.md` body, `~/.claude/hooks/session-start.sh` with its `SessionStart` entry in `~/.claude/settings.json`, the managed block in `~/.codex/AGENTS.md` | a stale, missing, or retired installed copy. No `~/.claude/` on this machine → **inconclusive** with the note |
 | `refs` | paths in backticks in `AGENTS.md`, `README.md`, `PI_SETUP.md`, and every `SKILL.md` | a path that resolves nowhere after trying the literal path, `~` expansion, and a basename search over `git ls-files`, minus the *Allowlist*. Placeholders (`<name>`) and globs are not paths |
@@ -111,11 +105,11 @@ in addition to the seed list at the end of this file.
 
 Per-check notes, where the table is not enough:
 
-- **`retired`.** The set is the union over the canonical tree and the retired
-  `.claude/skills/` copy, because a skill retired before the canonical tree existed
-  lived only under `.claude/skills/` (`deslop`, `simplify`, `verify-e2e` here).
-  A name whose directory exists again at `HEAD` under `.agents/skills/` was re-added, not
-  retired: drop it from the set. A test that asserts the retirement, or a `/sync`
+- **`retired`.** The set is the union over `.agents/skills/` and `.claude/skills/`,
+  because a skill retired before the canonical tree existed lived only under
+  `.claude/skills/` (`deslop`, `simplify`, `verify-e2e` here). A name whose directory
+  exists at `HEAD` under either tree was re-added or moved, not retired: drop it from
+  the set (`tidy` and `verify-task-registry` moved to `.claude/skills/`). A test that asserts the retirement, or a `/sync`
   step that removes the skill downstream, names it without treating it as live —
   not a finding. `git rev-parse --is-shallow-repository` → `true` makes `retired`
   (and the local-branch half of `worktrees`) **inconclusive: shallow clone**,
@@ -163,7 +157,7 @@ Every finding lands in exactly one tier, and the tier decides what the pass may 
 - **Tier 0 — mechanical, reversible, tree content.** Fixed in the pass and
   committed: deleting a stray; adding a table row whose correct text is fully
   determined by the skill directory and the skill's own `description` — in the
-  template repository by re-running `python3 <template-clone>/scripts/render-skills-table.py`
+  template repository by re-running `python3 scripts/render-skills-table.py`
   (removing one is Tier 1 — see `inventory`); repairing a moved
   reference, a directory path whose basename resolves to exactly one file.
 - **Tier 1 — needs judgment, or touches the operator's machine.** Reported with
@@ -245,10 +239,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
    own *Allowlist* section. A bare path is not an entry. An installed-only skill
    directory is allowlisted by name as `installed:<name>`, never as a spelled-out
    home path — the reference guard reads `.agents/skills/<name>` as a repository
-   path that must exist. Entries here ship with the template; a descendant's own
-   entries live in `.claude/tidy-allowlist` — directly under `.claude/`, outside
-   every syncable root, the same reasoning as `.claude/sync-keep` — because
-   `/sync` overwrites this file.
+   path that must exist. Entries here ship with the template.
 9. **One concern per commit.** Strays, a table row, a banner line, a reference:
    four findings, four commits, each message naming the check —
    `chore(tidy): <check> — <what>`.

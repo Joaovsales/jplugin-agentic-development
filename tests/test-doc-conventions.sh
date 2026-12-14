@@ -195,7 +195,7 @@ for f in .claude/skills/tidy/SKILL.md; do
                "no commits, no \`upsert --apply\`" "never folded into" \
                "## Allowlist" "CLAUDE.local.md — " "installed:" "graphify — " \
                "'.claude/skills/*/SKILL.md'" "headRefOid" "--untracked-files=no" \
-               "is-shallow-repository" "detached" ".claude/tidy-allowlist" \
+               "is-shallow-repository" "detached" \
                "unshipped, provenance unknown" "routine/tidy/<YYYYMMDD>-sweep" \
                "routine-prompts/tidy.md"; do
     assert_file_contains "$f" "$token" "tidy: $f contains '$token'"
