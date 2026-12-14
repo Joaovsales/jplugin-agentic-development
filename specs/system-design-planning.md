@@ -68,12 +68,13 @@ tracker except through `task-registry.py`.
   render re-run to the same paths, and the paths are reprinted. No filing.
 - **Reviewer approves in chat before the render is printed**: not approval; the
   skill renders and asks again.
-- **Every spec, before rendering**: Step 5 invokes `/spec-review`, which
-  dispatches one reviewer in a fresh context and answers every finding in the
-  spec; a finding it leaves open, or a review that did not run, is an `open`
-  `RV` row in *Decisions*, and the readiness gate prints `not ready:` in place
-  of the build prompt (`specs/spec-review.md`). This skill dispatches no
-  reviewer itself.
+- **Before rendering**: Step 5 runs `slice.py review-trigger`, and invokes
+  `/spec-review` only when it prints `review: required`
+  (`specs/spec-review-trigger.md`). The review dispatches one reviewer in a
+  fresh context and answers every finding in the spec; a finding it leaves
+  open, or a review that did not run, is an `open` `RV` row in *Decisions*,
+  and the readiness gate prints `not ready:` in place of the build prompt
+  (`specs/spec-review.md`). This skill dispatches no reviewer itself.
 - **Tracker unreachable or approval required**: `upsert` records locally and
   reports publication pending; the plan block is still written; nothing is
   retried silently.
