@@ -1456,3 +1456,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-12] — /tidy check headings are names (#437)
 - Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
 - Learnings captured: none (safe-moves 1 already states the rule).
+
+### [2026-12-14] — Session recap spec: local SQLite instead of Notion
+- Key changes: `specs/session-recap.md` keeps the history in one local SQLite file outside any repository, written only by `session_recap.py` (`collect`, `label`, `report`), with a markdown recap per week beside it. The Notion connector, its parent-page argument and its partial-write rules are gone, and rows outlive transcript retention. Re-sliced into five slices. Reviewed by one critic pass and two quality-gate passes, with every finding applied; receipt GO.
+- Learnings captured: [A scheduled job covers every period since its last run](solutions/patterns/a-scheduled-job-covers-every-period-since-its-last-run.md).
