@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-json-output
+description: Plan a JSON output mode without writing code.
+tags: [plan]
+context:
+  scaffold_script: fixture.sh
