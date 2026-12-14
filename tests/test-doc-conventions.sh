@@ -2169,6 +2169,10 @@ for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
     assert_prose_contains "$f" "$gate" "scaffolding: $f keeps the gate '$gate'"
   done
 done
+assert_prose_contains .agents/skills/yolo/SKILL.md 'approved HOLD, marks the iteration FAIL and blocks its push' \
+  "scaffolding: /yolo's MUST-FIX/receipt gate still blocks the push"
+assert_prose_contains .agents/skills/auto-push/SKILL.md 'approved HOLD, blocks the push' \
+  "scaffolding: /auto-push's MUST-FIX/receipt gate still blocks the push"
 assert_prose_contains .agents/skills/yolo/SKILL.md 'emit the `[AMBIGUITY]` line' \
   "scaffolding: /yolo routes a spec gap through the [AMBIGUITY] protocol"
 for gate in 'The only question is the approval at the plan step' 'Nothing is pushed without that approval.'; do
