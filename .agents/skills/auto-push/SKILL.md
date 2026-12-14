@@ -2,7 +2,7 @@
 name: auto-push
 description: Semi-autonomous pipeline. User describes an idea; agent runs /plan and PAUSES for explicit approval. After approval, /build and /wrap-up-session run autonomously through commit and push.
 argument-hint: "[short feature description]"
-disable-model-invocation: false
+disable-model-invocation: true
 harness: universal
 ---
 
