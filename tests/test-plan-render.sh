@@ -338,7 +338,8 @@ assert_contains "$NR" 'card card-prompt not-ready' "not-ready: the panel switche
 assert_contains "$NR" '<p class="not-ready-msg">Not ready: <a href="#d2">D2</a>, <a href="#q1">Q1</a></p>' "not-ready: the panel names the same ids /slice prints"
 assert_contains "$NR" 'data-copy-from="build-prompt-text" disabled>Copy build prompt</button>' "not-ready: copy is disabled"
 assert_not_contains "$NR" '<details class="prompt-stale" open' "not-ready: the superseded prompt text is not shown as executable"
-assert_eq "not ready: D2, Q1" "$(cd "$FIX" && "$TEST_PYTHON" "$REPO_ROOT/.agents/skills/slice/scripts/slice.py" readiness --spec full.md)" "not-ready: /slice readiness names the same ids for the same spec"
+# `review missing` is /slice's alone: the page cannot know `--unattended` (specs/spec-review-trigger.md D13).
+assert_eq "not ready: D2, Q1, review missing" "$(cd "$FIX" && "$TEST_PYTHON" "$REPO_ROOT/.agents/skills/slice/scripts/slice.py" readiness --spec full.md)" "not-ready: /slice readiness names the page's ids, then the review full.md requires"
 assert_contains "$(between '<header class="masthead"' '</header>' "$FULL")" 'Not ready' "not-ready: the first screen says the prompt is not ready"
 assert_contains "$PANEL" 'quote &quot;values&quot; &amp; &lt;escape&gt; them' "prompt: the prompt payload is HTML-escaped"
 assert_not_contains "$PSHAPE" 'id="build-prompt"' "prompt: an unsliced spec has no prompt panel"

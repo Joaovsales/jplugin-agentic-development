@@ -1,7 +1,7 @@
 ---
 name: slice
 description: Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan file in tasks/plans/, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes.
-argument-hint: "<spec path> [--issue #N]"
+argument-hint: "<spec path> [--issue #N] [--unattended]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -24,7 +24,7 @@ started.
 The spec's § Acceptance Criteria, its `implementation_paths` frontmatter and
 § Decisions, and the current tree.
 
-## Propose: `/slice <spec> [--issue #N]`
+## Propose: `/slice <spec> [--issue #N] [--unattended]`
 
 ### 1. Validate before writing anything
 
@@ -102,17 +102,23 @@ Read the grammar before writing the block. The grammar is
 ### 5. Gate readiness and write the build prompt
 
 First the readiness gate — a build started while a decision is open just
-guesses it:
+guesses it. `/slice` forwards its own `--unattended` argument, which the
+unattended routes pass:
 
 ```bash
-python3 <this skill>/scripts/slice.py readiness --spec <spec>
+python3 <this skill>/scripts/slice.py readiness --spec specs/<feature>.md [--unattended]
 ```
 
 Silent and exit 0 when every § Decisions row is settled and no open question
 blocks a slice. Otherwise it prints `not ready: <ids>` — the open decisions,
-then the questions whose `Blocks` names a slice — and exits 1: `/slice` writes
-no prompt fence, still runs Step 6, then prints that line in place of the
-prompt and exits non-zero.
+then the questions whose `Blocks` names a slice, then `review missing` — and
+exits 1: `/slice` writes no prompt fence, still runs Step 6, then prints that
+line in place of the prompt and exits non-zero. `review missing` means the
+spec requires a `/spec-review` (`slice.py review-trigger` names why,
+specs/spec-review-trigger.md) and carries no `> Review: run <n>` line; a
+`> Review: skipped` line never satisfies it, and any run line does, however
+the spec changed after it. The page does not show `review missing`: it cannot
+know `--unattended`.
 A question whose `Blocks` is `none` never gates. Exit 2 names a malformed
 section as `<spec>:<line>: <reason>`. The visual plan page reads the spec the
 same way and shows the same ids as **Not ready** with copy disabled.

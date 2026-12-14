@@ -16,7 +16,8 @@ mechanical questions a human should never have to hold in their head:
   * **check** — after a slice closes, did its diff actually stay inside the
     surface it declared? Exit 1 on surface drift.
   * **readiness** — may a build prompt be printed at all? Not while a decision
-    is `open` or an open question blocks a slice (specs/readable-visual-plans.md).
+    is `open` or an open question blocks a slice (specs/readable-visual-plans.md),
+    nor while a required `/spec-review` has not run (specs/spec-review-trigger.md).
   * **review-trigger** — does the spec need a `/spec-review`? A skip is written
     into the spec as its `> Review: skipped` line (specs/spec-review-trigger.md).
 
@@ -372,17 +373,25 @@ def _use_visual_plan_parser() -> None:
 
 
 def cmd_readiness(args: argparse.Namespace) -> int:
-    """Exit 0 silently when a build prompt may be printed, 1 with `not ready: <ids>`, 2 when unreadable."""
+    """Exit 0 silently when a build prompt may be printed, 1 with `not ready: <ids>`, 2 when unreadable.
+
+    The ids are the open decisions and blocking questions, then `review missing`
+    when the spec requires a `/spec-review` and carries no `> Review: run` line
+    (specs/spec-review-trigger.md): a `skipped` line never satisfies it, and any
+    run line does, however the spec changed after it.
+    """
     _use_visual_plan_parser()
     from plan_md import SpecError  # noqa: E402  (path set up above)
     from plan_model import not_ready_ids, read_plan  # noqa: E402
 
     try:
         ids = not_ready_ids(read_plan(args.spec))
+        if review_run(args.spec) is None and review_criteria(args.spec, args.unattended):
+            ids.append("review missing")
     except SpecError as exc:
         print(f"slice: {args.spec}:{exc.line}: {exc.reason}", file=sys.stderr)
         return 2
-    except OSError as exc:
+    except (SpecPathError, SliceError, OSError) as exc:
         print(f"slice: {exc}", file=sys.stderr)
         return 2
     if ids:
@@ -1211,6 +1220,7 @@ def build_parser() -> argparse.ArgumentParser:
     readiness_parser = sub.add_parser(
         "readiness", help="Refuse a build prompt while a decision is open or a question blocks a slice.")
     readiness_parser.add_argument("--spec", required=True, help="path to the spec")
+    readiness_parser.add_argument("--unattended", action="store_true", help="the run is unattended: a review is required")
 
     trigger_parser = sub.add_parser(
         "review-trigger", help="Decide whether the spec needs a /spec-review; on a skip, write its `> Review: skipped` line.")

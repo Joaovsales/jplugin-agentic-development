@@ -659,9 +659,13 @@ printf '\n--- readiness: an open decision or a blocking question refuses the bui
 # before printing a build prompt. The ids it names are the ones the visual
 # plan page shows as `Not ready:`, because both read the spec the same way.
 READY_TMP="$(fixture_dir)"
-readiness_spec() {  # <file> <D2 status> <Q1 Blocks>
+readiness_spec() {  # <file> <D2 status> <Q1 Blocks> [title blockquote] [extra decision row]
+  # Two slices over two components require a review (specs/spec-review-trigger.md),
+  # so the default fixture carries a run line: these checks are about decisions.
   cat > "$1" <<SPEC
 # Spec: Readiness fixture
+
+${4-> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · fixture.review.md}
 
 ## Decisions
 
@@ -669,6 +673,7 @@ readiness_spec() {  # <file> <D2 status> <Q1 Blocks>
 |---|---|---|---|---|---|
 | D1 | Format | CSV, JSON | CSV | A consumer needs nesting | settled |
 | D2 | Threshold | 50000, 100000 | 50000 | Rows grow | $2 |
+${5:-}
 
 ## Open questions
 
@@ -702,9 +707,30 @@ OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/broken.md" 2>&1)"; CODE=$?
 assert_eq "2" "$CODE" "readiness: a malformed Decisions table exits 2"
 assert_contains "$OUT" "broken.md:7: " "readiness: the failure names <spec>:<line>"
 assert_eq "" "$(find "$RENDER_SCRIPTS" -name __pycache__)" "readiness: importing the renderer's parser writes no bytecode"
+
+# A required review that never ran refuses the build prompt (AC4, D8, D9, D10).
+readiness_spec "$READY_TMP/no-review.md" open 2 ""
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/no-review.md" 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC4): a required review with no run line exits 1"
+assert_eq "not ready: D2, Q1, review missing" "$OUT" "readiness (AC4): review missing follows the open ids"
+readiness_spec "$READY_TMP/skipped.md" settled none "> Review: skipped — one slice, one component, no contract change, attended run"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/skipped.md" 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC4): a skip line never satisfies a required review"
+assert_eq "not ready: review missing" "$OUT" "readiness (AC4): review missing alone"
+readiness_spec "$READY_TMP/not-run.md" settled none "> Review: run 2 · not run — no dispatch · fixture.review.md" "| RV2 | Review did not run | rerun | rerun | — | open |"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/not-run.md" 2>&1)"; CODE=$?
+assert_eq "not ready: RV2" "$OUT" "readiness: a not-run line satisfies review missing; its open RV row still blocks"
+printf -- '---\nimplementation_paths:\n  - src/a/x.py\n---\n\n# Spec: One\n\n> Origin: test\n\n## Decisions\n\n| # | Question | Decision | Source | Why |\n|---|---|---|---|---|\n| D1 | Format | CSV | user | fixed |\n' > "$READY_TMP/one.md"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/one.md" 2>&1)"; CODE=$?
+assert_eq "0" "$CODE" "readiness (D10): a spec that needs no review passes with no Review line at all"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/one.md" --unattended 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC5): --unattended requires the review"
+assert_eq "not ready: review missing" "$OUT" "readiness (AC5): an unattended run names review missing"
 SLICE_DOC="$REPO/.agents/skills/slice/SKILL.md"
 assert_file_contains "$SLICE_DOC" "slice.py readiness --spec" "readiness: /slice runs the readiness check before the build prompt"
 assert_file_contains "$SLICE_DOC" "not ready: <ids>" "readiness: /slice documents the not-ready output"
+assert_file_contains "$SLICE_DOC" "slice.py readiness --spec specs/<feature>.md [--unattended]" "readiness (AC5): /slice forwards its --unattended to readiness"
+assert_file_contains "$SLICE_DOC" "review missing" "readiness (AC4): /slice names the review-missing refusal"
 assert_file_contains "$REPO/.agents/skills/slice/references/build-prompt.md" "slice.py readiness" "readiness: the build-prompt reference names the gate"
 assert_file_not_matches "$SLICE_DOC" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired open-row [AMBIGUITY] rule is gone (D26)"
 assert_file_not_matches "$REPO/.agents/skills/slice/references/build-prompt.md" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired rule is gone from the reference too"
