@@ -48,8 +48,8 @@ exploration: an artifact on disk without a returned result reads to the caller a
 > emitting its structured result. The orchestrator saw no return, treated it as a failure, and
 > redid the entire job twice. The work was never the problem; the last turn was.
 
-**Name the tools you want it to use**, not only the ones to avoid. The same agent, told not to
-`Read` large files, substituted shell `grep`/`sed` loops for most of its work.
+**Name the tools you want it to use**, not only the ones to avoid: an agent told only what not
+to do picks its own substitute.
 
 ### Rule 1b — Generated size is the real budget, and never return the artifact twice
 
@@ -252,7 +252,8 @@ tokens. When such a layer is present, keep each result small enough not to trip 
 range you need (`Read` with an offset and limit, or `sed -n '1,120p'`), use symbol-level tools
 where the setup has them, and search with a specific `Grep` pattern rather than a repo-wide
 `grep -r`. Paste these rules into a reading sub-agent's prompt only when a compression layer is
-present; they are never inferred:
+present (the setup configures one, or a result in your own session came back as a placeholder);
+they are never inferred:
 
 ```
 - If a result looks like a compression placeholder, re-issue the same read at a narrower scope

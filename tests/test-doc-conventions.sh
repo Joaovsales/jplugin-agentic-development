@@ -2163,7 +2163,7 @@ for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
     assert_file_not_matches "$f" "$dead" "scaffolding: $f drops '$dead'"
   done
   assert_file_matches "$f" '^## The Rules$' "scaffolding: $f states its gates under ## The Rules"
-  for gate in 'Tests always run' 'blocks' 'Never push to `main`, `master` or `develop`.'; do
+  for gate in 'Tests always run' 'A MUST-FIX, or a quality receipt that is not GO or approved HOLD' 'Never push to `main`, `master` or `develop`.'; do
     assert_prose_contains "$f" "$gate" "scaffolding: $f keeps the gate '$gate'"
   done
 done
