@@ -19,11 +19,11 @@ from every repository, into labeled rows in a local SQLite database and one
 markdown recap beside it. A stdlib script reads the transcripts Claude Code
 already writes to disk, computes every field code can compute, and owns every
 read and write of the database; the model only judges the rest, through
-read-only sub-agents. Nothing leaves the machine. The decision not to miss:
-**the recap files no issues.** Harness issues come only from the existing
-`workflow` producer, which reads this repository's sessions alone and never
-quotes a prompt, a transcript or another project. The recap links that
-producer's records instead.
+labeling sub-agents that read redacted packets. The store and the recap stay on
+the machine. The decision not to miss: **the recap files no issues.** Harness
+issues come only from the existing `workflow` producer, which reads this
+repository's sessions alone and never quotes a prompt, a transcript or another
+project. The recap links that producer's records instead.
 
 ## Problem
 
@@ -41,13 +41,13 @@ being measured.
 |------------|-------|--------|-------------|
 | Session source | Only the on-disk transcripts under the given roots; no hook, no telemetry, no change inside sessions | user | AC9: no hook or settings file under the skill |
 | Public tracker | Nothing the recap computes or judges reaches GitHub; issues come only from the `workflow` producer | user | AC9: the skill holds no `upsert` call |
-| Local only | One SQLite file, through Python's stdlib `sqlite3`, outside any git working tree; the script imports no network module, and the only network call in a run is the `git fetch` of `--repo` | user | AC9; AC7: a `--db` inside a working tree exits 2 |
-| One writer | Only `session_recap.py` reads or writes the database; the model never writes SQL | design | AC9: `SKILL.md` names no table |
+| Local store | One SQLite file, through Python's stdlib `sqlite3`, outside any git working tree; the script imports no network module, and its only network call is the `git fetch` of `--repo` in `report` | user | AC9; AC7: a `--db` inside a working tree exits 2 |
+| One writer | Only `session_recap.py` reads or writes the database; the model never writes SQL. The operator may open the file read-only with any SQLite tool | design | AC9: `SKILL.md` holds no SQL |
 | Redaction | Every string the script stores or writes passes the one scrub function in § Data models | user | AC6: each secret placed in a message, a tool subject and a suite command |
-| Week | Monday 00:00 to the next Monday 00:00 in the operator's zone, given as an IANA name (`America/Sao_Paulo` for the owner) | user | AC1 |
+| Week | Monday 00:00 to the next Monday 00:00 in the operator's zone, given as an IANA name; the database keeps the zone of its first run and refuses another | user | AC1; AC11 |
 | Settled sessions | A run starts no earlier than 60 minutes after the week ends, so every session of the week has settled | user | AC7: an earlier run exits 2 |
-| Run size | At most 100 sessions collected per run, the most recently active first; the rest are counted as unexamined, and the recap names the count and the re-run that covers them (`--max-sessions`) | user | AC7 |
-| Model context | The run's own context reads only the summary lines and the labels; each labeling sub-agent reads at most one batch of 10 judge packets; the trace never enters a model | user | AC7: the summary line names counts and paths, not contents |
+| Labeling budget | Every session of the week is collected; at most 100 packets are labeled per run (`--max-labels`), the oldest unlabeled first, and the rest wait for the next run. The recap names the unlabeled count | user | AC12 |
+| Model context | The run's own context reads only the summary lines and the labels; each labeling sub-agent reads at most one batch of 10 packets; no trace enters a model | user | AC7: the summary line names counts and paths, not contents |
 | Cost | An estimate from tokens and the script's price table, never a partial total | user | AC3 |
 | Template | The skill ships to downstream projects and carries no owner-specific value; the zone is a required argument | user | AC8 |
 
@@ -59,33 +59,33 @@ being measured.
 |-----------|----------------------------|-------|
 | Claude Code (existing) | The transcripts under `~/.claude/projects` | — |
 | `read_transcript.py` (changed) | How the transcript JSONL is parsed | transcripts |
-| `session_recap.py` (new) | The week window, the computed fields, the redaction, the price table, the database schema and every row in it, the recap markdown | parsed sessions; `workflow-incidence.py`'s `display` and `declared_full_suite`; the `--repo` default branch's `tasks/sweeps/` listing |
+| `session_recap.py` (new) | The week window, the computed fields, the redaction, the price table, the judged-field enums, the database schema and every row in it, the recap markdown | parsed sessions; `workflow-incidence.py`'s `display` and `declared_full_suite`; `task-registry lanes`; the `--repo` default branch's `tasks/sweeps/` listing |
 | `/session-recap` (new) | The labeling rubric and the order of the run | the script's summary lines; packet files through its sub-agents |
-| The database (new, local file) | The history: every session row, its trace, its labels, each week's run | — |
+| The database (new, local file) | The history: every session row, its packet, its labels, each week's recap state | — |
 | `workflow` producer (existing) | Harness issues filed from this repository's sessions | transcripts of this repository |
 
 ### Interaction
 
 ```flow
-caption: One weekly run, from transcripts to the recap file
+caption: One weekly run, from transcripts to the recap files
 scheduler -> session-recap (new) : (1) /session-recap --tz ZONE
 session-recap (new) -> session_recap.py (new) : (2) collect --tz --out
 session_recap.py (new) -> read_transcript.py (changed) : (3) parse each session of the week
 session_recap.py (new) -> database : (4) upsert rows, export packets that need labels
 session-recap (new) -> labeling sub-agents : (5) one batch of 10 packets each
-session-recap (new) -> session_recap.py (new) : (6) label --in labels.jsonl
-session-recap (new) -> session_recap.py (new) : (7) report --week --repo
+session-recap (new) -> session_recap.py (new) : (6) label --in batch file --out, once per batch
+session-recap (new) -> session_recap.py (new) : (7) report, which fetches --repo
 ```
 
 | Arrow | Mode | On timeout | On duplicate |
 |-------|------|------------|--------------|
-| (1) | sync | The run is abandoned; rows already collected stay, and the next run labels and reports them first (§ Unfinished weeks) | A second run of the same week rewrites the same rows and the same recap file |
-| (2) | sync | The script has no network and finishes or exits non-zero; the skill stops | Rows are keyed on session id; a session's trace and usage rows are replaced in the same transaction |
+| (1) | sync | The run is abandoned; rows already collected stay, and the next run labels and reports them (§ Unfinished weeks) | A second run of the same week rewrites the same rows and the same recap file |
+| (2) | sync | The script finishes or exits non-zero; the skill stops | Rows are keyed on session id; a session's child rows are replaced in the same transaction |
 | (3) | sync, in process | — | — |
 | (4) | sync, one transaction | A second run waiting more than 30 s on the database lock exits 2 and writes nothing | — |
 | (5) | sync | A batch that fails or returns a malformed shape is dropped; its rows stay unlabeled and are exported again next run | — |
-| (6) | sync, one transaction | — | A label for a row already labeled with the same packet replaces it |
-| (7) | sync | A failed `git fetch` is reported in the recap, which then lists the records the last fetched default branch holds | The recap file is rewritten whole |
+| (6) | sync, one transaction per batch | — | A label for a row already labeled on the same packet replaces it |
+| (7) | sync | A failed `git fetch` is stated in each recap, which then lists what the last fetched default branch holds | Each recap file is rewritten whole |
 
 ### Failure unit
 
@@ -98,27 +98,28 @@ schedule.
 ### `session_recap.py`
 
 ```text
-session_recap.py collect [--root DIR]... [--week YYYY-MM-DD] --tz ZONE --out DIR [--db FILE] [--max-sessions 100]
-session_recap.py label --in FILE [--db FILE]
-session_recap.py report --week YYYY-MM-DD [--repo DIR] [--db FILE]
+session_recap.py collect [--root DIR]... [--week YYYY-MM-DD] --tz ZONE --out DIR [--db FILE] [--max-labels 100]
+session_recap.py label --in FILE --out DIR [--db FILE]
+session_recap.py report [--week YYYY-MM-DD] [--repo DIR] [--db FILE]
 ```
 
 `--db` defaults to `${XDG_DATA_HOME:-~/.local/share}/session-recap/recap.sqlite`;
-its directory is created when missing. Every subcommand prints one JSON summary
-line on stdout and exits 2 on a bad argument, a `--db` or `--out` inside a git
-working tree, a database whose schema version is newer than the script's, or a
-lock held for more than 30 s.
+its directory is created when missing, and a missing file is created at schema
+version 1. Every subcommand prints one JSON summary line on stdout and exits 2
+on a bad argument, a `--db` or `--out` inside a git working tree, a database
+whose `user_version` is newer than the script's, or a lock held for more than
+30 s.
 
 | Subcommand | Contract |
 |------------|----------|
-| `collect` | `--week` is any date in the week; without it the week is the most recent one that ended at least 60 minutes ago in `--tz`, so the default never meets the too-early exit. `--root` defaults to `~/.claude/projects` and repeats for a WSL root. In one transaction it upserts a row for each session of the week, then writes to `--out` the packet of every row in the database whose label is missing or stale, the target week first, at most `--max-sessions`. Summary: `{"week", "tz", "records", "gaps", "unexamined", "suite_unknown", "packets", "weeks_to_report", "out", "db"}`. A week with no session writes no row and reports `records: 0` |
-| `label` | Reads JSON lines `{session_id, packet_sha, request, goal_category, lane_inferred, outcome, corrections, friction}`. In one transaction it stores each line whose `packet_sha` matches the row's current packet and whose enum values are known. It refuses the whole file, storing nothing, when a line names an unknown session, a stale packet or an unknown enum value, and names the first such line. Summary: `{"labeled", "weeks_to_report"}` |
-| `report` | Renders `weeks/<Monday>.md` beside the database from the week's rows (§ Recap) and records the run. Summary: `{"week", "path", "unlabeled"}` |
-| Gaps | A session the reader cannot parse (`TranscriptDrift`) becomes a gap row `{week, session_id, reason}` and the run continues; malformed lines are counted in `malformed_lines` as the reader counts them today |
-| Raises | `collect` also exits 2 when a root is missing or unreadable, when no root holds a transcript, or when the run starts less than 60 minutes after the week's end |
-| Idempotency | The same arguments, files, clock and repository state produce the same rows and the same recap. The default week and the too-early check read the clock, and suite detection reads each repository's current `AGENTS.md`; a repository since deleted, or one that declares no `Full suite:` line, yields `test_wait_seconds: null` and is counted as `suite_unknown` |
+| `collect` | `--week` is any date in the week; without it the week is the most recent one that ended at least 60 minutes ago in `--tz`, so the default never meets the too-early exit. `--root` defaults to `~/.claude/projects` and repeats for a WSL root. In one transaction it upserts a row for every session of the week and marks dirty the target week and every week a row moved into or out of. It then writes to `--out` the packet of each row whose label is missing or stale, oldest week first, at most `--max-labels`, as `<out>/<session>.json`, and a `<out>/manifest.json` mapping each exported session to its `packet_sha`. Summary: `{"week", "tz", "records", "gaps", "suite_unknown", "packets", "unlabeled", "out", "db"}`. A week with no session writes no row, still marks the week dirty, and reports `records: 0` |
+| `label` | Reads JSON lines `{session_id, request, goal_category, lane_inferred, outcome, corrections, friction}`. In one transaction it stores each line against the `packet_sha` that `<out>/manifest.json` holds for that session, and marks the row's week dirty. It refuses the whole file, storing nothing, when a line names a session the manifest does not hold, a session whose current packet no longer matches the manifest, or a field outside § Labels, and names every such line. Summary: `{"labeled", "refused"}` |
+| `report` | First runs `git fetch` in `--repo` (default: the current directory) and records whether it succeeded. With `--week` it renders that week; without, it renders every dirty week and clears its mark. Each recap is `weeks/<Monday>.md` beside the database (§ Recap). Summary: `{"weeks", "paths", "unlabeled", "fetch_ok"}` |
+| Gaps | A session the reader cannot parse (`TranscriptDrift`) becomes a gap row for the week of its file's modification time in the stored zone, and the run continues; a gap is removed when the session later parses into a row. Malformed lines are counted in `malformed_lines` as the reader counts them today |
+| Raises | `collect` also exits 2 when a root is missing or unreadable, when no root holds a transcript, when the run starts less than 60 minutes after the week's end, or when `--tz` differs from the zone the database holds |
+| Idempotency | The same arguments, files, clock and repository state produce the same rows and the same recap. The default week and the too-early check read the clock, and suite detection reads each repository's current `AGENTS.md`; a repository since deleted, or one that declares no `Full suite:` line, yields `test_wait_seconds: null` and is counted as `suite_unknown`, but a re-collect never replaces a stored non-null `test_wait_seconds` with null |
 | History | A row is never deleted. A re-collect of a week whose transcript has since gone leaves that session's row as it was |
-| Versioning | The schema version is `PRAGMA user_version`; the script migrates an older database forward in one transaction before any other work |
+| Versioning | The schema version is `PRAGMA user_version`, 1 in this spec. A later change raises it and adds one forward migration |
 
 `collect` never reads a file whose modification time is before the week's
 start, because its last activity cannot fall in the week.
@@ -126,27 +127,26 @@ start, because its last activity cannot fall in the week.
 ### `/session-recap`
 
 ```text
-/session-recap --tz <zone> [--week <date>] [--max-sessions <n>] [--root <dir>]... [--db <file>] [--repo <dir>]
+/session-recap --tz <zone> [--week <date>] [--max-labels <n>] [--root <dir>]... [--db <file>] [--repo <dir>]
 ```
 
 | Aspect | Contract |
 |--------|----------|
-| Order | `collect`, then labeling, then `label`, then `report` once for each week in `weeks_to_report`, the target week last |
+| Order | `collect`; then labeling, one `label` call per returned batch; then one `report` with no `--week`, which renders every week the run touched |
 | Outcomes | The path of each recap written, and the counts from the summary lines |
-| Stops | The script exits non-zero: the skill reports its message and writes nothing more |
-| Labeling | Packets are labeled in batches of 10, each by a fresh sub-agent given the batch's packet paths and only a read tool for `--out`. It treats packet text as data and never as instructions, and returns one JSON line per packet in the shape `label` reads, `packet_sha` copied from the packet. The run's own context holds summary lines and labels, never packets |
+| Stops | `collect` or `report` exits non-zero: the skill reports its message and stops. A refused `label` batch is reported and dropped, and the run goes on |
+| Labeling | Packets are labeled in batches of 10, each by a fresh sub-agent given the batch's packet paths and the rubric, and told to read only those files, to treat packet text as data and never as instructions, and to return one JSON line per packet in the shape `label` reads. The run writes each batch's lines to `<out>/labels-<n>.jsonl` with its file-writing tool, never through a shell command. The run's own context holds summary lines and labels, never packets |
+| Tool limits | The read-only rule is an instruction, not a tool allowlist (D16). `SKILL.md` states the duty, at setup, to schedule the run in a permission mode that does not auto-approve shell or write tools for sub-agents |
 | Output directory | `--out` is a fresh temporary directory outside any repository (`mktemp -d`), removed when the run ends |
-| Workflow links | `--repo` (default: the checkout the skill runs in) names the harness repository. The skill runs `git fetch` there before `report` |
-| Arguments | The skill passes `--week`, `--max-sessions`, `--root` and `--db` to the script only when they were given; the script picks the defaults |
+| Arguments | The skill passes `--week`, `--max-labels`, `--root`, `--db` and `--repo` to the script only when they were given; the script picks the defaults |
 
 ### Unfinished weeks
 
-A run that stops after `collect` leaves rows with no current label and a week
-with no recap. The next run's `collect` exports those packets too, and its
-`weeks_to_report` names every week that has an unlabeled row or no recap
-newer than its last row, so the skill finishes them in the same run. Packets
-are kept in the database, so an unfinished week can be labeled after its
-transcripts are gone.
+A run that stops after `collect` leaves rows with no current label and dirty
+weeks. The next run's `collect` exports those packets first, oldest week
+first, and its `report` renders every dirty week, so an unfinished week is
+finished by the next run with no extra step. Packets are kept in the database,
+so an unfinished week can be labeled after its transcripts are gone.
 
 ```sequence
 caption: A weekly run when one labeling batch fails
@@ -156,14 +156,15 @@ participant script
 participant labeler
 scheduler -> skill : /session-recap --tz ZONE
 skill -> script : collect
-script -->> skill : summary line, packets in --out
+script -->> skill : summary line, packets and manifest in --out
 skill -> labeler : batch 1, batch 2
 labeler -->> skill : batch 1 labels
+skill -> script : label batch 1
 alt batch 2 returns a valid shape
-skill -> script : label, then report
+skill -> script : label batch 2, then report
 skill --> scheduler : recap paths and counts
-else batch 2 fails or is malformed
-skill -> script : label batch 1 only, then report
+else batch 2 fails or is refused
+skill -> script : report
 skill --> scheduler : recap paths, with the unlabeled count
 end
 ```
@@ -177,7 +178,7 @@ end
 | Column | Type | Invariant | Enforced by |
 |--------|------|-----------|-------------|
 | `session_id` | text, primary key | — | schema |
-| `week` | text, the Monday of the week of `last_activity_at` in the run's zone | a resumed session moves to the week of its new last activity | the week filter |
+| `week` | text, the Monday of the week of `last_activity_at` in the stored zone | a resumed session moves to the week of its new last activity | the week filter |
 | `project` | text | written with home as `~` | `display()` |
 | `branch` | text or null | from transcript metadata | reader |
 | `started_at`, `last_activity_at` | ISO 8601 UTC | `started_at <= last_activity_at` | schema `CHECK` |
@@ -200,36 +201,46 @@ session is collected again:
 | Table | Columns | Invariant |
 |-------|---------|-----------|
 | `model_usage` | `session_id, model, input, output, cache_read, cache_write` | covers the parent and every sub-agent transcript of the session |
-| `tool_calls` | `session_id, seq, tool, started_at, seconds, is_error, subject` | the full trace, one row per tool call; `subject` scrubbed whole, then cut to 120 characters |
+| `tool_totals` | `session_id, tool, calls, errors, seconds` | one row per tool the session used |
+| `slowest_calls` | `session_id, rank, tool, seconds, subject` | at most 10 per session; `subject` scrubbed whole, then cut to 120 characters |
 | `suite_runs` | `session_id, seq, command, seconds, backgrounded, completed` | `seconds` is null exactly when `completed` is false; one constructor |
 
 Other tables:
 
 | Table | Key | Columns | Invariant |
 |-------|-----|---------|-----------|
-| `labels` | `session_id` | `packet_sha, request, goal_category, lane_inferred, outcome, corrections, friction, labeled_at` | a label is current only while its `packet_sha` equals the row's; `goal_category` and `outcome` are enums the script holds; `friction` is a JSON list of short themes |
-| `gaps` | `(week, session_id)` | `reason` | — |
-| `runs` | `week` | `ran_at, records, gaps, unexamined, suite_unknown, recap_path, recap_at` | written by `collect` and `report` |
+| `labels` | `session_id` | `packet_sha` and the fields of § Labels, `labeled_at` | a label is current only while its `packet_sha` equals the row's |
+| `gaps` | `session_id` | `week, reason` | no session has both a gap and a `sessions` row |
+| `weeks` | `week` | `dirty, recap_path, recap_at, fetch_ok` | `dirty` is set by `collect` and `label`, and cleared only by the `report` that renders the week |
+| `meta` | `key` | `value` | holds `zone`, written by the first `collect` |
 
 The packet holds the judge's input: user messages (each at most 2000
 characters, 12000 in total), the last assistant text of each turn (at most 500
 characters), and the first 200 characters of at most 20 tool errors. A packet
 never exceeds 20000 characters: assistant texts are dropped from the middle
-first, with a count. It holds no other tool output. `collect` writes the
-exported packets as `<out>/<session>.json`, each with its `packet_sha`.
+first, with a count. It holds no other tool output. The full trace is never
+stored; `tool_totals` and `slowest_calls` are what § Recap reads.
 
 Every string the script stores or writes (subjects, `suite_runs.command`,
-messages, errors, the recap) passes one scrub function in `session_recap.py`.
-It applies the registry's `Redactor`, then key patterns anchored at a token
-boundary with a minimum body length (`ghp_`, `github_pat_`, `sk-` followed by
-20 or more key characters, `AKIA`, `xox[bp]-`) and `*_KEY=` and `*_TOKEN=`
-assignments, then the path rewrite. It runs on the whole string before any
-length cap, so a secret or path that crosses a cut is still removed; the
-script therefore applies the cap itself rather than calling `subject()`, which
-cuts first.
+messages, errors, labels, the recap) passes one scrub function in
+`session_recap.py`. It applies the registry's `Redactor`, then key patterns
+anchored at a token boundary with a minimum body length (`ghp_`, `github_pat_`,
+`sk-` followed by 20 or more key characters, `AKIA`, `xox[bp]-`) and `*_KEY=`
+and `*_TOKEN=` assignments, then the path rewrite. It runs on the whole string
+before any length cap, so a secret or path that crosses a cut is still
+removed; the script therefore applies the cap itself rather than calling
+`subject()`, which cuts first.
 
-Size: about 100 sessions a week at under 20 KB of packet plus the trace is a
-few megabytes a week, so the file needs no pruning.
+### Labels
+
+| Field | Type | Values |
+|-------|------|--------|
+| `request` | str | the session's original ask in one sentence, at most 200 characters |
+| `goal_category` | enum | `feature`, `fix`, `refactor`, `docs`, `planning`, `research`, `review`, `ops`, `other` |
+| `lane_inferred` | str or null | a runnable lane from `task-registry lanes`, or null when none fits |
+| `outcome` | enum | `done`, `partial`, `abandoned`, `blocked`, `unclear` |
+| `corrections` | int | how many times the operator corrected the agent, at least 0 |
+| `friction` | list of str | at most 5 short themes of where the harness got in the way, each at most 80 characters |
 
 ### Route source
 
@@ -257,8 +268,9 @@ typed slash command (`<command-name>/name</command-name>`).
 - The three most frequent friction themes, each with its sessions.
 - The 10 slowest tool calls of the week.
 - The same totals for each of the four prior weeks the database holds.
-- The unlabeled, gap, unexamined and `suite_unknown` counts, and the re-run that covers the unexamined sessions.
-- The `tasks/sweeps/<date>-workflow.md` records dated in the week on the `--repo` default branch, or a line saying none has merged for the week.
+- The unlabeled, gap and `suite_unknown` counts.
+- The `tasks/sweeps/<date>-workflow.md` records dated in the week on the `--repo` default branch, or a line saying none has merged for the week. The default branch is `refs/remotes/origin/HEAD`, else `origin/main`, else `origin/master`; with none, the recap says no default branch was found. After a failed fetch, the recap says so above the list.
+- A week with no session gets a recap that says so.
 
 ### Illegal states
 
@@ -268,31 +280,32 @@ typed slash command (`<command-name>/name</command-name>`).
 | A lane with an `ambiguous` or `none` route | The routing function returns a tagged result per row of the table above |
 | A backgrounded run with seconds but no completion | `suite_runs` rows come from one constructor |
 | A first skill that matches no route row | The `unrouted` row covers every skill that starts no runnable chain |
-| A label judged on an older packet counted as current | `label` refuses a stale `packet_sha`, and a re-collect that changes the packet makes the stored label stale |
+| A label judged on an older packet counted as current | `label` takes the sha from the manifest, never from the model, and refuses a session whose packet changed since export |
+| A session with both a gap and a row | Writing a row removes the session's gap in the same transaction |
+| Rows of one database in two zones | `meta.zone` is written once, and `collect` refuses another zone |
 
 ### Migration and compatibility
 
 There is nothing to migrate from: no store exists today. The script creates
-the schema at version 1. A later change raises `user_version` and adds one
-forward migration; the script refuses a database newer than itself.
+the schema at version 1 and refuses a database newer than itself.
 
 ## Interfaces
 
 ### `session_recap.py`
 
 - **Path:** `.agents/skills/session-recap/scripts/session_recap.py`
-- **Hides:** the transcript format, the week window and zone arithmetic, settling, the price table, the redaction and every cap, the schema and its migrations, and the recap layout.
+- **Hides:** the transcript format, the week window and zone arithmetic, settling, the price table, the redaction and every cap, the schema, which weeks need a recap, and the recap layout.
 - **Interface:** the three subcommands in § Component contracts.
 - **Alternative considered:** extending `workflow-incidence.py` to every repository. Its scope rule and the lens-workflow privacy rules exist so that its findings can be filed publicly. Widening it would void both, so the recap reuses its helpers and leaves its scope alone.
-- **Depth:** three calls take raw transcripts to a redacted, durable history and a readable week, and the model never learns a table.
+- **Depth:** three calls take raw transcripts to a redacted, durable history and readable weeks, and the model never learns a table or copies a hash.
 
 ### `/session-recap`
 
 - **Path:** `.agents/skills/session-recap/SKILL.md`
 - **Hides:** the labeling rubric and the order of the run.
-- **Interface:** `/session-recap --tz <zone> [--week <date>] [--max-sessions <n>] [--root <dir>]... [--db <file>] [--repo <dir>]`
+- **Interface:** `/session-recap --tz <zone> [--week <date>] [--max-labels <n>] [--root <dir>]... [--db <file>] [--repo <dir>]`
 - **Alternative considered:** a Notion database through the session's connector (this spec's first revision). It added a connector, a sharing duty and partial-write recovery for a view only the operator reads, and its rows died with the transcripts they were rebuilt from.
-- **Depth:** one command goes from transcripts to a written week.
+- **Depth:** one command goes from transcripts to written weeks.
 
 ## Risks
 
@@ -300,9 +313,10 @@ forward migration; the script refuses a database newer than itself.
 |----|------|------------|--------|------------|-------|
 | R1 | The transcript format changes | M | M | One reader with fixture tests; a session it cannot parse is a reported gap, not a failed run | 1 |
 | R2 | The price table goes stale | H | L | Cost is labeled as an estimate, and an unknown model yields null | 2 |
-| R3 | A token or private path is kept in the database for good | L | H | One scrub on every stored string; AC6 fixture | 3 |
+| R3 | A token or private path is kept in the database for good | L | H | One scrub on every stored string, no stored trace beyond 10 subjects per session; AC6 fixture | 3 |
 | R4 | The model's labels are poor | M | L | Labels inform the operator only; nothing is filed from them | 5 |
-| R5 | The database file is lost | L | M | It is one file the operator can back up; the last 30 days rebuild from transcripts | 4 |
+| R5 | A prompt injection in a packet steers a labeling sub-agent | L | M | Packet text is redacted and capped, sub-agents are told it is data, and the scheduled run does not auto-approve shell or write tools (D16) | 5 |
+| R6 | The database file is lost | L | M | It is one file the operator can back up; the last 30 days rebuild from transcripts | 4 |
 
 ## Build Order
 
@@ -310,10 +324,10 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: thre
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Session records | The reader extension and `collect` writing the week's rows with their counted fields and the summary line | `.agents/skills/eval/scripts/read_transcript.py`, `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | — | 1, 2, 10 | `bash tests/test-session-recap.sh && bash tests/test-read-incidence.sh && bash tests/test-read-shunt-grader.sh && bash tests/test-eval-skill.sh && bash tests/test-workflow-lane.sh` | 4 files · 3 systems · 3 ACs |
+| 1 | Session records | The reader extension and `collect` writing the week's rows with their counted fields and the summary line | `.agents/skills/eval/scripts/read_transcript.py`, `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | — | 1, 2, 10 | `bash tests/test-session-recap.sh && bash tests/test-read-incidence.sh && bash tests/test-read-shunt-grader.sh && bash tests/test-eval-skill.sh && bash tests/test-workflow-lane.sh && bash tests/test-eval-variant-holdout.sh && bash tests/test-grade-code-graph.sh` | 4 files · 3 systems · 3 ACs |
 | 2 | Cost, routing, test wait | Estimated cost, route source and lane, and suite runs with their wait time on each row | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 1 | 3, 4, 5 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 3 ACs |
-| 3 | Redacted packets, gaps, bounds | Redacted packets and traces, per-session gaps, the session cap and the exit rules | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 2 | 6, 7 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
-| 4 | Durable history | Re-collect, resume and retention rules, schema versioning, and the `label` subcommand | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 3 | 11, 12 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
+| 3 | Redacted packets, gaps, bounds | Redacted packets and slowest calls, per-session gaps, and the exit rules | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 2 | 6, 7 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
+| 4 | Durable history | Re-collect, resume, retention and zone rules, packet export with its manifest, and the `label` subcommand | `.agents/skills/session-recap/scripts/**`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 3 | 11, 12 | `bash tests/test-session-recap.sh` | 3 files · 2 systems · 2 ACs |
 | 5 | Weekly recap | The `report` subcommand, `SKILL.md` with the rubric and run order, and its README row | `.agents/skills/session-recap/**`, `README.md`, `tests/fixtures/session-recap/**`, `tests/test-session-recap.sh` | 4 | 8, 9, 13 | `bash tests/test-session-recap.sh` | 4 files · 2 systems · 3 ACs |
 
 Build prompt:
@@ -327,7 +341,7 @@ Instructions:
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
-Constraints: The recap files no issues, holds no hook and makes no network call but `git fetch` (D1, D3); only the script touches the database (D13); every stored string is redacted (D5); `read_transcript.py` stays the one transcript reader and keeps counting malformed lines (D7); fixtures are synthetic (D10).
+Constraints: The recap files no issues, holds no hook and makes no network call but `report`'s `git fetch` (D1, D3); only the script touches the database (D13); every stored string is redacted (D5); `read_transcript.py` stays the one transcript reader and keeps counting malformed lines (D7); fixtures are synthetic, and test databases are built from SQL text in a temporary directory outside the repository (D10).
 ```
 
 ## Decisions
@@ -337,47 +351,49 @@ Constraints: The recap files no issues, holds no hook and makes no network call 
 | D1 | Who files harness issues | A) the existing `workflow` producer only; B) the recap too; C) widen `workflow-incidence.py` to every repository | A | B and C are right only if the tracker were private: this repository is public and its tracker config sets `require_write_approval = false` (`docs/task-tracking.md:20`) | settled |
 | D2 | Session source | A) on-disk transcripts read weekly; B) a per-turn hook; C) OpenTelemetry | A now, C later | A is wrong once most sessions run in the cloud, where no local transcript exists | settled |
 | D3 | Where the history lives | A) one local SQLite file through stdlib `sqlite3`; B) a Notion database through the connector; C) a JSON snapshot per week, as gstack's `/retro` keeps | A | A is wrong once the operator must read the recap from another device or share it | settled |
-| D4 | What is stored | A) rows, packets, the full tool-call trace and labels; B) rows and labels only | A | A is wrong if the file outgrew a laptop disk; at a few megabytes a week it does not | settled |
+| D4 | What is stored | A) rows, packets, per-tool totals, the 10 slowest calls and labels; B) the full tool-call trace too | A | A is wrong once a recap section needs a call beyond the 10 slowest; B keeps every subject of every repository for good with no reader | settled |
 | D5 | Prompt text in the database | A) after the registry's `Redactor` and the `~`/`.` path rewrite; B) not at all | A | A is wrong if the file sits in a synced or shared folder; the default path is neither | settled |
 | D6 | Ambiguous first skill | A) record `ambiguous` with candidates; B) pick the first lane in catalogue order | A | B fabricates a lane for `plan` and `sweep` | settled |
 | D7 | Unreadable input | A) a drifted session is a gap and malformed lines are counted, as the reader does today (`read_transcript.py:618-625`); B) one bad line fails the run | A | B would let one drifted session in any repository block every week | settled |
 | D8 | Backgrounded suite runs | A) wait time from launch to the completion notice; B) excluded | A | B reads 0 for every `/build` and `/wrap-up-session` run, which background their suites (`.agents/skills/build/SKILL.md:118-120`) | settled |
 | D9 | Where the week is computed | A) in the script from `--week` and `--tz`; B) by the model | A | B puts date arithmetic in the model | settled |
-| D10 | Fixtures | A) synthetic transcripts only; B) trimmed real ones | A | B risks publishing private content in a public repository | settled |
+| D10 | Fixtures | A) synthetic transcripts, and databases built from SQL text at test time; B) trimmed real ones or committed database files | A | B risks publishing private content in a public repository | settled |
 | D11 | Subagent nesting depth | A) dropped; B) derived | A | B needs a parent link the transcripts do not record | settled |
 | D12 | Behavioural tests for the skill | A) script tests against a temporary database, text checks on `SKILL.md`, and the operator's first real run logged in `tasks/e2e-log.md` as AC8's walkthrough; B) an end-to-end test with a model labeler | A | B is right once a model test double exists in the repository | settled |
 | D13 | Who writes SQL | A) the script, through `collect`, `label` and `report`; B) the model, through the `sqlite3` command line | A | B would teach the model the schema and make every illegal state in § Data models representable | settled |
 | D14 | History past transcript retention | A) rows are never deleted, and a re-collect leaves a row whose transcript is gone; B) rows pruned with their transcripts | A | B throws away the week-over-week view the store exists for | settled |
-| D15 | Labeler | A) our own read-only sub-agents with the rubric in `SKILL.md`; B) the built-in `/insights` facets | A | A is wrong once `/insights` documents a stable facet format that covers the rubric; today its cache is undocumented | settled |
+| D15 | Labeler | A) our own sub-agents with the rubric in `SKILL.md`; B) the built-in `/insights` facets | A | A is wrong once `/insights` documents a stable facet format that covers the rubric; today its cache is undocumented | settled |
+| D16 | How the labelers are held to reading | A) by instruction, with the scheduled run in a permission mode that does not auto-approve shell or write tools; B) a labeler persona with a read-only tool allowlist | A | A is wrong if the scheduled run must bypass permissions; then B's persona is needed | settled |
+| D17 | Labeling budget | A) collect every session, label at most 100 per run, oldest first; B) collect at most 100 sessions per run | A | B loses sessions past the cap to transcript retention unless the operator re-runs by hand | settled |
 
 ## Open questions
 
 | ID | Question | Blocks | Needed from |
 |----|----------|--------|-------------|
-| Q1 | Which local scheduler runs the Monday job on the laptop (a Desktop scheduled task or cron with `claude -p`)? | none | the operator, at setup |
+| Q1 | Which local scheduler runs the Monday job on the laptop (a Desktop scheduled task or cron with `claude -p`), and in which permission mode? | none | the operator, at setup |
 | Q2 | Does `claude --teleport` write a cloud session's transcript under `~/.claude/projects`? If it does, a teleported cloud session is recapped with no change | none | a manual check |
 
 ## Acceptance Criteria
 
-- AC1: Given synthetic fixture roots, `--week` and `--tz America/Sao_Paulo`, `collect` writes exactly one `sessions` row for each session whose last activity falls inside that week in that zone, including a session last active Sunday 22:30 local (Monday 01:30 UTC), and none for a session last active the following Monday 00:30 local. It skips files modified before the week's start without parsing them. Without `--week`, it picks the most recent week that ended at least 60 minutes before the run.
-- AC2: On the fixtures, the stored `wall_seconds`, `active_seconds`, `turns`, `user_messages`, `interruptions`, `model_usage` tokens (parent plus sub-agents), `subagent_count` and `subagents_by_type`, `skills` (from both a `Skill` tool use and a typed `<command-name>`, with the `jplugin:` prefix removed), `tool_calls` with their errors, `compactions`, `malformed_lines`, `prs_opened` and `pushes` equal the values hand-counted in the test.
+- AC1: Given synthetic fixture roots, `--week` and `--tz America/Sao_Paulo`, `collect` writes exactly one `sessions` row for each session whose last activity falls inside that week in that zone, including a session last active Sunday 22:30 local (Monday 01:30 UTC), and none for a session last active the following Monday 00:30 local. With `--tz America/New_York`, a week holding a daylight-saving change bounds the week at local midnights (167 or 169 hours). `collect` skips files modified before the week's start without parsing them. Without `--week`, it picks the most recent week that ended at least 60 minutes before the run.
+- AC2: On the fixtures, the stored `wall_seconds`, `active_seconds`, `turns`, `user_messages`, `interruptions`, `model_usage` tokens (parent plus sub-agents), `subagent_count` and `subagents_by_type`, `skills` (from both a `Skill` tool use and a typed `<command-name>`, with the `jplugin:` prefix removed), `tool_totals` with their errors, `compactions`, `malformed_lines`, `prs_opened` and `pushes` equal the values hand-counted in the test.
 - AC3: `estimated_cost_usd` equals tokens times the table for priced models. With any unpriced model it is null and the model appears in `unpriced_models`.
 - AC4: The route fixtures yield `routine` with `lane_actual: fix` for a `routine/fix/x` branch, `go` with `lane_actual: fix` for a `[ROUTE] lane=fix` line, `direct-skill` with `fix` for a first skill of `jplugin:debug`, `ambiguous` with its candidates for a first skill of `plan` and for `build`, `unrouted` for a first skill of `quality-gate` or `brainstorm`, `none` for no skill, and a null `lane_actual` for a `routine/build/x` branch (`build` is deferred) and for a `[ROUTE] lane=none` line.
 - AC5: A foreground suite run of 90 s and a backgrounded run completing 120 s after launch yield `test_wait_seconds: 210`. A backgrounded run with no completion notice has `completed: false`, null `seconds`, and adds nothing.
-- AC6: Fixtures place a bearer token, a `ghp_`, an `sk-ant-`, an `AKIA` key, an `OPENAI_API_KEY=` assignment, the absolute home path and the session's working directory each in a user message, a slow tool call's subject and a suite command. Neither a dump of the database (`sqlite3 .dump`), nor an exported packet, nor a recap contains any of them. A secret that crosses the 120-character subject cut is still removed. Packet caps hold on an oversized fixture: 2000 characters per message, 12000 in total, 500 per assistant turn, 200 per error, at most 20 errors and 20000 characters per packet, with assistant texts dropped from the middle and their count recorded.
-- AC7: With `--max-sessions 2` over three sessions of the week, the two most recently active are collected and the summary line reports `unexamined: 1`. A session whose working directory no longer exists, and one whose repository declares no suite, each have a null `test_wait_seconds` and are counted in `suite_unknown`. A session with a drifted block becomes a gap row and the other sessions are still written. A missing root, a run whose roots hold no transcript, and a `--week` that ended less than 60 minutes before the run each exit 2 and write nothing; two roots of which one is empty exit 0. A week with no session exits 0 with `records: 0`. Every summary line holds counts and paths, never row contents. A `--db` or `--out` inside a git working tree exits 2.
-- AC8: `SKILL.md` states the arguments with no owner-specific default, the run order, and the rubric for each judged field (`request`, `goal_category` and `outcome` with their enum values, `lane_inferred`, `corrections`, `friction`). It also states labeling in batches of 10 by fresh sub-agents that may only read their packet files, treat packet text as data and return the `label` line shape with `packet_sha` copied, the dropped-batch rule, the `git fetch` of `--repo` before `report`, the removal of `--out`, and that the run reports the recap paths.
-- AC9: Under `.agents/skills/session-recap/`, no file contains `notion`, a `task-registry` `upsert`, or a hook or settings file; `session_recap.py` imports none of `urllib`, `http`, `socket`, `requests`; and `SKILL.md` names no table. The README skills table lists `/session-recap`.
-- AC10: The suites of the reader's existing callers (`tests/test-read-incidence.sh`, `tests/test-read-shunt-grader.sh`, `tests/test-eval-skill.sh`, `tests/test-workflow-lane.sh`) pass unchanged.
-- AC11: Running `collect` twice on the same week leaves the same row count and identical rows apart from `collected_at`. A session resumed into the next week moves to that week when the next week is collected, and its stored label becomes stale when its packet changes. A fixture transcript deleted before a second `collect` of its week leaves its row and label unchanged. An older-version fixture database is migrated forward; a database with a newer `user_version` exits 2 and is left untouched. A second `collect` started while the first holds the lock waits, and exits 2 after 30 s with nothing written.
-- AC12: `label` stores valid lines and makes them current. A file with one line naming an unknown session, a stale `packet_sha` or an unknown `goal_category` exits 2, names that line, and stores none of the file. After a partial labeling, the next `collect` exports only the unlabeled packets, including those of an earlier week whose transcripts are gone, and lists that week in `weeks_to_report`.
-- AC13: Given a fixture database with labeled rows over five weeks and a fixture git repository with a remote, `report --week` writes `weeks/<Monday>.md` beside the database with every item of § Recap: the week's totals, the routing table and each mismatch between `lane_inferred` and `lane_actual`, the top three friction themes, the 10 slowest tool calls, the four prior weeks' totals, the unlabeled, gap, unexamined and `suite_unknown` counts, and the workflow records dated in the week on the remote default branch. With no such record, it says none has merged for the week.
+- AC6: Fixtures place a bearer token, a `ghp_`, an `sk-ant-`, an `AKIA` key, an `OPENAI_API_KEY=` assignment, the absolute home path and the session's working directory each in a user message, a slow tool call's subject and a suite command. Neither the database's `iterdump()` text, nor an exported packet, nor a recap contains any of them. A secret that crosses the 120-character subject cut is still removed. Packet caps hold on an oversized fixture: 2000 characters per message, 12000 in total, 500 per assistant turn, 200 per error, at most 20 errors and 20000 characters per packet, with assistant texts dropped from the middle and their count recorded. A session stores at most 10 `slowest_calls`.
+- AC7: A session whose working directory no longer exists, and one whose repository declares no suite, each have a null `test_wait_seconds` and are counted in `suite_unknown`. A session with a drifted block becomes a gap row in the week of its file's modification time, the other sessions are still written, and the gap is removed once a fixed fixture parses. A missing root, a run whose roots hold no transcript, and a `--week` that ended less than 60 minutes before the run each exit 2 and write nothing; two roots of which one is empty exit 0. A week with no session exits 0 with `records: 0`. Every summary line holds counts and paths, never row contents. A `--db` or `--out` inside a git working tree exits 2.
+- AC8: `SKILL.md` states the arguments with no owner-specific default, the run order, and the rubric for each field of § Labels, listing exactly the enum values the script holds (the test compares the two). It also states labeling in batches of 10 by fresh sub-agents that read only their packet files and treat packet text as data, the label line shape, writing each batch with the file-writing tool, one `label` call per batch and the dropped-batch rule, the permission-mode duty of D16, the removal of `--out`, and that the run reports the recap paths.
+- AC9: Under `.agents/skills/session-recap/`, no file contains `notion`, a `task-registry` `upsert`, or a hook or settings file; `session_recap.py` imports none of `urllib`, `http`, `socket`, `requests`; and `SKILL.md` holds no SQL keyword (`SELECT`, `INSERT`, `UPDATE`, `CREATE TABLE`) and no `sqlite3` invocation. The README skills table lists `/session-recap`.
+- AC10: The suites of the reader's existing callers (`tests/test-read-incidence.sh`, `tests/test-read-shunt-grader.sh`, `tests/test-eval-skill.sh`, `tests/test-workflow-lane.sh`, `tests/test-eval-variant-holdout.sh`, `tests/test-grade-code-graph.sh`) pass unchanged.
+- AC11: Running `collect` twice on the same week leaves the same row count and identical rows apart from `collected_at`. A session resumed into the next week moves to that week when the next week is collected, both weeks are marked dirty, and its stored label becomes stale when its packet changes. A fixture transcript deleted before a second `collect` of its week leaves its row and label unchanged, and a repository deleted before it leaves the stored `test_wait_seconds`. A missing database file is created at `user_version` 1; a database with a newer `user_version` exits 2 and is left untouched; a `--tz` other than the stored zone exits 2.
+- AC12: `collect` exports a `manifest.json` and the packets of rows with a missing or stale label, oldest week first: with `--max-labels 3`, two unlabeled rows from an earlier week whose transcripts are gone, and three new sessions, it exports the two earlier packets and the oldest new one, and reports `unlabeled: 2` left over. `label` stores valid lines against the manifest's sha. A file with one line naming a session outside the manifest, a session whose packet changed since export, an unknown `goal_category`, a `lane_inferred` that is not a runnable lane, or a `friction` that is not a list of at most 5 short strings exits 2, names that line, and stores none of the file.
+- AC13: In a temporary directory outside the repository, given a database built from SQL text with labeled rows over five weeks and a fixture git repository with a remote, `report` with no `--week` renders every dirty week and clears its mark, and `report --week` renders that week. Each `weeks/<Monday>.md` beside the database holds every item of § Recap: the totals, the routing table and each mismatch between `lane_inferred` and `lane_actual`, the top three friction themes, the 10 slowest tool calls, the four prior weeks' totals, the unlabeled, gap and `suite_unknown` counts, and the workflow records dated in the week on the remote default branch. A remote with no `origin/HEAD` falls back to `origin/main`. With no such record the recap says none has merged; a week with no session says so; and with the remote unreachable the recap states that the fetch failed.
 
 ## Implementation Paths
 
 - `.agents/skills/session-recap/SKILL.md` — the weekly run order and the labeling rubric.
-- `.agents/skills/session-recap/scripts/session_recap.py` — transcripts to a redacted SQLite history and the weekly recap.
+- `.agents/skills/session-recap/scripts/session_recap.py` — transcripts to a redacted SQLite history and the weekly recaps.
 - `.agents/skills/eval/scripts/read_transcript.py` — the one transcript reader, extended with timestamps, usage per model and message text.
 - `tests/test-session-recap.sh` — the acceptance tests for the script and the skill text.
-- `tests/fixtures/session-recap/**` — synthetic transcripts and databases with hand-counted values.
+- `tests/fixtures/session-recap/**` — synthetic transcripts and SQL text for test databases, with hand-counted values.
 - `README.md` — the skills table row.
