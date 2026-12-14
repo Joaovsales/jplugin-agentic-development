@@ -420,7 +420,7 @@ architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 Lens: harness hygiene. Engine: every `/tidy` check — `suite`, `inventory`,
 `retired`, `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
-`shortcuts`, `tools` (the list is `/tidy` § *1–11. The checks*;
+`shortcuts`, `tools` (the list is `/tidy` § *The checks*;
 specs/tidy-skill.md) — over the harness surfaces, never product code. Files
 documentation drift as `documentation` and structural drift as `task` +
 `tech-debt`, each carrying `discovered: tidy`. Unlike the other producers its
