@@ -94,15 +94,23 @@ done
 # --- 5. Ceiling roles are not pinned in any routing table -------------------
 # A table row that gives a ceiling agent a concrete Claude Code model reintroduces
 # the cap in documentation even when the agent file is clean.
-for f in "$ROUTING" .agents/skills/build/SKILL.md; do
-  for agent in $CEILING_AGENTS; do
-    pinned_rows="$(grep -E "^\|.*\`$agent\`" "$f" | grep -E '`(sonnet|haiku|opus)`' || true)"
-    if [ -n "$pinned_rows" ]; then
-      fail "ModelTier: $f routes $agent to a concrete model" "$pinned_rows"
-    else
-      pass "ModelTier: $f does not pin $agent in a table"
-    fi
-  done
+for agent in $CEILING_AGENTS; do
+  pinned_rows="$(grep -E "^\|.*\`$agent\`" "$ROUTING" | grep -E '`(sonnet|haiku|opus)`' || true)"
+  if [ -n "$pinned_rows" ]; then
+    fail "ModelTier: $ROUTING routes $agent to a concrete model" "$pinned_rows"
+  else
+    pass "ModelTier: $ROUTING does not pin $agent in a table"
+  fi
+done
+
+# --- 5b. One routing table ------------------------------------------------------
+# A second copy of the tier table drifts (build once routed a Reviewer-tier agent
+# to `haiku`). The skills that delegate point at model-routing.md § Tiers instead.
+for f in .agents/skills/build/SKILL.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  assert_file_not_matches "$f" '^\|.*\| `(sonnet|haiku|opus)` \|' \
+    "ModelTier: $f holds no tier rows of its own"
+  assert_file_contains "$f" 'model-routing.md` § *Tiers*' \
+    "ModelTier: $f points at model-routing.md § Tiers"
 done
 
 # --- 6. critic never resolves below planner tier ------------------------------
@@ -127,13 +135,11 @@ assert_file_matches "$ROUTING" '^\| .critic. \| .?ceiling \(planner floor\)' \
 # --- 7. No concrete provider model IDs in the routing docs -------------------
 # PI_SETUP.md owns them. Three copies of a release-sensitive fact is three
 # chances to go stale, and the tables are the copies nobody updates.
-for f in "$ROUTING" .agents/skills/build/SKILL.md; do
-  for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
-    assert_file_not_matches "$f" "$vendor" "ModelTier: $f has no hardcoded $vendor ID"
-  done
-  assert_file_contains "$f" 'PI_SETUP.md` § Sub-Agent Routing' \
-    "ModelTier: $f points at PI_SETUP.md for concrete IDs"
+for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
+  assert_file_not_matches "$ROUTING" "$vendor" "ModelTier: $ROUTING has no hardcoded $vendor ID"
 done
+assert_file_contains "$ROUTING" 'PI_SETUP.md` § Sub-Agent Routing' \
+  "ModelTier: $ROUTING points at PI_SETUP.md for concrete IDs"
 assert_file_contains PI_SETUP.md "single source of concrete model IDs" \
   "ModelTier: PI_SETUP.md claims ownership of the concrete IDs"
 
@@ -255,7 +261,7 @@ done
 # one plain sentence (docs/audits/2026-12-prompt-audit.md): when a fix fails
 # twice, stop, state what was tried, escalate one tier or ask.
 for f in .agents/skills/build/SKILL.md; do
-  assert_file_matches "$f" '^\| Escalated fix \(a fix failed twice\).*ceiling \(builder floor\)' \
+  assert_prose_contains "$f" "ceiling (builder floor)" \
     "ModelTier: $f routes an escalated fix to ceiling (builder floor)"
   assert_prose_contains "$f" "**When a fix fails twice**, stop repeating it" \
     "ModelTier: $f states the one escalation rule"

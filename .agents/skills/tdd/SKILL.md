@@ -59,12 +59,8 @@ is the proof. A fix with no test that failed first is a guess.
 
 - Code written before test
 - Test written after implementation
-- Test passes immediately without implementation
 - Can't explain why test failed
-- Tests added "later"
-- Rationalizing "just this once"
-- "I already manually tested it"
-- "Keep as reference" or "adapt existing code"
+- Tests added later
 
 All of these mean: delete the code, start over with a failing test.
 

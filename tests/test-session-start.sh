@@ -214,7 +214,7 @@ assert_contains "$output" "No learning store yet" \
 # assert_maintenance_notice <repo> <expected-count|''> <label>
 assert_maintenance_notice() {
   local dir="$1" expected="$2" label="$3"
-  startup "$dir" CLAUDE_SESSION_SENTINEL="$dir/session-active"
+  startup "$dir"
   assert_exit 0 "$label: hook succeeds"
   assert_contains "$output" "SESSION START" "$label: full banner runs"
   if [ -n "$expected" ]; then
@@ -294,8 +294,8 @@ REPO_A="$(fixture_repo)"; REPO_B="$(fixture_repo)"; REPO_C="$(fixture_repo)"; RE
 # every platform. (This is why the old guard was inert under test and the
 # defect went uncaught.)
 #
-# TMPDIR/CLAUDE_SESSION_SENTINEL are set per-invocation, never exported, so the
-# fixture's sentinels stay out of the ones a live session is using AND the
+# TMPDIR is set per-invocation, never exported, so the fixture's guard files
+# stay out of the ones a live session is using AND the
 # environment cannot leak into whatever test is appended after this block.
 # guard_run <cwd> <hook-json> <outfile> [VAR=val...] — judged by assert_exit
 # and `output`, as run is.
@@ -305,7 +305,7 @@ guard_run() {
   status=0
   pushd "$cwd" >/dev/null || return 1
   printf '%s' "$json" \
-    | env TMPDIR="$G/tmp" CLAUDE_SESSION_SENTINEL="$G/tmp/active" "$@" \
+    | env TMPDIR="$G/tmp" "$@" \
       bash "$HOOK" > "$out" 2> "$out.err" || status=$?
   popd >/dev/null
   output="$(<"$out")"

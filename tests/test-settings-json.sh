@@ -22,7 +22,7 @@ except ValueError as exc:
     sys.exit(0)
 print("valid")
 hooks = data.get("hooks", {})
-for event in ("SessionStart", "PreCompact", "Stop"):
+for event in ("SessionStart", "PreCompact", "SessionEnd", "Stop"):
     print(f"{event}: {'registered' if event in hooks else 'absent'}")
 print("hooks-key:", "present" if "hooks" in data else "absent")
 print("env:", "present" if isinstance(data.get("env"), dict) and data["env"] else "absent")
@@ -30,7 +30,7 @@ print("plugin:", data.get("enabledPlugins", {}).get("jplugin@jplugin-agentic-dev
 PY
 )"
 assert_contains "$report" "valid" "settings.json: is valid JSON"
-for event in SessionStart PreCompact Stop; do
+for event in SessionStart PreCompact SessionEnd Stop; do
   assert_contains "$report" "$event: absent" \
     "settings.json: registers no $event — hooks/hooks.json is the only registration"
 done
