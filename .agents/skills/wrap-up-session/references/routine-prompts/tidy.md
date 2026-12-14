@@ -10,7 +10,7 @@ sub-agent dispatch is required; run every check inline and say so.
 2. Create the branch `routine_branch.py format tidy <YYYYMMDD> sweep` gives you.
    If it already exists today, stop non-zero.
 3. Run `/tidy`. This step is the whole artifact and cannot be skipped: every
-   check in `/tidy` § *1–11. The checks* (`suite`, `inventory`, `retired`,
+   check in `/tidy` § *The checks* (`suite`, `inventory`, `retired`,
    `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
    `shortcuts`, `tools`), one commit per Tier 0 repair, one registry
    task per Tier 1 or Tier 2 finding, and the session record under

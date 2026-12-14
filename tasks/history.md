@@ -1456,3 +1456,6 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 
 ### [2026-12-13] — simplify #453: priority section states the rule only
 - Key changes: `wrap-up-session/references/routines.md` § *Priority is not a selector* drops the measurement history (its home is `specs/category-routines.md`) and keeps the rule, a one-clause reason, and the pinned tokens. Prose only, no behavior change.
+### [2026-12-12] — /tidy check headings are names (#437)
+- Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
+- Learnings captured: none (safe-moves 1 already states the rule).

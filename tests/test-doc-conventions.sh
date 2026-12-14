@@ -212,11 +212,18 @@ for f in .agents/skills/tidy/SKILL.md; do
   # nine, then missed `shortcuts` and `tools` too. The list is read from the
   # skill's check table, so a new row fails every restatement that lacks it,
   # and the restatements carry no count word to go stale.
-  tidy_checks="$(awk '/^### [0-9]+.*The checks/ { p = 1; next }
+  tidy_checks="$(awk '/^### The checks$/ { p = 1; next }
     p && /^## / { exit }
     p' "$f" | tr -d '\r' | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')"
   assert_contains " $(printf '%s ' $tidy_checks)" " graph registers shortcuts tools " \
     "tidy: the check list is read from $f's check table (non-vacuity)"
+  # #561: the always-loaded description counted nine checks while the table
+  # held eleven; it points at the table instead of restating it.
+  tidy_description="$(sed -n 's/^description: //p' "$f" | head -1)"
+  assert_contains "$tidy_description" "check table" \
+    "tidy: the description points at the check table (non-vacuity)"
+  assert_false "tidy: the description gives no check count that can drift from the table" -- \
+    bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) checks"' _ "$tidy_description"
   for doc in .agents/skills/wrap-up-session/references/routines.md \
              .agents/skills/task-registry/lanes/tidy.md \
              .agents/skills/wrap-up-session/references/routine-prompts/tidy.md; do
