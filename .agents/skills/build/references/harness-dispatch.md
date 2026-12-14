@@ -5,7 +5,7 @@ and the harness-neutral § *Blocked exit*. Claude Code dispatch and the Ceiling-
 
 ## Blocked exit
 
-Every slice — built in the session or dispatched to a `builder` for the work or
+Every slice — built in the session or dispatched at Builder tier for the work or
 a fix — carries this exit, on every harness. When the slice
 cannot be done as specified (a contradictory acceptance criterion, a missing
 dependency or credential, a surface that cannot hold the change), the agent
@@ -24,8 +24,8 @@ that slice; `slice.py ready` then names it `blocked:` and its dependents
 ## Codex: escalated fix (Model Routing)
 
 On Codex, an escalated fix (`/build` § *When a fix fails twice*) dispatches the
-managed `debug-escalation` role: the `builder` agent file pins Builder and would
-win over a spawn override. Resolve the parent tier before dispatch. For a
+managed `debug-escalation` role: the `builder` role's agent file pins Builder and
+would win over a spawn override. Resolve the parent tier before dispatch. For a
 Builder-or-weaker parent, request the policy's Planner model and effort so the
 escalated attempt runs on a stronger model than the one that failed. Inherit
 only when the parent is above Builder. Confirm the effective route is stronger
@@ -33,8 +33,8 @@ before retrying; if it is not, ask the user instead.
 
 ## Pi + OpenRouter routing (Model Routing)
 
-On Pi, an escalated fix dispatches `builder` with a **per-run `model`**, e.g.
-`subagent({ agent: "builder", model: "<planner-tier provider/id>", task: … })`.
+On Pi, an escalated fix dispatches `worker` with a **per-run `model`**, e.g.
+`subagent({ agent: "worker", model: "<planner-tier provider/id>", task: … })`.
 The agent is pinned in `agentOverrides`, and a per-run override is the strongest
 precedence level, so it wins over the pin and is the only way to escalate —
 `pi-subagents` has no fallback field. This is the one sanctioned exception to
@@ -42,14 +42,14 @@ precedence level, so it wins over the pin and is the only way to escalate —
 If the per-run model does not resolve, ask the user rather than repeating the
 attempt on the same model.
 
-> **For Pi + OpenRouter users:** Session-level routing goes in `~/.pi/agent/presets.json` (see `PI_SETUP.md`). **Sub-agent** routing requires the `pi-subagents` extension (`pi install npm:pi-subagents`) — set `subagents.agentOverrides` in `~/.pi/agent/settings.json` (agent name → model). There is no fallback field: `fallbackModels` was removed and now throws inside `discoverAgents`, which disables every subagent rather than just that override. Workflow agents live in `.agents/agents/` and are auto-discovered per project. See `PI_SETUP.md` § Sub-Agent Routing.
+> **For Pi + OpenRouter users:** Session-level routing goes in `~/.pi/agent/presets.json` (see `PI_SETUP.md`). **Sub-agent** routing requires the `pi-subagents` extension (`pi install npm:pi-subagents`) — set `subagents.agentOverrides` in `~/.pi/agent/settings.json` (agent name → model). There is no fallback field: `fallbackModels` was removed and now throws inside `discoverAgents`, which disables every subagent rather than just that override. The workflow defines no agents of its own: it dispatches the extension's builtins by tier (`<this skill>/../../references/model-routing.md` § *Agents*). See `PI_SETUP.md` § Sub-Agent Routing.
 
 ### Pi Dispatch
 
-- Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Workflow agents come from `.agents/agents/` (auto-discovered per project); the extension adds `scout`, `oracle`, `researcher`, `context-builder` for roles the workflow does not define.
-- Dispatch with natural language or the `subagent` tool — e.g. "Have builder implement this slice (frontend)" or `subagent({ agent: "builder", task: "..." })`. Use `scout` for recon before planning, `oracle` for a second opinion on risky decisions.
+- Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Each tier dispatches one of its builtins: `worker` for a delegated slice, `reviewer` for a Ceiling review, `oracle` for the adversarial review, `scout` for recon (`<this skill>/../../references/model-routing.md` § *Agents*).
+- Dispatch with natural language or the `subagent` tool, naming the brief in the task — e.g. `subagent({ agent: "worker", task: "Read <brief path> first. Work type: frontend. …" })`.
 - Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `<this skill>/../build/SKILL.md` § *When a fix fails twice*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
-- For 2+ independent tasks: ask for a parallel run ("run builder in parallel for slices A and B") and respect `globalConcurrencyLimit`.
+- For 2+ independent tasks: ask for a parallel run ("run worker in parallel for slices A and B") and respect `globalConcurrencyLimit`.
 - If the extension is not installed, Phase 1 runs inline in the main context (single-agent).
 
 ### Codex Dispatch
@@ -58,9 +58,11 @@ Use the managed `explorer` role for read-only code reconnaissance. Use the
 managed `scout` role when an investigation needs MCP access, and instruct it
 to read without editing. Named roles obtain their model, effort, and permissions
 from `config/agent-policy.toml`; do not set a global Scout model default because
-it can cap Ceiling roles. For `critic`, resolve the parent tier against its
-planner floor and request the policy's planner model and effort only when
-the parent falls below that floor.
+it can cap Ceiling roles. Dispatch a delegated slice to the `builder` role and a
+review to `ceiling`, naming the brief in the prompt. For the adversarial review's
+`ceiling-planner-floor` role, resolve the parent tier against its planner floor and
+request the policy's planner model and effort only when the parent falls below that
+floor.
 
 
 ## Coordinator-owned batches

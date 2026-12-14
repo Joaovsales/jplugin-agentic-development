@@ -58,7 +58,7 @@ assert_file_contains "$HOW/SKILL.md" "<this skill>/../../references/model-routin
   "HowWhy: how routes its dispatch through the model-routing tiers"
 assert_prose_contains "$HOW/SKILL.md" 'the `general-purpose` agent on Claude Code, and pass no `model`' \
   "HowWhy: how explainer runs at Ceiling tier"
-assert_prose_contains "$HOW/SKILL.md" 'On Codex, spawn the managed `code-reviewer` role as the Ceiling explainer' \
+assert_prose_contains "$HOW/SKILL.md" 'On Codex, spawn the managed `ceiling` role as the explainer' \
   "HowWhy: how uses a Ceiling Codex explainer"
 assert_file_not_matches "$WHY/SKILL.md" 'model:' "HowWhy: why spawns nothing, so it names no model"
 for skill in "$HOW" "$WHY"; do

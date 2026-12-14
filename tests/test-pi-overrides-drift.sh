@@ -26,13 +26,15 @@ LIVE="${PI_AGENT_SETTINGS:-$HOME/.pi/agent/settings.json}"
 # holds "agentOverrides", wrapped in braces to parse as an object.
 #   check <doc> <settings>       prints each agent the doc pins that the
 #                                settings file's subagents.agentOverrides lacks,
-#                                one per line; exit 0 none missing, 1 some
+#                                or disables where the doc does not, one per
+#                                line; exit 0 none missing, 1 some
 #                                missing, 2 either side unparseable, 3 the
 #                                settings file has no subagents section and
 #                                no pi-subagents package; with the package
 #                                and no section, every pinned agent is missing
 #   fixtures <doc> <full> <bare> writes the documented block as a settings file
-#                                to <full>, and without test-engineer to <bare>
+#                                to <full>, without worker to <bare>, and with
+#                                worker disabled to <off>
 PI_OVERRIDES_PY='
 import json, re, sys
 
@@ -49,8 +51,12 @@ try:
     settings = documented_settings(doc_path)
     documented = settings["subagents"]["agentOverrides"]
     if mode == "fixtures":
-        for path, drop in ((sys.argv[3], None), (sys.argv[4], "test-engineer")):
-            body = {k: v for k, v in documented.items() if k != drop}
+        variants = (
+            (sys.argv[3], dict(documented)),
+            (sys.argv[4], {k: v for k, v in documented.items() if k != "worker"}),
+            (sys.argv[5], {**documented, "worker": {"disabled": True}}),
+        )
+        for path, body in variants:
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump({"subagents": {**settings["subagents"], "agentOverrides": body}}, fh)
         sys.exit(0)
@@ -66,7 +72,10 @@ try:
 except (OSError, ValueError, KeyError, AttributeError) as exc:
     print(f"unparseable: {exc}")
     sys.exit(2)
-missing = sorted(set(documented) - set(live))
+def disabled(entry):
+    return isinstance(entry, dict) and entry.get("disabled") is True
+missing = sorted(name for name, entry in documented.items()
+                 if name not in live or (disabled(live[name]) and not disabled(entry)))
 print("\n".join(missing))
 sys.exit(1 if missing else 0)
 '
@@ -74,18 +83,21 @@ missing_overrides() { "$TEST_PYTHON" -I -c "$PI_OVERRIDES_PY" check "$1" "$2"; }
 
 FIX="$(fixture_dir)"
 
-# --- 1. The guard bites: a fixture without test-engineer is refused ----------
+# --- 1. The guard bites: a fixture without worker is refused ----------
 # The positive control is the documented block itself, written out as a settings
-# file; the negative control is the same file with test-engineer removed — the
+# file; the negative control is the same file with worker removed — the
 # exact drift this file exists for.
 if begin_case "fixture"; then
   assert_exit 0 "PiDrift: the fixtures are written from the documented block" -- \
-    "$TEST_PYTHON" -I -c "$PI_OVERRIDES_PY" fixtures "$DOC" "$FIX/full.json" "$FIX/no-test-engineer.json"
+    "$TEST_PYTHON" -I -c "$PI_OVERRIDES_PY" fixtures "$DOC" "$FIX/full.json" "$FIX/no-worker.json" "$FIX/worker-off.json"
   run missing_overrides "$DOC" "$FIX/full.json"
   assert_exit 0 "PiDrift: the documented block satisfies itself"
-  run missing_overrides "$DOC" "$FIX/no-test-engineer.json"
-  assert_exit 1 "PiDrift: a settings file missing test-engineer is refused"
-  assert_eq "test-engineer" "$output" "PiDrift: the refusal names test-engineer and nothing else"
+  run missing_overrides "$DOC" "$FIX/no-worker.json"
+  assert_exit 1 "PiDrift: a settings file missing worker is refused"
+  assert_eq "worker" "$output" "PiDrift: the refusal names worker and nothing else"
+  run missing_overrides "$DOC" "$FIX/worker-off.json"
+  assert_exit 1 "PiDrift: a settings file that disables worker, which the doc routes, is refused"
+  assert_eq "worker" "$output" "PiDrift: the disabled refusal names worker and nothing else"
   printf '{"defaultModel": "x"}\n' > "$FIX/no-subagents.json"
   run missing_overrides "$DOC" "$FIX/no-subagents.json"
   assert_exit 3 "PiDrift: a settings file with no subagents section is told apart from drift"

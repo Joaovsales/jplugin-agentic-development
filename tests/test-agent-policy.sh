@@ -13,17 +13,18 @@ assert_contains "$output" '"permission": "read-only"' "explorer: permission inte
 assert_contains "$output" '"max_children": 3' "explorer: supported child limit"
 assert_contains "$output" '"trace"' "explorer: route explanation"
 
-for agent_file in "$REPO"/.agents/agents/*.md; do
-  [ "${agent_file##*/}" = README.md ] && continue
-  agent="${agent_file##*/}"; agent="${agent%.md}"
+ROLES="$("$TEST_PYTHON" -c 'import sys, tomllib; print(" ".join(r["name"] for r in tomllib.load(open(sys.argv[1], "rb"))["roles"]))' "$REPO/config/agent-policy.toml")"
+assert_eq "explorer scout planner builder reviewer ceiling ceiling-planner-floor" "$ROLES" \
+  "policy: one role per tier, plus the explorer, scout and floor roles"
+for agent in $ROLES; do
   assert_exit 0 "$agent route: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role "$agent"
   assert_contains "$output" '"tier":' "$agent: tier explained"
   assert_contains "$output" '"permission":' "$agent: permission explained"
 done
 
-assert_exit 0 "critic inheritance: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role critic --parent-model gpt-6-astra
-assert_contains "$output" '"inherit_model": true' "critic: inherits sufficient parent"
-assert_contains "$output" '"model": "gpt-6-astra"' "critic: effective parent model"
+assert_exit 0 "planner floor inheritance: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role ceiling-planner-floor --parent-model gpt-6-astra
+assert_contains "$output" '"inherit_model": true' "ceiling-planner-floor: inherits sufficient parent"
+assert_contains "$output" '"model": "gpt-6-astra"' "ceiling-planner-floor: effective parent model"
 
 for parent in gpt-6-luna gpt-6.1-sol; do
   assert_exit 0 "debug escalation from $parent: exit status" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --lane debug-escalation --parent-model "$parent"
@@ -87,19 +88,26 @@ for case in list empty number; do
   assert_not_contains "$output" "Traceback" "retired role: a $case successor does not crash"
 done
 
-# Retired role names (1.8.43) resolve to their successor while unsynced projects and
+# Retired role names resolve to their successor while unsynced projects and
 # installed retired TOMLs still name them, so dispatch aliases and policy lookup agree.
 for retired in backend-developer frontend-developer code-debugger; do
   assert_exit 0 "retired $retired: resolves" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role "$retired"
   assert_contains "$output" '"role": "builder"' "retired $retired: resolves to builder"
   assert_contains "$output" "retired role $retired resolves to builder" "retired $retired: the trace names the mapping"
 done
+for entry in code-reviewer:ceiling security-reviewer:ceiling software-design-expert-review:ceiling \
+             critic:ceiling-planner-floor test-engineer:reviewer context-document-optimizer:reviewer \
+             frontend-design-validator:reviewer; do
+  retired="${entry%%:*}"; successor="${entry##*:}"
+  assert_exit 0 "retired persona $retired: resolves" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role "$retired"
+  assert_contains "$output" "\"role\": \"$successor\"" "retired persona $retired: resolves to $successor"
+done
 assert_exit 0 "retired code-debugger on the escalation lane: resolves" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --lane debug-escalation --role code-debugger
 assert_contains "$output" '"lane": "debug-escalation"' "retired code-debugger: the old debug-escalation dispatch still routes"
 assert_exit 2 "an unknown role still refuses" -- "$TEST_PYTHON" "$POLICY" explain --harness codex --role nonesuch
 assert_contains "$output" 'unknown role: nonesuch' "unknown role: actionable error"
 
-assert_exit 0 "renderer: writes policy-backed agents" -- "$TEST_PYTHON" "$RENDER_CODEX" --agents "$REPO/.agents/agents" "$BOX/agents"
+assert_exit 0 "renderer: writes policy-backed agents" -- "$TEST_PYTHON" "$RENDER_CODEX" --agents "$BOX/agents"
 assert_true "renderer and effective routes: fixture contract" -- "$TEST_PYTHON" - "$REPO" "$BOX/agents" "$FIXTURES/effective-routes.json" <<'PY'
 import json
 import sys
@@ -111,8 +119,7 @@ sys.path.insert(0, str(repo / "scripts"))
 from agent_policy import effective_route, load_policy, resolve
 
 policy = load_policy()
-expected = {p.stem for p in (repo / ".agents/agents").glob("*.md") if p.stem != "README"}
-expected.update({"explorer", "scout", "debug-escalation"})
+expected = {role["name"] for role in policy["roles"]} | {"debug-escalation"}
 assert {p.stem for p in output.glob("*.toml")} == expected
 for name in expected:
     parsed = tomllib.loads((output / f"{name}.toml").read_text())
@@ -137,7 +144,7 @@ for case in json.loads(fixture.read_text()):
         assert (route["model"], route["source"]) == tuple(case["expected"]), case
         if "profile" in case:
             assert route["profile"] == case["profile"], case
-for role, lane, parent in (("critic", None, "gpt-6-luna"),
+for role, lane, parent in (("ceiling-planner-floor", None, "gpt-6-luna"),
                            ("builder", "debug-escalation", "gpt-6.1-sol")):
     route = effective_route(policy, role=role, lane=lane, parent_model=parent)
     assert route["model"] == parent, route
@@ -145,23 +152,27 @@ for role, lane, parent in (("critic", None, "gpt-6-luna"),
     assert route["requires_spawn_override"], route
     assert route["required_model"] == "gpt-6-astra", route
 try:
-    effective_route(policy, role="code-reviewer", parent_model="gpt-6-astra",
+    effective_route(policy, role="ceiling", parent_model="gpt-6-astra",
                     default_subagent_effort="low")
 except ValueError as exc:
     assert "agents.default_subagent_reasoning_effort" in str(exc), exc
 else:
     raise AssertionError("Ceiling effort default went undetected")
 try:
-    effective_route(policy, role="critic", parent_model="gpt-6-luna",
+    effective_route(policy, role="ceiling-planner-floor", parent_model="gpt-6-luna",
                     spawn_model="gpt-6.1-sol")
 except ValueError as exc:
     assert "does not meet required" in str(exc), exc
 else:
-    raise AssertionError("critic floor accepted a lower spawn model")
+    raise AssertionError("the planner floor accepted a lower spawn model")
+for name in expected:
+    parsed = tomllib.loads((output / f"{name}.toml").read_text())
+    assert "persona" not in parsed["developer_instructions"].lower(), name
+    assert "brief" in parsed["developer_instructions"], name
 PY
 
 cp -r "$BOX/agents" "$BOX/first"
-assert_exit 0 "renderer: repeat invocation succeeds" -- "$TEST_PYTHON" "$RENDER_CODEX" --agents "$REPO/.agents/agents" "$BOX/agents"
+assert_exit 0 "renderer: repeat invocation succeeds" -- "$TEST_PYTHON" "$RENDER_CODEX" --agents "$BOX/agents"
 assert_true "renderer: deterministic bytes" -- diff -rq "$BOX/first" "$BOX/agents"
 
 DOCTOR_HOME="$BOX/doctor-home"
@@ -217,7 +228,7 @@ assert_true "doctor: unpinned floor is not claimed as effective" -- "$TEST_PYTHO
 import json
 import sys
 report = json.loads(sys.argv[1])
-for name in ("critic", "debug-escalation"):
+for name in ("ceiling-planner-floor", "debug-escalation"):
     role = report["roles"][name]
     assert role["model"] == "gpt-6.1-sol", role
     assert role["model_source"] == "parent:explicit_argument", role
@@ -231,7 +242,7 @@ assert_true "doctor: Ceiling derives parent from closest project layer" -- "$TES
 import json
 import sys
 report = json.loads(sys.argv[1])
-role = report["roles"]["code-reviewer"]
+role = report["roles"]["ceiling"]
 assert role["model"] == "gpt-6.1-sol", role
 assert role["model_source"].startswith("parent:project:"), role
 PY
@@ -242,7 +253,7 @@ assert_true "doctor: winning child default caps inherited Ceiling" -- "$TEST_PYT
 import json
 import sys
 report = json.loads(sys.argv[1])
-role = report["roles"]["code-reviewer"]
+role = report["roles"]["ceiling"]
 assert report["status"] == "Issue", report["status"]
 assert role["model"] == "gpt-6-luna", role
 assert role["model_source"].startswith("agents.default_subagent_model:project:"), role
@@ -255,7 +266,7 @@ assert_contains "$output" 'agents.default_subagent_reasoning_effort' \
 assert_true "doctor: effective Ceiling effort names winning layer" -- "$TEST_PYTHON" - "$output" <<'PY'
 import json
 import sys
-role = json.loads(sys.argv[1])["roles"]["code-reviewer"]
+role = json.loads(sys.argv[1])["roles"]["ceiling"]
 assert role["effort"] == "low", role
 assert role["effort_source"].startswith("agents.default_subagent_reasoning_effort:project:"), role
 PY

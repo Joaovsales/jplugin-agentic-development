@@ -20,14 +20,15 @@ records an inline review as such, and its receipt needs the owner's approval.
 **A fork is never a reviewer.** A forked context inherits the builder's
 conversation — its reasoning, its dead ends, its account of why the code is right
 — which is the prior every item below is chosen to keep out. Dispatch each
-reviewer as a named persona in a fresh context. `/quality-gate` proves it: every
+reviewer as a general agent in a fresh context, its prompt naming the brief it
+follows (`model-routing.md` § *Agents*). `/quality-gate` proves it: every
 reviewer prompt carries the branch's `review-nonce:`, the builder holds a canary
 that never enters a prompt, and `receipt.py write` refuses a transcript that lacks
 the nonce or carries the canary, or a pass whose `agent` is `fork`.
 
-Every dispatch of `code-reviewer`, `critic`, `security-reviewer`,
-`software-design-expert-review`, or the `test-engineer` Review job must carry all seven
-(the `test-engineer` also takes the test files alongside item 2):
+Every reviewer dispatch (the `/quality-gate` reviewer and tie-break, the
+adversarial review, a design, security or test adequacy review) must carry all seven
+(a test adequacy review also takes the test files alongside item 2):
 
 | # | Item | Why the reviewer cannot supply it itself |
 |---|------|------------------------------------------|
@@ -37,12 +38,12 @@ Every dispatch of `code-reviewer`, `critic`, `security-reviewer`,
 | 4 | The `[AMBIGUITY]` lines emitted this run | a decision already made and recorded reads as a defect |
 | 5 | The `TODO(shortcut):` markers touching changed files | same: a documented limit is a decision, not a finding, except as `finding-model.md` § *Deferrals* says |
 | 6 | The boundary — review issues **introduced** by this session; pre-existing patterns are out of scope | today this is stated to the orchestrator and never to the agent |
-| 7 | The output format — four axes, `evidence` required at `75` or above, `failure:` on every finding | a persona drifts from the gate that consumes it |
+| 7 | The output format — four axes, `evidence` required at `75` or above, `failure:` on every finding | a brief drifts from the gate that consumes it |
 
-The brief also states the jplugin root, the absolute path two levels above the
-dispatching skill's directory, so the persona can read the shared references it
-cites as `<jplugin root>/references/…`: the persona is loaded from the install,
-not from the project, and has no skill directory of its own.
+The prompt also states the jplugin root, the absolute path two levels above the
+dispatching skill's directory, and names the brief by its absolute path under it, so
+the reviewer can read the brief and the shared references it cites as
+`<jplugin root>/references/…`: they come from the install, not from the project.
 
 Item 2 is plural because a session is. One shared module can belong to several
 features, so a change routinely touches more than one spec — and a reviewer handed

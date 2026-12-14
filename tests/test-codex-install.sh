@@ -91,19 +91,16 @@ assert_files_identical "$REPO/.agents/hooks/session-start.sh" "$R/hooks/session-
   "install: lifecycle hooks sit beside skills/"
 assert_files_identical "$REPO/.agents/git-hooks/pre-push" "$R/git-hooks/pre-push" \
   "install: the git hook sits beside skills/"
-assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$R/agents/code-reviewer.md" \
-  "install: the canonical personas sit beside skills/, where <jplugin root>/agents names them"
+assert_file_absent "$R/agents" "install: no persona directory is installed beside skills/"
 assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-contract.md" \
   "install: <this skill>/../../references resolves from an installed skill"
 assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
 run bash -c 'cd "$1" && python3 "$2/skills/slice/scripts/slice.py" --help' _ "$PROJECT" "$R"
 assert_exit 0 "install: an installed script runs from a project with no .agents/"
-assert_files_identical "$REPO/.agents/agents/code-reviewer.md" "$HOME_DIR/.pi/agent/agents/code-reviewer.md" \
-  "install: canonical personas reach Pi's user-scope agents directory"
-assert_file_absent "$HOME_DIR/.pi/agent/agents/README.md" "install: the personas README is not a Pi agent"
-assert_file_contains "$CODEX_HOME/agents/code-reviewer.toml" "$R/references/review-dispatch-contract.md" \
-  "install: a Codex agent names the shared references by the installed root"
-assert_file_not_matches "$CODEX_HOME/agents/code-reviewer.toml" '<jplugin root>' \
+assert_file_absent "$HOME_DIR/.pi/agent/agents" "install: nothing is written into Pi's agents directory"
+assert_file_contains "$CODEX_HOME/agents/ceiling.toml" "names a skill or a brief file" \
+  "install: a Codex tier agent follows the brief its prompt names"
+assert_file_not_matches "$CODEX_HOME/agents/ceiling.toml" '<jplugin root>' \
   "install: no Codex agent is left with the placeholder"
 
 # The Codex adapter registers no git alias, so the README sends Codex users to the
@@ -123,9 +120,9 @@ from pathlib import Path
 codex_home = Path(sys.argv[1])
 repo = Path(sys.argv[2])
 agents = sorted((codex_home / "agents").glob("*.toml"))
-expected = sorted(p.stem for p in (repo / ".agents" / "agents").glob("*.md") if p.name != "README.md")
-expected = sorted(expected + ["explorer", "scout", "debug-escalation"])
-assert [p.stem for p in agents if p.stem != "personal-agent"] == expected
+policy = tomllib.loads((repo / "config" / "agent-policy.toml").read_text())
+expected = sorted([role["name"] for role in policy["roles"]] + ["debug-escalation"])
+assert sorted(p.stem for p in agents if p.stem != "personal-agent") == expected
 for path in agents:
     data = tomllib.loads(path.read_text())
     if path.stem != "personal-agent":
@@ -216,68 +213,32 @@ VPROJECT="$(fixture_repo)"
 mkdir -p "$VPROJECT/.agents/references" "$VPROJECT/.agents/skills/mine"
 printf 'an older release\n' > "$VPROJECT/.agents/references/finding-model.md"
 printf 'own\n' > "$VPROJECT/.agents/skills/mine/SKILL.md"
-mkdir -p "$VPROJECT/.agents/agents"
-printf 'an older persona\n' > "$VPROJECT/.agents/agents/code-reviewer.md"
 git -C "$VPROJECT" add -A && git -C "$VPROJECT" commit -qm init
 VHOOK="$(cd "$VPROJECT" && printf '%s\n' '{"source":"startup"}' | HOME="$HOME_DIR" CODEX_HOME="$CODEX_HOME" \
   "$TEST_PYTHON" "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py")"
-assert_contains "$VHOOK" "VENDORED HARNESS FILES — 2 file(s)" \
-  "hook: on Codex a vendored copy, a persona included, is checked against the install"
+assert_contains "$VHOOK" "VENDORED HARNESS FILES — 1 file(s)" \
+  "hook: on Codex a vendored copy is checked against the install"
 assert_contains "$VHOOK" "$R" "hook: the vendored line names the ~/.agents install"
 
-# A known unmarked renderer output is offered for adoption, never adopted by a
-# routine install. An explicit adoption keeps the original bytes in a backup.
+# A user cap above the policy's is diagnosed and kept; the install leaves the
+# config byte-identical and a repeat install leaves the rendered agents alone.
 MIG="$BOX/migration"
 mkdir -p "$MIG/home/.codex/agents" "$MIG/home/.agents"
-"$TEST_PYTHON" - "$REPO" "$MIG/home/.codex/agents/planner.toml" <<'PY'
-import json
-import sys
-from pathlib import Path
-source = Path(sys.argv[1]) / ".agents/agents/planner.md"
-lines = source.read_text().splitlines()
-end = lines.index("---", 1)
-description = next(line.split(":", 1)[1].strip() for line in lines[1:end] if line.startswith("description:"))
-name = next(line.split(":", 1)[1].strip() for line in lines[1:end] if line.startswith("name:"))
-body = "\n".join(lines[end + 1:]).strip()
-Path(sys.argv[2]).write_text("".join(f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in
-    (("name", name), ("description", description), ("developer_instructions", body))))
-PY
 printf 'theme = "personal"\n[agents]\nmax_concurrent_threads_per_session = 5\n' > "$MIG/home/.codex/config.toml"
-cp "$MIG/home/.codex/agents/planner.toml" "$MIG/legacy.before"
 cp "$MIG/home/.codex/config.toml" "$MIG/config.before"
 MIG_HOME="$MIG/home/.codex"
 MIG_AGENTS="$MIG/home/.agents"
 HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" --preview > "$MIG/preview.log" 2>&1
-assert_contains "$(cat "$MIG/preview.log")" 'legacy_candidate' "preview: exact old planner shape identified"
-assert_contains "$(cat "$MIG/preview.log")" 'backup' "preview: planned backup named"
 assert_contains "$(cat "$MIG/preview.log")" 'exceeds policy' "preview: excess user cap diagnosed"
-assert_files_identical "$MIG/legacy.before" "$MIG_HOME/agents/planner.toml" "preview: legacy file unchanged"
-if HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" > "$MIG/refused.log" 2>&1; then
-  fail "install: legacy adoption needs opt-in"
-else
-  assert_files_identical "$MIG/legacy.before" "$MIG_HOME/agents/planner.toml" "install: legacy remains before opt-in"
-fi
-( umask 022; HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" --adopt-legacy ) > "$MIG/adopt.log" 2>&1
-assert_eq "0" "$?" "install: explicit legacy adoption succeeds"
-assert_files_identical "$MIG/legacy.before" "$MIG_HOME/agents/planner.toml.bak" "adoption: original bytes backed up"
-if "$TEST_PYTHON" - "$MIG_HOME/agents/planner.toml.bak" <<'PY'
-import os
-import stat
-import sys
-from pathlib import Path
-if os.name != "nt":
-    assert stat.S_IMODE(Path(sys.argv[1]).stat().st_mode) == 0o600
-PY
-then
-  pass "adoption: backup is private under a permissive umask"
-else
-  fail "adoption: backup is private under a permissive umask"
-fi
-assert_file_contains "$MIG_HOME/agents/planner.toml" 'jplugin-agentic-development:managed' "adoption: new managed shape installed"
-assert_files_identical "$MIG/config.before" "$MIG_HOME/config.toml" "adoption: user cap and unrelated config survive byte-identical"
-cp "$MIG_HOME/agents/planner.toml" "$MIG/adopted.before"
+( umask 022; HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" ) > "$MIG/install.log" 2>&1
+assert_eq "0" "$?" "install: succeeds beside a personal cap"
+assert_file_contains "$MIG_HOME/agents/planner.toml" 'jplugin-agentic-development:managed' "install: managed shape installed"
+assert_files_identical "$MIG/config.before" "$MIG_HOME/config.toml" "install: user cap and unrelated config survive byte-identical"
+cp "$MIG_HOME/agents/planner.toml" "$MIG/installed.before"
 HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" > "$MIG/repeat.log" 2>&1
-assert_files_identical "$MIG/adopted.before" "$MIG_HOME/agents/planner.toml" "repeat: adopted file is byte-identical"
+assert_files_identical "$MIG/installed.before" "$MIG_HOME/agents/planner.toml" "repeat: rendered file is byte-identical"
+assert_exit 1 "install: --adopt-legacy is no longer an option" -- \
+  env HOME="$MIG/home" CODEX_HOME="$MIG_HOME" AGENTS_HOME="$MIG_AGENTS" bash "$INSTALL" --adopt-legacy
 
 CONFIG_CASE="$BOX/config-update"
 mkdir -p "$CONFIG_CASE/home/.codex"
@@ -345,7 +306,7 @@ CONFLICT="$BOX/conflict"
 mkdir -p "$CONFLICT/home/.codex/agents"
 printf 'name = "planner"\ndescription = "mine"\ndeveloper_instructions = "personal"\n' > "$CONFLICT/home/.codex/agents/planner.toml"
 cp "$CONFLICT/home/.codex/agents/planner.toml" "$CONFLICT/personal.before"
-if HOME="$CONFLICT/home" CODEX_HOME="$CONFLICT/home/.codex" bash "$INSTALL" --adopt-legacy > "$CONFLICT/result.log" 2>&1; then
+if HOME="$CONFLICT/home" CODEX_HOME="$CONFLICT/home/.codex" bash "$INSTALL" > "$CONFLICT/result.log" 2>&1; then
   fail "install: personal role conflict is refused"
 else
   assert_files_identical "$CONFLICT/personal.before" "$CONFLICT/home/.codex/agents/planner.toml" "install: personal conflict stays byte-identical"
@@ -355,7 +316,7 @@ INVALID="$BOX/invalid"
 mkdir -p "$INVALID/home/.codex/agents"
 printf 'this is not toml = [\n' > "$INVALID/home/.codex/agents/planner.toml"
 cp "$INVALID/home/.codex/agents/planner.toml" "$INVALID/before"
-if HOME="$INVALID/home" CODEX_HOME="$INVALID/home/.codex" bash "$INSTALL" --adopt-legacy > "$INVALID/result.log" 2>&1; then
+if HOME="$INVALID/home" CODEX_HOME="$INVALID/home/.codex" bash "$INSTALL" > "$INVALID/result.log" 2>&1; then
   fail "install: invalid TOML is refused"
 else
   assert_files_identical "$INVALID/before" "$INVALID/home/.codex/agents/planner.toml" "install: invalid TOML stays byte-identical"
@@ -365,7 +326,7 @@ LINK_CASE="$BOX/dangling-link"
 mkdir -p "$LINK_CASE/home/.codex/agents"
 ln -s "$LINK_CASE/missing-personal-target" "$LINK_CASE/home/.codex/agents/planner.toml"
 if [ -L "$LINK_CASE/home/.codex/agents/planner.toml" ]; then
-  if HOME="$LINK_CASE/home" CODEX_HOME="$LINK_CASE/home/.codex" bash "$INSTALL" --adopt-legacy > "$LINK_CASE/result.log" 2>&1; then
+  if HOME="$LINK_CASE/home" CODEX_HOME="$LINK_CASE/home/.codex" bash "$INSTALL" > "$LINK_CASE/result.log" 2>&1; then
     fail "install: dangling personal link is refused"
   else
     assert_true "install: dangling personal link remains" \
@@ -394,16 +355,6 @@ else
   assert_contains "$(cat "$OLD_PY/result.log")" 'Python 3.11 or newer' "installer: minimum runtime diagnosed"
   assert_file_absent "$OLD_PY/home/.codex" \
     "installer: runtime preflight wrote no files"
-fi
-
-BAD="$BOX/bad-agents"
-mkdir -p "$BAD"
-printf '# malformed\n' > "$BAD/broken.md"
-if "$TEST_PYTHON" "$RENDERER" --agents "$BAD" "$BOX/bad-output" > "$BOX/bad.log" 2>&1; then
-  fail "renderer: malformed agent input is rejected"
-else
-  assert_contains "$(cat "$BOX/bad.log")" "broken.md" \
-    "renderer: malformed input identifies the source file"
 fi
 
 # Issue #510: launcher changes must reconcile the exact installed adapter only.

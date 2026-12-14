@@ -14,7 +14,7 @@
 #                   another skill's as `<this skill>/../<name>/…` and the
 #                   shared references as `<this skill>/../../references/…`
 #   <jplugin root>  the install root, `<this skill>/../..`, for text that is
-#                   not inside a skill: shared references, personas and the
+#                   not inside a skill: shared references and the
 #                   AGENTS.md managed block
 #
 # Two failures, both reported as file:line:
@@ -33,22 +33,21 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 under_test .agents/skills >/dev/null
 under_test .agents/references >/dev/null
-under_test .agents/agents >/dev/null
 
 # scan <root> — print one `<file>:<line>: <reason>` per offence under <root>,
-# a tree shaped like this repository (`.agents/`, `.claude/agents/`, AGENTS.md).
+# a tree shaped like this repository (`.agents/`, AGENTS.md).
 scan() {
   python3 -I - "$1" <<'PY'
 import os, re, sys
 
 root = sys.argv[1]
 R = os.path.join(root, ".agents")
-PROJECT = re.compile(r"(?<![\w./>-])\.agents/(?:skills|references|hooks|git-hooks|agents)/[\w.\-/*{}<>]*[\w\-/*}]")
+PROJECT = re.compile(r"(?<![\w./>-])\.agents/(?:skills|references|hooks|git-hooks)/[\w.\-/*{}<>]*[\w\-/*}]")
 PLACE = re.compile(r"<(this skill|jplugin root)>(/[\w.\-/*{}<>]*[\w\-/*}>])?")
 
 
 def files():
-    for base in (".agents/skills", ".agents/references", ".agents/agents", ".claude/agents"):
+    for base in (".agents/skills", ".agents/references"):
         for d, _, names in os.walk(os.path.join(root, base)):
             for n in sorted(names):
                 if n.endswith(".md"):
@@ -111,13 +110,13 @@ PY
 begin_case "the template's own text"
 run scan "$REPO"
 assert_exit 0 "the scanner runs over the template"
-assert_eq "" "$output" "no skill, reference, persona or managed-block line names a harness file from the project"
+assert_eq "" "$output" "no skill, reference or managed-block line names a harness file from the project"
 end_case
 
 begin_case "the scanner reports each offence by file and line"
 F="$(fixture_dir)"
 mkdir -p "$F/.agents/skills/alpha/scripts" "$F/.agents/skills/beta/scripts" \
-  "$F/.agents/references" "$F/.agents/agents"
+  "$F/.agents/references"
 : > "$F/.agents/skills/alpha/scripts/a.py"
 : > "$F/.agents/skills/beta/scripts/b.py"
 : > "$F/.agents/references/shared.md"
@@ -130,7 +129,7 @@ discover `.agents/skills/*/SKILL.md`
 run `python3 .agents/skills/beta/scripts/b.py`
 run `python3 <this skill>/scripts/missing.py`
 EOF
-cat > "$F/.agents/agents/persona.md" <<'EOF'
+cat > "$F/.agents/references/brief.md" <<'EOF'
 read `<jplugin root>/references/shared.md`
 read `<this skill>/../../references/shared.md`
 read `<jplugin root>/references/gone.md`
@@ -142,9 +141,9 @@ printf '%s\n' '<!-- x:begin -->' 'run `.agents/skills/alpha/scripts/a.py`' '<!--
 run scan "$F"
 assert_contains "$output" ".agents/skills/alpha/SKILL.md:6: project-relative path to an installed file: .agents/skills/beta/scripts/b.py" "a project-relative call to another skill's script is reported with its line"
 assert_contains "$output" ".agents/skills/alpha/SKILL.md:7: <this skill>/scripts/missing.py resolves to nothing" "a skill-relative path to a missing file is reported"
-assert_contains "$output" ".agents/agents/persona.md:2: <this skill> outside a skill" "a persona cannot use <this skill>"
-assert_contains "$output" ".agents/agents/persona.md:3: <jplugin root>/references/gone.md resolves to nothing" "a root-relative path to a missing file is reported"
-assert_contains "$output" ".agents/agents/persona.md:4: <jplugin root>/../AGENTS.md climbs out of the install" "a path above the install root is reported even where the checkout has the file"
+assert_contains "$output" ".agents/references/brief.md:2: <this skill> outside a skill" "a reference cannot use <this skill>"
+assert_contains "$output" ".agents/references/brief.md:3: <jplugin root>/references/gone.md resolves to nothing" "a root-relative path to a missing file is reported"
+assert_contains "$output" ".agents/references/brief.md:4: <jplugin root>/../AGENTS.md climbs out of the install" "a path above the install root is reported even where the checkout has the file"
 assert_contains "$output" ".agents/references/other.md:1: project-relative path" "a shared reference is scanned"
 assert_contains "$output" "AGENTS.md:2: project-relative path" "the managed block is scanned"
 assert_eq 7 "$(printf '%s\n' "$output" | grep -c .)" "the resolving placeholders, directories, globs and project text below the end marker are not reported"

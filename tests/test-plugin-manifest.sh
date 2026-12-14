@@ -82,18 +82,14 @@ assert_eq "session-viz" "$(json_get mods/session-viz/.claude-plugin/plugin.json 
 assert_eq "jplugin-agentic-development" "$(json_get "$MARKETPLACE" name)" \
   "marketplace.json: name is the GitHub slug, so the install id is jplugin@jplugin-agentic-development"
 
-# --- 4. personas ship with the plugin; hooks come from hooks/hooks.json ------
-# specs/plugin-resolved-payload.md Decision 6: `.claude/agents/` (the Claude Code
-# copy, with its model pins) is the plugin's agent directory, so a project needs
-# no copy. The key takes files, not a directory, so the list is pinned to the tree.
+# --- 4. the plugin ships no agents; hooks come from hooks/hooks.json ---------
+# Skills dispatch general agents by tier and name the brief (#548), so the
+# manifest declares no agent files.
 PLUGIN_KEYS="$(json_keys "$PLUGIN")"
-for forbidden in commands hooks; do
+for forbidden in commands hooks agents; do
   assert_not_contains " $PLUGIN_KEYS " " $forbidden " \
     "plugin.json: no '$forbidden' key (spec § Decisions)"
 done
-assert_eq "$(for f in .claude/agents/*.md; do printf './%s\n' "$f"; done)" \
-  "$("$TEST_PYTHON" -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["agents"]))' "$PLUGIN" 2>&1)" \
-  "plugin.json: agents names every .claude/agents/*.md persona, and nothing else"
 
 # --- 4b. a version bump changes what a project runs, with no commit in it ----
 # specs/plugin-resolved-payload.md AC4. Two installed versions of the plugin, a
@@ -186,8 +182,8 @@ for dir in .claude/skills/*/; do
   assert_file_absent ".agents/skills/$(basename "$dir")" \
     "one tree: .claude/skills/$(basename "$dir") is this repository's own skill, not a copy of a plugin skill"
 done
-assert_sweep_empty "one tree: no skill body, agent persona or PI_SETUP.md hardcodes the jplugin: namespace" \
-  AGENTS.md -- grep -rlF 'jplugin:' -- .agents/skills .claude/agents PI_SETUP.md
+assert_sweep_empty "one tree: no skill body or PI_SETUP.md hardcodes the jplugin: namespace" \
+  AGENTS.md -- grep -rlF 'jplugin:' -- .agents/skills PI_SETUP.md
 assert_eq "1" "$(grep -cF 'is typed `/jplugin:name`' AGENTS.md)" \
   "one tree: AGENTS.md states the namespace mapping exactly once"
 

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import os
 import re
@@ -15,7 +14,7 @@ from typing import NoReturn, Optional
 
 from agent_policy import PolicyError, load_policy
 from agent_policy.policy import canonical_role
-from agent_policy.codex import EXTRA_AGENTS, render_agent
+from agent_policy.codex import render_agent
 from agent_policy.install import apply, describe, is_managed, plan_agent, plan_config
 
 SLUG = "jplugin-agentic-development"
@@ -55,90 +54,24 @@ def write_text(path: Path, content: str) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def parse_value(raw: str) -> str:
-    value = raw.strip()
-    if value[:1] in {"'", '"'}:
-        try:
-            parsed = ast.literal_eval(value)
-        except (SyntaxError, ValueError) as exc:
-            fail(f"invalid frontmatter value: {value!r} ({exc})")
-        if not isinstance(parsed, str):
-            fail(f"frontmatter value is not text: {value!r}")
-        return parsed
-    return value
-
-
-def parse_agent(path: Path) -> tuple[str, str, str]:
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        fail(f"{path}: missing YAML frontmatter")
-    try:
-        end = next(index for index, line in enumerate(lines[1:], 1) if line.strip() == "---")
-    except StopIteration:
-        fail(f"{path}: unterminated YAML frontmatter")
-
-    fields: dict[str, str] = {}
-    for line in lines[1:end]:
-        if not line.strip():
-            continue
-        if ":" not in line:
-            fail(f"{path}: malformed frontmatter line: {line}")
-        key, value = line.split(":", 1)
-        fields[key.strip()] = parse_value(value)
-    for required in ("name", "description"):
-        if not fields.get(required):
-            fail(f"{path}: frontmatter requires {required}")
-
-    body_lines = lines[end + 1 :]
-    if body_lines and body_lines[0].strip() == "---":
-        try:
-            second_end = next(
-                index for index, line in enumerate(body_lines[1:], 1) if line.strip() == "---"
-            )
-        except StopIteration:
-            fail(f"{path}: unterminated secondary frontmatter")
-        body_lines = body_lines[second_end + 1 :]
-    body = "\n".join(body_lines).strip()
-    if not body:
-        fail(f"{path}: agent instructions are empty")
-    return fields["name"], fields["description"], body
-
-
-def _legacy_agent(name: str, description: str, instructions: str) -> str:
-    fields = {"name": name, "description": description, "developer_instructions": instructions}
-    return "".join(f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items())
-
-
-def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path] = None,
-                  preview: bool = False, adopt_legacy: bool = False,
-                  jplugin_root: Optional[Path] = None) -> None:
-    """Render each persona to a Codex agent. A persona names the shared references
-    as `<jplugin root>/references/…`; given the install root, the rendered agent
-    names them by its absolute path, so a Codex agent needs no brief to find them."""
+def render_agents(destination_dir: Path, config: Optional[Path] = None,
+                  preview: bool = False) -> None:
+    """Render one Codex agent per policy role, and one per lane that raises a role
+    to Ceiling. A role is a tier with a permission; the dispatch prompt names the
+    skill or brief file the agent follows."""
     try:
         policy = load_policy()
     except PolicyError as exc:
         fail(str(exc))
-    agents = {}
-    for source in sorted(source_dir.glob("*.md")):
-        if source.name == "README.md":
-            continue
-        name, description, instructions = parse_agent(source)
-        if jplugin_root is not None:
-            instructions = instructions.replace("<jplugin root>", str(jplugin_root))
-        agents[name] = (description, instructions, None)
-    agents.update({name: (*details, None) for name, details in EXTRA_AGENTS.items()})
+    agents = {role["name"]: None for role in policy["roles"]}
     role_tiers = {role["name"]: role["tier"] for role in policy["roles"]}
     for lane in policy["lanes"]:
         if lane.get("tier") == "Ceiling" and role_tiers[lane["role"]] != "Ceiling":
-            agents[lane["name"]] = (*agents[lane["role"]][:2], lane["name"])
+            agents[lane["name"]] = lane["name"]
     plan = []
-    for name, (description, instructions, lane) in sorted(agents.items()):
+    for name, lane in sorted(agents.items()):
         destination = destination_dir / f"{name}.toml"
-        content = render_agent(policy, name, description, instructions, MANAGED, lane)
-        legacy = None if name in EXTRA_AGENTS or lane else _legacy_agent(name, description, instructions)
-        plan.append(plan_agent(destination, content, legacy, MARKERS))
+        plan.append(plan_agent(destination, render_agent(policy, name, MANAGED, lane), MARKERS))
     if config is not None:
         plan.append(plan_config(config, policy["limits"]["codex"]["max_children"]))
     if preview:
@@ -146,15 +79,15 @@ def render_agents(source_dir: Path, destination_dir: Path, config: Optional[Path
             print(line)
     else:
         try:
-            apply(plan, adopt_legacy)
+            apply(plan)
         except (OSError, ValueError) as exc:
             fail(str(exc))
     _report_retired(destination_dir, set(agents), policy)
 
 
 def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
-    """Name managed agent files no current persona renders. The copy is additive,
-    so a retired persona stays dispatchable, and projects not yet synced still
+    """Name managed agent files no current role renders. The copy is additive,
+    so a retired agent stays dispatchable, and projects not yet synced still
     dispatch it; it is named, never deleted. Only files carrying the managed
     marker are named: a same-name file without it is the user's own. The marker
     does not prove the content is unchanged, so no removal command is printed."""
@@ -287,11 +220,9 @@ def merge_hooks(destination: Path, commands: list[str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agents", dest="agents_args", nargs=2, metavar=("SOURCE", "DEST"))
+    parser.add_argument("--agents", dest="agents_dest", type=Path, metavar="DEST")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--preview", action="store_true")
-    parser.add_argument("--adopt-legacy", action="store_true")
-    parser.add_argument("--jplugin-root", type=Path)
     parser.add_argument(
         "--merge-hooks",
         dest="hooks_args",
@@ -299,12 +230,11 @@ def main() -> None:
         metavar=("DEST", "SESSION_START", "PRE_COMPACT", "SESSION_END"),
     )
     args = parser.parse_args()
-    selected = [args.agents_args, args.hooks_args]
+    selected = [args.agents_dest, args.hooks_args]
     if sum(value is not None for value in selected) != 1:
         parser.error("choose exactly one rendering operation")
-    if args.agents_args:
-        render_agents(Path(args.agents_args[0]), Path(args.agents_args[1]), args.config,
-                      args.preview, args.adopt_legacy, args.jplugin_root)
+    if args.agents_dest:
+        render_agents(args.agents_dest, args.config, args.preview)
     else:
         merge_hooks(Path(args.hooks_args[0]), args.hooks_args[1:])
 

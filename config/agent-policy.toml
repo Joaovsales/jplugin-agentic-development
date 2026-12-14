@@ -36,68 +36,63 @@ efforts = ["low", "medium", "high", "xhigh", "max", "ultra"]
 
 [[roles]]
 name = "explorer"
+description = "Read-only code reconnaissance"
 tier = "Scout"
 permission = "read-only"
 
 [[roles]]
 name = "scout"
+description = "MCP-capable source investigator"
 tier = "Scout"
 permission = "mcp-read"
 
 [[roles]]
 name = "planner"
+description = "Planner tier - specs, plans and architecture decisions"
 tier = "Planner"
 permission = "workspace-write"
 
 [[roles]]
 name = "builder"
+description = "Builder tier - implementing, fixing or diagnosing code"
 tier = "Builder"
 permission = "workspace-write"
 
 [[roles]]
-name = "frontend-design-validator"
+name = "reviewer"
+description = "Reviewer tier - bounded reviews such as test adequacy"
 tier = "Reviewer"
 permission = "read-only"
 
 [[roles]]
-name = "context-document-optimizer"
-tier = "Reviewer"
-permission = "read-only"
-
-[[roles]]
-name = "code-reviewer"
+name = "ceiling"
+description = "Ceiling tier - correctness, security and design review on the parent model"
 tier = "Ceiling"
 permission = "read-only"
 
+# The adversarial review: Ceiling, never below Planner (model-routing.md § Floors).
 [[roles]]
-name = "security-reviewer"
-tier = "Ceiling"
-permission = "read-only"
-
-[[roles]]
-name = "software-design-expert-review"
-tier = "Ceiling"
-permission = "read-only"
-
-# One persona, one Review job at Reviewer tier, dispatched read-only by the caller.
-[[roles]]
-name = "test-engineer"
-tier = "Reviewer"
-permission = "read-only"
-
-[[roles]]
-name = "critic"
+name = "ceiling-planner-floor"
+description = "Ceiling tier, never below Planner - the adversarial review"
 tier = "Ceiling"
 floor = "Planner"
 permission = "read-only"
 
-# Names retired in 1.8.43 that projects not yet synced past it still dispatch, and
-# whose rendered TOMLs install-codex.sh leaves in place (it names them, never deletes
-# them). Each resolves to its successor; remove an entry once no project uses it.
+# Names retired in 1.8.43 (the three builders) and with the personas (the rest) that
+# projects not yet synced past them still dispatch, and whose rendered TOMLs
+# install-codex.sh leaves in place (it names them, never deletes them). Each resolves
+# to its successor; remove an entry once no project uses it.
 [retired_roles]
 backend-developer = "builder"
 frontend-developer = "builder"
 code-debugger = "builder"
+code-reviewer = "ceiling"
+security-reviewer = "ceiling"
+software-design-expert-review = "ceiling"
+critic = "ceiling-planner-floor"
+test-engineer = "reviewer"
+context-document-optimizer = "reviewer"
+frontend-design-validator = "reviewer"
 
 [[lanes]]
 name = "how-explore"
@@ -105,7 +100,7 @@ role = "explorer"
 
 [[lanes]]
 name = "how-explain"
-role = "code-reviewer"
+role = "ceiling"
 
 [[lanes]]
 name = "why-investigate"
@@ -113,7 +108,7 @@ role = "scout"
 
 [[lanes]]
 name = "why-synthesize"
-role = "code-reviewer"
+role = "ceiling"
 
 [[lanes]]
 name = "debug-escalation"

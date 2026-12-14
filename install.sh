@@ -6,7 +6,9 @@
 #      the `jplugin` plugin at user scope; offers to delete the pre-plugin skill
 #      copies from ~/.claude/skills/ (one y/N; nothing is deleted on N or EOF)
 #   2. Copies .agents/ into ~/.agents/ (harness-neutral skills, read by Pi and Codex)
-#   3. Copies agents into ~/.claude/agents/
+#   3. Names the persona copies an earlier install left in ~/.claude/agents/,
+#      ~/.agents/agents/ or ~/.pi/agent/agents/ (skills dispatch general agents
+#      now; nothing is deleted)
 #   4. Lists the copies an earlier install.sh wrote and nothing reads any more
 #      (~/.claude/CLAUDE.md, ~/.claude/hooks/session-start.sh with its SessionStart
 #      entry, the managed block in ~/.codex/AGENTS.md) and deletes them only after
@@ -496,19 +498,16 @@ if [ -n "$stale_agents" ]; then
   echo "        Pi and Codex list them beside their replacements; remove with: (cd \"$HOME/.agents/skills\" && rm -rf $(printf '%s ' $stale_agents))"
 fi
 
-# ── 3. Global agents ─────────────────────────────────────────────────────────
-step "Installing global agents → ~/.claude/agents/"
-mkdir -p "$CLAUDE_HOME/agents"
-cp "$REPO_DIR/.claude/agents/"*.md "$CLAUDE_HOME/agents/"
-ok "copied" "$(ls "$CLAUDE_HOME/agents/"*.md | wc -l | tr -d ' ') agents"
-# The copies are additive, so a persona the template retired stays dispatchable
-# beside its replacement, and projects not yet synced still dispatch it. Named,
-# never deleted: both directories may hold the user's own agents, so only an
-# unchanged template copy gets a removal command, and only for later.
+# ── 3. Retired personas ──────────────────────────────────────────────────────
+# The template ships no personas: skills dispatch general agents by tier and
+# name the brief to follow. A copy an earlier install left is named, never
+# deleted: these directories may hold the user's own agents, so only an
+# unchanged template copy gets a removal command.
+step "Checking for retired personas in ~/.claude/agents/, ~/.agents/agents/ and ~/.pi/agent/agents/"
 stale_personas=""; unverified_personas=""
 while IFS= read -r name; do
-  [ -n "$name" ] && [ ! -f "$REPO_DIR/.claude/agents/$name.md" ] || continue
-  for dir in "$CLAUDE_HOME/agents" "$HOME/.agents/agents"; do
+  [ -n "$name" ] || continue
+  for dir in "$CLAUDE_HOME/agents" "$HOME/.agents/agents" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/agents"; do
     [ -f "$dir/$name.md" ] || continue
     if shipped_template_copy "$REPO_DIR" "$dir/$name.md" "$name"; then
       stale_personas="$stale_personas$dir/$name.md"$'\n'
@@ -522,8 +521,7 @@ EOF_PERSONAS
 # One path per line: a home directory may contain spaces, so never word-split.
 if [ -n "$stale_personas" ]; then
   echo "  NOTE: retired template agents still installed, unchanged: $(printf '%s' "$stale_personas" | while IFS= read -r f; do basename "$f" .md; done | sort -u | tr '\n' ' ')"
-  echo "        projects not yet synced past this release still dispatch them; keep them until every project"
-  echo "        on this machine has synced, then remove with: rm -f $(printf '%s' "$stale_personas" | while IFS= read -r f; do printf '%q ' "$f"; done)"
+  echo "        no skill of this release dispatches them; remove with: rm -f $(printf '%s' "$stale_personas" | while IFS= read -r f; do printf '%q ' "$f"; done)"
 fi
 if [ -n "$unverified_personas" ]; then
   echo "  NOTE: left alone — named like a retired template agent but not a copy the template shipped (yours, or changed):"

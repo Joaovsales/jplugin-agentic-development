@@ -1,7 +1,7 @@
 # Model Routing
 
-Which tier every sub-agent runs on, what Ceiling and a floor mean, the persona table
-with its Model column, and the dispatch rules per harness. Concrete provider model IDs
+Which tier every sub-agent runs on, what Ceiling and a floor mean, which agent each
+harness dispatches for a tier, and the dispatch rules per harness. Concrete provider model IDs
 live in `PI_SETUP.md` § Sub-Agent Routing for Pi and `config/agent-policy.toml` for
 Codex, never here.
 
@@ -12,9 +12,9 @@ Canonical tiers. Concrete provider model IDs are deliberately **not** repeated h
 | Tier | Used for | Claude Code |
 |------|----------|-------------|
 | Ceiling | correctness, security, design, and adversarial review — the highest-stakes judgment | *inherit* |
-| Planner | `/plan`, architecture, oracle | `opus` |
-| Builder | `/build` coding and fixing (`builder`) | `sonnet` |
-| Reviewer | doc compression, test adequacy review | `sonnet` |
+| Planner | `/plan`, architecture, a second opinion | `opus` |
+| Builder | `/build` coding and fixing | `sonnet` |
+| Reviewer | bounded reviews, such as test adequacy | `sonnet` |
 | Scout | search, recon, context building | `haiku` |
 
 ### Second axis: tool-call intensity and context size
@@ -86,16 +86,17 @@ the parent model beats a failed dispatch on an unrecognized one.
 `ceiling (<tier> floor)` means: inherit the session model, but never resolve
 *below* `<tier>`. Omit the override when the session model is at `<tier>` or
 above; pass `<tier>`'s alias when it is lower. A floor is always a **dispatch
-rule, not frontmatter** — a `model:` pin would satisfy the floor on a weaker
+rule, not a pin** — a fixed model would satisfy the floor on a weaker
 session but *cap* the agent on a stronger one, the same defect Ceiling exists to
 remove. Nothing mechanically enforces a floor; `tests/test-model-tiers.sh` pins
 the rule's presence and the absence of a pin, which is as far as a static guard
-reaches. Two roles carry one:
+reaches. Two jobs carry one:
 
-**`critic` — `*ceiling (planner floor)*`, so it never resolves below planner
-tier.** It is the adversarial gate of last resort, and a plain ceiling would
-silently drop it beneath planner tier on a Builder- or Scout-tier session — downgrading the one reviewer whose job is
-catching what the others missed.
+**The adversarial review — `ceiling (planner floor)`, so it never resolves below
+planner tier.** It is the gate of last resort (`adversarial-review.md`: the
+`/quality-gate` tie-break and the plan and spec critiques), and a plain ceiling
+would silently drop it beneath planner tier on a Builder- or Scout-tier session —
+downgrading the one review whose job is catching what the others missed.
 
 **An escalated fix — `ceiling (builder floor)`.** When a fix fails twice
 (`/build` § *When a fix fails twice*), the work moves one tier up, and on Claude
@@ -109,26 +110,39 @@ failed attempt above Builder tier, the floor resolves to that same model, so
 
 ## Agents
 
-Canonical persona definitions live in `.agents/agents/` (model-agnostic — never pin `model:` there).
-- **Claude Code** reads `.claude/agents/` (may pin built-in aliases like `sonnet`).
-- **Pi** discovers `.agents/agents/` automatically via the `pi-subagents` extension; routing comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. Extension builtins `scout`, `oracle`, `researcher`, `context-builder` fill roles the workflow does not define; overlapping builtins are disabled in settings.
+A dispatch is a general agent at a tier, and its prompt names
+the skill to run or the brief file to follow, by absolute path under the jplugin root,
+plus the dispatch's own context. The briefs:
 
-| Agent | Model | Best For |
-|-------|-------|---------|
-| `planner` | `opus` | Spec writing, task breakdown, architecture decisions |
-| `builder` | `sonnet` | Implementing, fixing or diagnosing a delegated slice; the brief names the work type (`<jplugin root>/agents/builder.md` lists them) |
-| `frontend-design-validator` | `sonnet` | Validate UI against design specs |
-| `code-reviewer` | *ceiling* | Post-implementation quality review; `/quality-gate`'s one fresh-context reviewer |
-| `security-reviewer` | *ceiling* | OWASP checks, auth flows, injection vectors |
-| `critic` | *ceiling (planner floor)* | Adversarial quality gate for plans, code, specs |
-| `context-document-optimizer` | `sonnet` | Compress large docs for token efficiency |
-| `software-design-expert-review` | *ceiling* | Read-only APOSD design audit — depth, leakage, error design (`/software-design-expert-review`, `/sweep`) |
-| `test-engineer` | Reviewer, model passed per dispatch | Read-only test adequacy review against the spec's acceptance criteria and the interface (Review job, a standalone review; `/quality-gate`'s tests lens holds the same model) |
+| Job | Brief | Tier |
+|-----|-------|------|
+| `/quality-gate`'s reviewer | `<jplugin root>/skills/quality-gate/references/reviewer.md` | Ceiling |
+| Adversarial review and the `/quality-gate` tie-break | `<jplugin root>/references/adversarial-review.md` | Ceiling (planner floor) |
+| APOSD design review | `<jplugin root>/skills/software-design-expert-review/references/red-flags.md` | Ceiling |
+| Security review | `/security-scan` | Ceiling |
+| Implementing, fixing or diagnosing a delegated slice | `<jplugin root>/skills/build/references/delegated-slice.md` | Builder |
+| Test adequacy review | `<jplugin root>/skills/quality-gate/references/lens-tests.md` | Reviewer |
 
-**Rule**: One focused task per subagent. Resolve each agent's model through the
+Which agent each harness dispatches for a tier:
+
+| Tier | Claude Code | Codex role | Pi agent |
+|------|-------------|------------|----------|
+| Ceiling | `general-purpose`, no `model` | `ceiling` | `reviewer`, `"model": "inherit"` |
+| Ceiling (planner floor) | `general-purpose`, the planner alias only when the session is below planner tier | `ceiling-planner-floor` | `oracle`, pinned to the planner model |
+| Planner | `general-purpose`, `opus` | `planner` | `delegate` |
+| Builder | `general-purpose`, `sonnet` | `builder` | `worker` |
+| Reviewer | `general-purpose`, `sonnet` | `reviewer` | `worker` |
+| Scout | `Explore` or `general-purpose`, `haiku` | `explorer`, or `scout` for MCP access | `scout` |
+
+A review dispatch says in its prompt that the reviewer reports and edits no file. On
+Codex the read-only roles also run in a read-only sandbox (`config/agent-policy.toml`).
+The Pi agents are `pi-subagents` builtins; `PI_SETUP.md` § Sub-Agent Routing owns their
+`agentOverrides`.
+
+**Rule**: One focused task per subagent. Resolve each dispatch's model through the
 tier in *Tiers* above — on Claude Code pass `model` explicitly for the
-Planner, Builder, Reviewer, and Scout tiers, and pass **nothing** for *ceiling*
-agents so they inherit the session model; on Pi, never pass per-call model params
+Planner, Builder, Reviewer, and Scout tiers, and pass **nothing** for Ceiling so it
+inherits the session model; on Pi, never pass per-call model params
 for routine routing (agentOverrides resolves them) — the one exception, an
 escalated fix, is in *Rules* below.
 
@@ -157,8 +171,8 @@ configuration that shadows a managed role before relying on its tier.
   place it by *Second axis: tool-call intensity and context size* above.
 - **Claude Code**: pass `model` explicitly for the Planner, Builder, Reviewer, and
   Scout tiers. Pass **nothing** for Ceiling — an override there is the regression
-  this tier exists to prevent. `critic` is the one exception, and only downward,
-  per its floor above.
+  this tier exists to prevent. The adversarial review is the one exception, and
+  only downward, per its floor above.
 - **Pi**: never pass per-call model params for routine routing;
   `subagents.agentOverrides` resolves them. The one exception is the per-run
   `model` that `<jplugin root>/skills/build/SKILL.md` § *When a fix fails twice*
@@ -168,7 +182,7 @@ configuration that shadows a managed role before relying on its tier.
   carry `"model": "inherit"` — the Pi spelling of "pass nothing", which resolves the parent session model. Omitting an agent
   from `agentOverrides` falls through to `subagents.defaultModel` — a fixed
   builder-tier model, not the session model — so omission on Pi *downgrades*
-  rather than inherits, and no Ceiling entry may be deleted. `critic` is the
-  exception: `inherit` cannot express a floor, so it stays pinned to the planner
-  model. The Pi equivalent of this section lives in
+  rather than inherits, and no Ceiling entry may be deleted. The adversarial
+  review's `oracle` is the exception: `inherit` cannot express a floor, so it stays
+  pinned to the planner model. The Pi equivalent of this section lives in
   `PI_SETUP.md` § Sub-Agent Routing.
