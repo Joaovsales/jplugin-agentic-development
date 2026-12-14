@@ -17,7 +17,7 @@ implementation_paths:
 
 Every `/build` session, and every rework run after review, writes one JSON
 record to `tasks/runs/<run-id>.json`: the spec, the base SHA, the model per
-tier, each slice's attempts and three outcomes, tokens and cost, the parent
+tier, each slice's attempts and three outcomes, the sessions that recorded it with the tokens each billed, the parent
 run it reworks, and the human result of its pull request. `run_ledger.py
 stats` recalculates first-pass rate, attempts per merged PR and cost per
 merged PR from those files alone. The decision not to miss: the human result
@@ -186,10 +186,13 @@ no parent (or whose parent is not in the ledger). A chain is `merged` when any
 run in it is `merged`, otherwise `closed` when any is `closed`, otherwise
 `open`. *First pass* is a merged chain of one run whose `decisions` are
 exactly `["merged"]`; the rate's denominator is the merged plus closed chains.
-*Attempts* are the runs in a chain. Cost and tokens per merged PR sum every
-run in the merged chains and divide by their count; one `unknown` run makes
-its chain unknown, and any unknown chain makes the aggregate `unknown` with
-the count. A parent cycle exits 1 naming the runs.
+*Attempts* are the runs in a chain. Tokens per merged PR sum each session of
+a merged chain's runs once, per billing class, and divide by the merged
+count; cost prices those tokens with `eval/scripts/token_cost.py` and is
+labelled an estimate. A run with no session or a session with `unknown`
+tokens makes its chain unknown, any unknown chain makes the aggregate
+`unknown` with the count, and an unpriced model makes the cost `unknown`
+naming the model. A parent cycle exits 1 naming the runs.
 
 ### Migration and compatibility
 
