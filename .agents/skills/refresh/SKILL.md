@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: "Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when a /build fix has failed twice and is about to escalate."
+description: "Snapshot working state to disk and continue in a fresh context rebuilt from it. Use when the work continues but the context must be recycled ('this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full'), or when a /build fix has failed twice. /checkpoint saves and stops instead."
 disable-model-invocation: false
 ---
 

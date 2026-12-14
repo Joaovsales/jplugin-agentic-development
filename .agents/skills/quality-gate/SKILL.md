@@ -1,6 +1,6 @@
 ---
 name: quality-gate
-description: "The post-build review gate: run when all tasks in the plan file tasks/plans/<feature>.md are done, before wrap-up or commit. One fresh-context reviewer reads five lenses — structure, deslop, security and load, APOSD design, test adequacy — and emits four-axis findings (severity, confidence, autofix_class, owner) with one line per lens; disputed findings go to a tie-break; then the affected tests and a quality receipt bound to the diff. Triggers on: 'review before I call it done', 'thorough review of what I just built', 'I finished the tasks, check the code', 'run the quality gate', 'post-build review'."
+description: "Post-build review gate: one fresh-context reviewer over five lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'."
 argument-hint: "[--scope <path> ...] [--parent <fingerprint>]"
 ---
 

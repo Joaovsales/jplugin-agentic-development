@@ -4,7 +4,7 @@ ends: ready PR carrying the session record and the Tier 0 repair commits
 ---
 # Lane: tidy
 
-Runs on a schedule, never on an issue. Lens: harness hygiene. Engine: every
+Runs on a schedule, never on an issue, and only in the template repository: `/tidy` lives in its `.claude/skills/`, not in the plugin. Lens: harness hygiene. Engine: every
 `/tidy` check (`suite`, `inventory`, `retired`, `installed`, `refs`,
 `worktrees`, `strays`, `graph`, `registers`, `shortcuts`, `tools`; the list is
 `/tidy` § *The checks*) over the harness surfaces, never product code. Files

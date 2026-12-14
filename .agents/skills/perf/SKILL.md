@@ -1,6 +1,6 @@
 ---
 name: perf
-description: "Performance work in two modes, with numbers that survive noise. Audit (proactive) inventories an app's critical paths, measures each as N runs with min/median/spread, estimates how fast each should be, reviews the hot paths for wasted work (N+1 queries, awaits in loops, await waterfalls), and writes a ranked report that files one task per finding. Debug (reactive) measures one slow path's baseline and expected number before /debug and /build, then proves the after from the same command — a change inside the noise is not an improvement. Use from the perf lane, or directly. Triggers on: 'audit the performance of', 'how fast is this app', 'performance audit', 'this is slow', 'takes N seconds', 'latency'."
+description: "Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'."
 argument-hint: "audit <app | flow> | debug <ref | slow path>"
 disable-model-invocation: false
 harness: universal

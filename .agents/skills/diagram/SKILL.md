@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: "Draw a checked, explorable standalone HTML diagram of a system, flow, schema or history through the installed Archify tool — architecture, workflow, sequence, dataflow, lifecycle, ERD, class, tree, timeline or waterfall. Use whenever the user wants a picture of how something is built or runs: 'draw the architecture', 'visualize the flow', 'map the module tree', 'diagram the request path', 'sketch the steps of this script', 'show me how X fits together', or 'archify this' — including when a step-by-step flow or a browser-openable picture is asked for and no diagram type is named. Always this skill, never ASCII, Mermaid or a hand-written SVG in chat. A diagram of a real codebase cites source at the pinned HEAD; `--refresh <path>` re-authors a committed one. Not for narrative pages, reports or slides (html-presentation), rendered plans (visual-plan) or branch recaps (visual-recap)."
+description: "Draw or visualize a system, flow, schema or timeline as an explorable HTML diagram with Archify. Use whenever the user wants a picture of how something is built or runs ('draw the architecture', 'diagram the request path', 'archify this'), never ASCII or Mermaid in chat. Not for reports or slides (html-presentation), plans (visual-plan) or branch recaps (visual-recap)."
 argument-hint: "<what to draw> | --refresh <candidate.json | diagram.html>"
 disable-model-invocation: false
 harness: universal

@@ -1,7 +1,7 @@
 ---
 name: setup-deployment
 description: One-time interactive bootstrap for deployment verification. Scans the project for deployment signal files, asks the user to confirm detected services and project IDs, and writes the routing table into AGENTS.md below the managed block.
-disable-model-invocation: false
+disable-model-invocation: true
 # TODO(shortcut): `harness:` has no consumer yet, so the Pi and Codex installers copy
 # this Claude-only skill too; filter on `harness: claude` when a Pi user reports noise.
 harness: claude

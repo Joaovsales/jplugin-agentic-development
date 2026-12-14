@@ -291,7 +291,7 @@ assert_prose_contains "$SDP" 'fenced `flow` / `sequence` blocks' "sdp: the flow 
 # /tidy's `tools` check compares the commit checked out under $ARCHIFY_HOME with
 # the registry baseline: no install is inconclusive, another commit is Tier 1
 # with the re-install command printed, never run (Law 7).
-TIDY=.agents/skills/tidy/SKILL.md
+TIDY=.claude/skills/tidy/SKILL.md
 tools_row="$(grep -E '^\| `tools` \|' "$TIDY")"
 assert_contains "$tools_row" 'ARCHIFY_HOME' "tidy: the tools row reads \$ARCHIFY_HOME"
 assert_contains "$tools_row" 'rev-parse HEAD' "tidy: the tools row compares the checked-out commit"

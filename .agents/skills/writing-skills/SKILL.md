@@ -35,19 +35,21 @@ disable-model-invocation: false     # false unless the skill is a user-only fron
 ---
 ```
 
-> **`disable-model-invocation`.** `disable-model-invocation: false` is the default
-> and what the Skill tool requires for any skill another skill invokes; set to
-> `true` (or omitted in some environments) the Skill tool refuses it with
-> "Error: Skill X cannot be used with Skill tool due to disable-model-invocation".
-> `disable-model-invocation: true` is reserved for user-only front doors that
-> must never fire on their own. `/grill-me` is the example: it is typed, never
-> dispatched, and delegates to the model-invocable `/grilling`. Check the harness
-> in use before shipping one: a typed slash command may route through the Skill tool,
-> and then the flag blocks the user too. The typed route with the flag in place is
-> verified on Claude Code (2.1.277, print mode), by typing the command in a session
-> and reading the transcript's `<command-name>`; the walkthrough is recorded in
-> `tasks/e2e-log.md`. Pi and Codex are unverified, so a `harness: universal` front
-> door carries that caveat until someone types it there.
+> **`disable-model-invocation`.** `false` is the default, and the Skill tool
+> requires it for any skill another skill, lane or routine prompt runs: with
+> `true` the Skill tool refuses it with "Error: Skill X cannot be used with Skill
+> tool due to disable-model-invocation". Set `disable-model-invocation: true` on a
+> user-only front door — a skill only a person types, that nothing else loads —
+> so its description leaves the listing the model reads on every turn. `/grill-me` is the example:
+> it is typed, never dispatched, and delegates to the model-invocable
+> `/grilling`; `/yolo`, `/auto-push`, `/prd`, `/sync` and `/setup-deployment`
+> are the others. Before setting it, grep the skills, lanes and routine prompts
+> for the name. A typed slash command may route through the Skill tool on some
+> harnesses, and then the flag blocks the user too: the typed route with the
+> flag in place is verified on Claude Code (2.1.277, print mode, by reading the
+> transcript's `<command-name>`; the walkthrough is in `tasks/e2e-log.md`). Pi
+> and Codex are unverified, so a `harness: universal` front door carries that
+> caveat until someone types it there.
 
 ### Markdown Body
 
@@ -93,7 +95,7 @@ one. Add a single sentence for a shortcut you have actually seen taken, saying w
 
 Add companion files when:
 - A technique needs detailed examples (code samples, scripts)
-- Content would make the main SKILL.md too long (>150 lines)
+- Only some invocations need it: the SKILL.md body loads in full every time the skill runs, and a reference loads only on the path that reads it
 - The reference is useful across multiple skills
 - You have executable scripts (shell, Python) that automate part of the process
 
@@ -178,7 +180,7 @@ behaviour will pass while the skill is broken.
 | Vague process steps | Make each step a concrete action with clear output |
 | Too many iron laws | Reserve for truly non-negotiable rules (max 1 per skill) |
 | Missing integration section | Always document which skills call or pair with this one |
-| Monolithic SKILL.md | Extract techniques into reference docs at >150 lines |
+| Monolithic SKILL.md | Move a technique only some paths need into a reference doc |
 | No "When NOT to use" section | Add off-ramps so the skill scales to actual complexity |
 | Prose that fails the admission rules | Delete it — see *Prose Admission Rules* above |
 | Executed path that assumes cwd is the skill dir | Paths in `bash` fences run from the project root; name the canonical `.agents/skills/...` path (`tests/test-skill-references.sh` enforces this); a skill installed on its own (`npx skills add`) names its own helper as `<skill-dir>/scripts/...`, defined once as the directory holding its SKILL.md |
