@@ -1236,6 +1236,13 @@ assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`R
 assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
 assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
 assert_contains "$SIMPLER_OV" "it builds nothing" "spec-review: /make-it-simpler builds nothing on not ready:"
+# specs/spec-review-trigger.md AC10 (D3): every unattended route passes the flag
+# to the trigger and to /slice, so an unattended spec is always reviewed.
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "make-it-simpler:$SIMPLER_OV" "routines.md lane runs:$CROSSING"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "slice.py review-trigger --spec specs/<feature>.md --unattended" "review-trigger (AC10): $label passes --unattended to the trigger"
+  assert_contains "$body" "\`/slice specs/<feature>.md --unattended\`" "review-trigger (AC10): $label passes --unattended to /slice"
+done
 
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example

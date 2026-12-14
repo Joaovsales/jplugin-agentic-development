@@ -93,7 +93,11 @@ printing the build prompt for a fresh session, `/plan` asks exactly:
 > "Does this spec and plan meet your requirements? Once you confirm with **'y'**, I'll build, wrap up and push in this session."
 
 Everything before Step 6 — the interview, the spec, the `/spec-review` run,
-the plan `/slice` writes — runs unmodified.
+the plan `/slice` writes — runs unmodified but for one flag: the build runs in
+this session, unattended after the `y`, so Step 3 runs
+`/slice specs/<feature>.md --unattended` and Step 3.5 runs
+`slice.py review-trigger --spec specs/<feature>.md --unattended`, and the spec
+is always reviewed (specs/spec-review-trigger.md D3).
 
 **No `y` crosses a `not ready:` line**
 (`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
