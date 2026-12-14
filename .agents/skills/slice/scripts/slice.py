@@ -400,6 +400,15 @@ REVIEW_RUN_RE = re.compile(r"^>\s*Review:\s*run\s+(?P<run>\d+)\b")
 SYSTEM_DESIGN_RE = re.compile(r"^##\s+System design\s*$", re.MULTILINE)
 CONTRACT_SECTIONS = ("Data models", "Component contracts", "Interfaces")
 REVIEW_SKIP_REASON = "one slice, one component, no contract change, attended run"
+# § Components: under a container a path's component is the next directory segment.
+COMPONENT_CONTAINERS = (".agents/skills", ".claude/skills", "skills", "packages", "apps", "services", "src")
+NO_COMPONENT_ROOTS = ("tests", "test", "specs", "tasks", "docs")
+_GLOB_CHARS_RE = re.compile(r"[*?\[{]")
+# § Shared scripts: the cross-skill import idiom, `os.path.join(<dir>, "..", "..", "<x>", "scripts")`.
+_SKILL_SCRIPT_RE = re.compile(r"^\.agents/skills/(?P<skill>[^/*?\[{]+)/scripts/")
+_CROSS_SKILL_IMPORT_RE = re.compile(
+    r"""(["'])\.\.\1\s*,\s*(["'])\.\.\2\s*,\s*(["'])(?P<skill>[^"'/]+)\3\s*,\s*(["'])scripts\5"""
+)
 
 # `spec-review` owns where the `> Review:` line goes (D11); its writer is imported, never copied.
 _SPEC_REVIEW_SCRIPTS = os.path.normpath(
@@ -407,14 +416,81 @@ _SPEC_REVIEW_SCRIPTS = os.path.normpath(
 )
 
 
-def review_criteria(spec_path: str, unattended: bool) -> List[str]:
+def _expand_segment(tree: str, base: Sequence[str], segment: str, tail: Sequence[str]) -> set:
+    """The directory names under `base` that `segment` matches and whose `tail` matches something in `tree`.
+
+    With no tail the segment may name a file directly inside `base`; that
+    file's component is `base` itself, returned as its joined path.
+    """
+    names = set()
+    for found in glob.glob(os.path.join(tree, *base, segment)):
+        if os.path.isdir(found):
+            if not tail or glob.glob(os.path.join(found, *tail), recursive=True):
+                names.add(os.path.basename(found))
+        elif not tail and base:
+            names.add("/".join(base))
+    return names
+
+
+def path_components(pattern: str, tree: str = ".") -> set:
+    """The components a Surface path or glob belongs to, by the rule of § *Components*; empty for none.
+
+    A glob counts by its literal prefix; one that stops before the component
+    segment counts one component per directory it matches in `tree`.
+    """
+    parts = pattern.strip("/").split("/")
+    if len(parts) == 1 or parts[0] in NO_COMPONENT_ROOTS:
+        return set()
+    base: List[str] = []
+    for container in COMPONENT_CONTAINERS:
+        prefix = container.split("/")
+        if parts[: len(prefix)] == prefix and len(parts) > len(prefix):
+            base = prefix
+            break
+    segment, tail = parts[len(base)], parts[len(base) + 1:]
+    if _GLOB_CHARS_RE.search(segment):
+        return _expand_segment(tree, base, segment, tail) - set(NO_COMPONENT_ROOTS if not base else ())
+    if base and not tail:
+        return {"/".join(base)}  # a file directly inside a container belongs to the container
+    return {segment}
+
+
+def _cross_skill_importers(tree: str) -> Dict[str, set]:
+    """{skill: the other skills whose scripts import its `scripts/` through the idiom}, read from the tree as checked out."""
+    importers: Dict[str, set] = {}
+    skills_root = os.path.join(tree, ".agents", "skills")
+    for path in glob.glob(os.path.join(skills_root, "*", "scripts", "**", "*.py"), recursive=True):
+        importer = os.path.relpath(path, skills_root).replace(os.sep, "/").split("/", 1)[0]
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        for match in _CROSS_SKILL_IMPORT_RE.finditer(text):
+            if match.group("skill") != importer:
+                importers.setdefault(match.group("skill"), set()).add(importer)
+    return importers
+
+
+def _shared_script_labels(surface: Sequence[str], tree: str) -> List[str]:
+    """`contract change: <path> imported by <skills>` for each Surface path under a skill's `scripts/` another skill imports."""
+    importers = _cross_skill_importers(tree)
+    labels = []
+    for pattern in surface:
+        match = _SKILL_SCRIPT_RE.match(pattern)
+        if match and importers.get(match.group("skill")):
+            labels.append(f"contract change: {pattern} imported by {', '.join(sorted(importers[match.group('skill')]))}")
+    return labels
+
+
+def review_criteria(spec_path: str, unattended: bool, tree: str = ".") -> List[str]:
     """The label of every criterion of § *The requirement* that holds, in table order; empty when none does.
 
+    `tree` is the checkout the component globs and the shared-script scan read.
     Raises SliceError, SpecPathError or OSError when the spec, its § Build Order
     or its frontmatter cannot be read, exactly as `validate` would.
     """
     prose = _without_fences(read_text(spec_path))
     slices = resolve_slices(spec_path, os.path.splitext(os.path.basename(spec_path))[0])
+    surface = list(dict.fromkeys(pattern for number in sorted(slices) for pattern in slices[number].surface))
+    components = sorted(set().union(*(path_components(pattern, tree) for pattern in surface)))
     criteria = []
     if SYSTEM_DESIGN_RE.search(prose):
         criteria.append("from /system-design-planning")
@@ -422,12 +498,14 @@ def review_criteria(spec_path: str, unattended: bool) -> List[str]:
         criteria.append("unattended run")
     if len(slices) >= 2:
         criteria.append(f"{len(slices)} slices")
+    if len(components) > 1:
+        criteria.append(f"surfaces span {len(components)} components: {', '.join(components)}")
     criteria += [
         f"contract change: § {section}"
         for section in CONTRACT_SECTIONS
         if (_section_body(prose, f"## {section}") or "").strip()
     ]
-    return criteria
+    return criteria + _shared_script_labels(surface, tree)
 
 
 def review_run(spec_path: str) -> Optional[int]:

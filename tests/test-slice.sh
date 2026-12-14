@@ -822,6 +822,65 @@ assert_exit 2 "review-trigger: a spec with no frontmatter and no Build Order exi
 assert_contains "$output" "no frontmatter block found" "review-trigger: names the missing frontmatter"
 assert_eq "" "$(find "$(dirname "$SR_SCRIPTS")" -name __pycache__)" "review-trigger: importing spec_review writes no bytecode"
 
+printf '\n--- review-trigger: components and shared scripts (specs/spec-review-trigger.md § Components, § Shared scripts) ---\n'
+trigger_spec "$TRIG/one-comp.md" ".agents/skills/slice/**
+tests/test-slice.sh"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/one-comp.md"
+assert_exit 0 "components (AC6): a skill and the test that covers it are one component"
+trigger_spec "$TRIG/two-comp.md" ".agents/skills/slice/**
+.agents/skills/plan/SKILL.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/two-comp.md"
+assert_exit 1 "components (AC6): two skills are two components"
+assert_eq "review: required — surfaces span 2 components: plan, slice" "$output" "components (AC6): names the count and the components"
+trigger_spec "$TRIG/root-files.md" "README.md
+specs/x.md
+tasks/todo.md
+docs/a.md
+test/b.sh
+hooks/a.sh
+hooks/b.sh"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/root-files.md"
+assert_exit 0 "components: root files and tests/specs/tasks/docs paths belong to no component"
+trigger_spec "$TRIG/container.md" "src/main.py
+src/a/x.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/container.md"
+assert_eq "review: required — surfaces span 2 components: a, src" "$output" "components: a file directly in a container belongs to the container"
+trigger_spec "$TRIG/slices.md" "src/**" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |
+| 2 | Two | y | \`src/b/y.py\`, \`tests/b.sh\` | 1 | 2 | \`make\` | 1 file |"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/slices.md"
+assert_eq "review: required — 2 slices, surfaces span 2 components: a, b" "$output" "components: every Surface cell of § Build Order is read"
+
+# A fixture tree: skill `a` imports `b` through the cross-skill idiom, `b`
+# imports only itself, `c` has no SKILL.md.
+TREE="$(fixture_dir)"
+mkdir -p "$TREE/.agents/skills/a/scripts" "$TREE/.agents/skills/b/scripts" "$TREE/.agents/skills/c/scripts"
+: > "$TREE/.agents/skills/a/SKILL.md"; : > "$TREE/.agents/skills/b/SKILL.md"
+printf 'import os\nB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "b", "scripts")\n' > "$TREE/.agents/skills/a/scripts/a.py"
+printf 'import os\nSELF = os.path.join(os.path.dirname(__file__), "..", "..", "b", "scripts")\nC = os.path.join(HERE, "..", "c", "scripts")\n' > "$TREE/.agents/skills/b/scripts/b.py"
+printf 'x = 1\n' > "$TREE/.agents/skills/c/scripts/c.py"
+trigger_spec "$TREE/glob.md" ".agents/skills/*/SKILL.md"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec glob.md"
+assert_eq "review: required — surfaces span 2 components: a, b" "$output" "components: a glob before the component segment counts each skill directory it matches"
+trigger_spec "$TREE/shared.md" ".agents/skills/b/scripts/b.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec shared.md"
+assert_exit 1 "shared scripts (AC7): a Surface script another skill imports requires a review"
+assert_eq "review: required — contract change: .agents/skills/b/scripts/b.py imported by a" "$output" "shared scripts (AC7): names the path and its importer, never the skill itself"
+trigger_spec "$TREE/unshared.md" ".agents/skills/a/scripts/a.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec unshared.md"
+assert_exit 0 "shared scripts (AC7): a script no other skill imports is no contract change"
+trigger_spec "$TREE/odd-idiom.md" ".agents/skills/c/scripts/c.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec odd-idiom.md"
+assert_exit 0 "shared scripts: only the os.path.join(<dir>, \"..\", \"..\", <x>, \"scripts\") idiom counts"
+trigger_spec "$TRIG/registry.md" ".agents/skills/task-registry/scripts/registry/globs.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/registry.md"
+assert_exit 1 "shared scripts (AC7): task-registry's scripts, which slice.py imports, require a review"
+assert_contains "$output" "contract change: .agents/skills/task-registry/scripts/registry/globs.py imported by " "shared scripts (AC7): names the shared path"
+assert_true "shared scripts (AC7): slice is among the importers" grep -qE 'imported by (.*, )?slice(,|$)' <<<"$output"
+
 printf '\n--- primitives: the skill-script tests keep no private harness (specs/test-suite-aposd.md AC 13) ---\n'
 # The fourteen skill-script files say what they check and let tests/lib.sh own
 # the how. The suite-wide rules (counter arithmetic, present/gone, PATH,
