@@ -188,7 +188,23 @@ becomes an edit to the spec or a row in *Decisions* — never a remark in chat.
 
 ### 5. Spec review
 
-Invoke `/spec-review specs/<feature>.md` for every spec, then re-run Step 3.5, so
+After Step 3.5's first `/slice`, run the review trigger
+(specs/spec-review-trigger.md):
+
+```bash
+python3 <this skill>/../slice/scripts/slice.py review-trigger --spec specs/<feature>.md
+```
+
+A spec this skill writes carries `## System design`, so the trigger prints
+`review: required — <criteria>` (exit 1) with `from /system-design-planning`
+among the criteria; an unattended route passes `--unattended` here and to
+`/slice`. `review: done — run <n>` (exit 0) means the spec already records a
+review: nothing is written or dispatched. `review: skipped — <reason>` (exit 0)
+means the spec lost its `## System design` heading; the script wrote the skip
+line, and Step 3.5 is re-run so the page shows it. Exit 2 names an unreadable
+spec. The review runs only on `required`.
+
+Invoke `/spec-review specs/<feature>.md` on `required`, then re-run Step 3.5, so
 the reviewer reads § Build Order and `/slice` reads the rows the review left.
 This skill dispatches no reviewer itself: `/spec-review` dispatches one reviewer
 that never saw this conversation, answers every finding in the spec, records the

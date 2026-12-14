@@ -27,6 +27,13 @@ What reaches the readiness gate is a MUST-FIX the author did not apply, a findin
 the author puts to the user, or a review that did not run — each as an `open`
 § Decisions row, which `/slice` reads as `not ready: <ids>`.
 
+**When it runs.** One review costs a Ceiling-tier dispatch, so the planners —
+`/plan` Step 3.5 and `/system-design-planning` Step 5 — call this skill only
+when `slice.py review-trigger` prints `review: required`
+(specs/spec-review-trigger.md); otherwise the spec carries a
+`> Review: skipped — <reason>` line. A user may run it on any spec at any time:
+`record` writes its `> Review: run <n>` line over a skipped one.
+
 **Input:** one argument, the path to a spec that has a § Decisions table. Callers
 pass no lens list and no pass count.
 
