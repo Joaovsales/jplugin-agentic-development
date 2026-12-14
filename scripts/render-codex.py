@@ -86,9 +86,9 @@ def render_agents(destination_dir: Path, config: Optional[Path] = None,
 
 
 def _report_retired(destination_dir: Path, planned: set, policy: dict) -> None:
-    """Name managed agent files no current role renders. The copy is additive,
-    so a retired agent stays dispatchable, and projects not yet synced still
-    dispatch it; it is named, never deleted. Only files carrying the managed
+    """Name managed agent files no current role renders. No skill dispatches
+    them, but the copy is additive, so a retired file stays until the user
+    removes it; it is named, never deleted. Only files carrying the managed
     marker are named: a same-name file without it is the user's own. The marker
     does not prove the content is unchanged, so no removal command is printed."""
     stale = []

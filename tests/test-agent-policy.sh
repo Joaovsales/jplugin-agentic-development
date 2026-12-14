@@ -133,6 +133,8 @@ for name in expected:
         assert "sandbox_mode" not in parsed, name
     else:
         assert parsed["sandbox_mode"] == route["permission"], name
+# A lane agent describes its own tier, not its base role's.
+assert tomllib.loads((output / "debug-escalation.toml").read_text())["description"].startswith("Ceiling tier")
 assert tomllib.loads((output / "explorer.toml").read_text())["sandbox_mode"] == "read-only"
 assert "sandbox_mode" not in tomllib.loads((output / "scout.toml").read_text())
 for case in json.loads(fixture.read_text()):

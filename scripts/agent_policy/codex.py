@@ -20,7 +20,8 @@ def render_agent(policy: dict, name: str, marker: str, lane: str | None = None) 
     """Render one route; Ceiling omits both model fields for inheritance."""
     route = resolve(policy, lane=lane) if lane else resolve(policy, role=name)
     role = next(entry for entry in policy["roles"] if entry["name"] == route["role"])
-    fields = {"name": name, "description": role["description"],
+    lane_entry = next((entry for entry in policy["lanes"] if entry["name"] == lane), {}) if lane else {}
+    fields = {"name": name, "description": lane_entry.get("description", role["description"]),
               "developer_instructions": instructions(route["permission"])}
     if route["tier"] != "Ceiling":
         fields["model"] = route["model"]

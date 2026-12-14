@@ -78,10 +78,10 @@ tier = "Ceiling"
 floor = "Planner"
 permission = "read-only"
 
-# Names retired in 1.8.43 (the three builders) and with the personas (the rest) that
-# projects not yet synced past them still dispatch, and whose rendered TOMLs
-# install-codex.sh leaves in place (it names them, never deletes them). Each resolves
-# to its successor; remove an entry once no project uses it.
+# Names retired in 1.8.43 (the three builders) and with the personas (the rest).
+# No skill dispatches them; install-codex.sh names their rendered TOMLs, never
+# deletes them, and `agent-policy explain` resolves each to its successor. Remove
+# an entry once no installed copy is expected.
 [retired_roles]
 backend-developer = "builder"
 frontend-developer = "builder"
@@ -113,6 +113,7 @@ role = "ceiling"
 [[lanes]]
 name = "debug-escalation"
 role = "builder"
+description = "Ceiling tier, never below Builder - an escalated fix after two failed attempts"
 tier = "Ceiling"
 floor = "Builder"
 escalate_at_or_below = "Builder"
