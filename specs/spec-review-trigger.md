@@ -191,6 +191,20 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: four
 | 4 | Planner wiring | `/plan` Step 3.5 and `/system-design-planning` Step 5 call `review-trigger` and review only on `required`; `/spec-review` and `specs/spec-review.md` D5 say so | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `.agents/skills/spec-review/SKILL.md`, `specs/spec-review.md`, `tests/test-doc-conventions.sh` | 3 | 9, 11 | `bash tests/test-doc-conventions.sh` | 5 files · 4 systems · 2 ACs |
 | 5 | Unattended routes | `/yolo`, `/auto-push`, `/make-it-simpler` and the lane runs pass `--unattended` | `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md`, `tests/test-doc-conventions.sh` | 4 | 10 | `bash tests/test-doc-conventions.sh` | 5 files · 5 systems · 1 AC |
 
+Build prompt:
+
+```
+Invoke `/build` for `specs/spec-review-trigger.md`.
+Plan: `## Plan: spec-review-trigger` in `tasks/plans/spec-review-trigger.md`, 5 slices, ready set 1.
+Files: .agents/skills/slice/scripts/slice.py, .agents/skills/slice/SKILL.md, .agents/skills/spec-review/scripts/spec_review.py, .agents/skills/spec-review/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, .agents/skills/make-it-simpler/SKILL.md, .agents/skills/wrap-up-session/references/routines.md, specs/spec-review.md, tests/test-slice.sh, tests/test-spec-review.sh, tests/test-doc-conventions.sh.
+Instructions:
+1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
+2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
+Constraints: D15 — build on a branch cut from `claude/elephant-goldfish-jplugin-3d12b8` (PR #558) and open the PR against that branch, never master; never merge #558 or enable auto-merge. D9 — no hash of the spec: any `> Review: run <n>` line satisfies the gate. D8 — a `> Review: skipped` line never satisfies a required review. D11 — the skip line is written only through `spec_review.py`'s public `with_review_line`. D3 — the unattended signal is the `--unattended` argument, nothing else. D14 — fetch `claude/elephant-goldfish-jplugin-3d12b8` before editing `specs/spec-review.md` and keep its D7 wording.
+```
+
 ## Decisions
 
 | # | Question | Decision | Source | Why |
@@ -209,7 +223,7 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: four
 | D12 | Specs planned before this change | the gate applies to them when they are re-sliced; nothing is migrated | assumed | a spec that meets a criterion is the kind the owner wants reviewed; wrong when re-slicing old specs becomes routine, and then a spec with no `> Review:` line and a date before this change is exempt |
 | D13 | The visual plan page | `plan_model.py` is unchanged; `review missing` appears in `slice.py`'s output, and the page shows no build prompt because `/slice` writes no prompt fence when the gate refuses | assumed | the page does not know `--unattended`, so it cannot compute the requirement; wrong when a reader trusts the page's Not ready list as complete |
 | D14 | The amended row in `specs/spec-review.md` | its D5 reads "A, narrowed by specs/spec-review-trigger.md: both planners call `slice.py review-trigger`", and its D7 keeps the wording it carries when the build starts | assumed | the living spec must state when the review runs now; the build fetches PR #558's branch before editing it, because its D7 is being reworded there |
-| D15 | Where this change lands | A) further commits on PR #558's branch before it merges, as the owner's words relay ("I don't want to merge before working on the fix"), B) its own PR, based on PR #558's branch, so #558's diff stays apart and this one merges into it or after it, C) its own PR on master after #558 merges, as the first brief stated | open | the owner's relayed words read as A, and the planning brief said "a separate spec and PR, kept apart from #558", which reads as B or C; B fits both, and the build prompt names the base branch once this row is settled |
+| D15 | Where this change lands | B) its own PR, based on PR #558's branch `claude/elephant-goldfish-jplugin-3d12b8`, so #558's diff stays apart; merging this PR into #558's branch first is how the fix lands before #558 merges. Rejected: A) further commits on #558's branch, C) its own PR on master after #558 merges | assumed | settled (inferred — the owner has not picked a letter and may reopen it): the owner said "I don't want to merge before working on the fix" and the planning brief said "a separate spec and PR, kept apart from #558"; B is the only option that fits both, and C contradicts the owner's words |
 
 ## Acceptance Criteria
 
