@@ -59,8 +59,7 @@ def is_managed(content: bytes, markers) -> bool:
     return any(content.startswith((marker + "\n").encode()) for marker in markers)
 
 
-def plan_agent(path: Path, desired: str, legacy: str | None,
-               markers: tuple[str, ...]) -> PlanItem:
+def plan_agent(path: Path, desired: str, markers: tuple[str, ...]) -> PlanItem:
     target = desired.encode("utf-8")
     if path.is_symlink() or (path.exists() and not path.is_file()):
         return PlanItem(path, "invalid", target, None, note="non-regular file")
@@ -72,8 +71,6 @@ def plan_agent(path: Path, desired: str, legacy: str | None,
         return PlanItem(path, "invalid", target, original)
     if is_managed(original, markers):
         return _managed_agent(path, target, original, parsed)
-    if legacy is not None and original == legacy.encode("utf-8"):
-        return PlanItem(path, "legacy_candidate", target, original, _backup_path(path))
     return PlanItem(path, "personal_conflict", target, original)
 
 
@@ -157,12 +154,10 @@ def _atomic_write(path: Path, content: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def apply(items: list[PlanItem], adopt_legacy: bool) -> None:
+def apply(items: list[PlanItem]) -> None:
     conflicts = [item for item in items if item.state in {"invalid", "personal_conflict"}]
     if conflicts:
         raise ValueError("conflicting personal or invalid Codex file: " + str(conflicts[0].path))
-    if not adopt_legacy and any(item.state == "legacy_candidate" for item in items):
-        raise ValueError("legacy_candidate needs --adopt-legacy after --preview")
     if any(_read(item.path) != item.original for item in items):
         raise ValueError("Codex files changed since preview; retry")
     for item in items:

@@ -45,7 +45,7 @@ produce no file.
 
 Runs in the main context at the session model. Recon (Step 2) delegates to the
 scout tier — `haiku` on Claude Code, `scout` on Pi. Step 5 dispatches no
-reviewer of its own: `/spec-review` dispatches `critic` and states its tier and
+reviewer of its own: `/spec-review` dispatches its reviewer and states its tier and
 planner floor. See `<this skill>/../../references/model-routing.md`.
 On Codex, dispatch the managed `explorer` role for read-only recon. The provider
 mapping lives in `config/agent-policy.toml`.
@@ -312,7 +312,7 @@ implementation surface moves.
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);
   `<this skill>/../visual-plan/scripts/plan_render.py` (render, Step 6); `/spec-review`
-  (Step 5, which dispatches `critic`).
+  (Step 5, which dispatches the reviewer).
 - **Precedes**: `/build`, which a fresh session starts with the build prompt
   this skill prints; that session, not this one, files the plan block and the
   slice tasks. `/auto-push` and `/yolo` still start from `/plan`; this skill is

@@ -140,7 +140,7 @@ def _verify_dispatch(entry: object, where: str, dispatch: str, nonce: Optional[D
     _require(isinstance(entry, dict), f"{where}: must be an object")
     agent = entry.get("agent")
     _require(isinstance(agent, str) and agent.strip().lower() not in FORBIDDEN_AGENTS,
-             f"{where}.agent: a named reviewer persona — a fork is never a reviewer")
+             f"{where}.agent: the dispatched agent type — a fork is never a reviewer")
     output_path = entry.get("output")
     _require(isinstance(output_path, str) and os.path.isfile(output_path), f"{where}.output: no such file")
     output = _read(output_path)

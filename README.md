@@ -10,7 +10,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, T
 |-------|-------------|
 | **AGENTS.md** (managed block) | Core rules: Spec → Plan → TDD workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
-| **Agents** (`.claude/agents/`) | 8 specialized subagents for planning, coding, review, debugging, security |
+| **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
 | **Learning store** (`tasks/solutions/`) | Typed per-document learnings, grep-first retrieval, written via `/learn` |
 
@@ -29,9 +29,8 @@ bash scripts/install-codex.sh
 ```
 
 The adapter installs the harness under `~/.agents` — `skills/`, `references/`,
-`hooks/`, `git-hooks/` and `agents/` — and, when `~/.pi/agent/` exists, the canonical personas
-into Pi's user-scope `~/.pi/agent/agents/`. It converts the same Markdown
-agents into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
+`hooks/` and `git-hooks/` — renders one Codex agent per tier role of
+`config/agent-policy.toml` into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
 `~/.codex/hooks.json`. The preview reports planned changes without writing.
 Named Scout agents get their model and effort from `config/agent-policy.toml`;
 the installer also merges a three-child concurrency default into Codex config
@@ -42,12 +41,10 @@ removal by `install.sh`). Existing personal content is preserved and rerunning
 the command is idempotent. Review the hook commands with Codex's `/hooks` command
 before enabling them.
 
-If preview identifies an exact older generated agent file, adopt it explicitly
-after reviewing the plan. Adoption backs up the old file first; personal or
-ambiguous agent files are preserved.
+A personal agent file with the same name as a tier role is preserved, and the
+install stops until you rename or remove it.
 
 ```bash
-bash scripts/install-codex.sh --adopt-legacy
 python3 scripts/agent-policy explain --harness codex --lane how-explore
 python3 scripts/agent-policy doctor --harness codex
 ```
@@ -108,11 +105,12 @@ That's it. Claude is fully oriented from the first message.
 
 ### Layer 1 — Global Claude config (`~/.claude/`)
 
-Copies the agents into `~/.claude/agents/`, and registers this checkout as a Claude Code plugin marketplace with the `jplugin` plugin installed at user scope. Claude Code reads all of it for **every session in every project** — no per-project setup needed. Nothing else is written under `~/.claude/`: the shared rules live in the managed block of each project's `AGENTS.md` (written by `/sync`), and the session hook runs from the plugin's `hooks/hooks.json`.
+Registers this checkout as a Claude Code plugin marketplace with the `jplugin` plugin installed at user scope. Claude Code reads all of it for **every session in every project** — no per-project setup needed. Nothing else is written under `~/.claude/`: the shared rules live in the managed block of each project's `AGENTS.md` (written by `/sync`), and the session hook runs from the plugin's `hooks/hooks.json`.
+
+It names the persona copies an earlier install left in `~/.claude/agents/`, `~/.agents/agents/` or `~/.pi/agent/agents/`, with a removal command for the unchanged ones, and deletes nothing there.
 
 ```
 ~/.claude/
-├── agents/            ← all agents available in every project
 └── plugins/           ← Claude Code's own records: the jplugin-agentic-development
                          marketplace (this checkout) and the installed jplugin plugin
 ```
@@ -192,8 +190,8 @@ CLI remains optional; a missing or broken graph always leaves ordinary search av
 
 ## Where the Harness Runs From
 
-Skills, their scripts and references, the lifecycle hooks, the pre-push hook and the
-personas run from the **install**, never from the project. Every install has one jplugin
+Skills, their scripts and references, the lifecycle hooks and the pre-push hook run
+from the **install**, never from the project. Every install has one jplugin
 root with the same shape:
 
 ```
@@ -201,13 +199,12 @@ root with the same shape:
 <jplugin root>/references/      finding-model.md, review-dispatch-contract.md, model-routing.md, …
 <jplugin root>/hooks/           session-start.sh, pre-compact.sh, session-stop.sh
 <jplugin root>/git-hooks/pre-push
-<jplugin root>/agents/          the canonical personas
 ```
 
 | Harness | jplugin root |
 |---|---|
-| Claude Code | the plugin's `.agents` (`${CLAUDE_PLUGIN_ROOT}/.agents`), personas from its `.claude/agents/` |
-| Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh`; Pi personas in `~/.pi/agent/agents/` |
+| Claude Code | the plugin's `.agents` (`${CLAUDE_PLUGIN_ROOT}/.agents`) |
+| Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh` |
 | this template repository | its own `.agents` |
 
 A skill names its files from the directory it was loaded from — `<this skill>/scripts/x.py`,
@@ -345,7 +342,7 @@ flowchart TD
     E --> F["/wrap-up-session\nReceipt, test, push"]
 
     %% Skills called by /build
-    D -->|"after each task"| D2["code-reviewer\nSpec compliance + quality"]
+    D -->|"after each task"| D2["Spec compliance check\ninline, per slice"]
     D -->|"on failure"| D3["/debug\nRoot cause analysis"]
     D -->|"after all tasks"| D4["/quality-gate\nOne fresh reviewer, five lenses"]
     D -->|"before claims"| D5["/verify-evidence\nEvidence-based verification"]
@@ -377,7 +374,7 @@ flowchart TD
 
 **Alternate entry**: `/system-design-planning` replaces brainstorm → plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
 
-**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a `builder` with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
+**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a Builder-tier dispatch with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
 
 Project verification maps use a two-speed update path. `/build` and
 `/wrap-up-session` invoke `/maintain-verification-skill --scope changed` before
@@ -434,7 +431,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
-| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
+| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
 | `/visual-recap` | Turn a completed branch's git diff into a self-contained HTML visual recap — narrative, file-tree, and annotated key changes. Use after implementation to produce a richer review artifact than a plain diff. |  |
@@ -469,19 +466,12 @@ This workflow is built on patterns that prevent common AI agent failure modes:
 
 ## Agents
 
-Claude delegates to these automatically (or you can invoke them via the Agent tool):
-
-| Agent | Best For |
-|-------|---------|
-| `planner` | Spec writing, task breakdown, architecture decisions |
-| `builder` | Implementing or fixing a delegated slice, or diagnosing a failure — backend, frontend, debug or diagnose, named in the brief |
-| `frontend-design-validator` | Verify UI matches design references |
-| `code-reviewer` | Post-implementation quality review (the `/quality-gate` reviewer) |
-| `security-reviewer` | OWASP checks, auth flows, injection vectors |
-| `critic` | Adversarial quality gate for plans, code, specs |
-| `context-document-optimizer` | Compress large docs for token efficiency |
-| `software-design-expert-review` | Read-only APOSD design audit — depth, leakage, error design |
-| `test-engineer` | Read-only review of test adequacy against the spec's acceptance criteria and interface (Review job) |
+The workflow ships no agent personas. A skill dispatches a general agent at a tier and
+names the brief it follows: `/quality-gate`'s reviewer reads
+`.agents/skills/quality-gate/references/reviewer.md`, a delegated slice reads
+`.agents/skills/build/references/delegated-slice.md`, the adversarial review reads
+`.agents/references/adversarial-review.md`. The tiers, the briefs and the agent each
+harness dispatches for a tier are `.agents/references/model-routing.md`.
 
 ---
 

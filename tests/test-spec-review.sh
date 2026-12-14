@@ -115,7 +115,7 @@ print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", 
 make_outcome() {
   "$PY" -c 'import json, sys
 d = sys.argv[2]
-r = {"dispatch": "dispatched", "passes": [{"agent": "critic", "dispatch_id": "agent-7",
+r = {"dispatch": "dispatched", "passes": [{"agent": "general-purpose", "dispatch_id": "agent-7",
      "transcript": d + "/transcript.jsonl", "output": d + "/output.md"}]}
 o = {"review": r, "answers": json.loads(sys.argv[3])}
 exec(sys.argv[4])
@@ -153,7 +153,7 @@ STATE_FILES="$(ls "$(git -C "$WORK" rev-parse --path-format=absolute --git-commo
 assert_eq "1" "$STATE_FILES" "begin: stores the run and the pair under the git common directory"
 
 make_spec "$BOX/numbered/specs/n.md" sdp "$(rv_row sdp RV3-1 settled)"
-printf '# Review record: n.md\n> Run: 1 · critic · dispatch a\n' > "$BOX/numbered/specs/n.review.md"
+printf '# Review record: n.md\n> Run: 1 · general-purpose · dispatch a\n' > "$BOX/numbered/specs/n.review.md"
 run sr begin "$BOX/numbered/specs/n.md"
 assert_contains "$output" "run: 4" "begin: the run is one above the highest RV id when it beats the record"
 printf '# Review record: n.md\n> Run: 5 · not run — x\n' > "$BOX/numbered/specs/n.review.md"
@@ -295,7 +295,7 @@ readiness: none"
   assert_contains "$output" "Review: run 1 · 3 findings — 1 applied, 1 declined, 1 open" "record ($SHAPE): prints the summary"
   assert_contains "$output" "open: RV1-1" "record ($SHAPE): names the open row"
   assert_file_contains "$REC" "# Review record: " "record ($SHAPE): the record opens with its title"
-  assert_file_contains "$REC" "> Run: 1 · critic · dispatch agent-7" "record ($SHAPE): the run line names the agent and dispatch"
+  assert_file_contains "$REC" "> Run: 1 · general-purpose · dispatch agent-7" "record ($SHAPE): the run line names the agent and dispatch"
   assert_file_contains "$REC" "| Finding | Lens | Severity | Confidence | Class | Owner | Answer | Basis |" "record ($SHAPE): the answers table header"
   assert_file_contains "$REC" "| 1 | readiness | MUST-FIX | 100 | manual | human | open | RV1-1 |" "record ($SHAPE): an open answer's basis is its row"
   assert_file_contains "$REC" '| 2 | zoom-out | SHOULD-FIX | 75 | advisory | agent | declined | the helper \| is for another case |' "record ($SHAPE): a declined answer carries its escaped reason"
@@ -367,7 +367,7 @@ assert_file_contains "$SKILL" "disable-model-invocation: false" "SKILL.md: front
 assert_file_contains "$SKILL" "harness: universal" "SKILL.md: frontmatter harness"
 assert_file_contains "$SKILL" "## Review record" "SKILL.md: a § Review record section"
 assert_file_contains "$SKILL" "| Finding | Lens | Severity | Confidence | Class | Owner | Answer | Basis |" "SKILL.md: § Review record shows the answers table"
-assert_file_contains "$SKILL" "> Run: <n> · critic · dispatch <id>" "SKILL.md: § Review record shows the run line"
+assert_file_contains "$SKILL" "> Run: <n> · general-purpose · dispatch <id>" "SKILL.md: § Review record shows the run line"
 assert_file_matches "$REPO_ROOT/README.md" '^\| `/spec-review` \|' "README: the skills table carries the /spec-review row"
 
 # ===========================================================================
@@ -429,8 +429,10 @@ assert_contains "$SK" 'review dispatch refused: finding-model.md not found besid
   "AC7: a missing finding-model.md beside the skill prints the refusal"
 assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found beside this skill — reinstall jplugin`' "AC7: a missing reference is recorded as not run"
 assert_contains "$SK" "paste its § *Emission format* into the prompt verbatim" "AC7: the emission format is pasted verbatim"
-assert_contains "$SK" "Dispatch \`critic\` in a **fresh context, never a fork**" "AC7: critic is dispatched in a fresh context, never a fork"
-assert_contains "$SK" "**Dispatch the goldfish** once" "AC7: critic is dispatched once"
+assert_contains "$SK" "Dispatch a general agent in a **fresh context, never a fork**" "AC7: a general agent is dispatched in a fresh context, never a fork"
+assert_contains "$SK" "§ *Agents*" "AC7: the agent per harness is read from model-routing.md § Agents, not named here"
+assert_not_contains "$SK" "\`critic\`" "AC7: no retired persona is named (#572)"
+assert_contains "$SK" "**Dispatch the goldfish** once" "AC7: the reviewer is dispatched once"
 assert_contains "$SK" "planner floor" "AC7: the planner floor is stated"
 assert_contains "$SK" "This skill names tiers only." "AC7: the skill names tiers, never a model alias"
 assert_file_not_matches "$SKILL" '(^|[^a-z])(sonnet|opus|haiku)([^a-z]|$)' "AC7: no model alias appears in the skill"

@@ -5,14 +5,14 @@ stage of the software-factory harness they work in:
 
 ```
 PLAN 1        BUILD 2                REVIEW 1             HUMAN 1              DONE 3
-◐ planner ·   ◐ general-purpose ·    ◐ code-reviewer ·    ⚑ critic · slice 2   ✓ Explore · find …
-  slice 4     ▶ slice 3 tests          slice 2                                 ✓ general-purpose …
-              ◐ builder …                                                      ✗ security-reviewer …
+◐ Plan ·      ◐ general-purpose ·    ◐ general-purpose ·  ⚑ general-purpose ·  ✓ Explore · find …
+  slice 4     ▶ slice 3 tests          review slice 2       tie-break          ✓ general-purpose …
+              ◐ general-purpose …                                              ✗ general-purpose …
 ```
 
-- **Columns**: `PLAN` (planner, Plan, Explore, grilling), `BUILD` (everything
-  else that is running), `REVIEW` (code-reviewer, critic, security-reviewer,
-  software-design-expert-review, validators), `HUMAN` (an agent with an
+- **Columns**: `PLAN` (Plan, Explore, a planner or scout type, grilling), `BUILD`
+  (everything else that is running), `REVIEW` (an agent whose type or description
+  says review, tie-break, critic, security or validator), `HUMAN` (an agent with an
   `AskUserQuestion` dialog open, or one that finished with `[AMBIGUITY]` lines
   in its answer), `DONE` (finished: `✓` answered, `✗` failed, aborted or killed).
 - **Cards** are buttons. Press one: the main transcript scrolls to the Agent

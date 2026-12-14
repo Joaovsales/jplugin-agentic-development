@@ -3,7 +3,6 @@ implementation_paths:
   - AGENTS.md
   - README.md
   - PI_SETUP.md
-  - .claude/AGENTS.md
   - .claude-plugin/plugin.json
   - tasks/concepts.md
   - tasks/backlog.md
@@ -32,12 +31,8 @@ implementation_paths:
   - .agents/references/finding-model.md
   - .agents/references/model-routing.md
   - .agents/references/review-dispatch-contract.md
-  - .agents/agents/planner.md
-  - .agents/agents/test-engineer.md
-  - .agents/agents/software-design-expert-review.md
-  - .claude/agents/planner.md
-  - .claude/agents/test-engineer.md
-  - .claude/agents/software-design-expert-review.md
+  - .agents/skills/quality-gate/references/lens-tests.md
+  - .agents/skills/software-design-expert-review/references/red-flags.md
   - config/agent-policy.toml
   - tests/test-slice.sh
   - tests/fixtures/slice/**
@@ -352,13 +347,13 @@ None.
 - `.agents/skills/slice/**` — plan-block grammar, build prompt, `slice.py` ready, validate and check
 - `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/**` — thin orchestration, the feature upsert, the moved design-stack gates and harness dispatch notes
 - `.agents/skills/tdd/SKILL.md` — the one home of red-green-refactor and Prove-It
-- `.agents/skills/debug/SKILL.md`, `.agents/skills/task-registry/lanes/*.md`, `.agents/skills/wrap-up-session/references/routine-prompts/*.md`, `.agents/agents/planner.md`, `.claude/agents/planner.md` — writers that stop emitting `TDD:` rows
+- `.agents/skills/debug/SKILL.md`, `.agents/skills/task-registry/lanes/*.md`, `.agents/skills/wrap-up-session/references/routine-prompts/*.md` — writers that stop emitting `TDD:` rows
 - `.agents/skills/yolo/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md`, `.agents/skills/wrap-up-session/references/*.md`, `.agents/skills/task-registry/SKILL.md` — callers of the old per-slice filing and closing
 - `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/**` — § Interfaces in both templates, hand-off text
 - `.agents/skills/task-registry/scripts/registry/upsert.py` — `--parent` and `_seeded_from_row` removed
 - `.agents/skills/sync/SKILL.md` — the retirement example and the `tdd` mapping
-- `.agents/agents/test-engineer.md`, `.claude/agents/test-engineer.md`, `.agents/references/model-routing.md`, `config/agent-policy.toml`, `README.md`, `PI_SETUP.md`, `.claude/AGENTS.md` — the new persona
-- `.agents/skills/quality-gate/**`, `.agents/references/finding-model.md`, `.agents/references/review-dispatch-contract.md`, `.agents/agents/software-design-expert-review.md`, `.claude/agents/software-design-expert-review.md` — adequacy review and gate fixes
+- `.agents/skills/quality-gate/references/lens-tests.md`, `.agents/references/model-routing.md`, `config/agent-policy.toml`, `README.md`, `PI_SETUP.md` — the test adequacy review
+- `.agents/skills/quality-gate/**`, `.agents/references/finding-model.md`, `.agents/references/review-dispatch-contract.md`, `.agents/skills/software-design-expert-review/references/red-flags.md` — adequacy review and gate fixes
 - `AGENTS.md`, `tasks/concepts.md`, `tasks/backlog.md`, `.claude-plugin/plugin.json` — workflow text, vocabulary, dissolved backlog items, version
 - `tests/**` — the pins named in each criterion
 - `tests/fixtures/build-eval/**` — seeded features and answer key for the A/B

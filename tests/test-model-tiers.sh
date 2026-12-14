@@ -2,7 +2,7 @@
 # tests/test-model-tiers.sh — the `ceiling` tier must stay un-pinned.
 #
 # `ceiling` means "omit the model override so the sub-agent inherits the session
-# model". The three highest-stakes review roles resolve to it, and the whole point
+# model". The highest-stakes reviews resolve to it, and the whole point
 # is that they run at whatever capability the user is paying for: pin one to a
 # concrete model and an Opus session silently gets a Sonnet reviewer.
 #
@@ -17,54 +17,25 @@ cd "$REPO"
 ROUTING=.agents/references/model-routing.md
 under_test .agents/references/model-routing.md >/dev/null
 
-CEILING_AGENTS="code-reviewer security-reviewer software-design-expert-review critic"
-
-# Reviewer-tier personas that MUST keep their Claude-side pin. This is the mirror
-# of the ceiling assertion and it guards a real, already-observed regression: the
-# `.agents/` -> `.claude/` parity copy is a plain `cp`, and the canonical tree is
-# model-agnostic by contract, so copying over a Claude-only `model:` line drops it
-# silently. Parity tests cannot catch it -- the `cp` is what made the two files
-# identical. Pin the line itself.
-PINNED_AGENTS="context-document-optimizer:sonnet"
-
-# --- 1. Ceiling agents carry no model pin in the Claude Code tree -------------
-# assert_file_not_matches covers both failure modes this used to hand-roll: a
-# missing file and a present pin. It also treats a missing file as a failure
-# rather than a skip, which is what the hand-rolled version did.
-for agent in $CEILING_AGENTS; do
-  assert_file_not_matches ".claude/agents/$agent.md" '^model:' \
-    "ModelTier: $agent inherits the session model (no pin)"
+# --- 1. Ceiling dispatches pass no model on Claude Code -----------------------
+# There are no persona files to carry a pin: a dispatch is a general agent at a
+# tier, so the pin, when it regresses, lands in the per-harness agent table. The
+# Ceiling rows must say "no model" for Claude Code and inherit on Pi.
+ceiling_row="$(grep -E '^\| Ceiling \| `general-purpose`' "$ROUTING")"
+assert_contains "$ceiling_row" 'no `model`' \
+  "ModelTier: model-routing.md dispatches Ceiling with no model on Claude Code"
+assert_contains "$ceiling_row" '"model": "inherit"' \
+  "ModelTier: model-routing.md dispatches Ceiling with inherit on Pi"
+for alias in sonnet opus haiku; do
+  assert_not_contains "$ceiling_row" "\`$alias\`" \
+    "ModelTier: the Ceiling row pins no $alias"
 done
-
-# --- 1b. Reviewer-tier agents keep their Claude-side model pin ----------------
-for entry in $PINNED_AGENTS; do
-  agent="${entry%%:*}"; want="${entry##*:}"
-  f=".claude/agents/$agent.md"
-  assert_file_contains "$f" "model: $want" \
-    "ModelTier: $agent keeps its Claude-side 'model: $want' pin (not a ceiling role)"
-done
-
-# --- 2. Canonical agent tree stays model-agnostic ----------------------------
-# Also covered by test-agents.sh; asserted here so this guard reads as a complete
-# statement of the tier contract rather than depending on a sibling file.
-for f in .agents/agents/*.md; do
-  [ -f "$f" ] || continue
-  case "$(basename "$f")" in README.md) continue ;; esac
-  assert_file_not_matches "$f" '^model:' \
-    "ModelTier: canonical $(basename "$f") is model-agnostic"
-done
-
-# --- 3. Non-ceiling agents still resolve to a tier ---------------------------
-# Guards the opposite mistake: stripping every pin, which would silently promote
-# cheap roles to the session model and inflate cost.
-# The [ -f ] guard is kept deliberately: `scout-unused` names no real file, so
-# this loop skips absent personas rather than failing on them — unlike section 1,
-# where every named agent must exist.
-for agent in builder scout-unused; do
-  f=".claude/agents/$agent.md"
-  [ -f "$f" ] || continue
-  assert_file_matches "$f" '^model:' \
-    "ModelTier: non-ceiling $agent still pins a tier model"
+# Guards the opposite mistake: stripping every alias, which would silently
+# promote cheap tiers to the session model and inflate cost.
+for entry in Planner:opus Builder:sonnet Reviewer:sonnet Scout:haiku; do
+  tier="${entry%%:*}"; want="${entry##*:}"
+  row="$(grep -E "^\| $tier \| \`(general-purpose|Explore)\`" "$ROUTING")"
+  assert_contains "$row" "\`$want\`" "ModelTier: $tier dispatches at \`$want\` on Claude Code"
 done
 
 # --- 4. The tier contract is documented where agents are routed --------------
@@ -83,24 +54,12 @@ assert_prose_contains "$ROUTING" 'global model default' \
 assert_file_not_matches "$ROUTING" 'gpt-[0-9]' \
   "ModelTier: routing reference keeps Codex model IDs in policy"
 for f in .agents/skills/build/SKILL.md; do
-  assert_file_contains "$f" "Ceiling-tier agents take no \`model\` at all" \
+  assert_file_contains "$f" "Ceiling-tier dispatches take no \`model\`" \
     "ModelTier: $f states the ceiling dispatch rule"
 done
 for f in .agents/skills/plan/SKILL.md; do
   assert_file_contains "$f" "ceiling" \
     "ModelTier: $f defers to the ceiling tier"
-done
-
-# --- 5. Ceiling roles are not pinned in any routing table -------------------
-# A table row that gives a ceiling agent a concrete Claude Code model reintroduces
-# the cap in documentation even when the agent file is clean.
-for agent in $CEILING_AGENTS; do
-  pinned_rows="$(grep -E "^\|.*\`$agent\`" "$ROUTING" | grep -E '`(sonnet|haiku|opus)`' || true)"
-  if [ -n "$pinned_rows" ]; then
-    fail "ModelTier: $ROUTING routes $agent to a concrete model" "$pinned_rows"
-  else
-    pass "ModelTier: $ROUTING does not pin $agent in a table"
-  fi
 done
 
 # --- 5b. One routing table ------------------------------------------------------
@@ -113,10 +72,10 @@ for f in .agents/skills/build/SKILL.md .agents/skills/yolo/SKILL.md .agents/skil
     "ModelTier: $f points at model-routing.md § Tiers"
 done
 
-# --- 6. critic never resolves below planner tier ------------------------------
-# Plain ceiling downgrades critic on a sub-planner session, and critic is the
-# adversarial gate of last resort. The floor is a dispatch rule, not frontmatter:
-# a `model: opus` pin would cap the agent at Opus rather than floor it, which is
+# --- 6. The adversarial review never resolves below planner tier ---------------
+# Plain ceiling downgrades it on a sub-planner session, and it is the
+# gate of last resort. The floor is a dispatch rule, not a pin:
+# a fixed `opus` would cap the review at Opus rather than floor it, which is
 # the defect the ceiling tier exists to remove. So the rule text is what gets
 # pinned here, alongside the no-pin assertion above.
 #
@@ -125,18 +84,20 @@ done
 # green even with the whole explanation deleted (verified: 0 failures before this
 # was tightened). assert_prose_contains rather than assert_file_contains because
 # model-routing.md hard-wraps, and one of these phrases straddles a line break.
-assert_prose_contains "$ROUTING" "dispatch rule, not frontmatter" \
-  "ModelTier: model-routing.md explains critic's floor as a dispatch rule"
+assert_prose_contains "$ROUTING" "dispatch rule, not a pin" \
+  "ModelTier: model-routing.md explains the planner floor as a dispatch rule"
 assert_prose_contains "$ROUTING" "never resolves below planner tier" \
-  "ModelTier: model-routing.md states what critic's floor bounds"
-assert_file_matches "$ROUTING" '^\| .critic. \| .?ceiling \(planner floor\)' \
-  "ModelTier: model-routing.md Agents table marks critic ceiling (planner floor)"
+  "ModelTier: model-routing.md states what the planner floor bounds"
+assert_file_matches "$ROUTING" '^\| Adversarial review and the `/quality-gate` tie-break \| [^|]* \| Ceiling \(planner floor\)' \
+  "ModelTier: model-routing.md briefs table marks the adversarial review Ceiling (planner floor)"
 
 # --- 7. No concrete provider model IDs in the routing docs -------------------
 # PI_SETUP.md owns them. Three copies of a release-sensitive fact is three
 # chances to go stale, and the tables are the copies nobody updates.
-for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
-  assert_file_not_matches "$ROUTING" "$vendor" "ModelTier: $ROUTING has no hardcoded $vendor ID"
+for f in "$ROUTING" .agents/skills/build/SKILL.md; do
+  for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
+    assert_file_not_matches "$f" "$vendor" "ModelTier: $f has no hardcoded $vendor ID"
+  done
 done
 assert_file_contains "$ROUTING" 'PI_SETUP.md` § Sub-Agent Routing' \
   "ModelTier: $ROUTING points at PI_SETUP.md for concrete IDs"
@@ -198,16 +159,16 @@ for tree in .agents; do
     -- grep -rlE 'moonshotai/|qwen/|z-ai/|deepseek/|anthropic/claude' -- "$tree/skills"
 done
 
-# --- 10. critic's floor is stated where critic is dispatched ------------------
+# --- 10. The planner floor is stated where the adversarial review is dispatched -
 # The floor lived only in CLAUDE.md while three skills instructed plain ceiling
 # unconditionally — documented and simultaneously negated. Pin it at the sites
 # that actually dispatch, or the rule is not shipped. `wrap-up-session` is not
-# among them: since #188 it dispatches no reviewer at all, critic included, so
-# it has no dispatch site left to carry the floor.
+# among them: since #188 it dispatches no reviewer at all, so it has no
+# dispatch site left to carry the floor.
 for tree in .agents; do
-  for skill in build plan spec-review; do
+  for skill in build plan quality-gate spec-review; do
     assert_prose_contains "$tree/skills/$skill/SKILL.md" "planner floor" \
-      "ModelTier: $tree $skill states critic's planner floor at its dispatch"
+      "ModelTier: $tree $skill states the planner floor at its dispatch"
   done
 done
 
@@ -222,17 +183,16 @@ done
 # the same override object as the agent key, so a stray `"model": "inherit"`
 # elsewhere in the file cannot satisfy the assertion for an agent that has been
 # re-pinned to a concrete model or dropped altogether.
-for agent in code-reviewer security-reviewer software-design-expert-review; do
-  assert_file_matches PI_SETUP.md "\"$agent\":[^}]*\"model\": \"inherit\"" \
-    "ModelTier: PI_SETUP.md gives $agent the Pi Ceiling directive"
-done
+assert_file_matches PI_SETUP.md '"reviewer":[^}]*"model": "inherit"' \
+  "ModelTier: PI_SETUP.md gives the Ceiling agent (reviewer) the Pi Ceiling directive"
 
-# critic is the counter-assertion. "inherit" cannot express a floor, so a
-# Ceiling directive here is a *regression*: it lets critic resolve below planner
-# tier whenever the session is cheaper, which is the downgrade its planner floor
-# exists to block. Pinned as a concrete model, matching § 6's rule text.
-assert_file_matches PI_SETUP.md '\"critic\":[^}]*\"model\": \"openrouter/' \
-  "ModelTier: PI_SETUP.md keeps critic pinned rather than inheriting"
+# oracle, which runs the adversarial review, is the counter-assertion. "inherit"
+# cannot express a floor, so a Ceiling directive here is a *regression*: it lets
+# the review resolve below planner tier whenever the session is cheaper, which is
+# the downgrade its planner floor exists to block. Pinned as a concrete model,
+# matching § 6's rule text.
+assert_file_matches PI_SETUP.md '"oracle":[^}]*"model": "openrouter/' \
+  "ModelTier: PI_SETUP.md keeps oracle pinned rather than inheriting"
 
 assert_prose_contains PI_SETUP.md "Ceiling cannot be expressed by omission on Pi" \
   "ModelTier: PI_SETUP.md explains why Pi needs an entry rather than omission"
@@ -243,10 +203,8 @@ assert_prose_contains "$ROUTING" "falls through to \`subagents.defaultModel\`" \
 assert_prose_contains "$ROUTING" '"model": "inherit"' \
   "ModelTier: model-routing.md names the Pi Ceiling directive"
 
-# The directive must not leak into the harness-neutral trees. `.agents/agents/`
-# is copied to `.claude/agents/` by a plain cp (§ 1 and § 2 guard the `model:`
-# line), but an `inherit` written as an override would bypass both. One grep per
-# tree, reusing § 8b's shape.
+# The directive must not leak into the harness-neutral tree. One grep per tree,
+# reusing § 8b's shape.
 printf 'model: inherit\n' > "$SWEEP_CTL/inherit-directive.md"
 for tree in .agents; do
   assert_sweep_empty "ModelTier: no Pi-only inherit directive under $tree" "$SWEEP_CTL/inherit-directive.md" \
@@ -261,7 +219,7 @@ done
 # one plain sentence (docs/audits/2026-12-prompt-audit.md): when a fix fails
 # twice, stop, state what was tried, escalate one tier or ask.
 for f in .agents/skills/build/SKILL.md; do
-  assert_prose_contains "$f" "ceiling (builder floor)" \
+  assert_prose_contains "$f" "\`ceiling (builder floor)\` on Claude Code" \
     "ModelTier: $f routes an escalated fix to ceiling (builder floor)"
   assert_prose_contains "$f" "**When a fix fails twice**, stop repeating it" \
     "ModelTier: $f states the one escalation rule"
@@ -337,23 +295,21 @@ assert_prose_contains .agents/skills/build/references/harness-dispatch.md "For a
   "ModelTier: the Codex escalated fix rises above a Builder parent"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Inherit only when the parent is above Builder' \
   "ModelTier: the Codex escalated fix inherits only from a stronger parent"
-assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'the `builder` agent file pins Builder' \
+assert_prose_contains .agents/skills/build/references/harness-dispatch.md "the \`builder\` role's agent file pins Builder" \
   "ModelTier: Codex escalation does not reuse the Builder-pinned agent"
 for skill in plan build prd grilling system-design-planning; do
   assert_file_not_matches ".agents/skills/$skill/SKILL.md" 'gpt-[0-9]' \
     "ModelTier: $skill keeps Codex model IDs in policy"
 done
 
-# --- 13. test-engineer routes at Reviewer tier, never by a pinned alias (AC13) -
-# The model is passed per dispatch, so neither tree pins one and the routing
-# row names the Reviewer tier only.
-for f in .agents/agents/test-engineer.md .claude/agents/test-engineer.md; do
-  assert_file_not_matches "$f" '^model:' "ModelTier: $f pins no model"
+# --- 14. Codex renders one agent per tier role -------------------------------
+# A Reviewer-tier review and the adversarial review's floor are roles in the
+# policy, not persona files: the rendered agent carries the tier's model.
+for role in reviewer ceiling ceiling-planner-floor; do
+  assert_file_matches config/agent-policy.toml "name = \"$role\"" \
+    "ModelTier: agent-policy.toml defines the $role role"
 done
-te_row="$(grep -E '^\|.*`test-engineer`' "$ROUTING")"
-assert_contains "$te_row" 'Reviewer' "ModelTier: model-routing.md routes the test-engineer Review job at Reviewer"
-assert_not_contains "$te_row" 'Builder' "ModelTier: model-routing.md routes no test-engineer job at Builder"
-assert_file_matches config/agent-policy.toml 'name = "test-engineer"'   "ModelTier: agent-policy.toml defines the test-engineer role"
-assert_file_matches PI_SETUP.md '"test-engineer":'   "ModelTier: PI_SETUP.md pins test-engineer on Pi"
+assert_file_matches PI_SETUP.md '"worker":[^}]*"model": "openrouter/' \
+  "ModelTier: PI_SETUP.md pins the Builder and Reviewer tiers' worker on Pi"
 
 finish

@@ -82,6 +82,7 @@ test('tree: a reviewer under a running parent is indented with its stage, ends a
   const w = world(on)
   await $.agent.spawn({ ...SPAWN, tool_use_id: 'tu-0', description: 'gp', subagentType: 'general-purpose' })
   await $.agent.spawn({ ...SPAWN, description: 'cr', parentAgentId: 'agent-gp' })
+  await $.agent.spawn({ ...SPAWN, tool_use_id: 'tu-2', description: 'gate review', subagentType: 'general-purpose' })
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -93,6 +94,8 @@ test('tree: a reviewer under a running parent is indented with its stage, ends a
     expect(child?.text).toContain('◐')
     expect(child?.text).toContain('review')
     expect(child?.text).toContain('code-reviewer')
+    // A review dispatched as a general agent reaches its stage by its description.
+    expect((await ui.find({ key: 'agent:agent-gate review' }))?.text).toContain('review general-purpose')
     await ui.unmount()
   }
 

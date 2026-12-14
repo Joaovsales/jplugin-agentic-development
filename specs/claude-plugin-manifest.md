@@ -18,7 +18,6 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/task-registry.py
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/agents/README.md
   - .agents/git-hooks/pre-push
   - .github/workflows/sync-template.yml
   - codex/hooks/session_start.py
@@ -507,7 +506,6 @@ both `/plan` and `/jplugin:plan` resolve there — noisy, not broken.
 - `.agents/skills/tidy/SKILL.md`, `.agents/skills/writing-skills/SKILL.md` — inventory, installed check and authoring instructions for the one-tree layout; `--prune-skills` references removed
 - `.agents/skills/create-verification-skill/SKILL.md`, `.agents/skills/maintain-verification-skill/SKILL.md`, `.agents/skills/verify-evidence/SKILL.md` — project-local skill wording; "primary" removed
 - `.agents/skills/task-registry/scripts/registry/config.py`, `.agents/skills/task-registry/scripts/task-registry.py`, `.agents/skills/task-registry/templates/task-tracking.md` — `SKILL_ROOTS` comment and prose that cite the parity test
-- `.agents/agents/README.md` — "backwards-compat copy" wording
 - `.agents/git-hooks/pre-push`, `scripts/scaffold-project.sh`, `scripts/install-codex.sh`, `scripts/render-codex.py`, `codex/hooks/session_start.py`, `PI_SETUP.md` — repository name and hook ids
 - `.github/workflows/sync-template.yml` — mirror list, PR body, repository name
 - `install.sh` — plugin registration, legacy-copy removal, `--prune-skills` removed, repository name
