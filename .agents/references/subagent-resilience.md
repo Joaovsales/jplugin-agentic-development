@@ -22,21 +22,21 @@ agent holds the whole phase, including its own fallback, forever.
 > automatic retry — neither fired, because both live downstream of a return. The user was the only
 > liveness detector in the system.
 
-### Rule 1 — Give every agent a tool-call budget with an escape hatch
+### Rule 1 — Give every agent an escape hatch
 
 This is the single highest-value line you can add to a sub-agent prompt. It converts a hang into a
 degraded return, which your existing fallbacks *can* see:
 
 ```
-You have about 35 tool calls. Near that limit, stop exploring and write your artifact with what
+When you have gone as far as you usefully can, stop exploring and write your artifact with what
 you have, listing what you could not verify under a "## Not verified" heading. A partial, honest
 artifact is a success; returning nothing is the only failure, because the caller cannot see it.
 ```
 
-Tune the number to the task (15 for a focused edit, 50 for a broad audit). The number matters less
-than the explicit permission to return incomplete work.
+State no number of tool calls: nothing counts them, and a visible budget makes an agent wrap up
+early. What matters is the explicit permission to return incomplete work.
 
-**Budget for the return, not just the work.** Writing the artifact and returning the structured
+**Plan for the return, not just the work.** Writing the artifact and returning the structured
 result are two separate costs, and the return is the one that gets dropped. Say so explicitly:
 
 ```
@@ -44,20 +44,17 @@ Once the artifact is written, return the result as your next action, with no fur
 exploration: an artifact on disk without a returned result reads to the caller as a hang.
 ```
 
-> **Field incident.** An agent given a ~35-call budget used 41, wrote a complete and correct 18 KB
-> artifact, then died before emitting its structured result. The orchestrator saw no return, treated
-> it as a failure, and redid the entire job twice. The work was never the problem; the last turn was.
+> **Field incident.** An agent wrote a complete and correct 18 KB artifact, then died before
+> emitting its structured result. The orchestrator saw no return, treated it as a failure, and
+> redid the entire job twice. The work was never the problem; the last turn was.
 
-**Watch which tools drain the budget.** The same agent spent **29 of its 41 calls on `Bash`**. It
-had been told not to `Read` large files and complied — then substituted shell `grep`/`sed` loops,
-which are correct but no cheaper. Name the tools you want it to *use*, not only the ones to avoid.
+**Name the tools you want it to use**, not only the ones to avoid. The same agent, told not to
+`Read` large files, substituted shell `grep`/`sed` loops for most of its work.
 
 ### Rule 1b — Generated size is the real budget, and never return the artifact twice
 
-Tool-call counts are a proxy. The thing that actually kills an agent is **how many tokens it must
-generate**, and the return is always last in line.
-
-Two rules follow, and they matter more than the call budget:
+The thing that actually kills an agent is **how many tokens it must generate**, and the return is
+always last in line. Two rules follow:
 
 **Cap the artifact, or don't use an agent at all.** An agent asked to emit a large document spends
 its whole budget transcribing and dies before returning. Give a concrete size target in the prompt
@@ -251,21 +248,13 @@ one doing the most load-bearing work, and the phase looks "mostly fine".
 > completed normally.
 
 **Do not fix this by disabling the layer.** It is the user's environment and it is saving them real
-tokens. Fix it by never generating a result large enough to trip it:
-
-| Instead of | Use |
-|---|---|
-| `Read` on a 2000-line source file | `mcp__serena__get_symbols_overview` (compact symbol map) |
-| `Read` to find one function | `mcp__serena__find_symbol` with `include_body` |
-| `Read` to understand file structure | `smart_outline` (signatures, bodies folded) |
-| `grep -r` across the repo | The `Grep` tool with a specific pattern |
-| Reading a file "to be safe" | `sed -n '1,120p'` on the range you actually need |
-
-Put these rules **verbatim** in the sub-agent prompt. They are never inferred:
+tokens. When such a layer is present, keep each result small enough not to trip it: read the line
+range you need (`Read` with an offset and limit, or `sed -n '1,120p'`), use symbol-level tools
+where the setup has them, and search with a specific `Grep` pattern rather than a repo-wide
+`grep -r`. Paste these rules into a reading sub-agent's prompt only when a compression layer is
+present; they are never inferred:
 
 ```
-- Read a file longer than about 400 lines through symbol-level tools or explicit line ranges, not
-  whole: a whole read fills the context the rest of the task needs.
 - If a result looks like a compression placeholder, re-issue the same read at a narrower scope
   instead of calling a retrieval or decompression tool: retrieval fails and spends your budget.
 - Scope any grep of generated index directories (graph, AST or embedding caches): one unscoped
@@ -283,9 +272,9 @@ triggers compaction in the first place.
 
 Before dispatching any sub-agent:
 
-- [ ] Tool-call budget with an explicit "write partial work and stop" escape hatch
+- [ ] An explicit "write partial work and return" escape hatch, with no tool-call number
 - [ ] Prompt says to return the result immediately after writing the artifact, before any further work
-- [ ] Compaction-layer rules pasted verbatim if the agent will read source
+- [ ] Compression-layer rules pasted verbatim when a compression layer is present and the agent will read source
 - [ ] Artifact written to disk; only a summary + structured result returned
 - [ ] Artifact size capped with a concrete target in the prompt
 - [ ] Mechanical transforms (merge, reformat, de-dup) done by a script, not an agent

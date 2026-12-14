@@ -184,8 +184,8 @@ the next batch.
    Independence assessed at plan time is a prediction; worktree isolation makes
    it structurally true, so a mis-grouping surfaces as a merge conflict you can
    see rather than two agents silently overwriting each other.
-2. Before dispatching, give every sub-agent a tool-call budget with an explicit
-   "stop and write partial work" escape hatch, and arm a stall monitor. A hung agent
+2. Before dispatching, give every sub-agent an explicit "stop and write partial
+   work" escape hatch, and arm a stall monitor. A hung agent
    returns nothing, so null-check fallbacks never fire and the batch never finishes.
    See `<this skill>/../../references/subagent-resilience.md`.
 3. Take each result as it lands. When one fails in a way that makes the others' work moot (the
@@ -255,7 +255,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
 - The `> Handover:` blockquote (every `>` line) of each slice this one is blocked by, verbatim
 - For frontend implementation and `frontend-design-validator`: the context in
   `<this skill>/references/design-stack-gates.md` § *Delegation context*
-- The tool-call budget and escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
+- The escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
   1, and the instruction to list unfinished acceptance criteria under
   `## Not finished`
 - The blocked exit, `<this skill>/references/harness-dispatch.md` § *Blocked exit*:
