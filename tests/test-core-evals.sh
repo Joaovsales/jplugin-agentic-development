@@ -40,12 +40,10 @@ for c in $CASES; do
   assert_file_contains "$ws/CLAUDE.md" "@AGENTS.md" "$c: CLAUDE.md imports AGENTS.md"
   assert_eq "2" "$(git -C "$ws" rev-list --count HEAD 2>/dev/null)" "$c: two commits of history"
 done
-if "$TEST_PYTHON" -c 'import pytest' 2>/dev/null; then
-  assert_true "the fixture's own tests pass before the run starts" -- \
-    bash -c 'cd "$1" && "$2" -m pytest -q -p no:cacheprovider' _ "$TMP/trivial-rename" "$TEST_PYTHON"
-else
-  skip "the fixture's own tests pass before the run starts" "pytest is not installed"
-fi
+# The fixture's tests are plain asserts, so they run without pytest installed.
+assert_true "the fixture's own tests pass before the run starts" -- \
+  "$TEST_PYTHON" -c 'import sys; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/tests"]; import test_csvtool as t
+[getattr(t, n)() for n in dir(t) if n.startswith("test_")]' "$TMP/trivial-rename"
 assert_eq "" "$(git -C "$TMP/trivial-rename" status --porcelain)" "a work case starts from a clean tree"
 assert_file_contains "$TMP/review-uncommitted/csvtool.py" "limit - 1" "review-uncommitted: the buggy diff is in the tree"
 assert_true "review-uncommitted: and uncommitted" -- test -n "$(git -C "$TMP/review-uncommitted" status --porcelain)"
