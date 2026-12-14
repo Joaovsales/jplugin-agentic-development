@@ -1,6 +1,6 @@
 ---
 name: software-design-expert-review
-description: Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. A standalone design review; /quality-gate's design lens holds the same red-flag catalogue.
+description: "Standalone APOSD design review of recently changed files: red-flag findings and a GO / HOLD / STOP verdict. Use for a design-only review outside /quality-gate, whose design lens holds the same catalogue."
 compatibility: >
   Requires a git repository. Works with any language. No external dependencies.
   When invoked manually: scopes to uncommitted / recently touched files by default.

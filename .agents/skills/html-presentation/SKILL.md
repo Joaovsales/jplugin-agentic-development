@@ -1,6 +1,6 @@
 ---
 name: html-presentation
-description: "Generate a polished, self-contained HTML presentation (report or slide-deck) from structured content. Use when another skill or the user needs to publish a session review, design audit, project summary, or any narrative as a beautiful HTML document with strong visual and information-design quality. Triggers on: 'make an html presentation', 'generate a report', 'turn this into slides', or invocation by another skill (e.g. software-design-expert-learn)."
+description: "Render structured content as a polished, self-contained HTML report or slide deck. Use when the user or another skill needs a narrative published as HTML: 'make an html presentation', 'turn this into slides'. Not for diagrams (diagram) or plans (visual-plan)."
 argument-hint: "[input file or markdown] [--mode report|slides] [-o output.html]"
 disable-model-invocation: false
 harness: universal
