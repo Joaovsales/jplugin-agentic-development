@@ -227,6 +227,22 @@ assert_contains "$output" "cost_per_merged_pr=unknown — no price for claude-op
 assert_contains "$output" "tokens_per_merged_pr=input:10000" "while the tokens still report"
 end_case
 
+begin_case "re-recording a session"
+L="$BOX/rerecord"
+ledger record --ledger "$L" --branch s --base aaaaaaaaaaaa --run-id R1 --session S2
+transcripts S2:claude-sonnet-5-5
+ledger record --ledger "$L" --branch s --base aaaaaaaaaaaa --run-id R1 --session S2
+models="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(len(r["sessions"]), sorted(r["sessions"][0]["tokens"]))' "$L/R1.json")"
+assert_eq "1 ['claude-sonnet-5-5']" "$models" "re-recording a session replaces its entry with the newer count"
+mv "$CLAUDE_CONFIG_DIR/projects/-work/S2.jsonl" "$BOX/S2.jsonl.away"
+ledger record --ledger "$L" --branch s --base aaaaaaaaaaaa --run-id R1 --session S2
+assert_contains "$output" "kept the stored tokens for session S2" "a lost transcript says the stored count stays"
+kept="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(sorted(r["sessions"][0]["tokens"]))' "$L/R1.json")"
+assert_eq "['claude-sonnet-5-5']" "$kept" "and a later unknown read never overwrites a known count"
+mv "$BOX/S2.jsonl.away" "$CLAUDE_CONFIG_DIR/projects/-work/S2.jsonl"
+transcripts S2:claude-opus-5-5
+end_case
+
 begin_case "price table"
 COST="$(under_test .agents/skills/eval/scripts/token_cost.py)"
 priced="$("$PY" - "$COST" <<'PY'

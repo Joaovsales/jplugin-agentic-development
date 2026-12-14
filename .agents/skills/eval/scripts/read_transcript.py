@@ -61,7 +61,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 import re
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 DEFAULT_BYTES = 32768
 DEFAULT_LINES = 800
@@ -766,10 +766,16 @@ def session_usage(parent: str, subagent_paths: Sequence[str]) -> Dict[str, Dict[
     Each file counts only its own turns, so nothing is counted twice. An older
     transcript that logs a sub-agent inline, with no file of its own, leaves
     that sub-agent's turns out, as every other total here does."""
+    return merge_usage(t.usage_by_model for t in (
+        parse_transcript(parent, is_subagent=False),
+        *(parse_transcript(p, is_subagent=True) for p in subagent_paths)))
+
+
+def merge_usage(usages: Iterable[Mapping[str, Mapping[str, int]]]) -> Dict[str, Dict[str, int]]:
+    """Several `{model: {billing class: tokens}}` maps summed into one."""
     total: Dict[str, Dict[str, int]] = {}
-    for transcript in (parse_transcript(parent, is_subagent=False),
-                       *(parse_transcript(p, is_subagent=True) for p in subagent_paths)):
-        for model, counts in transcript.usage_by_model.items():
+    for usage in usages:
+        for model, counts in usage.items():
             into = total.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
             for cls, count in counts.items():
                 into[cls] += count

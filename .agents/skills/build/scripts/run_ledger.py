@@ -351,6 +351,10 @@ def cmd_record(args: argparse.Namespace) -> int:
         stored = _stored_or_new(path, run_id)
         record = {**stored, **{k: v for k, v in given.items() if v is not None}}
         if entry is not None:
+            known = [e for e in stored.get("sessions", []) if e["id"] == entry["id"] and e["tokens"] != UNKNOWN_VALUE]
+            if entry["tokens"] == UNKNOWN_VALUE and known:
+                print(f"record: kept the stored tokens for session {entry['id']}", file=sys.stderr)
+                entry = known[0]
             record["sessions"] = [*(e for e in stored.get("sessions", []) if e["id"] != entry["id"]), entry]
         write_record(args.ledger, record)
     print(f"record: recorded {run_id}")
@@ -419,13 +423,7 @@ def _chain_usage(chain: List[Dict[str, object]]) -> Optional[Dict[str, Dict[str,
         sessions.update((e["id"], e["tokens"]) for e in run["sessions"])
     if UNKNOWN_VALUE in sessions.values():
         return None
-    total: Dict[str, Dict[str, int]] = {}
-    for tokens in sessions.values():
-        for model, counts in tokens.items():
-            into = total.setdefault(model, dict.fromkeys(rt.BILLING_CLASSES, 0))
-            for cls, count in counts.items():
-                into[cls] += count
-    return total
+    return rt.merge_usage(sessions.values())
 
 
 def _usage_stats(merged: List[List[Dict[str, object]]]) -> Tuple[str, str]:

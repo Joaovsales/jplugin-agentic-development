@@ -40,6 +40,12 @@ for c in $CASES; do
   assert_file_contains "$ws/CLAUDE.md" "@AGENTS.md" "$c: CLAUDE.md imports AGENTS.md"
   assert_eq "2" "$(git -C "$ws" rev-list --count HEAD 2>/dev/null)" "$c: two commits of history"
 done
+if "$TEST_PYTHON" -c 'import pytest' 2>/dev/null; then
+  assert_true "the fixture's own tests pass before the run starts" -- \
+    bash -c 'cd "$1" && "$2" -m pytest -q -p no:cacheprovider' _ "$TMP/trivial-rename" "$TEST_PYTHON"
+else
+  skip "the fixture's own tests pass before the run starts" "pytest is not installed"
+fi
 assert_eq "" "$(git -C "$TMP/trivial-rename" status --porcelain)" "a work case starts from a clean tree"
 assert_file_contains "$TMP/review-uncommitted/csvtool.py" "limit - 1" "review-uncommitted: the buggy diff is in the tree"
 assert_true "review-uncommitted: and uncommitted" -- test -n "$(git -C "$TMP/review-uncommitted" status --porcelain)"

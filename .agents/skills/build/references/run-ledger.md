@@ -19,7 +19,7 @@ class (input, five-minute and one-hour cache writes, cache reads, output). A
 session with no Claude Code transcript stores tokens `unknown` and says so on
 stderr; the record still lands. Recording the same session again replaces its
 count with the newer, larger one, so a session that records twice is counted
-once. A build session and its wrap-up session can be different sessions on the
+once; a later read that finds no transcript keeps the stored count. A build session and its wrap-up session can be different sessions on the
 same run; each gets its own entry.
 
 `grep -l '<session id>' tasks/runs/*.json` finds the run a session recorded,

@@ -5,8 +5,8 @@
 
 One row per case and arm: mean score, mean agent cost (USD, judge excluded)
 and mean turns in each result, then the after-minus-before change. A case or
-arm only one result has shows `-` on the other side. Exit 2 on a file that
-is not an eval result.
+arm only one result has shows `-` on the other side. Exit 1 on a file that
+is not an eval result, 2 on a usage error.
 """
 
 from __future__ import annotations
