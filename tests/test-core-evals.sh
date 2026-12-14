@@ -43,7 +43,7 @@ done
 # The fixture's tests are plain asserts, so they run without pytest installed.
 assert_true "the fixture's own tests pass before the run starts" -- \
   "$TEST_PYTHON" -c 'import sys; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/tests"]; import test_csvtool as t
-[getattr(t, n)() for n in dir(t) if n.startswith("test_")]' "$TMP/trivial-rename"
+fs = [getattr(t, n) for n in dir(t) if n.startswith("test_")]; assert fs, "no tests collected"; [f() for f in fs]' "$TMP/trivial-rename"
 assert_eq "" "$(git -C "$TMP/trivial-rename" status --porcelain)" "a work case starts from a clean tree"
 assert_file_contains "$TMP/review-uncommitted/csvtool.py" "limit - 1" "review-uncommitted: the buggy diff is in the tree"
 assert_true "review-uncommitted: and uncommitted" -- test -n "$(git -C "$TMP/review-uncommitted" status --porcelain)"
