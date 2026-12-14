@@ -28,7 +28,7 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
 
 The user said yes by invoking `/yolo`, so the loop asks them nothing between phases: the plan
 confirms itself, the build runs to completion, and wrap-up commits and pushes. The loop ends only
-when the backlog is empty, the circuit breaker trips or the user interrupts.
+on a condition in § *Termination Conditions* or a user interrupt.
 
 - A gap in the spec does not become a question. Pick the conservative reading, record it as an
   `assumed` row in the spec's § Decisions, and emit the `[AMBIGUITY]` line from `AGENTS.md` §

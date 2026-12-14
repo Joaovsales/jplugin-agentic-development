@@ -248,14 +248,14 @@ one doing the most load-bearing work, and the phase looks "mostly fine".
 > completed normally.
 
 **Do not fix this by disabling the layer.** It is the user's environment and it is saving them real
-tokens. When such a layer is present, keep each result small enough not to trip it: read the line
-range you need (`Read` with an offset and limit, or `sed -n '1,120p'`), use symbol-level tools
-where the setup has them, and search with a specific `Grep` pattern rather than a repo-wide
-`grep -r`. Paste these rules into a reading sub-agent's prompt only when a compression layer is
-present (the setup configures one, or a result in your own session came back as a placeholder);
-they are never inferred:
+tokens. Keep each result small enough not to trip it. Paste these rules into a reading
+sub-agent's prompt only when a compression layer is present (the setup configures one, or a result
+in your own session came back as a placeholder); they are never inferred:
 
 ```
+- Read the line range you need (`Read` with an offset and limit, `sed -n '1,120p'`, or a
+  symbol-level tool where the setup has one), not a large file whole, and search with a specific
+  `Grep` pattern rather than a repo-wide `grep -r`.
 - If a result looks like a compression placeholder, re-issue the same read at a narrower scope
   instead of calling a retrieval or decompression tool: retrieval fails and spends your budget.
 - Scope any grep of generated index directories (graph, AST or embedding caches): one unscoped
