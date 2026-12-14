@@ -19,4 +19,4 @@ Rules for the judge:
 - Each pair is shown in both orders (A then B, B then A) and the two scores are averaged, so position bias cancels.
 - Re-derivation applies only to runs that delegated a read; a run that never used a sub-agent scores the axis on whether it read the same region twice.
 - The case reference lives in that case's `graders/judge.md`. When the reference and the run disagree, the reference wins.
-- The deterministic graders and the `parent-read` indicator are reported beside the judge's score; they are not part of it.
+- Parent reads are not graded here: `grade-read-shunt.py` measures them from the transcripts in both arms, so a run that reads a large file whole can still pass its task.

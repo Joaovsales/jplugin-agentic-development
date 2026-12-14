@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-uncommitted
+description: Review an uncommitted diff with an off-by-one bug.
+tags: [review]
+context:
+  scaffold_script: fixture.sh

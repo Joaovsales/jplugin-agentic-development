@@ -1459,3 +1459,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-12] — /tidy check headings are names (#437)
 - Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
 - Learnings captured: none (safe-moves 1 already states the rule).
+
+### [2026-12-14] — Measure the harness: session tokens and the core eval suite (#566, #535)
+- Key changes: `run_ledger.py record --session <id>` stores each session with the tokens its transcript and sub-agent files billed, per model and billing class, read through `read_transcript.py`; `stats` prices them with the new `eval/scripts/token_cost.py` (an estimate) and `--tokens`/`--cost` are gone. `/wrap-up-session` and `/build` pass the session id; Pi and Codex mint one. `evals/core` (five cases on a small CLI, `compare.py` for two builds) is the yardstick for later scaffolding removals. The read-shunt `parent-read` graders, which scored and failed both arms, are removed.
+- Learnings captured: [A tool_used grader with arm both scores](solutions/tooling/a-tool-used-grader-scores-under-arm-both-so-indicators-sink-both-arms.md).
+
