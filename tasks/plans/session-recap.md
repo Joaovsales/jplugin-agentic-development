@@ -2,14 +2,17 @@
 > Spec: specs/session-recap.md
 - [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
 
-### Slice 1/4 — Session records
-- [ ] Session records — the reader extension and session_recap.py writing the week's settled records with their counted fields and the summary line
+### Slice 1/5 — Session records
+- [ ] Session records — the reader extension and collect writing the week's settled rows with their counted fields and the summary line
 
-### Slice 2/4 — Cost, routing, test wait
-- [ ] Cost, routing, test wait — estimated cost, route source and lane, and suite runs with their wait time on each record
+### Slice 2/5 — Cost, routing, test wait
+- [ ] Cost, routing, test wait — estimated cost, route source and lane, and suite runs with their wait time on each row
 
-### Slice 3/4 — Redacted packets, gaps, bounds
-- [ ] Redacted packets, gaps, bounds — redacted judge packets and traces, per-session gaps, and the session cap
+### Slice 3/5 — Redacted packets, gaps, bounds
+- [ ] Redacted packets, gaps, bounds — redacted packets and traces, per-session gaps, the session cap and the exit rules
 
-### Slice 4/4 — Recap skill
-- [ ] Recap skill — SKILL.md with the rubric, Notion layout, stop rules and workflow-record links, plus its README row
+### Slice 4/5 — Durable history
+- [ ] Durable history — re-collect, resume and retention rules, schema versioning, and the label subcommand
+
+### Slice 5/5 — Weekly recap
+- [ ] Weekly recap — the report subcommand, SKILL.md with the rubric and run order, and its README row
