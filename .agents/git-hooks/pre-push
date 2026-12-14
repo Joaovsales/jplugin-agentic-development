@@ -114,7 +114,7 @@ EOF
   [ "$_integrity" = "0" ] || _scan_status=1
   case "$_scan_status" in
     0) return 0 ;;
-    1) echo "BLOCKED: unattended scan — a high-severity finding on ${_local_ref#refs/heads/} (above). Nothing was pushed: stop and report the finding; the commits stay on the local branch for review." >&2 ;;
+    1) echo "BLOCKED: unattended scan — a high-severity finding on ${_local_ref#refs/heads/} (above). Nothing was pushed: file the finding and report it; the commits stay on the local branch for review." >&2 ;;
     *) echo "BLOCKED: unattended scan could not run on ${_local_ref#refs/heads/} — an unattended push must be scanned." >&2 ;;
   esac
   return 1

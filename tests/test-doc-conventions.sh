@@ -2173,18 +2173,25 @@ assert_prose_contains .agents/skills/yolo/SKILL.md 'approved HOLD, marks the ite
   "scaffolding: /yolo's MUST-FIX/receipt gate still blocks the push"
 assert_prose_contains .agents/skills/auto-push/SKILL.md 'approved HOLD, blocks the push' \
   "scaffolding: /auto-push's MUST-FIX/receipt gate still blocks the push"
+for gate in 'every iteration gets its entry before the next one starts' 'Mark a backlog item `[x]` only when it was built.'; do
+  assert_prose_contains .agents/skills/yolo/SKILL.md "$gate" "scaffolding: /yolo keeps the gate '$gate'"
+done
 assert_prose_contains .agents/skills/yolo/SKILL.md 'emit the `[AMBIGUITY]` line' \
   "scaffolding: /yolo routes a spec gap through the [AMBIGUITY] protocol"
-for gate in 'The only question is the approval at the plan step' 'Nothing is pushed without that approval.'; do
+for gate in 'The only question is the approval at the plan step' 'Nothing is pushed without that approval.' \
+            'it is withdrawn: stop and ask for it again'; do
   assert_prose_contains .agents/skills/auto-push/SKILL.md "$gate" "scaffolding: /auto-push keeps the gate '$gate'"
 done
-budget_hits="$(grep -rnE '(about|~) ?[0-9]+ tool calls|[0-9]+-call budget' .agents/skills .agents/references .agents/agents .claude/agents 2>/dev/null || true)"
+# A count of calls is a budget unless it is one of the two prose uses below.
+budget_hits="$(grep -rnE '[0-9]+(-| )(tool[- ])?calls?\b|[0-9]+-call\b' --include='*.md' \
+  .agents/skills .agents/references .agents/agents .claude/agents .claude/skills 2>/dev/null \
+  | grep -vE 'N\+1 calls|5 calls hide' || true)"
 assert_eq "" "$budget_hits" "scaffolding: no skill, reference or agent states a tool-call budget number"
 RESILIENCE_FILE=.agents/references/subagent-resilience.md
 assert_file_not_matches "$RESILIENCE_FILE" '400 lines' "scaffolding: the 400-line Read rule is gone"
 assert_prose_contains "$RESILIENCE_FILE" "only when a compression layer is present" \
   "scaffolding: the compression-layer rules are conditional"
-assert_file_not_matches AGENTS.md '[0-9]+% test coverage' "scaffolding: the managed block names no coverage percentage"
+assert_file_not_matches AGENTS.md '[0-9]+% (test )?coverage' "scaffolding: the managed block names no coverage percentage"
 
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"
