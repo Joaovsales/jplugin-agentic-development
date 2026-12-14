@@ -221,7 +221,7 @@ reports `no-trigger` markers as Tier 1.
 
 - `.agents/references/finding-model.md` — the one home for `failure:`, § *Expected load* and § *Deferrals*
 - `.agents/references/review-dispatch-contract.md` — item 5 cites § *Deferrals*
-- `.agents/agents/*.md`, `.claude/agents/*.md` — the four review personas: human layer, bans, citations
+- `.agents/skills/quality-gate/references/reviewer.md`, `.agents/references/adversarial-review.md`, `.agents/skills/software-design-expert-review/references/red-flags.md`, `.agents/skills/security-scan/SKILL.md` — the review briefs: human layer, bans, citations
 - `.agents/skills/software-design-expert-review/SKILL.md` — its dispatch instruction asks for `failure:`
 - `.agents/skills/quality-gate/SKILL.md` — Phase 1.2 rule, Phase 3 load lens, § Output
 - `AGENTS.md` — Clean Code principle (managed block, so `/sync` carries it downstream)
