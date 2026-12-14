@@ -104,16 +104,18 @@ The prompt is built under `<this skill>/../../references/review-dispatch-contrac
      any other". For a spec outside `specs/`, add its record's path — the spec's path with `.md` replaced by
      `.review.md` — to the files the boundary names;
   7. § *Emission format* of `finding-model.md`, pasted verbatim (step 2);
-- the four lens files to read, in this order: `<this skill>/references/lens-comprehension.md`,
-  `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`;
+- the jplugin root, the absolute path two levels above this skill's directory, and the four lens files to read, in
+  this order, each by its absolute path under it: `<jplugin root>/skills/spec-review/references/lens-comprehension.md`,
+  `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`. They are the reviewer's whole brief, and they come from
+  the install, not from the project (`<this skill>/../../references/review-dispatch-contract.md`);
 - the reading order: the comprehension lens runs first, and until its two paraphrases are written the reviewer
   opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a
   spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the
   tree;
 - the output contract below, stated last;
-- a budget of 50 tool calls with the escape hatch of `<this skill>/../../references/subagent-resilience.md` Rule 1: near the
-  limit, stop exploring and write the output with what you have, listing what you could not verify under
-  `## Not verified`; then return it as your next action.
+- the escape hatch of `<this skill>/../../references/subagent-resilience.md` Rule 1, with no number of tool calls:
+  when you have gone as far as you usefully can, stop exploring and write the output with what you have, listing
+  what you could not verify under `## Not verified`; then return it as your next action.
 
 **Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder
 canary, and the author's account of why the design is right. Share intent, withhold conclusions.

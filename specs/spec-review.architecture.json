@@ -66,9 +66,9 @@
     {
       "id": "critic",
       "type": "external",
-      "label": "critic",
-      "sublabel": "one fresh dispatch",
-      "tag": "unchanged",
+      "label": "reviewer (general agent)",
+      "sublabel": "Ceiling tier, planner floor; one fresh dispatch",
+      "tag": "changed",
       "pos": [
         650,
         40

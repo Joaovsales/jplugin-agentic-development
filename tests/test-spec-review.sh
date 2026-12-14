@@ -270,7 +270,7 @@ readiness: none"
   # An open RV<run> row beside a review that did run is unexplained too.
   edit_rows "$SPEC" "" "$(rv_row "$SHAPE" RV1 open)"
   cp "$SPEC" "$DIR/pristine.md"
-  record_refused notrunrow "open rows no open answer of run 1 explains: RV1" "an open RV<run> row beside a verified review is refused" "$ANSWERS_OK"
+  record_refused notrunrow "open rows no open answer of run 1 explains: RV1 — remove them" "an open RV<run> row beside a verified review is refused" "$ANSWERS_OK"
   edit_rows "$SPEC" "RV1" ""
   cp "$SPEC" "$DIR/pristine.md"
   printf '{"not_run": "the reviewer returned no report"}\n' > "$DIR/notrun.json"
@@ -412,7 +412,7 @@ f="$REFS/lens-design.md"
 assert_prose_contains "$f" "Two spec lines that contradict each other are a MUST-FIX that quotes both lines" "design: a contradiction is a MUST-FIX quoting both"
 assert_prose_contains "$f" "Stated behaviour no acceptance criterion covers" "design: reports stated behaviour no criterion covers"
 assert_prose_contains "$f" "A criterion no test could pin" "design: reports a criterion no test could pin"
-assert_prose_contains "$f" "Answer the questions of \`<this skill>/../system-design-planning/references/review-card.md\` for the sections the spec carries" \
+assert_prose_contains "$f" "Answer the questions of \`<jplugin root>/skills/system-design-planning/references/review-card.md\` for the sections the spec carries" \
   "design: answers the review card for the sections the spec carries"
 
 # ===========================================================================
@@ -445,7 +445,7 @@ assert_contains "$SK" "a \`settled\` row whose ID begins \`RV\` is a decision li
 assert_contains "$SK" "For a spec outside \`specs/\`, add its record's path" "D20: a spec outside specs/ adds its own record path to the boundary"
 assert_contains "$SK" "**Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder canary, and the author's account of why the design is right." \
   "AC7: the never-carried list"
-assert_contains "$SK" "a budget of 50 tool calls with the escape hatch of \`<this skill>/../../references/subagent-resilience.md\` Rule 1" "AC7: the budget and escape hatch"
+assert_contains "$SK" "the escape hatch of \`<this skill>/../../references/subagent-resilience.md\` Rule 1, with no number of tool calls" "AC7: the escape hatch, with no tool-call budget (#576)"
 assert_precedes "$SK" "lens-comprehension.md" "lens-zoom-out.md" "AC7: comprehension is read before zoom-out"
 assert_precedes "$SK" "lens-zoom-out.md" "lens-readiness.md" "AC7: zoom-out before readiness"
 assert_precedes "$SK" "lens-readiness.md" "lens-design.md" "AC7: readiness before design"

@@ -118,7 +118,7 @@ plus the dispatch's own context. The briefs:
 |-----|-------|------|
 | `/quality-gate`'s reviewer | `<jplugin root>/skills/quality-gate/references/reviewer.md` | Ceiling |
 | Adversarial review and the `/quality-gate` tie-break | `<jplugin root>/references/adversarial-review.md` | Ceiling (planner floor) |
-| `/spec-review`'s reviewer | `<jplugin root>/skills/spec-review/SKILL.md` § *The reviewer prompt*, which carries its four lens files | Ceiling (planner floor) |
+| `/spec-review`'s reviewer | `<jplugin root>/skills/spec-review/references/lens-comprehension.md`, `<jplugin root>/skills/spec-review/references/lens-zoom-out.md`, `<jplugin root>/skills/spec-review/references/lens-readiness.md` and `<jplugin root>/skills/spec-review/references/lens-design.md`, with the output contract the prompt carries | Ceiling (planner floor) |
 | APOSD design review | `<jplugin root>/skills/software-design-expert-review/references/red-flags.md` | Ceiling |
 | Security review | `/security-scan` | Ceiling |
 | Implementing, fixing or diagnosing a delegated slice | `<jplugin root>/skills/build/references/delegated-slice.md` | Builder |
