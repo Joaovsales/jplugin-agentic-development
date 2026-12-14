@@ -88,7 +88,7 @@ commits and handovers are already written, and Phase 6 reports the error.
 ```text
 run_ledger.py record --branch B --base SHA [--run-id ID] [--spec PATH] [--pr N]
                      [--parent RUN_ID] [--model TIER=NAME]... [--slice "<id> attempts=<n> <outcome line>"]...
-                     [--tokens N|unknown] [--cost USD|unknown] [--ledger DIR]   -> 0 recorded | 2 usage
+                     [--session ID] [--ledger DIR]                              -> 0 recorded | 2 usage
 run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
                                                                                -> 0 recorded/unchanged | 1 refused | 2 usage
 run_ledger.py last --branch B [--ledger DIR]                                    -> 0 prints run id | 1 none/error
@@ -116,8 +116,8 @@ Stored decision history and finite non-negative telemetry are validated on load.
 run-ledger: runs=<n> prs=<n> merged=<n> closed=<n> open=<n>
 run-ledger: first_pass_rate=<k>/<decided> (<pct>%)
 run-ledger: attempts_per_merged_pr=<x.xx>
-run-ledger: cost_per_merged_pr=<usd> | unknown — cost missing on <k> of <n> merged PRs
-run-ledger: tokens_per_merged_pr=<n> | unknown — tokens missing on <k> of <n> merged PRs
+run-ledger: cost_per_merged_pr=<usd> (estimate, prices of <date>) | unknown — tokens missing on <k> of <n> merged PRs | unknown — no price for <model>, ...
+run-ledger: tokens_per_merged_pr=input:<n> cache_write_5m:<n> cache_write_1h:<n> cache_read:<n> output:<n> | unknown — tokens missing on <k> of <n> merged PRs
 ```
 
 With no decided or no merged PR, the rate and the per-PR values print
@@ -152,8 +152,8 @@ receive -> ledger : record --branch B --base HEAD --parent parent
 | `spec`, `pr`, `parent_run_id` | string, int ≥ 1, run id — or `null` | `parent_run_id` ≠ `run_id` | `record` |
 | `models` | `{tier: name}` | non-empty strings | `--model` parser |
 | `slices` | list of `{id, attempts, agent_result, verification_result, slice_result, label}` | label and slice_result equal `slice_outcome.derive(agent, verification)` | `--slice` parser |
-| `tokens` | int ≥ 0 or `"unknown"` | never a stand-in 0 | `--tokens` parser, default `unknown` |
-| `cost_usd` | number ≥ 0 or `"unknown"` | never a stand-in 0 | `--cost` parser, default `unknown` |
+| `sessions` | list of `{id, tokens}`, one per session id | `tokens` is `{model: {input, cache_write_5m, cache_write_1h, cache_read, output}}` summed from the session's transcript and sub-agent files, or `"unknown"` when no transcript was readable — never a stand-in 0; recording the same session again replaces its entry (#566, #535) | `--session`, through `read_transcript.session_usage` |
+| `tokens`, `cost_usd` | int ≥ 0 / number ≥ 0 or `"unknown"`, optional | written by records before `sessions` existed; validated on load, read by nothing | `load_record` |
 | `recorded_at` | ISO-8601 UTC | set on first record, kept after | `record` |
 | `candidates` | `{slice id: [entry]}`, optional | one entry per candidate with rank, selected, the three outcomes, measurements and reason; `record` keeps it (specs/parallel-candidates.md) | `candidates.py rank` through `add_candidates` only |
 | `human_result` | `null`, `changes_requested`, `merged`, `closed` | follows the transition table | `decide` only |

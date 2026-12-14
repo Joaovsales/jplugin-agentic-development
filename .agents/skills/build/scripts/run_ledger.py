@@ -4,7 +4,7 @@
     run_ledger.py record --branch B --base SHA [--run-id ID] [--spec PATH] [--pr N]
                          [--parent RUN_ID] [--model TIER=NAME]...
                          [--slice "<id> attempts=<n> <outcome line>"]...
-                         [--tokens N|unknown] [--cost USD|unknown] [--ledger DIR]
+                         [--session ID] [--ledger DIR]
     run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
     run_ledger.py last   --branch B [--ledger DIR]
     run_ledger.py stats  [--ledger DIR]
@@ -12,8 +12,14 @@
 Each run is `<ledger>/<run-id>.json` (default ledger `tasks/runs`). The default
 run id is `<branch slug>-<base SHA[:12]>`, so recording the same run again
 lands on the same file. `record` has no option that sets the human result:
-only `decide` does, and `merged` and `closed` are final. Missing tokens or cost
-are stored as "unknown", never 0. `stats` derives every total from the records.
+only `decide` does, and `merged` and `closed` are final.
+
+`--session ID` adds the session to the record's `sessions`, with the tokens its
+Claude Code transcript (and its sub-agents') billed per model and class, read
+through eval/scripts/read_transcript.py. Recording the same session again
+replaces its entry with the newer count. A session with no readable transcript
+(Pi, Codex, a container that lost it) stores tokens "unknown", never 0. `stats`
+derives every total from the records, and cost from eval/scripts/token_cost.py.
 
 Exit status: 0 done; 1 refused (a final decision, an unknown run, a malformed
 record, no run on the branch); 2 usage.
@@ -35,10 +41,14 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.join(_HERE, "..", "..", "eval", "scripts"))
 from slice_outcome import FALSE, TRUE, UNKNOWN, derive  # noqa: E402
+import read_transcript as rt  # noqa: E402
+import token_cost  # noqa: E402
 
 SCHEMA = "run-ledger/1"
 DEFAULT_LEDGER = "tasks/runs"
@@ -80,24 +90,10 @@ def _positive_int(value: str) -> int:
     return int(value)
 
 
-def _tokens(value: str):
-    if value == UNKNOWN_VALUE:
-        return value
-    if not value.isdigit():
-        raise argparse.ArgumentTypeError(f"--tokens {value!r} is not a non-negative integer or 'unknown'")
-    return int(value)
-
-
-def _cost(value: str):
-    if value == UNKNOWN_VALUE:
-        return value
-    try:
-        cost = float(value)
-    except ValueError:
-        cost = -1.0
-    if not cost >= 0 or cost == float("inf"):
-        raise argparse.ArgumentTypeError(f"--cost {value!r} is not a non-negative number or 'unknown'")
-    return cost
+def _session(value: str) -> str:
+    if not rt.SESSION_ID_RE.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"--session {value!r} is not a session id")
+    return value
 
 
 def _model(value: str) -> List[str]:
@@ -148,8 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--parent", type=_run_id)
     rec.add_argument("--model", type=_model, action="append")
     rec.add_argument("--slice", type=_slice, action="append")
-    rec.add_argument("--tokens", type=_tokens)
-    rec.add_argument("--cost", type=_cost)
+    rec.add_argument("--session", type=_session)
 
     dec = sub.add_parser("decide", allow_abbrev=False, help="record the human result of a run's PR")
     dec.add_argument("--run-id", required=True, type=_run_id)
@@ -195,16 +190,46 @@ def load_record(path: Path) -> Dict[str, object]:
             or any(d in FINAL for d in decisions[:-1])
             or any(a == b for a, b in zip(decisions, decisions[1:]))):
         raise Refused(f"run-ledger: {path}: invalid human_result or decisions history")
-    for field in ("tokens", "cost_usd"):
-        value = record.get(field)
+    for field in ("tokens", "cost_usd"):    # written before sessions; read by nothing, kept valid
+        value = record.get(field, UNKNOWN_VALUE)
         numeric = type(value) is int or (field == "cost_usd" and type(value) is float)
         if value != UNKNOWN_VALUE and not (numeric and value >= 0 and
                                           (type(value) is int or math.isfinite(value))):
             raise Refused(f"run-ledger: {path}: invalid {field} — expected a finite non-negative "
                           f"{'integer' if field == 'tokens' else 'number'} or 'unknown'")
+    sessions = record.get("sessions", [])
+    if not isinstance(sessions, list) or not all(_valid_session(e) for e in sessions) \
+            or len({e["id"] for e in sessions}) != len(sessions):
+        raise Refused(f"run-ledger: {path}: invalid sessions — expected one entry per session id, "
+                      "each with tokens per model and billing class or 'unknown'")
     if not isinstance(record.get("candidates", {}), dict):
         raise Refused(f"run-ledger: {path}: invalid candidates — expected an object keyed by slice")
     return record
+
+
+def _valid_session(entry: object) -> bool:
+    if not isinstance(entry, dict) or set(entry) != {"id", "tokens"}:
+        return False
+    if not isinstance(entry["id"], str) or not rt.SESSION_ID_RE.fullmatch(entry["id"]):
+        return False
+    tokens = entry["tokens"]
+    return tokens == UNKNOWN_VALUE or (isinstance(tokens, dict) and all(
+        isinstance(model, str) and isinstance(counts, dict) and set(counts) == set(rt.BILLING_CLASSES)
+        and all(type(n) is int and n >= 0 for n in counts.values())
+        for model, counts in tokens.items()))
+
+
+def session_entry(session: str) -> Dict[str, object]:
+    """The session's billed tokens from its transcript, or 'unknown' with the reason on stderr."""
+    found = rt.find_session(session)
+    if found is None:
+        print(f"record: tokens unknown for session {session} — no Claude Code transcript", file=sys.stderr)
+        return {"id": session, "tokens": UNKNOWN_VALUE}
+    try:
+        return {"id": session, "tokens": rt.session_usage(*found)}
+    except (OSError, rt.TranscriptError) as exc:
+        print(f"record: tokens unknown for session {session} — {found[0]}: {exc}", file=sys.stderr)
+        return {"id": session, "tokens": UNKNOWN_VALUE}
 
 
 @contextmanager
@@ -284,7 +309,7 @@ def _stored_or_new(path: Path, run_id: str) -> Dict[str, object]:
     """The stored record, validated by load_record, or a new one. Call under run_lock."""
     return load_record(path) if path.exists() else {
         "schema": SCHEMA, "run_id": run_id, "spec": None, "pr": None, "parent_run_id": None,
-        "models": {}, "slices": [], "tokens": UNKNOWN_VALUE, "cost_usd": UNKNOWN_VALUE,
+        "models": {}, "slices": [], "sessions": [],
         "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "human_result": None, "decisions": [],
     }
@@ -318,12 +343,15 @@ def cmd_record(args: argparse.Namespace) -> int:
         "branch": args.branch, "base_sha": args.base, "spec": args.spec, "pr": args.pr,
         "parent_run_id": args.parent,
         "models": dict(args.model) if args.model else None,
-        "slices": args.slice, "tokens": args.tokens, "cost_usd": args.cost,
+        "slices": args.slice,
     }
+    entry = session_entry(args.session) if args.session else None    # read outside the lock
     # An option left out keeps the stored value; the human fields are not options.
     with run_lock(path):
         stored = _stored_or_new(path, run_id)
         record = {**stored, **{k: v for k, v in given.items() if v is not None}}
+        if entry is not None:
+            record["sessions"] = [*(e for e in stored.get("sessions", []) if e["id"] != entry["id"]), entry]
         write_record(args.ledger, record)
     print(f"record: recorded {run_id}")
     return 0
@@ -381,14 +409,42 @@ def _outcome(chain: List[Dict[str, object]]) -> str:
     return "merged" if "merged" in results else "closed" if "closed" in results else "open"
 
 
-def _per_pr(merged: List[List[Dict[str, object]]], field: str, label: str, fmt: str) -> str:
+def _chain_usage(chain: List[Dict[str, object]]) -> Optional[Dict[str, Dict[str, int]]]:
+    """Billed tokens per model and class across a PR's runs, each session once; None when
+    a run has no session or a session's tokens are unknown."""
+    sessions: Dict[str, object] = {}
+    for run in chain:
+        if not run.get("sessions"):
+            return None
+        sessions.update((e["id"], e["tokens"]) for e in run["sessions"])
+    if UNKNOWN_VALUE in sessions.values():
+        return None
+    total: Dict[str, Dict[str, int]] = {}
+    for tokens in sessions.values():
+        for model, counts in tokens.items():
+            into = total.setdefault(model, dict.fromkeys(rt.BILLING_CLASSES, 0))
+            for cls, count in counts.items():
+                into[cls] += count
+    return total
+
+
+def _usage_stats(merged: List[List[Dict[str, object]]]) -> Tuple[str, str]:
+    """(cost, tokens) per merged PR, or why each is unknown."""
     if not merged:
-        return "unknown — no merged PRs"
-    missing = sum(1 for chain in merged if any(r.get(field) == UNKNOWN_VALUE for r in chain))
+        return "unknown — no merged PRs", "unknown — no merged PRs"
+    usages = [_chain_usage(chain) for chain in merged]
+    missing = sum(1 for u in usages if u is None)
     if missing:
-        return f"unknown — {label} missing on {missing} of {len(merged)} merged PRs"
-    total = sum(r[field] for chain in merged for r in chain)
-    return fmt.format(total / len(merged))
+        why = f"unknown — tokens missing on {missing} of {len(merged)} merged PRs"
+        return why, why
+    tokens = {cls: sum(c[cls] for u in usages for c in u.values()) / len(merged) for cls in rt.BILLING_CLASSES}
+    tokens_line = " ".join(f"{cls}:{tokens[cls]:.0f}" for cls in rt.BILLING_CLASSES)
+    costs = [token_cost.estimate(u) for u in usages]
+    unpriced = sorted({m for _, models in costs for m in models})
+    if unpriced:
+        return f"unknown — no price for {', '.join(unpriced)}", tokens_line
+    cost = sum(usd for usd, _ in costs) / len(merged)
+    return f"{cost:.2f} (estimate, prices of {token_cost.PRICES_AS_OF})", tokens_line
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
@@ -405,8 +461,9 @@ def cmd_stats(args: argparse.Namespace) -> int:
           f"closed={len(closed)} open={len(chains) - decided}")
     print(f"run-ledger: first_pass_rate={rate}")
     print(f"run-ledger: attempts_per_merged_pr={attempts}")
-    print(f"run-ledger: cost_per_merged_pr={_per_pr(merged, 'cost_usd', 'cost', '{:.2f}')}")
-    print(f"run-ledger: tokens_per_merged_pr={_per_pr(merged, 'tokens', 'tokens', '{:.0f}')}")
+    cost, tokens = _usage_stats(merged)
+    print(f"run-ledger: cost_per_merged_pr={cost}")
+    print(f"run-ledger: tokens_per_merged_pr={tokens}")
     return 0
 
 

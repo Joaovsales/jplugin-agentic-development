@@ -3,6 +3,8 @@
 # (specs/run-ledger.md AC1–AC4): one JSON record per run under tasks/runs/,
 # totals derived from the records only, idempotent by run id, a final human
 # decision never overwritten, and missing tokens or cost shown as unknown.
+# #566/#535: `--session` stores the session id with the tokens its transcript
+# billed per model and class; stats prices them.
 . "$(dirname "$0")/lib.sh"
 
 PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
@@ -11,27 +13,66 @@ BOX="$(fixture_dir)"
 OK="agent_result=True verification_result=True slice_result=True SUCCEEDED"
 ledger() { run "$PY" "$SCRIPT" "$@"; }
 
+# A Claude Code config dir with synthetic session transcripts, one per argument
+# `<session>:<model>[:fast]`. Each session's main loop bills one message twice
+# logged (counted once) plus a `<synthetic>` turn; S1 also has a sub-agent file.
+#   <model> message: input 10000, cache writes 100000 (60000 one-hour), cache reads 1000000, output 50000
+#   S1's sub-agent:  claude-haiku-5-5, input 5000, output 5000
+export CLAUDE_CONFIG_DIR="$BOX/claude"
+transcripts() {
+  "$PY" - "$CLAUDE_CONFIG_DIR/projects/-work" "$@" <<'PY'
+import json, os, sys
+root = sys.argv[1]
+def line(mid, model, usage, **extra):
+    return json.dumps({"type": "assistant", "message": {"id": mid, "model": model, "usage": usage,
+                       "content": [{"type": "text", "text": "x"}]}, **extra}) + "\n"
+for spec in sys.argv[2:]:
+    sid, model, *fast = spec.split(":")
+    usage = {"input_tokens": 10000, "cache_creation_input_tokens": 100000,
+             "cache_creation": {"ephemeral_5m_input_tokens": 40000, "ephemeral_1h_input_tokens": 60000},
+             "cache_read_input_tokens": 1000000, "output_tokens": 50000}
+    if fast:
+        usage["speed"] = "fast"
+    os.makedirs(root, exist_ok=True)
+    with open(os.path.join(root, sid + ".jsonl"), "w") as fh:
+        fh.write(line("m1", model, usage) + line("m1", model, usage))
+        fh.write(line("m2", "<synthetic>", {"input_tokens": 0, "output_tokens": 0}))
+    if sid == "S1":
+        os.makedirs(os.path.join(root, sid, "subagents"), exist_ok=True)
+        with open(os.path.join(root, sid, "subagents", "agent-a.jsonl"), "w") as fh:
+            fh.write(line("a1", "claude-haiku-5-5", {"input_tokens": 5000, "output_tokens": 5000}, isSidechain=True))
+PY
+}
+transcripts S1:claude-sonnet-5-5 S2:claude-opus-5-5 S3:claude-opus-5-5:fast
+
 begin_case "record"
 L="$BOX/record"
 ledger record --ledger "$L" --branch feat/x --base 0123456789abcdef --spec specs/x.md --pr 7 \
-  --model builder=sonnet --model reviewer=sonnet --slice "1 attempts=2 $OK" \
-  --tokens 1200 --cost 0.42
+  --model builder=sonnet --model reviewer=sonnet --slice "1 attempts=2 $OK" --session S1
 assert_exit 0 "a run records"
 assert_contains "$output" "record: recorded feat-x-0123456789ab" "the default run id is the branch slug and 12 base chars"
 F="$L/feat-x-0123456789ab.json"
 assert_file_exists "$F" "the record lands at <ledger>/<run-id>.json"
 fields="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); s=r["slices"][0]
-print(r["schema"], r["run_id"], r["base_sha"], r["spec"], r["pr"], r["models"]["builder"], r["tokens"], r["cost_usd"], r["human_result"], s["id"], s["attempts"], s["agent_result"], s["slice_result"], s["label"])' "$F")"
-assert_eq "run-ledger/1 feat-x-0123456789ab 0123456789abcdef specs/x.md 7 sonnet 1200 0.42 None 1 2 True True SUCCEEDED" \
-  "$fields" "the record carries spec, base, pr, models, slice attempts, the three outcomes, tokens and cost"
+print(r["schema"], r["run_id"], r["base_sha"], r["spec"], r["pr"], r["models"]["builder"], r["human_result"], s["id"], s["attempts"], s["agent_result"], s["slice_result"], s["label"], "tokens" in r, "cost_usd" in r)' "$F")"
+assert_eq "run-ledger/1 feat-x-0123456789ab 0123456789abcdef specs/x.md 7 sonnet None 1 2 True True SUCCEEDED False False" \
+  "$fields" "the record carries spec, base, pr, models, slice attempts and the three outcomes, and no single tokens or cost value"
+sess="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps(r["sessions"], sort_keys=True))' "$F")"
+assert_eq '[{"id": "S1", "tokens": {"claude-haiku-5-5": {"cache_read": 0, "cache_write_1h": 0, "cache_write_5m": 0, "input": 5000, "output": 5000}, "claude-sonnet-5-5": {"cache_read": 1000000, "cache_write_1h": 60000, "cache_write_5m": 40000, "input": 10000, "output": 50000}}}]' \
+  "$sess" "--session stores the session id with its transcript's and sub-agents' tokens per model and billing class, each message once, no synthetic turn"
+assert_eq "$F" "$(grep -l '"S1"' "$L"/*.json)" "grep for the session id finds the run it recorded"
 
 assert_refused 2 "does not follow from" "a slice label inconsistent with slice_outcome.derive is refused" -- \
   "$PY" "$SCRIPT" record --ledger "$L" --branch feat/x --base 0123456789abcdef \
   --slice "1 attempts=1 agent_result=True verification_result=True slice_result=True AGENT_FAILED"
 assert_refused 2 "attempts" "attempts below 1 is refused" -- \
   "$PY" "$SCRIPT" record --ledger "$L" --branch feat/x --base 0123456789abcdef --slice "1 attempts=0 $OK"
-assert_refused 2 "--tokens" "a negative token count is refused" -- \
-  "$PY" "$SCRIPT" record --ledger "$L" --branch feat/x --base 0123456789abcdef --tokens -5
+assert_refused 2 "is not a session id" "a session id that is not a plain name is refused" -- \
+  "$PY" "$SCRIPT" record --ledger "$L" --branch feat/x --base 0123456789abcdef --session ../S1
+for gone in --tokens --cost; do
+  ledger record --ledger "$L" --branch feat/x --base 0123456789abcdef "$gone" 5
+  assert_exit 2 "$gone is no longer an option: tokens come from the transcript"
+done
 assert_refused 2 "run id" "a run id that is not a safe file name is refused" -- \
   "$PY" "$SCRIPT" record --ledger "$L" --branch feat/x --base 0123456789abcdef --run-id ../escape
 assert_refused 2 "its own parent" "a run cannot be its own parent" -- \
@@ -40,7 +81,7 @@ end_case
 
 begin_case "idempotent"
 L="$BOX/idem"
-rec() { ledger record --ledger "$L" --branch b --base aaaaaaaaaaaa1 --pr 1 --slice "1 attempts=1 $OK" --cost 1; }
+rec() { ledger record --ledger "$L" --branch b --base aaaaaaaaaaaa1 --pr 1 --slice "1 attempts=1 $OK" --session S2; }
 rec; ledger decide --ledger "$L" --run-id b-aaaaaaaaaaaa --result merged
 cp "$L/b-aaaaaaaaaaaa.json" "$BOX/first.json"
 ledger stats --ledger "$L"; first_stats="$output"
@@ -58,7 +99,7 @@ end_case
 
 begin_case "human decision"
 L="$BOX/human"
-ledger record --ledger "$L" --branch h --base bbbbbbbbbbbb --cost 1
+ledger record --ledger "$L" --branch h --base bbbbbbbbbbbb --spec specs/a.md
 ledger decide --ledger "$L" --run-id h-bbbbbbbbbbbb --result changes_requested
 assert_exit 0 "changes_requested is recorded"
 ledger decide --ledger "$L" --run-id h-bbbbbbbbbbbb --result merged
@@ -67,10 +108,10 @@ assert_refused 1 "a final human decision is never overwritten" "merged is final:
   "$PY" "$SCRIPT" decide --ledger "$L" --run-id h-bbbbbbbbbbbb --result closed
 assert_refused 1 "already merged" "merged is final: changes_requested is refused" -- \
   "$PY" "$SCRIPT" decide --ledger "$L" --run-id h-bbbbbbbbbbbb --result changes_requested
-ledger record --ledger "$L" --branch h --base bbbbbbbbbbbb --cost 2 --tokens 10
+ledger record --ledger "$L" --branch h --base bbbbbbbbbbbb --spec specs/b.md
 assert_exit 0 "a later record of the same run succeeds"
-kept="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["human_result"], ",".join(r["decisions"]), r["cost_usd"])' "$L/h-bbbbbbbbbbbb.json")"
-assert_eq "merged changes_requested,merged 2.0" "$kept" "a later record updates its facts and keeps the human decision"
+kept="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["human_result"], ",".join(r["decisions"]), r["spec"])' "$L/h-bbbbbbbbbbbb.json")"
+assert_eq "merged changes_requested,merged specs/b.md" "$kept" "a later record updates its facts and keeps the human decision"
 for flag in --human-result --result --decision --merged; do
   ledger record --ledger "$L" --branch h --base bbbbbbbbbbbb "$flag" closed
   assert_exit 2 "record accepts no human-result option: $flag is refused"
@@ -95,25 +136,31 @@ end_case
 
 begin_case "stats"
 L="$BOX/stats"
-# PR A: one run, merged first time (first pass), cost 2.
-ledger record --ledger "$L" --branch a --base aaaaaaaaaaaa --run-id A1 --cost 2 --tokens 100
+# Session costs at the table's prices: S1 (Sonnet 5.5 + Haiku 5.5 sub-agent)
+#   10000*2 + 40000*2.5 + 60000*4 + 1000000*0.1 + 50000*10 = 960000 µ$, + 5000*0.1 + 5000*0.5 = 3000 µ$ -> $0.963
+# S2 (Opus 5.5): 10000*4 + 40000*5 + 60000*8 + 1000000*0.2 + 50000*20 = 1920000 µ$ -> $1.920
+# PR A: one run, merged first time (first pass), session S1.
+ledger record --ledger "$L" --branch a --base aaaaaaaaaaaa --run-id A1 --session S1
 ledger decide --ledger "$L" --run-id A1 --result merged
-# PR B: changes requested, then a rework run that merged; cost 1 + 3.
-ledger record --ledger "$L" --branch b --base bbbbbbbbbbbb --run-id B1 --cost 1 --tokens 50
+# PR B: changes requested, then a rework run that merged. B1 ran in S1 and S2,
+# B2 in S2 again: each session counts once per PR, so PR B is S1 + S2 = $2.883.
+ledger record --ledger "$L" --branch b --base bbbbbbbbbbbb --run-id B1 --session S1
+ledger record --ledger "$L" --branch b --base bbbbbbbbbbbb --run-id B1 --session S2
 ledger decide --ledger "$L" --run-id B1 --result changes_requested
-ledger record --ledger "$L" --branch b --base cccccccccccc --run-id B2 --parent B1 --cost 3 --tokens 150
+ledger record --ledger "$L" --branch b --base cccccccccccc --run-id B2 --parent B1 --session S2
 ledger decide --ledger "$L" --run-id B2 --result merged
-# PR C: closed. PR D: open, undecided.
-ledger record --ledger "$L" --branch c --base dddddddddddd --run-id C1 --cost 5 --tokens 5
+# PR C: closed. PR D: open, undecided. Neither counts toward cost.
+ledger record --ledger "$L" --branch c --base dddddddddddd --run-id C1 --session S2
 ledger decide --ledger "$L" --run-id C1 --result closed
-ledger record --ledger "$L" --branch d --base eeeeeeeeeeee --run-id D1 --cost 9 --tokens 9
+ledger record --ledger "$L" --branch d --base eeeeeeeeeeee --run-id D1 --session S3
 ledger stats --ledger "$L"
 assert_exit 0 "stats reports"
 assert_contains "$output" "run-ledger: runs=5 prs=4 merged=2 closed=1 open=1" "runs are grouped into PRs by parent_run_id"
 assert_contains "$output" "run-ledger: first_pass_rate=1/3 (33%)" "first pass: merged in one run with no changes requested, over merged plus closed"
 assert_contains "$output" "run-ledger: attempts_per_merged_pr=1.50" "attempts: runs per merged PR"
-assert_contains "$output" "run-ledger: cost_per_merged_pr=3.00" "cost: every run in the merged PRs, per merged PR"
-assert_contains "$output" "run-ledger: tokens_per_merged_pr=150" "tokens: per merged PR"
+assert_contains "$output" "run-ledger: cost_per_merged_pr=1.92 (estimate, prices of " "cost: (0.963 + 2.883) / 2 merged PRs, labelled an estimate"
+assert_contains "$output" "run-ledger: tokens_per_merged_pr=input:20000 cache_write_5m:60000 cache_write_1h:90000 cache_read:1500000 output:80000" \
+  "tokens: every billing class per merged PR, each session once per PR"
 rm "$L/A1.json"
 ledger stats --ledger "$L"
 assert_contains "$output" "first_pass_rate=0/2 (0%)" "removing a record changes the report: nothing is a stored total"
@@ -148,18 +195,49 @@ end_case
 
 begin_case "unknown"
 L="$BOX/unknown"
-ledger record --ledger "$L" --branch u --base aaaaaaaaaaaa --run-id U1
-unk="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["tokens"], r["cost_usd"])' "$L/U1.json")"
-assert_eq "unknown unknown" "$unk" "a run recorded without tokens or cost stores unknown for each"
+ledger record --ledger "$L" --branch u --base aaaaaaaaaaaa --run-id U1 --session NOTRANSCRIPT
+assert_exit 0 "a session with no transcript still records"
+assert_contains "$output" "tokens unknown for session NOTRANSCRIPT — no Claude Code transcript" "and says why its tokens are unknown"
+unk="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps(r["sessions"]))' "$L/U1.json")"
+assert_eq '[{"id": "NOTRANSCRIPT", "tokens": "unknown"}]' "$unk" "a session without a transcript stores tokens unknown, never 0"
 ledger decide --ledger "$L" --run-id U1 --result merged
-ledger record --ledger "$L" --branch v --base bbbbbbbbbbbb --run-id V1 --cost 4 --tokens 40
+ledger record --ledger "$L" --branch v --base bbbbbbbbbbbb --run-id V1 --session S2
 ledger decide --ledger "$L" --run-id V1 --result merged
 ledger stats --ledger "$L"
-assert_contains "$output" "cost_per_merged_pr=unknown — cost missing on 1 of 2 merged PRs" "an unknown cost makes the aggregate unknown with a count"
-assert_contains "$output" "tokens_per_merged_pr=unknown — tokens missing on 1 of 2 merged PRs" "an unknown token count does too"
+assert_contains "$output" "cost_per_merged_pr=unknown — tokens missing on 1 of 2 merged PRs" "an unknown session makes the cost unknown with a count"
+assert_contains "$output" "tokens_per_merged_pr=unknown — tokens missing on 1 of 2 merged PRs" "and the tokens too"
 assert_not_contains "$output" "cost_per_merged_pr=0" "unknown is never shown as zero"
-ledger record --ledger "$L" --branch w --base cccccccccccc --run-id W1 --cost unknown --tokens unknown
-assert_exit 0 "unknown is an accepted explicit value"
+ledger record --ledger "$L" --branch u --base aaaaaaaaaaaa --run-id U1 --session S1
+"$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); r["sessions"]=[e for e in r["sessions"] if e["id"]!="NOTRANSCRIPT"]; json.dump(r,open(sys.argv[1],"w"))' "$L/U1.json"
+ledger stats --ledger "$L"
+assert_contains "$output" "cost_per_merged_pr=1.44 (estimate" "once every session is known the cost is the mean of the PRs"
+
+L="$BOX/legacy"
+mkdir -p "$L"
+printf '{"schema":"run-ledger/1","run_id":"OLD","branch":"o","base_sha":"aaaaaaaaaaaa","spec":null,"pr":1,"parent_run_id":null,"models":{},"slices":[],"tokens":"unknown","cost_usd":"unknown","recorded_at":"2026-12-01T00:00:00Z","human_result":"merged","decisions":["merged"]}\n' > "$L/OLD.json"
+ledger stats --ledger "$L"
+assert_exit 0 "a record written before sessions existed still reads"
+assert_contains "$output" "cost_per_merged_pr=unknown — tokens missing on 1 of 1 merged PRs" "and counts as tokens missing"
+
+L="$BOX/unpriced"
+ledger record --ledger "$L" --branch f --base aaaaaaaaaaaa --run-id F1 --session S3
+ledger decide --ledger "$L" --run-id F1 --result merged
+ledger stats --ledger "$L"
+assert_contains "$output" "cost_per_merged_pr=unknown — no price for claude-opus-5-5/fast" "a model with no price makes the cost unknown and names it"
+assert_contains "$output" "tokens_per_merged_pr=input:10000" "while the tokens still report"
+end_case
+
+begin_case "price table"
+COST="$(under_test .agents/skills/eval/scripts/token_cost.py)"
+priced="$("$PY" - "$COST" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("token_cost", sys.argv[1]); tc = importlib.util.module_from_spec(spec); spec.loader.exec_module(tc)
+print(tc.price("claude-haiku-4-5-20251001") == tc.price("claude-haiku-4-5"), tc.price("claude-opus-5-5")["cache_write_1h"],
+      tc.estimate({"claude-opus-5-5": {"output": 1000000}}), tc.estimate({"x": {"output": 1}, "claude-opus-5-5": {"output": 1}}))
+PY
+)"
+assert_eq "True 8.0 (20.0, []) (None, ['x'])" "$priced" \
+  "a dated snapshot prices as its model, a one-hour write is 2x input, and one unpriced model makes the estimate None and is named"
 end_case
 
 begin_case "wrap-up records a run with no slices"
