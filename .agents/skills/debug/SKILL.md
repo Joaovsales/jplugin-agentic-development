@@ -134,7 +134,7 @@ steps may reproduce the bug while you diagnose; they never stand in for the fail
 test Phase 2 starts from.
 
 Do this in the session by default. Delegate to `builder` with the `diagnose` work type (Builder
-tier, Model Routing in `/build`) only when the investigation would crowd the session's
+tier, `references/model-routing.md` § *Tiers*) only when the investigation would crowd the session's
 context — a large unfamiliar subsystem, long logs — and then brief it with the bug report,
 the store matches, and the outcome above; it returns the root cause, its evidence level, the
 affected files and lines, the reproduction and a recommended fix.

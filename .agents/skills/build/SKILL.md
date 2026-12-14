@@ -11,19 +11,8 @@ Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
 
 ## Model Routing
 
-Sub-agent model assignment for build orchestration. The Tier column is canonical;
-concrete provider model IDs live in `PI_SETUP.md` § Sub-Agent Routing for Pi and
-`config/agent-policy.toml` for Codex — do not copy them back here.
-
-| Role | Agent | Tier | Claude Code |
-|------|-------|------|-------------|
-| Planning / architecture | `planner` | Planner | `opus` |
-| Second opinion (advisory) | `oracle` (extension builtin) | Planner | `opus` |
-| Implementing and fixing a delegated slice | `builder` | Builder | `sonnet` |
-| Escalated fix (a fix failed twice) | `builder` | one tier up | `ceiling (builder floor)` |
-| Highest-stakes review (correctness, security, design, adversarial) | `code-reviewer`, `security-reviewer`, `software-design-expert-review`, `critic` | Ceiling | *inherit* (`critic`: planner floor) |
-| Search / recon | `scout` (extension builtin) | Scout | `haiku` |
-| Context / docs | `context-builder` (builtin), `context-document-optimizer` | Scout | `haiku` |
+Sub-agent tiers are `<this skill>/../../references/model-routing.md` § *Tiers*; it is the one
+routing table, so none is copied here.
 
 Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
 stronger one only when the cheaper one has shown it cannot.
@@ -562,7 +551,7 @@ A sub-agent that **hangs** returns nothing, so no null-check fallback fires and 
 
 ## Claude Code Enhancements
 
-Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with the Model Routing table's model.
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model (`model-routing.md` § *Tiers*).
 
 **Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
 and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user

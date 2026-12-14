@@ -43,12 +43,11 @@ disable-model-invocation: false     # false unless the skill is a user-only fron
 > must never fire on their own. `/grill-me` is the example: it is typed, never
 > dispatched, and delegates to the model-invocable `/grilling`. Check the harness
 > in use before shipping one: a typed slash command may route through the Skill tool,
-> and then the flag blocks the user too. On Claude Code the routing is
-> The typed route with the flag in place is verified on Claude Code (2.1.277, print
-> mode); Pi and Codex are unverified, so a `harness: universal` front door carries
-> that caveat until someone types it there.
-> proven by typing the command in a session and reading the transcript's
-> `<command-name>`; the walkthrough is recorded in `tasks/e2e-log.md`.
+> and then the flag blocks the user too. The typed route with the flag in place is
+> verified on Claude Code (2.1.277, print mode), by typing the command in a session
+> and reading the transcript's `<command-name>`; the walkthrough is recorded in
+> `tasks/e2e-log.md`. Pi and Codex are unverified, so a `harness: universal` front
+> door carries that caveat until someone types it there.
 
 ### Markdown Body
 

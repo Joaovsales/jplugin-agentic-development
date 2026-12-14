@@ -22,7 +22,7 @@ Visual polish without information design produces pretty noise. Information desi
 An HTML presentation ships only with (a) a clear narrative spine and (b) a defensible information
 hierarchy. Aesthetics serve the story, not the other way around.
 
-If you cannot state the single takeaway of the document in one sentence, stop and ask the caller for the message before generating anything.
+If you cannot state the single takeaway of the document in one sentence, ask the caller for the message before generating anything. In an unattended run nobody will answer: pick the most likely takeaway from the input, proceed, and emit an `[AMBIGUITY]` line (`AGENTS.md` § *Ambiguity Protocol*).
 
 ## The Process
 
