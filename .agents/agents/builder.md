@@ -54,7 +54,7 @@ file or a failing tool are ordinary obstacles: diagnose them and work through th
 fix the command, use another tool). A deliberate blocker — a file marked not to be touched,
 access that was withheld, a safety guardrail — is not yours to work past: leave it, say what
 you found, and use the blocked exit. Stop early only when the slice cannot move without an
-answer you do not have, or when the brief's tool-call budget is nearly spent: then write what
+answer you do not have, or when you have gone as far as you usefully can: then write what
 you have and list the rest under `## Not finished`.
 
 ## Your report

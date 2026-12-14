@@ -39,7 +39,8 @@ when the backlog is empty, the circuit breaker trips or the user interrupts.
   blocks its push. The circuit breaker decides what happens next.
 - Never push to `main`, `master` or `develop`.
 - State lives in `tasks/yolo-log.md`, not in context: every iteration gets its entry before the
-  next one starts, and the next iteration starts only once this one's commits are pushed.
+  next one starts, and the next iteration starts only once this one's commits are pushed or its
+  FAIL is logged with the reason they were not.
 - New work goes through Phase A. `/build` runs without `/plan` only to resume a plan left open by
   an earlier iteration.
 - Mark a backlog item `[x]` only when it was built.

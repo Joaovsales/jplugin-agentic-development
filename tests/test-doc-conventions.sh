@@ -2138,7 +2138,7 @@ assert_contains "$CHANGING" "how an existing feature behaves" \
   "ownership: the summary names behaviour changes"
 for f in .agents/agents/builder.md .claude/agents/builder.md; do
   for token in "## Finishing work" "Do not stop while you still owe work the brief asked for" \
-               "tool-call budget is nearly spent" "## Your report" \
+               "when you have gone as far as you usefully can" "## Your report" \
                "without having seen your tool calls" "fix failed twice:"; do
     assert_prose_contains "$f" "$token" "builder: $f says '$token'"
   done
@@ -2151,6 +2151,34 @@ assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who d
   "reports: /build Phase 6 is written for a reader who did not watch"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \
   "reports: /wrap-up-session's report is written for a reader who did not watch"
+
+# --- scaffolding removal (#567) --------------------------------------------------
+# /yolo and /auto-push state their gates as plain rules: no all-caps law block,
+# no excuse table, no red-flag list, and every gate still written down. No
+# skill or reference states a tool-call budget number, the compression-layer
+# rules are conditional with no 400-line Read rule, and the managed block names
+# no coverage percentage.
+for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  for dead in "## The Iron Law" "Common Rationalizations" "## Red Flags"; do
+    assert_file_not_matches "$f" "$dead" "scaffolding: $f drops '$dead'"
+  done
+  assert_file_matches "$f" '^## The Rules$' "scaffolding: $f states its gates under ## The Rules"
+  for gate in 'Tests always run' 'blocks' 'Never push to `main`, `master` or `develop`.'; do
+    assert_prose_contains "$f" "$gate" "scaffolding: $f keeps the gate '$gate'"
+  done
+done
+assert_prose_contains .agents/skills/yolo/SKILL.md 'emit the `[AMBIGUITY]` line' \
+  "scaffolding: /yolo routes a spec gap through the [AMBIGUITY] protocol"
+for gate in 'The only question is the approval at the plan step' 'Nothing is pushed without that approval.'; do
+  assert_prose_contains .agents/skills/auto-push/SKILL.md "$gate" "scaffolding: /auto-push keeps the gate '$gate'"
+done
+budget_hits="$(grep -rnE '(about|~) ?[0-9]+ tool calls|[0-9]+-call budget' .agents/skills .agents/references .agents/agents .claude/agents 2>/dev/null || true)"
+assert_eq "" "$budget_hits" "scaffolding: no skill, reference or agent states a tool-call budget number"
+RESILIENCE_FILE=.agents/references/subagent-resilience.md
+assert_file_not_matches "$RESILIENCE_FILE" '400 lines' "scaffolding: the 400-line Read rule is gone"
+assert_prose_contains "$RESILIENCE_FILE" "only when a compression layer is present" \
+  "scaffolding: the compression-layer rules are conditional"
+assert_file_not_matches AGENTS.md '[0-9]+% test coverage' "scaffolding: the managed block names no coverage percentage"
 
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"

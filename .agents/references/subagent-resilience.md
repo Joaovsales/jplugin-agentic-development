@@ -33,7 +33,7 @@ you have, listing what you could not verify under a "## Not verified" heading. A
 artifact is a success; returning nothing is the only failure, because the caller cannot see it.
 ```
 
-State no number of tool calls: nothing counts them, and a visible budget makes an agent wrap up
+State no number of tool calls: the agent cannot see its own count, and a visible budget makes an agent wrap up
 early. What matters is the explicit permission to return incomplete work.
 
 **Plan for the return, not just the work.** Writing the artifact and returning the structured
