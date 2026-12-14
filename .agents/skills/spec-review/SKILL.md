@@ -16,8 +16,8 @@ harness: universal
 
 A `/build` session starts fresh and reads only the spec, so the spec is read once
 more before it is built by a reader who has never seen the planning
-conversation: a **goldfish**. The goldfish is the existing `critic` agent, dispatched
-once in a fresh context with four lens files from this skill — comprehension,
+conversation: a **goldfish**. The goldfish is a general agent at Ceiling tier, dispatched
+once in a fresh context with four lens files from this skill as its brief — comprehension,
 zoom-out, readiness and design. The author answers every finding it reports, and
 `scripts/spec_review.py` records the answers and the report in a sidecar beside
 the spec.
@@ -87,12 +87,12 @@ this review left.
 
 ## The reviewer prompt
 
-Dispatch `critic` in a **fresh context, never a fork**: a fork inherits the planning conversation, which is exactly
-the prior this review exists to keep out. `critic` runs at Ceiling tier with its **planner floor**: pass no model
-unless the session model is below planner tier, and then pass the planner tier's alias for the harness
-(`<this skill>/../../references/model-routing.md`). This skill names tiers only. `critic` is dispatched as it is: this prompt
-carries the lenses and the output contract, and it lists no disputed finding, so `critic` never enters its
-tie-break mode.
+Dispatch a general agent in a **fresh context, never a fork**: a fork inherits the planning conversation, which is
+exactly the prior this review exists to keep out. It runs at Ceiling tier with a **planner floor**: pass no model
+unless the session model is below planner tier, and then pass the planner tier's alias for the harness. The agent
+each harness dispatches for that tier is `<this skill>/../../references/model-routing.md` § *Agents*. This skill
+names tiers only. Its brief is this skill's four lens files and the output contract below, both carried by the
+prompt; the reviewer reports and edits no file.
 
 The prompt is built under `<this skill>/../../references/review-dispatch-contract.md` and carries, in this order:
 
@@ -111,16 +111,18 @@ The prompt is built under `<this skill>/../../references/review-dispatch-contrac
      any other". For a spec outside `specs/`, add its record's path — the spec's path with `.md` replaced by
      `.review.md` — to the files the boundary names;
   7. § *Emission format* of `finding-model.md`, pasted verbatim (step 2);
-- the four lens files to read, in this order: `<this skill>/references/lens-comprehension.md`,
-  `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`;
+- the jplugin root, the absolute path two levels above this skill's directory, and the four lens files to read, in
+  this order, each by its absolute path under it: `<jplugin root>/skills/spec-review/references/lens-comprehension.md`,
+  `lens-zoom-out.md`, `lens-readiness.md`, `lens-design.md`. They are the reviewer's whole brief, and they come from
+  the install, not from the project (`<this skill>/../../references/review-dispatch-contract.md`);
 - the reading order: the comprehension lens runs first, and until its two paraphrases are written the reviewer
   opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a
   spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the
   tree;
 - the output contract below, stated last;
-- a budget of 50 tool calls with the escape hatch of `<this skill>/../../references/subagent-resilience.md` Rule 1: near the
-  limit, stop exploring and write the output with what you have, listing what you could not verify under
-  `## Not verified`; then return it as your next action.
+- the escape hatch of `<this skill>/../../references/subagent-resilience.md` Rule 1, with no number of tool calls:
+  when you have gone as far as you usefully can, stop exploring and write the output with what you have, listing
+  what you could not verify under `## Not verified`; then return it as your next action.
 
 **Never carried:** conversation text, an interview answer the spec does not state, the review record, the builder
 canary, and the author's account of why the design is right. Share intent, withhold conclusions.
@@ -157,7 +159,7 @@ reviewer that hands its report back through a tool call carries it in that call'
 
 ```json
 {"review": {"dispatch": "dispatched",
-            "passes": [{"agent": "critic", "dispatch_id": "…", "transcript": "<path>", "output": "<path>"}]},
+            "passes": [{"agent": "general-purpose", "dispatch_id": "…", "transcript": "<path>", "output": "<path>"}]},
  "answers": [{"finding": 1, "answer": "applied"},
              {"finding": 2, "answer": "declined", "basis": "<reason>"},
              {"finding": 3, "answer": "open"}]}
@@ -237,7 +239,7 @@ python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
 
 ```text
 # Review record: specs/<feature>.md
-> Run: <n> · critic · dispatch <id>
+> Run: <n> · general-purpose · dispatch <id>
 
 ## Answers
 
@@ -274,12 +276,13 @@ This skill adapts the document-review protocol of
 upstream file is vendored.
 
 - **Upstream's:** the idea of a stateless reviewer that never saw the authoring conversation — the goldfish — and three
-  of its review personas, adapted as lenses: the comprehension reader's paraphrase-first audit and its rule for which
-  terms to flag (`agents/comprehension.md`), the skeptical architect's YAGNI and reuse audit with its zoom-out standard
-  (`agents/zoom_out.md`, `resources/document_standards/zoom-out-standard.md`), and the implementing engineer's
-  zero-decision rule with its readiness standard (`agents/implementation_readiness.md`,
-  `resources/document_standards/implementation-readiness-standard.md`).
-- **Local:** the `design` lens, built on `<this skill>/../system-design-planning/references/review-card.md`; one `critic` dispatch in
+  of its review personas, adapted as lenses (upstream keeps the personas in its `agents/` directory and the
+  standards in `resources/document_standards/`): the comprehension reader's paraphrase-first audit and its rule for
+  which terms to flag (`comprehension.md`), the skeptical architect's YAGNI and reuse audit with its zoom-out standard
+  (`zoom_out.md`, `zoom-out-standard.md`), and the implementing engineer's zero-decision rule with its readiness
+  standard (`implementation_readiness.md`, `implementation-readiness-standard.md`). `THIRD_PARTY_NOTICES.md` lists
+  their full upstream paths.
+- **Local:** the `design` lens, built on `<this skill>/../system-design-planning/references/review-card.md`; one general-agent dispatch in
   place of upstream's parallel agents; the four-axis finding model and its output contract; the nonce and canary
   proof of a separate dispatch; the answers, the `RV` gate rows and the review record; `spec_review.py`; the Code
   Economy ladder in the zoom-out lens and the Surface and Verify checks in the readiness lens.

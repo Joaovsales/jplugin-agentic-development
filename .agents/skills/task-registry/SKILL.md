@@ -115,7 +115,7 @@ stranded:      #155 — #189 merged and left it open; close it with `task-regist
 An issue a human reopened after its PR merged is not stranded and stays
 selectable.
 
-A declared blocker that is not done keeps an issue out too (#192). Each
+A declared blocker that is not done keeps an issue out too. Each
 `depends-on:` entry must resolve to a closed task, and one that resolves to
 nothing is never read as done. An open `parent:` blocks nothing, since an epic
 stays open while its children are worked. An issue with no `depends-on:` whose

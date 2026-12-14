@@ -18,10 +18,13 @@ const UNKNOWN_PROMPT = '(spawned before session-viz loaded)'
 
 const LISTS: readonly FootprintList[] = ['read', 'edited', 'grepped', 'commands']
 
-/** Which factory stage an agent definition works in, by its name (factory-board's derivation). */
-function stageOfType(type: string): 'plan' | 'build' | 'review' {
+/**
+ * Which factory stage an agent works in: by its definition's name, and for a review by its description too, since
+ * the workflow dispatches every review as a general agent (`.agents/references/model-routing.md` § Agents).
+ */
+function stageOfType(type: string, description: string): 'plan' | 'build' | 'review' {
   const name = type.toLowerCase()
-  if (/review|critic|security|validator/.test(name)) return 'review'
+  if (/\breview|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
   if (/plan|explore|scout|grill/.test(name)) return 'plan'
   return 'build'
 }
@@ -281,7 +284,7 @@ export function AgentsSection($: EngineInterface, d: Draw, rows: AgentRow[], ope
       {inTreeOrder(rows).map(({ row, depth }) => {
         const indent = '  '.repeat(depth)
         const mark = row.agentId === d.view ? '▶ ' : ''
-        const text = `${glyph(row, open.includes(row.agentId))} ${mark}${stageOfType(row.type)} ${row.type} · ${row.description} · ${tail(row)}`
+        const text = `${glyph(row, open.includes(row.agentId))} ${mark}${stageOfType(row.type, row.description)} ${row.type} · ${row.description} · ${tail(row)}`
         return (
           <Button
             key={`agent:${row.agentId}`}

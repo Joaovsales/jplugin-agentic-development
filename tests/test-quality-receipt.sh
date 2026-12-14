@@ -564,17 +564,17 @@ printf '\n<!-- test edit -->\n' >> "$COPY_ROOT/.agents/skills/quality-gate/SKILL
 assert_refused 3 "receipt: stale policy-changed" "check: an edited policy file is stale, reason policy-changed" -- \
   bash -c 'cd "$1" && shift && "$@"' _ "$REPO3" "$PY" "$RECEIPT_COPY" check --base main
 
-# --- policy-changed: editing the test-engineer persona alone stales a receipt
-COPY_ROOT2="$BOX/policy-copy-persona"
+# --- policy-changed: editing the reviewer's brief alone stales a receipt
+COPY_ROOT2="$BOX/policy-copy-brief"
 mkdir -p "$COPY_ROOT2"
 cp -r "$REPO/.agents" "$COPY_ROOT2/.agents"
 printf '
 <!-- test edit -->
-' >> "$COPY_ROOT2/.agents/agents/test-engineer.md"
+' >> "$COPY_ROOT2/.agents/skills/quality-gate/references/reviewer.md"
 OUT="$(cd "$REPO3" && "$PY" "$COPY_ROOT2/.agents/skills/quality-gate/scripts/receipt.py" check --base main)"
 CODE=$?
-assert_eq "3" "$CODE" "check: an edited test-engineer persona is stale"
-assert_contains "$OUT" "receipt: stale policy-changed" "check: the test-engineer persona edit names policy-changed"
+assert_eq "3" "$CODE" "check: an edited reviewer brief is stale"
+assert_contains "$OUT" "receipt: stale policy-changed" "check: the reviewer brief edit names policy-changed"
 
 # --- parent-invalid: corrupt a chain ancestor's policy ---------------------
 REPO4="$(feature_repo)"

@@ -26,8 +26,6 @@ implementation_paths:
   - .agents/skills/memory-maintain/SKILL.md
   - .agents/skills/refresh/SKILL.md
   - .agents/skills/maintain-verification-skill/SKILL.md
-  - .agents/agents/*.md
-  - .claude/agents/*.md
   - .claude/settings.json
   - .claude/deployments/*.md
   - install.sh
@@ -415,5 +413,5 @@ Slice 1 carries no behavioural risk — it moves text and repoints strings — a
 - `.agents/skills/sync/SKILL.md`, `.agents/skills/sync/scripts/sync-managed-block.py`, `.github/workflows/sync-template.yml` — managed-block replacement and migration.
 - `install.sh`, `scripts/install-codex.sh`, `scripts/render-codex.py` — stop writing global copies; remove stale ones.
 - `scripts/render-skills-table.py`, `README.md` — generated skills table.
-- `.agents/skills/{quality-gate,wrap-up-session,software-design-expert-review,sweep,tidy,auto-push,yolo,build,plan,setup-deployment,verify-deployment,verify-evidence}/SKILL.md`, `.agents/agents/*.md`, `.claude/agents/*.md`, `.claude/deployments/*.md`, `PI_SETUP.md` — repointed citations and readers.
+- `.agents/skills/{quality-gate,wrap-up-session,software-design-expert-review,sweep,tidy,auto-push,yolo,build,plan,setup-deployment,verify-deployment,verify-evidence}/SKILL.md`, `.claude/deployments/*.md`, `PI_SETUP.md` — repointed citations and readers.
 - `tests/test-instruction-budget.sh`, `tests/test-sync-managed-block.sh`, `tests/test-skills-table.sh` — new; the seventeen existing tests listed in the frontmatter — repointed.

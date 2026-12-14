@@ -14,16 +14,15 @@ RENDERER="$REPO_DIR/scripts/render-codex.py"
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/install-codex.sh [--preview | --adopt-legacy]
+Usage: bash scripts/install-codex.sh [--preview]
 
-Installs the workflow's harness-neutral skills, agents and optional lifecycle
-hooks for the current user. The shared rules are not rendered globally: each
+Installs the workflow's harness-neutral skills, the tier agents of
+config/agent-policy.toml and optional lifecycle hooks for the current user. The shared rules are not rendered globally: each
 project reads them from the managed block of its own AGENTS.md, written by
 /sync (a block an earlier adapter rendered into ~/.codex/AGENTS.md is offered
 for removal by install.sh). Set CODEX_HOME or AGENTS_HOME to test or use a
 non-default configuration directory.
-Use --preview to inspect changes without writing. Use --adopt-legacy after a
-preview to back up and replace exact old generated agent files.
+Use --preview to inspect changes without writing.
 EOF
 }
 
@@ -36,7 +35,7 @@ MODE=""
 if [ "$#" -gt 0 ]; then
   case "$1" in
     -h|--help) usage; exit 0 ;;
-    --preview|--adopt-legacy) MODE="$1" ;;
+    --preview) MODE="$1" ;;
     *) usage >&2; die "unknown option: $1" ;;
   esac
   [ "$#" -eq 1 ] || die "accepts one option at a time"
@@ -57,10 +56,8 @@ PYTHON_BIN="$("$PYTHON_BIN" -c 'import sys; print(getattr(sys, "_base_executable
 
 [ -f "$RENDERER" ] || die "missing renderer: $RENDERER"
 [ -d "$REPO_DIR/.agents/skills" ] || die "missing canonical skills: $REPO_DIR/.agents/skills"
-[ -d "$REPO_DIR/.agents/agents" ] || die "missing canonical agents: $REPO_DIR/.agents/agents"
 
-RENDER_ARGS=(--agents "$REPO_DIR/.agents/agents" "$CODEX_HOME/agents" --config "$CODEX_HOME/config.toml"
-  --jplugin-root "$AGENTS_HOME")
+RENDER_ARGS=(--agents "$CODEX_HOME/agents" --config "$CODEX_HOME/config.toml")
 if [ -n "$MODE" ]; then RENDER_ARGS+=("$MODE"); fi
 "$PYTHON_BIN" "$RENDERER" "${RENDER_ARGS[@]}"
 if [ "$MODE" = --preview ]; then
@@ -75,21 +72,12 @@ printf 'installed canonical skills in %s\n' "$AGENTS_HOME/skills"
 # The rest of the jplugin root beside skills/: skills name these files from their
 # own directory (`<this skill>/../../references/…`), so no project copies them
 # (specs/plugin-resolved-payload.md).
-for part in references hooks git-hooks agents; do
+for part in references hooks git-hooks; do
   mkdir -p "$AGENTS_HOME/$part"
   cp -r "$REPO_DIR/.agents/$part/." "$AGENTS_HOME/$part/"
 done
-printf 'installed references, hooks, git-hooks and agents in %s\n' "$AGENTS_HOME"
-printf 'rendered canonical agents in %s\n' "$CODEX_HOME/agents"
-# Pi discovers personas at user scope too; install them where Pi is set up.
-PI_AGENT_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-if [ -d "$PI_AGENT_DIR" ]; then
-  mkdir -p "$PI_AGENT_DIR/agents"
-  for persona in "$REPO_DIR/.agents/agents/"*.md; do
-    [ "${persona##*/}" = README.md ] || cp "$persona" "$PI_AGENT_DIR/agents/"
-  done
-  printf 'installed canonical agents for Pi in %s\n' "$PI_AGENT_DIR/agents"
-fi
+printf 'installed references, hooks and git-hooks in %s\n' "$AGENTS_HOME"
+printf 'rendered tier agents in %s\n' "$CODEX_HOME/agents"
 
 cp "$REPO_DIR/.agents/hooks/session-start.sh" \
   "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.sh"

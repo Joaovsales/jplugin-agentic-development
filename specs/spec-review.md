@@ -29,7 +29,7 @@ implementation_paths:
 ## Summary
 
 `/spec-review` dispatches one reviewer that has never seen the planning
-conversation against a spec. The reviewer is the existing `critic` agent, and it
+conversation against a spec. The reviewer is a general agent at Ceiling tier, and it
 reads four lens files that live inside the skill: comprehension, zoom-out,
 readiness and design. No new persona is added. The author answers every finding,
 and a small script writes the answers and the reviewer's report into a sidecar
@@ -67,7 +67,8 @@ inventive-catalyst reviewers, and vendoring any upstream file.
  output contract of one line per lens and numbered, lens-tagged findings (SKILL.md:133-158).
  review_evidence.py checks that contract and the dispatch evidence; its lens set is the constant at :32,
  and receipt.py:68-70 lists the file among the gate's policy files.
- critic.md:10-12 is read-only; critic.md:46-62 is its tie-break mode, entered on a nonce plus disputed findings.
+ critic.md was read-only, with a tie-break mode entered on a nonce plus disputed findings; #572 (2026-12-14) removed it
+ and every persona, and skills now dispatch a general agent by tier.
  system-design-planning/SKILL.md:213-217 applies a `gated_auto` finding at confidence 75 or above and turns
  `manual` and `advisory` findings into § Decisions rows for the human.
  plan_sections.py:145-148 — a § Decisions status opens with `settled` or `open`; a table with no Status
@@ -101,7 +102,7 @@ inventive-catalyst reviewers, and vendoring any upstream file.
 |-----------|----------------------------|-------|
 | `/spec-review` (skill, new) | what the reviewer's prompt carries; the answer to each finding; the spec edits that fix a finding; the `RV` rows | the spec; `finding-model.md`; `review-dispatch-contract.md` |
 | lens files (new, inside the skill) | what each lens looks for and which severity it gives | — |
-| `critic` (unchanged) | the review itself, including who should act on each finding | the spec, the lens files, the tree |
+| the reviewer (a general agent at Ceiling tier) | the review itself, including who should act on each finding | the spec, the lens files, the tree |
 | `spec_review.py` (new) | the run number; the nonce pair; which answers are legal; the review record; the `> Review:` line | the reviewer's output and transcript; § Decisions through the visual-plan parser, as `slice.py` reads it |
 | `review_evidence.py` (changed) | the output contract and the dispatch evidence, for any lens set | — |
 | `specs/<feature>.review.md` (new) | the latest run's report, verbatim, and the answer to each finding | — |
@@ -118,7 +119,7 @@ rows the gate already reads; the script reads § Decisions and never writes it.
 caption: one /spec-review run: the planner calls the skill once, and the skill calls its script three times
 planner (changed) -> /spec-review (new) : (1) spec path
 /spec-review (new) -> spec_review.py (new) : (2) begin (4) findings (6) record
-/spec-review (new) -> critic : (3) one fresh dispatch
+/spec-review (new) -> reviewer : (3) one fresh dispatch
 /spec-review (new) -> spec : (5) fixes, open rows
 spec_review.py (new) -> review record (new) : (7) answers, report
 spec_review.py (new) -> spec : (8) Review line
@@ -135,7 +136,7 @@ are a script and a render, with no agent.
 |-------|------|------------|--------------|
 | (1) | sync skill invocation | nothing is written yet | a second run is a new run |
 | (2) | sync script; stores the run number and the nonce pair under the git common directory and writes nothing in the worktree | no run exists; run it again | a second `begin` computes the number again by the same rule and replaces what was stored |
-| (3) | sub-agent dispatch with a tool-call budget and the write-partial-and-stop escape hatch | one fresh retry with the same prompt, then the review is `not run` | the retry's report is the only one used |
+| (3) | sub-agent dispatch with the write-partial-and-stop escape hatch and no tool-call number (#576) | one fresh retry with the same prompt, then the review is `not run` | the retry's report is the only one used |
 | (4) | sync script, reads only | exit 2 names what does not hold; the skill retries arrow (3) once | prints the same lines |
 | (5) | local file writes; the `open` `RV` rows of earlier runs are removed here, once this run has a verified report or is known not to have run, never before | a crash leaves edits and rows with no record; an earlier run's rows are gone only if this run's rows could already be written | an edit already present is not applied twice |
 | (6), (7), (8) | sync script; validates everything, then writes the record, then the line | a refusal writes nothing; a crash between the two writes leaves a record whose line is missing, and running `record` again repairs it | the same outcome writes the same bytes |
@@ -169,17 +170,17 @@ session can still leave behind is risk R4.
 | Idempotency | a second run is a full fresh review of the spec as it now stands. Its record replaces the earlier one, which stays in git history; `RV` rows a person settled stay |
 | Versioning | n/a — internal skill |
 
-### Reviewer prompt (skill to `critic`)
+### Reviewer prompt (skill to reviewer)
 
 | Aspect | Contract |
 |--------|----------|
-| Agent | `critic`, in a fresh context, never a fork. Ceiling tier with its planner floor: no model is passed unless the session model is below planner tier. The skill names tiers and never a model alias |
-| Carries | `review-nonce: <value>` and the instruction to echo it as the first line; the seven items in their spec form — (1) the spec path, the spec being the diff, (2) the spec path and its acceptance criteria verbatim, never `no spec — …`, (3) `tasks: none — spec review, nothing built`, (4) `[AMBIGUITY]: none`, (5) `deferrals: none`, (6) the boundary below, (7) § *Emission format* of `finding-model.md`, pasted verbatim; the four lens files, in the order comprehension, zoom-out, readiness, design; the output contract; a budget of 50 tool calls with the escape hatch of `subagent-resilience.md` |
+| Agent | a general agent (`.agents/references/model-routing.md` § *Agents* names it per harness), in a fresh context, never a fork. Ceiling tier with a planner floor: no model is passed unless the session model is below planner tier. The skill names tiers and never a model alias |
+| Carries | `review-nonce: <value>` and the instruction to echo it as the first line; the seven items in their spec form — (1) the spec path, the spec being the diff, (2) the spec path and its acceptance criteria verbatim, never `no spec — …`, (3) `tasks: none — spec review, nothing built`, (4) `[AMBIGUITY]: none`, (5) `deferrals: none`, (6) the boundary below, (7) § *Emission format* of `finding-model.md`, pasted verbatim; the four lens files, in the order comprehension, zoom-out, readiness, design; the output contract; the escape hatch of `subagent-resilience.md` with no number of tool calls |
 | Boundary | "review this spec; the repository is evidence for its claims, never the subject; never open `specs/*.review.md`, `tasks/checkpoint.md` or `tasks/history.md`, which hold earlier findings and the author's account of the session; an `open` § Decisions row whose ID begins `RV` and the `> Review:` line are this review's bookkeeping, not part of the design; a `settled` row whose ID begins `RV` is a decision like any other" |
 | Never carried | conversation text, an interview answer the spec does not state, the review record, the builder canary, the author's account of why the design is right |
 | Reading order | the comprehension lens runs first: until its two paraphrases are written, the reviewer opens nothing beyond the spec, `AGENTS.md` and `tasks/concepts.md`. The other three lenses read every file a spec link or `path:line` names, the plan file `tasks/plans/<feature>.md` when the spec carries § Build Order, and the tree |
 
-### Reviewer output (`critic` to skill)
+### Reviewer output (reviewer to skill)
 
 ```text
 review-nonce: <value>
@@ -215,7 +216,7 @@ The outcome file lives outside the worktree and is one of two shapes:
 
 ```text
 {"review": {"dispatch": "dispatched",
-            "passes": [{"agent": "critic", "dispatch_id": "…", "transcript": "<path>", "output": "<path>"}]},
+            "passes": [{"agent": "general-purpose", "dispatch_id": "…", "transcript": "<path>", "output": "<path>"}]},
  "answers": [{"finding": 1, "answer": "applied"},
              {"finding": 2, "answer": "declined", "basis": "<reason>"},
              {"finding": 3, "answer": "open"}]}
@@ -255,22 +256,22 @@ The outcome file lives outside the worktree and is one of two shapes:
 caption: a MUST-FIX from the review to the readiness gate
 participant planner
 participant /spec-review
-participant critic
+participant reviewer
 participant spec_review.py
 planner -> /spec-review : spec path
 /spec-review -> spec_review.py : begin
 spec_review.py --> /spec-review : run 1, nonce, canary
-/spec-review -> critic : fresh dispatch, four lens files
+/spec-review -> reviewer : fresh dispatch, four lens files
 alt the reviewer reports finding 1 and the author applies it
-critic --> /spec-review : 1. MUST-FIX
+reviewer --> /spec-review : 1. MUST-FIX
 /spec-review -> spec_review.py : record, finding 1 applied
 spec_review.py --> /spec-review : Review line, no open id
 else the author does not apply finding 1
-critic --> /spec-review : 1. MUST-FIX
+reviewer --> /spec-review : 1. MUST-FIX
 /spec-review -> spec_review.py : record, finding 1 open, row RV1-1 present
 spec_review.py --> /spec-review : Review line, open RV1-1
 else no verified report after one retry
-critic --> /spec-review : no report, or a broken contract
+reviewer --> /spec-review : no report, or a broken contract
 /spec-review -> spec_review.py : record, not run, row RV1 present
 spec_review.py --> /spec-review : Review line, open RV1
 end
@@ -285,7 +286,7 @@ The review record, `specs/<feature>.review.md`, holds the latest run only.
 
 ```text
 # Review record: specs/<feature>.md
-> Run: <n> · critic · dispatch <id>
+> Run: <n> · general-purpose · dispatch <id>
 
 ## Answers
 
@@ -390,7 +391,7 @@ skips `*.review.md`.
 | R2 | The author marks a MUST-FIX `applied` with an edit that does not fix it, and nothing re-checks | M | H | the record shows every applied finding with its four axes and keeps the report verbatim; the human reviews the rendered page next; `/quality-gate` reviews the built code against the spec. Accepted by the owner in D19: the author may apply any finding it accepts, one the reviewer marked `owner: human` included, and the record's Owner and Answer columns show each such case | 4 |
 | R3 | The reviewer misses the output shape, as lens-in-prompt reviewers did in master's studies | M | L | `findings` checks the shape at once and the skill retries once; a second miss is `not run` and blocks | 4 |
 | R4 | A planner skips the review, or its session stops before `record`, while the first `/slice` run has already put a build prompt in the spec | L | H | accepted: the planner step is pinned by tests, the planner's hand-over comes after the skill's closing lines, and the page shows no `> Review:` line for a spec never reviewed; the 2026-12-11 learning names the failure | 5 |
-| R5 | `critic`'s own output format competes with the lens contract the prompt carries | M | L | the prompt states the contract last and `findings` enforces it; `critic.md` enters its tie-break mode only when disputed findings are listed, which this prompt never does | 4 |
+| R5 | the reviewer's habits compete with the lens contract the prompt carries | M | L | the prompt states the contract last and `findings` enforces it; since #572 the reviewer is a general agent with no persona output format of its own | 4 |
 | R6 | A run stops on `not ready:` because a review did not run: a provider failure in an unattended run, or a harness whose transcript `review_evidence.py` cannot be pointed at | M | M | accepted: the evidence rule is the one `/quality-gate` already holds every harness to; an attended user settles the `RV<run>` row on option B once, and an unattended loop stopping is the behaviour the user chose | 6 |
 | R7 | The change to `review_evidence.py` alters what `/quality-gate` accepts, and it changes the gate's policy hash | L | H | the lens set defaults to the gate's five and `receipt.py` is untouched; `tests/test-quality-receipt.sh` runs its unedited cases first. The policy hash changes once: every branch open at merge reads `stale` and re-runs the gate, which the pull request states | 1 |
 | R8 | A `/build` sub-agent is asked to run the live review and cannot dispatch | M | M | AC11 is the build session's own walkthrough on a copy of this spec, stated in the build prompt's constraints | 5 |
@@ -405,7 +406,7 @@ Sizing: 7 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: 4 sy
 | 1 | Lens set argument | `review_evidence.py` checks the output contract for any lens set and reports each finding's number, four axes and lens; `/quality-gate` behaves as before. | `.agents/skills/quality-gate/scripts/review_evidence.py`, `tests/test-quality-receipt.sh` | — | 1 | `bash tests/test-quality-receipt.sh` | 2 files · 2 systems · 1 AC |
 | 2 | Record script | `spec_review.py` numbers a run, mints its nonce pair, checks a review and writes the record and the `> Review:` line, and the skill file shows the record's layout; contract exposed: `begin`, `findings` and `record`. | `.agents/skills/spec-review/SKILL.md`, `.agents/skills/spec-review/scripts/**`, `README.md`, `tests/test-spec-review.sh` | 1 | 2, 3, 4 | `bash tests/test-spec-review.sh && bash tests/test-skills-table.sh` | 4 files · 2 systems · 3 ACs |
 | 3 | Record exclusion | Spec reconciliation never collects a review record as a spec. | `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, `tests/test-living-spec-reconciliation.sh` | — | 5 | `bash tests/test-living-spec-reconciliation.sh` | 2 files · 2 systems · 1 AC |
-| 4 | Lenses and review skill | The four lens files exist and `/spec-review` dispatches `critic` once, answers every finding and records the run; contract exposed: its closing lines. | `.agents/skills/spec-review/SKILL.md`, `.agents/skills/spec-review/references/**`, `tests/test-spec-review.sh`, `tests/test-review-context.sh`, `tests/test-model-tiers.sh` | 2 | 6, 7, 8 | `bash tests/test-spec-review.sh && bash tests/test-review-context.sh && bash tests/test-model-tiers.sh` | 8 files · 4 systems · 3 ACs |
+| 4 | Lenses and review skill | The four lens files exist and `/spec-review` dispatches its reviewer once, answers every finding and records the run; contract exposed: its closing lines. | `.agents/skills/spec-review/SKILL.md`, `.agents/skills/spec-review/references/**`, `tests/test-spec-review.sh`, `tests/test-review-context.sh`, `tests/test-model-tiers.sh` | 2 | 6, 7, 8 | `bash tests/test-spec-review.sh && bash tests/test-review-context.sh && bash tests/test-model-tiers.sh` | 8 files · 4 systems · 3 ACs |
 | 5 | Planner wiring | `/plan` Step 3.5 and `/system-design-planning` Step 5 invoke the skill and re-run `/slice`, and the build session's live run on a copy of this spec is logged. | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `tests/test-doc-conventions.sh`, `tests/test-review-context.sh` | 4 | 9, 10, 11 | `bash tests/test-doc-conventions.sh && bash tests/test-review-context.sh` | 4 files · 4 systems · 3 ACs |
 | 6 | Unattended callers | No caller crosses a `not ready:` line, and the three callers that build in place say so. | `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md`, `tests/test-doc-conventions.sh` | 5 | 12 | `bash tests/test-doc-conventions.sh` | 5 files · 5 systems · 1 AC |
 | 7 | Attribution | The upstream revision, the adapted files and the Apache-2.0 notice are recorded in the notices file, the upstream registry and the skill's body, and the glossary defines the two new terms. | `THIRD_PARTY_NOTICES.md`, `.github/upstreams.json`, `.agents/skills/spec-review/SKILL.md`, `tasks/concepts.md`, `tests/test-spec-review.sh` | 4 | 13, 14 | `bash tests/test-spec-review.sh && bash tests/test-upstream-drift.sh` | 5 files · 5 systems · 2 ACs |
@@ -422,7 +423,7 @@ Instructions:
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
 Constraints:
-- D2, D3: no file under `.agents/agents/` or `.claude/agents/` is added or edited; `critic` is dispatched as it is and the skill carries the output contract.
+- D2, D3: no persona file is added (#572 removed `.agents/agents/` and `.claude/agents/`); a general agent is dispatched at its tier and the skill carries the brief and the output contract.
 - D1: no upstream file is vendored; the four lens files are adapted text, attributed in slice 7.
 - D6, D8, D12: one reviewer pass, with no re-check, no tie-break agent and no inline review.
 - D10: the skill writes the `RV` rows; `spec_review.py` reads § Decisions and never writes it.
@@ -438,8 +439,8 @@ Constraints:
 |----|----------|---------|-------------|------------|--------|
 | D1 | Adapt or import upstream | A) adapt the review protocol into this workflow's formats, B) install or vendor the plugin | A | the project stops maintaining its own planners and finding model | settled |
 | D2 | Reviewers | A) one fresh-context reviewer reading lens files, no new persona, B) `critic` plus three new personas, C) upstream's ten agents | A | a spec eval shows separate reviewers clearly beating one | settled (owner, 2026-12-11: personas are being retired in favour of skills) |
-| D3 | Which agent is dispatched | A) `critic`, unchanged, with the output contract carried by the skill, B) `critic` with a new section in its persona file, C) `code-reviewer` | A | the reviewer misses the output shape more often than one retry absorbs | settled (inferred — the reviewer may reopen) |
-| D4 | Lenses | A) four: comprehension, zoom-out, readiness, design, B) three, leaving design to `critic`'s own protocol | A | `critic.md` is kept for good and its protocol covers what the design lens asks | settled (inferred — the design lens carries what Step 5's conditional pass looked for, so the skill does not depend on the persona's text) |
+| D3 | Which agent is dispatched | A) a general agent at Ceiling tier with a planner floor, briefed by the skill's lens files and output contract, B) a general agent briefed by `references/adversarial-review.md`, C) a new brief file beside the skill | A | the reviewer misses the output shape more often than one retry absorbs | settled (2026-12-14: was `critic`, unchanged; master's #572 removed the personas, so the skill dispatches a general agent by tier as every other skill now does) |
+| D4 | Lenses | A) four: comprehension, zoom-out, readiness, design, B) three, leaving design to the adversarial brief | A | the reviewer is briefed by `references/adversarial-review.md` and it covers what the design lens asks | settled (inferred — the design lens carries what Step 5's conditional pass looked for, so the skill does not depend on the persona's text) |
 | D5 | When the review runs | A) both planners, the same lenses, B) `/system-design-planning` only, C) standalone only | A, narrowed by specs/spec-review-trigger.md: both planners call `slice.py review-trigger` | below-the-bar specs prove too small to be worth a Ceiling dispatch | settled |
 | D6 | Passes | A) one fresh pass and no re-check, B) one fresh pass, then resumed scoped re-checks, cap 3, C) fresh passes until one is clean | A | applied fixes are found wrong often enough in the build to pay for a re-check | settled (inferred — changed from B: master's gate has no re-check, and the 2026-12-11 learning records that passes over a spec do not converge; the reviewer may reopen) |
 | D7 | What blocks the build prompt | A) a finding the author left `open` — every MUST-FIX it did not apply, and any lesser finding it puts to the user — or a review that did not run, B) nothing, C) any unapplied finding | A | SHOULD-FIX findings turn out to cause build failures | settled (owner, 2026-12-14: reworded in answer to RV1-1 to state what the code does; the rule is unchanged) |
@@ -472,7 +473,7 @@ Constraints:
 - AC4: `.agents/skills/spec-review/SKILL.md` exists with exactly this frontmatter — `name: spec-review`, `description: Review a spec with one reviewer that never saw the planning conversation, answer every finding, and turn what still blocks into open decisions. Use after a spec is written and sliced, or on any spec by path.`, `argument-hint: "<spec path>"`, `disable-model-invocation: false`, `harness: universal` — and shows the record's layout under § *Review record*. `README.md` carries the skills-table row `scripts/render-skills-table.py` generates from it, and `tests/test-skills-table.sh` passes.
 - AC5: `spec-reconcile.py` does not collect `specs/<feature>.review.md` as a spec: with a record beside a spec in a fixture tree, discovery returns the spec and not the record.
 - AC6: `.agents/skills/spec-review/references/` holds `lens-comprehension.md`, `lens-zoom-out.md`, `lens-readiness.md` and `lens-design.md`. Each opens `# Lens: ` with its name in backticks, carries a `**Question**` line and tells the reviewer to tag its findings `(lens: <name>)`. The comprehension lens has the reviewer write **What this proposes** and **How the existing system works, per this spec** before it opens any file beyond the spec, `AGENTS.md` and `tasks/concepts.md`, reports a section it cannot paraphrase as MUST-FIX, and flags a term only when it is specific to this project and defined neither in the spec nor in `tasks/concepts.md`. The zoom-out lens searches the tree before any reuse finding and judges the spec against the seven rungs of `AGENTS.md` § *Code Economy*. The readiness lens checks every path and symbol the spec says exists against the tree, reports a statement the code contradicts as MUST-FIX, reports a choice left to the builder, reports a slice whose Surface cannot deliver its criteria or whose Verify does not run a test its criteria name, and does not report a path the spec marks `NEW` or lists only as a path to create. The design lens reports two spec lines that contradict each other as MUST-FIX quoting both, reports stated behaviour no acceptance criterion covers and a criterion no test could pin, and answers the questions of `system-design-planning/references/review-card.md` for the sections the spec carries. `tests/test-spec-review.sh` pins each.
-- AC7: the skill takes one argument and calls `spec_review.py begin` before anything else. It reads `finding-model.md` beside the installed skill, `<this skill>/../../references/finding-model.md`, and never a project's vendored copy (`specs/plugin-resolved-payload.md` D19), pastes its § *Emission format* verbatim, and when it is missing prints `review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin` and records the review as `not run`. It dispatches `critic` once, in a fresh context and never a fork, states the planner floor, names tiers and never a model alias, and builds the prompt from § *Reviewer prompt*, boundary included, citing `<this skill>/../../references/review-dispatch-contract.md` with the texts `deferrals: none` and `no spec —` present. `tests/test-review-context.sh` lists `skills/spec-review/SKILL.md` among its dispatch sites, and `tests/test-model-tiers.sh` lists `spec-review` among the skills that state the planner floor.
+- AC7: the skill takes one argument and calls `spec_review.py begin` before anything else. It reads `finding-model.md` beside the installed skill, `<this skill>/../../references/finding-model.md`, and never a project's vendored copy (`specs/plugin-resolved-payload.md` D19), pastes its § *Emission format* verbatim, and when it is missing prints `review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin` and records the review as `not run`. It dispatches a general agent at Ceiling tier once, in a fresh context and never a fork, states the planner floor, names tiers and never a model alias, and builds the prompt from § *Reviewer prompt*, boundary included, citing `<this skill>/../../references/review-dispatch-contract.md` with the texts `deferrals: none` and `no spec —` present. `tests/test-review-context.sh` lists `skills/spec-review/SKILL.md` among its dispatch sites, and `tests/test-model-tiers.sh` lists `spec-review` among the skills that state the planner floor.
 - AC8: the skill follows the Order of § `/spec-review`. It runs `spec_review.py findings` on the reviewer's output and, on exit 2 or no report, dispatches once more with the same prompt; a second failure is `not run`. It compares the two paraphrases with what the spec is meant to say, edits the spec where the reviewer misread it, and prints the `Paraphrase:` line. It removes the `open` `RV` rows of earlier runs only after that, never before the dispatch. It gives every finding one of the three answers: it may apply any finding it accepts, whatever class or owner the reviewer gave it, unless the fix would change what a `settled` § Decisions row decides, declines a SHOULD-FIX or NITPICK only with a reason, and writes an `RV<run>-<n>` row in the shape of § *Gate rows* for each `open` answer and an `RV<run>` row for a review that did not run. It dispatches no second reviewer and no tie-break, never reviews inline, ends by calling `spec_review.py record`, relays its output or its refusal, and prints `re-run /slice <spec>` when the spec carries § Build Order.
 - AC9: `/plan` carries a Step 3.5 that invokes `/spec-review` and then re-runs Step 3; it states that a refusal ends the step with no build prompt, that an `RV` row settled on option A is a change request whose edit is read from the record, and that a change request large enough to doubt the review is a reason to run it again. No existing step is renumbered, and the line that invokes `/slice` in Step 3 still starts with the word Invoke.
 - AC10: `/system-design-planning` Step 5 invokes `/spec-review` for every spec, dispatches no reviewer itself, re-runs Step 3.5 and states the same three rules as AC9; its *Model Routing* and *Integration* sections name the skill; and `tests/test-review-context.sh` no longer lists `skills/system-design-planning/SKILL.md` as a dispatch site.

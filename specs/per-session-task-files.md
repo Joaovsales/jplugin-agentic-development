@@ -49,10 +49,7 @@ implementation_paths:
   - tests/test-skill-invocation-chain.sh
   - AGENTS.md
   - README.md
-  - .agents/agents/planner.md
-  - .claude/agents/planner.md
-  - .agents/agents/critic.md
-  - .claude/agents/critic.md
+  - .agents/references/adversarial-review.md
   - .agents/skills/plan/SKILL.md
   - .agents/skills/system-design-planning/SKILL.md
   - .agents/skills/quality-gate/SKILL.md

@@ -72,11 +72,10 @@ POLICY_FILES = (
     *(os.path.join(_SCRIPTS_DIR, "..", "references", f"lens-{lens}.md")
       for lens in ("structure", "deslop", "security", "design", "tests")),
     os.path.join(_SCRIPTS_DIR, "..", "..", "security-scan", "SKILL.md"),
+    os.path.join(_SCRIPTS_DIR, "..", "references", "reviewer.md"),
     os.path.join(_SCRIPTS_DIR, "..", "..", "software-design-expert-review", "SKILL.md"),
-    os.path.join(_SCRIPTS_DIR, "..", "..", "..", "agents", "software-design-expert-review.md"),
-    os.path.join(_SCRIPTS_DIR, "..", "..", "..", "agents", "test-engineer.md"),
-    os.path.join(_SCRIPTS_DIR, "..", "..", "..", "agents", "code-reviewer.md"),
-    os.path.join(_SCRIPTS_DIR, "..", "..", "..", "agents", "critic.md"),
+    os.path.join(_SCRIPTS_DIR, "..", "..", "software-design-expert-review", "references", "red-flags.md"),
+    os.path.join(_SCRIPTS_DIR, "..", "..", "..", "references", "adversarial-review.md"),
     os.path.join(_SCRIPTS_DIR, "..", "..", "..", "references", "finding-model.md"),
     os.path.join(_SCRIPTS_DIR, "..", "..", "..", "references", "review-dispatch-contract.md"),
 )
