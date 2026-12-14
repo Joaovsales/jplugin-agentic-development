@@ -44,21 +44,17 @@ WHEN receiving code review feedback:
 
 ## Handling Unclear Feedback
 
-```
-IF any item is unclear:
-  STOP — do not implement anything yet
-  ASK for clarification on unclear items
+Items may be related, so understand all of them before implementing any. When some
+are unclear and a user is present, ask about those items in one message before
+implementing anything: "I understand items 1, 2, 3 and 6. I need clarification on 4
+and 5 before proceeding."
 
-WHY: Items may be related. Partial understanding = wrong implementation.
-```
+In an unattended run (the `babysit` lane, a routine, `/yolo`) nobody will answer.
+For each unclear item, pick the most likely reading, proceed, and emit the
+`AGENTS.md` § *Ambiguity Protocol* line:
 
-**Example:**
 ```
-User: "Fix items 1-6"
-You understand 1,2,3,6. Unclear on 4,5.
-
-WRONG: Implement 1,2,3,6 now, ask about 4,5 later
-RIGHT: "I understand items 1,2,3,6. Need clarification on 4 and 5 before proceeding."
+[AMBIGUITY] <what is unclear> | options: A) <reading> B) <reading> | picked: <letter> | reason: <one sentence>
 ```
 
 ## Source-Specific Handling
@@ -82,11 +78,15 @@ IF suggestion seems wrong:
   Push back with technical reasoning
 
 IF can't easily verify:
-  Say so: "I can't verify this without [X]. Should I investigate or proceed?"
+  Say so: "I can't verify this without [X]." Investigate if you can;
+  otherwise state what is unverified and proceed
 
 IF conflicts with user's prior architectural decisions:
-  Stop and discuss with user first
+  Keep the decision; push back with the decision as the reason
 ```
+
+With a user present, a conflict with their prior decision is theirs to settle, so raise it
+before implementing. Unattended, keep the decision and emit an `[AMBIGUITY]` line.
 
 ## YAGNI Check
 

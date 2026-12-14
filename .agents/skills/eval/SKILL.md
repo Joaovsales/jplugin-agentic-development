@@ -1,6 +1,6 @@
 ---
 name: eval
-description: "Blinded A/B evaluation of a skill, prompt, or workflow change before promoting it. Candidates run in sanitized worktrees on organic prompts and never learn they are being measured; grading comes from session transcripts, not self-report. Three runnable modes: triggerability (does the harness route to this skill at all), variant lift (does variant A beat variant B) and behavioural lift with cost (does a gate or hook change what the main loop reads, and what did it cost). Use before merging a skill edit, when a skill seems never to fire, or when deciding whether a rewrite actually helped. Triggers on: 'does this skill even fire', 'A/B this prompt', 'did the rewrite improve anything', 'evaluate my skills', 'run an eval'."
+description: "Blinded A/B evaluation of a skill, prompt or workflow change: whether a skill fires, whether variant A beats B, and what a change costs. Use before merging a skill edit, when a skill never seems to fire, or to check a rewrite helped: 'does this skill fire', 'A/B this prompt', 'run an eval'."
 argument-hint: "[what changed] [vs what]"
 harness: universal
 ---

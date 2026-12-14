@@ -1,6 +1,6 @@
 ---
 name: make-it-simpler
-description: "One behavior-preserving simplification a day, sized to one review and shipped as a pull request. Ranks the tree with scripts/signals.py (a rule stated in many files, citations that no longer resolve, always-loaded prose over budget, docs contradicting their scripts, prose a test already enforces, orphaned references, oversized scripts), deep-reviews the top candidates, classifies each minor or significant, then grills the operator on one pick (interactive) or files and builds within a three-slice cap (--unattended, the simplify routine). Use when a skill, doc or script has grown bulky, one rule lives in several files, or the harness wants its daily trim. Triggers on: 'make it simpler', 'simplify this', 'one home per rule', 'this is too long', 'trim'."
+description: "Ship one behavior-preserving simplification, sized to one review, as a pull request; --unattended is the daily simplify routine. Use when a skill, doc or script has grown bulky or one rule lives in several files: 'make it simpler', 'simplify this', 'one home per rule', 'trim'. Not for bug fixes or behavior changes."
 argument-hint: "[#N | registry id | <path> | <focus text>] [--unattended | --prepare]"
 disable-model-invocation: false
 harness: universal

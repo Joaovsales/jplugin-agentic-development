@@ -2,6 +2,7 @@
 name: sync
 description: Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files.
 harness: universal
+disable-model-invocation: true
 ---
 
 # /sync — Sync Workflow Updates from Template Repo
@@ -45,7 +46,7 @@ removes them. The line needs no remote and prints nothing once they are gone.
 
 **Where the hook is registered:** in the plugin's `hooks/hooks.json`, against
 `<jplugin root>/hooks/session-start.sh` — once, for every project the plugin is enabled in,
-together with `PreCompact` and `Stop`. Neither `.claude/settings.json` nor `install.sh`
+together with `PreCompact` and `SessionEnd`. Neither `.claude/settings.json` nor `install.sh`
 registers any of the three. Hooks from every source merge and all run, so a project
 file that still carries an entry pointing at `.claude/hooks/<name>.sh` would fire the
 same event twice; the Step 5 settings merge removes such entries (D16). Do not

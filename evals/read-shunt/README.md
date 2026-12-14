@@ -33,7 +33,6 @@ Cases sit directly under this directory because the runner discovers
 <case>/fixture.sh          scaffold: runs fixture_gen.py into the workspace
 <case>/graders/outcome.md  deterministic grader (regex or file_exists)
 <case>/graders/judge.md    llm grader applying rubric.md
-<case>/graders/parent-read.md   large cases only: indicator of whole-file parent reads
 rubric.md                  judge axes, written before any run
 ```
 

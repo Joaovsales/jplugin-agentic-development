@@ -2,8 +2,8 @@
 """slice.py — validate, list, and check the slices in a spec's § Build Order.
 
 `/slice` breaks a spec into session-sized slices and writes two artifacts: the
-`## Build Order` table in the spec, and a `## Plan:` block in `tasks/todo.md`
-with one `### Slice n/N` heading per row. This script answers the three
+`## Build Order` table in the spec, and a `## Plan:` block in the plan file
+`tasks/plans/<feature>.md` with one `### Slice n/N` heading per row. This script answers the three
 mechanical questions a human should never have to hold in their head:
 
   * **validate** — does the Build Order actually describe a buildable plan?
@@ -869,12 +869,15 @@ def _heading_spans(
     return [(line, number, name, boundary) for (line, number, name), boundary in zip(headings, boundaries)]
 
 
-def _plan_block_problems(index_path: str, spec_path: str, slices: Dict[int, SliceRow]) -> List[str]:
-    """`validate`'s view of the plan block: feature-link and TDD-row problems when the index already holds one.
+def _plan_block_problems(index_path: Optional[str], spec_path: str, slices: Dict[int, SliceRow]) -> List[str]:
+    """`validate`'s view of the plan block: feature-link and TDD-row problems when the plan file already holds one.
 
-    Propose step 1 validates before the block is written, so a missing index
-    or block is nothing to report here; `ready` requires the block and refuses.
+    Propose step 1 validates before the block is written, so a missing or
+    unnamed plan file, or a missing block, is nothing to report here; `ready`
+    requires the block and refuses.
     """
+    if index_path is None:
+        return []
     block = _plan_block_or_none([index_path], spec_path)
     if block is None:
         return []
@@ -1193,9 +1196,9 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser = sub.add_parser("validate", help="Refuse a Build Order that cannot be built as written.")
     validate_parser.add_argument("--spec", required=True, help="path to the spec")
     validate_parser.add_argument(
-        "--index", default="tasks/todo.md",
-        help="the index holding the spec's `## Plan:` block (/slice passes tasks/plans/<feature>.md); its feature link "
-        "and TDD rows are checked when it already exists",
+        "--index",
+        help="the plan file holding the spec's `## Plan:` block, tasks/plans/<feature>.md; its feature link "
+        "and TDD rows are checked when it already exists; when omitted, nothing is checked",
     )
 
     ready_parser = sub.add_parser("ready", help="List the slices ready to dispatch right now.")

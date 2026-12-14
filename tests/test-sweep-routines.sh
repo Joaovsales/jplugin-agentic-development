@@ -235,8 +235,6 @@ assert_file_contains "$readme" "verify-<app>" \
   "AC8: the README checklist covers janitor's app launch prerequisite"
 assert_file_matches "$readme" '^\| `tidy` \| producer \| `tidy.md` \| `/tidy` \|' \
   "AC8: the README table routes tidy to its prompt and skill"
-assert_file_matches "$readme" '^\| `tidy` \| producer \| `tidy.md` \| `/tidy` \|' \
-  "AC8: the README table routes tidy to its prompt and skill"
 
 # ============================================================================
 # AC9 — the retired skill is gone from everything outside tasks/ and specs/

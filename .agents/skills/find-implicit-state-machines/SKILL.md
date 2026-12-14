@@ -1,6 +1,6 @@
 ---
 name: find-implicit-state-machines
-description: "Find the implicit state machines in a codebase — status/mode/phase variables, boolean flags, guard chains, lock and marker files, handlers and async chains that move shared state with no declared machine — then document each one (states, transitions, entry, exits, tests, confidence), flag hidden transitions the code allows but nobody intended and machines with thin transition coverage, and write .jplugin/state-machines/findings.json. Read-only. Can bridge a found machine to a TLA+ skeleton for /statechart. Triggers on: 'find implicit state machines', 'what states can this get into', 'hidden transitions', 'unexpected state paths', 'map the state machines'."
+description: "Find and document the implicit state machines in a codebase (status flags, guard chains, marker files) and flag hidden or untested transitions. Read-only. Use for 'what states can this get into', 'hidden transitions', 'map the state machines'."
 argument-hint: "[<path>... | --verify <machine name>]"
 disable-model-invocation: false
 harness: universal

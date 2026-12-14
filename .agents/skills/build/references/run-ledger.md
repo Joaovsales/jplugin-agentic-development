@@ -7,12 +7,30 @@ The records are committed with the run's other `tasks/` files. No record holds
 a total: `run_ledger.py stats` derives first-pass rate, attempts per merged PR
 and cost and tokens per merged PR from the files each time it runs.
 
+## The session
+
+Both recording callers pass `--session <id>`, the id of the session that runs
+the call: `$CLAUDE_CODE_SESSION_ID` on Claude Code. Where the harness exposes no
+id (Pi, Codex), mint one at the first ledger write of the session
+(`python3 -c 'import uuid; print(uuid.uuid4())'`) and pass the same one to every
+later write. `record` stores it in the run's `sessions` with the tokens the
+session's transcript and its sub-agent files billed, per model and billing
+class (input, five-minute and one-hour cache writes, cache reads, output). A
+session with no Claude Code transcript stores tokens `unknown` and says so on
+stderr; the record still lands. Recording the same session again replaces its
+count with the newer, larger one, so a session that records twice is counted
+once; a later read that finds no transcript keeps the stored count. A build session and its wrap-up session can be different sessions on the
+same run; each gets its own entry.
+
+`grep -l '<session id>' tasks/runs/*.json` finds the run a session recorded,
+or nothing for a session that never reached a ledger write.
+
 ## The callers
 
 | Caller | When it runs | What it writes |
 |---|---|---|
-| `/build` § Phase 6 | a build run, once every slice has closed | the build's own facts: `--slice` repeats, `--model`, `--spec`, tokens and cost |
-| `/wrap-up-session` § *The Pull Request* | every session that reaches Ship, once the branch is pushed — the one step all fourteen lanes run | the same run again, adding `--pr`; the only record a lane that never ran `/build` gets |
+| `/build` § Phase 6 | a build run, once every slice has closed | the build's own facts: `--slice` repeats, `--model`, `--spec`, `--session` |
+| `/wrap-up-session` § *The Pull Request* | every session that reaches Ship, once the branch is pushed — the one step all fourteen lanes run | the same run again, adding `--pr` and `--session`; the only record a lane that never ran `/build` gets |
 | `/receive-review` | a reviewer asks for changes on an open PR | the parent `changes_requested`, then a rework run with `--parent` |
 | the merge or the close | whoever merges or closes the PR | `decide --result merged` or `--result closed`: the human result |
 
@@ -49,7 +67,7 @@ Once every slice has closed, record the run against the base from § *The base*:
 python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
   --base "$(git merge-base <base-branch> HEAD)" --spec specs/<feature>.md [--pr <n>] \
   --model planner=<model> --model builder=<model> --model reviewer=<model> \
-  --slice "<n> attempts=<k> <Outcome line>" ... [--tokens <n>] [--cost <usd>] [--parent <run-id>]
+  --slice "<n> attempts=<k> <Outcome line>" ... --session <id> [--parent <run-id>]
 ```
 
 - `--slice` repeats once per slice: its number, the dispatches it took
@@ -62,9 +80,9 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
   those lines. A `> Candidates: <N>` slice starts once but runs N Builders, so it
   reports `attempts=<N>` (`candidates.md`).
 - `--model` names the model each tier actually ran on.
-- `--tokens` and `--cost` are passed only when the harness reported them.
-  Left out, the record stores `unknown`, never 0, and `stats` shows any
-  merged PR missing them as `unknown`.
+- `--session` is § *The session*. The tokens are counted when Phase 6 runs;
+  wrap-up's later call in the same session replaces the count with the larger
+  one.
 - The run id defaults to `<branch slug>-<base sha, 12 chars>`, so running the
   same `record` again rewrites the same file and changes no count. Phase 6 has
   no `--pr` to pass: `/wrap-up-session` re-runs the same call
@@ -82,15 +100,16 @@ pull request exists, with the same `record`:
 
 ```bash
 python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
-  --base "$(git merge-base <base-branch> HEAD)" [--pr <n>] [--spec <path>]
+  --base "$(git merge-base <base-branch> HEAD)" --session <id> [--pr <n>] [--spec <path>]
 ```
 
 - **No `--slice`.** A run with an empty `slices` list is valid and counted; a
   fix has no slices. The slices belong to the build that produced them, and
   repeating `--slice` here would overwrite them.
 - Every option left out keeps the value the earlier call stored, which is what
-  makes this call additive: Phase 6's slices, models, tokens and cost survive
-  it, and wrap-up contributes the `--pr` the build could not know.
+  makes this call additive: Phase 6's slices, models and session entry survive
+  it, and wrap-up contributes the `--pr` the build could not know and its own
+  session's tokens.
 - `--pr <n>` once the pull request exists. A pushed branch whose `pr:` failed
   still records, without it.
 - Pass `--spec` only when the session has a spec and no earlier record carries
@@ -166,6 +185,15 @@ A PR is a chain of runs linked by `parent_run_id`. First pass is a PR merged
 in one run with no `changes_requested`, over the merged plus closed PRs; an
 attempt is a run in the chain. A rate or per-PR value with nothing to divide
 by prints `unknown`, never 0%.
+
+Tokens per merged PR sum each session of the PR's runs once, per billing
+class. Cost per merged PR prices those tokens with
+`<this skill>/../eval/scripts/token_cost.py`, list prices as of the date it
+prints, so it is an estimate. It is `unknown` when any run of a merged PR has
+no session or a session with unknown tokens, and when a model has no price
+(fast mode, a model newer than the table), naming the model. A session that
+recorded runs on two PRs counts in both, and the turns a session takes after
+its last ledger write are not counted.
 
 Malformed stored decisions, histories or telemetry refuse with the record's
 path. `last` keeps exit 1 for both absence and errors; only its exact diagnostic

@@ -12,7 +12,7 @@ Enter plan mode to define a spec and task breakdown **before any code is written
 
 ## Model Routing
 
-Sub-agent delegations follow the Model Routing table in `/build` (planner tier for planning/architecture, scout tier for exploration).
+Sub-agent delegations follow `<this skill>/../../references/model-routing.md` § *Tiers* (planner tier for planning/architecture, scout tier for exploration).
 - **Claude Code** — pass `model` explicitly per that table, except for *ceiling*-tier
   agents (`code-reviewer`, `security-reviewer`, `software-design-expert-review`,
   `critic`), which take no `model` so they inherit the session model. `critic` carries a

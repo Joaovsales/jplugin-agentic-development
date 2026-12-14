@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: feature-quiet-flag
+description: Add a --quiet flag that drops the header.
+tags: [work]
+context:
+  scaffold_script: fixture.sh
