@@ -1,9 +1,9 @@
 ---
 name: tidy
-description: Harness hygiene sweep for a jplugin-agentic-development repository — the template, its mirror, and any project that vendored the harness through /sync. It checks the surfaces that duplicate by design, listed in its check table. Mechanical drift is fixed and committed one concern per commit, machine-side remedies are printed as commands and never run, larger drift is filed through /task-registry. Use by hand after a retirement or rename, or from a scheduled routine; --report sweeps without writing anything.
+description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename, or from the weekly tidy routine; --report writes nothing."
 argument-hint: "[--report] [--check <name>[,<name>]]"
 disable-model-invocation: false
-harness: universal
+harness: claude
 ---
 
 # /tidy — Harness hygiene
@@ -26,7 +26,7 @@ reads its failures.
 
 ## Position in the routine contract
 
-The contract in `<this skill>/../wrap-up-session/references/routines.md` knows two
+The contract in `.agents/skills/wrap-up-session/references/routines.md` knows two
 shapes: a **producer** verifies and files, editing nothing; a **consumer** selects
 an issue and fixes it. `/tidy` is deliberately
 **neither a producer nor a consumer**, and says so:
@@ -43,9 +43,9 @@ an issue and fixes it. `/tidy` is deliberately
 
 `tidy` is registered as a producer-shaped routine on the branch
 `routine/tidy/<YYYYMMDD>-sweep` (formatted by `routine_branch.py format tidy
-<YYYYMMDD> sweep`) in `<this skill>/../wrap-up-session/references/routines.md`
+<YYYYMMDD> sweep`) in `.agents/skills/wrap-up-session/references/routines.md`
 § *`tidy` — steps*; the scheduler prompt is
-`<this skill>/../wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
+`.agents/skills/wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
 skill, then `/wrap-up-session`. Cadence and the `TASK_REGISTRY_TRUSTED_CONFIG=1`
 environment are the scheduler's, not this file's.
 
@@ -74,7 +74,7 @@ environment are the scheduler's, not this file's.
    push. `--report` may run anywhere.
 3. **Record `HEAD`** — the short sha is stamped into every `discovered:` evidence
    line, the report header, and the session record.
-4. **Doctor** — `python3 <this skill>/../task-registry/scripts/task-registry.py doctor`
+4. **Doctor** — `python3 .agents/skills/task-registry/scripts/task-registry.py doctor`
    records which provider resolved and whether unattended writes are permitted:
    that is the destination every Tier 2 finding will take (§ *Filing*).
 5. **Ledger rows** — one `[ ]` row per check below under a `## Tidy: <YYYY-MM-DD>`
@@ -98,8 +98,8 @@ in addition to the seed list at the end of this file.
 | Check | Reads | Finds |
 |-------|-------|-------|
 | `suite` | the project's test runner, discovered the way `/wrap-up-session` § *Full suite* does (`package.json`, `Makefile`, `pyproject.toml`, `TESTING.md`; in this repository, `tests/run.sh`) | a red suite. Ordered first; nothing is fixed on a red baseline. No runner → **inconclusive** |
-| `inventory` | `.agents/skills/` (the canonical tree; Claude Code loads it through the `jplugin` plugin) ↔ the skills table in `README.md` (table rows whose first cell is a backticked `/<name>`; the one catalog — the `AGENTS.md` managed block carries none and the session banner lists no skills) | a skill present in one surface and absent from another, **in either direction**. A directory with no row is Tier 0 in the template repository — the row is determined by its `description`, and the fix is `python3 <template-clone>/scripts/render-skills-table.py`, which rewrites the whole table between the `<!-- skills-table:begin -->` / `<!-- skills-table:end -->` markers from the frontmatter (its `--check` is the drift test `tests/test-skills-table.sh` runs) — and Tier 1 in a descendant, where the README is the descendant's own. A row naming a skill in neither tree is skipped when the *Allowlist* names it (`graphify` is registered on purpose), otherwise Tier 1: it may be a global-only skill the surface's prose still relies on, so the remedy (remove the row, or vendor the skill) is printed, not applied |
-| `retired` | `git log --no-renames --diff-filter=D --name-only --format= -- '.agents/skills/*/SKILL.md' '.claude/skills/*/SKILL.md'` — the retired set is *computed from history* over the canonical tree and the retired `.claude/skills/` copy, never typed — against every file outside `tasks/` and `specs/` | a retired skill still named **as live**: a banner line, a table row, a `/build` delegation, a hook that branches on it, an install or sync copy list. `tasks/` and `specs/` are history and exempt |
+| `inventory` | `.agents/skills/` (the canonical tree; Claude Code loads it through the `jplugin` plugin) ↔ the skills table in `README.md` (table rows whose first cell is a backticked `/<name>`; the one catalog — the `AGENTS.md` managed block carries none and the session banner lists no skills); this repository's own skills under `.claude/skills/` (`/tidy`, `/verify-task-registry`) do not ship in the plugin and have no row | a skill present in one surface and absent from another, **in either direction**. A directory with no row is Tier 0 in the template repository — the row is determined by its `description`, and the fix is `python3 <template-clone>/scripts/render-skills-table.py`, which rewrites the whole table between the `<!-- skills-table:begin -->` / `<!-- skills-table:end -->` markers from the frontmatter (its `--check` is the drift test `tests/test-skills-table.sh` runs) — and Tier 1 in a descendant, where the README is the descendant's own. A row naming a skill in neither tree is skipped when the *Allowlist* names it (`graphify` is registered on purpose), otherwise Tier 1: it may be a global-only skill the surface's prose still relies on, so the remedy (remove the row, or vendor the skill) is printed, not applied |
+| `retired` | `git log --no-renames --diff-filter=D --name-only --format= -- '.agents/skills/*/SKILL.md' '.claude/skills/*/SKILL.md'` — the retired set is *computed from history* over the canonical tree and `.claude/skills/`, never typed, minus every name that still has a `SKILL.md` in either tree (a skill moved between them is live) — against every file outside `tasks/` and `specs/` | a retired skill still named **as live**: a banner line, a table row, a `/build` delegation, a hook that branches on it, an install or sync copy list. `tasks/` and `specs/` are history and exempt |
 | `installed` | `~/.claude/agents/`, `~/.agents/` against what `install.sh` would write from `HEAD`; `~/.claude/plugins/installed_plugins.json` for the `jplugin@jplugin-agentic-development` record; `~/.claude/skills/` for pre-plugin copies of template names; the copies an earlier `install.sh` wrote and nothing reads now — a `~/.claude/CLAUDE.md` with the template header in its first five lines or a pointer-only `@AGENTS.md` body, `~/.claude/hooks/session-start.sh` with its `SessionStart` entry in `~/.claude/settings.json`, the managed block in `~/.codex/AGENTS.md` | a stale, missing, or retired installed copy. No `~/.claude/` on this machine → **inconclusive** with the note |
 | `refs` | paths in backticks in `AGENTS.md`, `README.md`, `PI_SETUP.md`, and every `SKILL.md` | a path that resolves nowhere after trying the literal path, `~` expansion, and a basename search over `git ls-files`, minus the *Allowlist*. Placeholders (`<name>`) and globs are not paths |
 | `worktrees` | `git worktree list --porcelain`, `git branch`, `gh pr list --state merged --limit 200 --json headRefName,headRefOid` | a worktree or local branch whose branch is **provably** merged — its name is in the forge's merged set **and** that PR's `headRefOid` is the local tip or reachable from it (`git merge-base --is-ancestor`); a name match with a different tip is *Unverified* (the name was reused). A merged set whose size equals the `--limit` is truncated: unmatched entries are *inconclusive*, not unmerged. Without forge access every worktree is report-only, because a squash-merge leaves no ancestry and is invisible to `git branch --merged` |
@@ -149,7 +149,7 @@ Per-check notes, where the table is not enough:
 - **`strays`.** A tracked stray is `git rm`'d and committed; an untracked one is
   deleted and recorded under *Scope*, since there is nothing to commit.
 - **`registers`.** An old-layout `tasks/todo.md` is Tier 1: the remedy is
-  `python3 <this skill>/../slice/scripts/migrate_task_files.py`, printed, never run
+  `python3 .agents/skills/slice/scripts/migrate_task_files.py`, printed, never run
   here, because the migration lands as its own commit. A stale checkpoint's remedy
   is `/checkpoint` or removing the file.
 
@@ -177,14 +177,14 @@ Every finding lands in exactly one tier, and the tier decides what the pass may 
 ## Filing a Tier 2 finding
 
 Read the **dedupe set** first, exactly as
-`<this skill>/../sweep/SKILL.md` § *2. Read the backlog* defines it; an
+`.agents/skills/sweep/SKILL.md` § *2. Read the backlog* defines it; an
 escalated task is hands-off — its existing reference goes in the session record.
 
 One `upsert` per verified finding, mirroring `/sweep` § *5. File* so the consumers'
 selectors and the dedupe rules apply unchanged:
 
 ```bash
-python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
+python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
   --derive-id tidy --source <primary file> --fold-title \
   --title '<short title>' \
   --kind task --label documentation --label next \

@@ -173,9 +173,9 @@ assert_file_contains "README.md" "\`/system-design-planning\`" \
 # worktree removed without forge evidence -- plus the filing block the consumer
 # routines' selectors depend on. Pinned by the smallest falsifiable unit: a
 # frontmatter key, a table row, a flag, a section heading order.
-for f in .agents/skills/tidy/SKILL.md; do
+for f in .claude/skills/tidy/SKILL.md; do
   for token in "name: tidy" 'argument-hint: "[--report] [--check <name>[,<name>]]"' \
-               "disable-model-invocation: false" "harness: universal" \
+               "disable-model-invocation: false" "harness: claude" \
                "neither a producer nor a consumer" \
                "Tier 0" "Tier 1" "Tier 2" \
                "git log --no-renames --diff-filter=D" \
@@ -294,8 +294,10 @@ done
 # carries no skills table and the banner lists none, so neither is a listing
 # here -- the same rule the skill's own `inventory` check applies to a missing
 # surface.
-assert_file_matches "README.md" '^\| `/tidy`' \
-  "tidy: README skills table lists it"
+# /tidy is this repository's own skill (.claude/skills/), so it has no table
+# row; the README names it beside the table instead.
+assert_file_contains "README.md" '`/tidy` (the weekly harness-hygiene routine)' \
+  "tidy: README names it beside the skills table"
 
 # --- Banned construct: load-time shell pre-resolution in skill bodies ---
 # A SKILL.md line of the form  !`cmd`  runs cmd when the SKILL LOADS and inlines
@@ -1756,7 +1758,7 @@ for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
 done
 assert_eq "0" "$(printf 'a `%s` marker in prose\n' "$tag" | grep -cE "$pattern" || true)" \
   "shortcuts: a marker mentioned in prose is not a ledger row"
-TIDY_SKILL=.agents/skills/tidy/SKILL.md
+TIDY_SKILL=.claude/skills/tidy/SKILL.md
 shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
 assert_contains "$shortcuts_row" '`/wrap-up-session` § *Shortcut ledger*' \
   "shortcuts: /tidy's shortcuts check cites the ledger's one home"

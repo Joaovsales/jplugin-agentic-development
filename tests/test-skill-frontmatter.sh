@@ -46,7 +46,7 @@ scan_frontmatter() {
   ' "$1"
 }
 
-for tree in .agents/skills; do
+for tree in .agents/skills .claude/skills; do  # .claude/skills: skills only this repository runs
   [ -d "$tree" ] || continue
   for dir in "$tree"/*/; do
     [ -d "$dir" ] || continue

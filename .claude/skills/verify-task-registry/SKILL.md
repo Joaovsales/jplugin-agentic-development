@@ -2,7 +2,7 @@
 name: verify-task-registry
 description: Verify this repository's task-registry CLI through isolated local task creation, reading, and routine selection with retained PTY evidence.
 disable-model-invocation: false
-harness: universal
+harness: claude
 ---
 
 # /verify-task-registry — Task registry verification
