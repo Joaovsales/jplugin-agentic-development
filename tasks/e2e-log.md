@@ -2366,3 +2366,17 @@ walkthrough (a Codex and a Pi session running `/build`, `/quality-gate` and `/wr
 from `~/.agents`) is a release gate to run on a machine with both CLIs.
 Result: PENDING — deferred by the owner on 2026-12-11 to
 `spec-reconciliation.specs-plugin-resolved-payload-md`; the PR merges without it.
+
+## E2E Walkthrough — slash-only skills stay typeable — 2026-12-14
+
+Issue: #565 (AC2). Tier: CLI-FUNCTIONAL.
+Harness: Claude Code, headless, plugin from the branch checkout.
+Command, once per skill: `claude -p "/jplugin:<skill> a small todo app" --plugin-dir <checkout> --model sonnet --max-turns 1 --allowedTools Read --output-format stream-json --verbose`, in an empty git repository.
+Journey: for `yolo`, `auto-push`, `sync`, `setup-deployment` and `prd`, each now
+`disable-model-invocation: true`, the init event lists `jplugin:<skill>` as a slash
+command, no transcript carries the "cannot be used with Skill tool" refusal, and the
+first assistant turn acts on the skill's own body: `/yolo` sets up a worktree for its
+loop, `/auto-push` starts its pre-flight checks, `/sync` starts at its Step 1 and
+ignores the argument, `/setup-deployment` looks for runbooks, `/prd` inspects
+`specs/` and `tasks/`. `/skill-doctor` shows all five with no listing cost.
+Result: PASS

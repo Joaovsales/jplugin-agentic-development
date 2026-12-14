@@ -230,7 +230,7 @@ with a one-line reason — `--skip-deploy`, no `## Deployment Targets`
 section, or no row matching the pushed branch — recorded in the Done report
 as `Deployments: not applicable — <reason>`. With no section, also scan
 `tasks/deployments/*.md` for signal files; when any exist, nudge the user to
-run `/setup-deployment`.
+type `/setup-deployment`.
 
 ## Recording the closure
 

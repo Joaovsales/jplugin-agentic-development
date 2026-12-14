@@ -2,7 +2,7 @@
 name: yolo
 description: Fully autonomous loop. User describes an idea; the agent runs /plan, /build, and /wrap-up-session in a Ralph-style loop until the backlog is empty or a circuit breaker trips. No user prompts between phases.
 argument-hint: "[short idea description]"
-disable-model-invocation: false
+disable-model-invocation: true
 harness: universal
 ---
 
@@ -17,7 +17,7 @@ You-Only-Live-Once mode. The user gives you an idea; you take it from spec throu
 
 ## Model Routing
 
-Sub-agent delegations follow the Model Routing table in `/build` (planner tier for planning/architecture, build tier for coding agents, review tier for reviewers, scout tier for exploration).
+Sub-agent delegations follow `<this skill>/../../references/model-routing.md` § *Tiers*.
 
 - **Claude Code** — pass `model` explicitly on every Agent tool call per that table.
 - **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).

@@ -173,9 +173,9 @@ assert_file_contains "README.md" "\`/system-design-planning\`" \
 # worktree removed without forge evidence -- plus the filing block the consumer
 # routines' selectors depend on. Pinned by the smallest falsifiable unit: a
 # frontmatter key, a table row, a flag, a section heading order.
-for f in .agents/skills/tidy/SKILL.md; do
+for f in .claude/skills/tidy/SKILL.md; do
   for token in "name: tidy" 'argument-hint: "[--report] [--check <name>[,<name>]]"' \
-               "disable-model-invocation: false" "harness: universal" \
+               "disable-model-invocation: false" "harness: claude" \
                "neither a producer nor a consumer" \
                "Tier 0" "Tier 1" "Tier 2" \
                "git log --no-renames --diff-filter=D" \
@@ -195,7 +195,7 @@ for f in .agents/skills/tidy/SKILL.md; do
                "no commits, no \`upsert --apply\`" "never folded into" \
                "## Allowlist" "CLAUDE.local.md — " "installed:" "graphify — " \
                "'.claude/skills/*/SKILL.md'" "headRefOid" "--untracked-files=no" \
-               "is-shallow-repository" "detached" ".claude/tidy-allowlist" \
+               "is-shallow-repository" "detached" \
                "unshipped, provenance unknown" "routine/tidy/<YYYYMMDD>-sweep" \
                "routine-prompts/tidy.md"; do
     assert_file_contains "$f" "$token" "tidy: $f contains '$token'"
@@ -212,11 +212,18 @@ for f in .agents/skills/tidy/SKILL.md; do
   # nine, then missed `shortcuts` and `tools` too. The list is read from the
   # skill's check table, so a new row fails every restatement that lacks it,
   # and the restatements carry no count word to go stale.
-  tidy_checks="$(awk '/^### [0-9]+.*The checks/ { p = 1; next }
+  tidy_checks="$(awk '/^### The checks$/ { p = 1; next }
     p && /^## / { exit }
     p' "$f" | tr -d '\r' | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')"
   assert_contains " $(printf '%s ' $tidy_checks)" " graph registers shortcuts tools " \
     "tidy: the check list is read from $f's check table (non-vacuity)"
+  # #561: the always-loaded description counted nine checks while the table
+  # held eleven; it points at the table instead of restating it.
+  tidy_description="$(sed -n 's/^description: //p' "$f" | head -1)"
+  assert_contains "$tidy_description" "check table" \
+    "tidy: the description points at the check table (non-vacuity)"
+  assert_false "tidy: the description gives no check count that can drift from the table" -- \
+    bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) checks"' _ "$tidy_description"
   for doc in .agents/skills/wrap-up-session/references/routines.md \
              .agents/skills/task-registry/lanes/tidy.md \
              .agents/skills/wrap-up-session/references/routine-prompts/tidy.md; do
@@ -287,8 +294,10 @@ done
 # carries no skills table and the banner lists none, so neither is a listing
 # here -- the same rule the skill's own `inventory` check applies to a missing
 # surface.
-assert_file_matches "README.md" '^\| `/tidy`' \
-  "tidy: README skills table lists it"
+# /tidy is this repository's own skill (.claude/skills/), so it has no table
+# row; the README names it beside the table instead.
+assert_file_contains "README.md" '`/tidy` (the weekly harness-hygiene routine)' \
+  "tidy: README names it beside the skills table"
 
 # --- Banned construct: load-time shell pre-resolution in skill bodies ---
 # A SKILL.md line of the form  !`cmd`  runs cmd when the SKILL LOADS and inlines
@@ -1822,7 +1831,7 @@ for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
 done
 assert_eq "0" "$(printf 'a `%s` marker in prose\n' "$tag" | grep -cE "$pattern" || true)" \
   "shortcuts: a marker mentioned in prose is not a ledger row"
-TIDY_SKILL=.agents/skills/tidy/SKILL.md
+TIDY_SKILL=.claude/skills/tidy/SKILL.md
 shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
 assert_contains "$shortcuts_row" '`/wrap-up-session` § *Shortcut ledger*' \
   "shortcuts: /tidy's shortcuts check cites the ledger's one home"

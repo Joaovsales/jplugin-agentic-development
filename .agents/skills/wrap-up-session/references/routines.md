@@ -102,10 +102,9 @@ and the union of the selectors are the same set.
 ### Priority is not a selector
 
 `now` and `next` are the **priority** axis. They order candidates *within* a
-routine's pool; they never select a routine. Measured against the pipeline repo,
-9 of 28 open issues carried both a priority and a kind label — so a design that
-selected on both axes had two routines claiming one issue in a third of all
-cases. Ordering within a pool is what makes the selectors a total function.
+routine's pool; they never select a routine — selecting on both axes would let
+two routines claim one issue. Ordering within a pool is what makes the selectors
+a total function.
 
 ### An unclassified issue belongs to nobody
 
@@ -425,9 +424,10 @@ architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ### `tidy` — steps
 
+Template repository only: `/tidy` lives in its `.claude/skills/`, not in the plugin.
 Lens: harness hygiene. Engine: every `/tidy` check — `suite`, `inventory`,
 `retired`, `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
-`shortcuts`, `tools` (the list is `/tidy` § *1–11. The checks*;
+`shortcuts`, `tools` (the list is `/tidy` § *The checks*;
 specs/tidy-skill.md) — over the harness surfaces, never product code. Files
 documentation drift as `documentation` and structural drift as `task` +
 `tech-debt`, each carrying `discovered: tidy`. Unlike the other producers its

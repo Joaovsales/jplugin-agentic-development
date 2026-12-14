@@ -61,7 +61,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 import re
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 DEFAULT_BYTES = 32768
 DEFAULT_LINES = 800
@@ -75,6 +75,10 @@ SHUNT_SOURCE_DIR = os.path.join("tasks", ".shunt")
 # `grade-read-shunt.py` reads: <results>/<arm>/<task>/<run>/{TRANSCRIPT_FILE,
 # SUBAGENTS_DIR/agent-*.jsonl, SHUNT_LOG, OUTCOME_FILE}.
 TRANSCRIPT_FILE = "transcript.jsonl"
+# The classes an API message is billed by, each at its own rate (`billed_tokens`).
+BILLING_CLASSES = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
+FAST_SUFFIX = "/fast"
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 OUTCOME_FILE = "outcome.json"
 
 # `toolUseResult.type` values that are not text and therefore not a read into
@@ -263,6 +267,7 @@ class Transcript:
     first_timestamp: Optional[str]
     last_timestamp: Optional[str]
     total_tokens: int          # the usage of this file's own turns summed, one count per API message
+    usage_by_model: Dict[str, Dict[str, int]]   # the same usage per model and BILLING_CLASSES
     _reads: Tuple[Read, ...] = field(repr=False)
     _shell_reads: Tuple[ShellRead, ...] = field(repr=False)
     _grep_calls: Tuple[GrepCall, ...] = field(repr=False)
@@ -573,6 +578,7 @@ class _TranscriptBuilder:
     first_timestamp: Optional[str] = None
     last_timestamp: Optional[str] = None
     total_tokens: int = 0
+    usage_by_model: Dict[str, Dict[str, int]] = field(default_factory=dict)
     uses_by_id: Dict[str, ToolUse] = field(default_factory=dict)
     pending: Dict[str, RawResult] = field(default_factory=dict)
     calls: Dict[str, Call] = field(default_factory=dict)
@@ -593,7 +599,7 @@ class _TranscriptBuilder:
         return Transcript(
             self.path, session_id(self.path), self.is_subagent, self.tool_uses, self.results,
             self.malformed, self.compactions, self.final_context, self.first_context, self.first_timestamp,
-            self.last_timestamp, self.total_tokens,
+            self.last_timestamp, self.total_tokens, self.usage_by_model,
             _reads=tuple(self.calls[u.id] for u in self.tool_uses if u.name == "Read"),
             _shell_reads=tuple(c for c in own_calls if isinstance(c, ShellRead)),
             _grep_calls=tuple(c for c in own_calls if isinstance(c, GrepCall)),
@@ -687,7 +693,12 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
         if message_id not in b.message_ids:    # an id-less record counts on its own
             if isinstance(message_id, str):
                 b.message_ids.add(message_id)
-            b.total_tokens += _turn_tokens(usage)
+            billed = billed_tokens(usage)
+            b.total_tokens += sum(billed.values())
+            if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
+                per_model = b.usage_by_model.setdefault(_model_key(message, usage), dict.fromkeys(BILLING_CLASSES, 0))
+                for cls, count in billed.items():
+                    per_model[cls] += count
     if not isinstance(content, list):
         return
     results = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"]
@@ -723,12 +734,69 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
             b.pending[tid] = raw     # held until its use arrives
 
 
-def _turn_tokens(usage: object) -> int:
-    """Every token an API message was billed: its input, cache writes and reads, and output."""
-    if not isinstance(usage, dict):
-        return 0
-    return sum(v for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
-               for v in [usage.get(k, 0)] if isinstance(v, int))
+def _count(mapping: object, key: str) -> int:
+    value = mapping.get(key, 0) if isinstance(mapping, dict) else 0
+    return value if isinstance(value, int) and value >= 0 else 0
+
+
+def billed_tokens(usage: object) -> Dict[str, int]:
+    """Every token an API message was billed, by `BILLING_CLASSES`.
+
+    `usage.cache_creation` splits the writes by cache lifetime; a write it does
+    not place in the one-hour class (or a transcript without the split) is a
+    five-minute write, the API's default lifetime."""
+    written = _count(usage, "cache_creation_input_tokens")
+    hour = min(written, _count(usage.get("cache_creation") if isinstance(usage, dict) else None,
+                               "ephemeral_1h_input_tokens"))
+    return {"input": _count(usage, "input_tokens"), "cache_write_5m": written - hour,
+            "cache_write_1h": hour, "cache_read": _count(usage, "cache_read_input_tokens"),
+            "output": _count(usage, "output_tokens")}
+
+
+def _model_key(message: dict, usage: object) -> str:
+    """The model an API message ran on, `/fast` added when it ran in fast mode (priced apart)."""
+    model = message.get("model")
+    name = model if isinstance(model, str) and model else "unknown"
+    return name + FAST_SUFFIX if isinstance(usage, dict) and usage.get("speed") == "fast" else name
+
+
+def session_usage(parent: str, subagent_paths: Sequence[str]) -> Dict[str, Dict[str, int]]:
+    """Billed tokens per model and class across a session's main loop and its sub-agent files.
+
+    Each file counts only its own turns, so nothing is counted twice. An older
+    transcript that logs a sub-agent inline, with no file of its own, leaves
+    that sub-agent's turns out, as every other total here does."""
+    return merge_usage(t.usage_by_model for t in (
+        parse_transcript(parent, is_subagent=False),
+        *(parse_transcript(p, is_subagent=True) for p in subagent_paths)))
+
+
+def merge_usage(usages: Iterable[Mapping[str, Mapping[str, int]]]) -> Dict[str, Dict[str, int]]:
+    """Several `{model: {billing class: tokens}}` maps summed into one."""
+    total: Dict[str, Dict[str, int]] = {}
+    for usage in usages:
+        for model, counts in usage.items():
+            into = total.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
+            for cls, count in counts.items():
+                into[cls] += count
+    return total
+
+
+def find_session(session: str, config_dir: Optional[str] = None) -> Optional[Tuple[str, List[str]]]:
+    """A Claude Code session's main-loop transcript and its sub-agent files, or None.
+
+    Claude Code keeps `<config>/projects/<project>/<session>.jsonl`, where
+    `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`. A session id that is not a
+    plain name finds nothing."""
+    if not SESSION_ID_RE.fullmatch(session):
+        return None
+    root = config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    projects = os.path.join(root, "projects")
+    for project in sorted(os.listdir(projects)) if os.path.isdir(projects) else []:
+        path = os.path.join(projects, project, session + ".jsonl")
+        if os.path.isfile(path):
+            return path, _agent_files(session_subagents_dir(path))
+    return None
 
 
 def classify_read(tool_use: ToolUse, result: Optional[RawResult], path: str) -> Read:

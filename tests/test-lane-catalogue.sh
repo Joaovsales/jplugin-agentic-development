@@ -298,8 +298,12 @@ skill_tokens() {
 for f in "$LANES_DIR"/*.md; do
   while IFS= read -r tok; do
     [ -n "$tok" ] || continue
-    assert_file_exists ".agents/skills/${tok#/}/SKILL.md" \
-      "AC3: $f names $tok and .agents/skills/${tok#/}/SKILL.md exists"
+    # The tidy lane names /tidy, which lives in this repository's own
+    # .claude/skills/ rather than the plugin tree (#565).
+    skill_md=".agents/skills/${tok#/}/SKILL.md"
+    [ -f "$skill_md" ] || skill_md=".claude/skills/${tok#/}/SKILL.md"
+    assert_file_exists "$skill_md" \
+      "AC3: $f names $tok and $skill_md exists"
   done <<EOF
 $(skill_tokens "$f")
 EOF

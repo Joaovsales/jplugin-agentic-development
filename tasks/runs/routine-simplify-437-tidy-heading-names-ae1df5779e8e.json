@@ -1,0 +1,16 @@
+{
+  "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
+  "branch": "routine/simplify/437-tidy-heading-names",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 559,
+  "recorded_at": "2026-12-12T09:26:08Z",
+  "run_id": "routine-simplify-437-tidy-heading-names-ae1df5779e8e",
+  "schema": "run-ledger/1",
+  "slices": [],
+  "spec": null,
+  "tokens": "unknown"
+}

@@ -1,6 +1,6 @@
 ---
 name: html-presentation
-description: "Generate a polished, self-contained HTML presentation (report or slide-deck) from structured content. Use when another skill or the user needs to publish a session review, design audit, project summary, or any narrative as a beautiful HTML document with strong visual and information-design quality. Triggers on: 'make an html presentation', 'generate a report', 'turn this into slides', or invocation by another skill (e.g. software-design-expert-learn)."
+description: "Render structured content as a polished, self-contained HTML report or slide deck. Use when the user or another skill needs a narrative published as HTML: 'make an html presentation', 'turn this into slides'. Not for diagrams (diagram) or plans (visual-plan)."
 argument-hint: "[input file or markdown] [--mode report|slides] [-o output.html]"
 disable-model-invocation: false
 harness: universal
@@ -22,7 +22,7 @@ Visual polish without information design produces pretty noise. Information desi
 An HTML presentation ships only with (a) a clear narrative spine and (b) a defensible information
 hierarchy. Aesthetics serve the story, not the other way around.
 
-If you cannot state the single takeaway of the document in one sentence, stop and ask the caller for the message before generating anything.
+If you cannot state the single takeaway of the document in one sentence, ask the caller for the message before generating anything. In an unattended run nobody will answer: pick the most likely takeaway from the input, proceed, and emit an `[AMBIGUITY]` line (`AGENTS.md` § *Ambiguity Protocol*).
 
 ## The Process
 
@@ -123,7 +123,7 @@ All keys except `title` and `sections` are optional.
 ## Constraints
 
 - Five sections at most: long documents get skimmed.
-- Extract the takeaway yourself; when you cannot, the input is incomplete — ask for it.
+- Extract the takeaway yourself; when you cannot, ask for it, or in an unattended run pick one and emit an `[AMBIGUITY]` line (*The Iron Law*).
 - Default to a report. Slides work only with one idea per screen.
 - Self-contained: system fonts and inline CSS, no remote fonts or CDN libraries.
 - Every code block carries a one-line caption.

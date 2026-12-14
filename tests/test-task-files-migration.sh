@@ -13,7 +13,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
 MIGRATE="$(under_test .agents/skills/slice/scripts)/migrate_task_files.py"
 SYNC_SKILL="$REPO/.agents/skills/sync/SKILL.md"
-TIDY_SKILL="$REPO/.agents/skills/tidy/SKILL.md"
+TIDY_SKILL="$REPO/.claude/skills/tidy/SKILL.md"
 REGISTRY="$REPO/.agents/skills/task-registry/scripts"
 
 migrate() {  # <repo> [args...]

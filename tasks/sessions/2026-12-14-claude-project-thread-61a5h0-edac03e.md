@@ -1,0 +1,4 @@
+## Session Summary — [2026-12-14] [edac03e..b2cd299]
+- Completed: #535 (run ledger records the session id) and #566 (session tokens per model and billing class from the transcript, cost per merged PR as an estimate, read-shunt scoring fix, core eval suite under evals/core). Quality receipt GO 916a56ba.
+- Pending: none.
+- Carry-forward: `run_ledger.py stats` still shows cost unknown for every PR until merges are decided (#457) and until runs record a session; the seven existing records predate sessions. `unattended_scan.py resolve_transcripts` keeps its own copy of the transcript lookup that `read_transcript.find_session` now provides. The core suite's baseline in evals/core/README.md came from an uncommitted copy of the same cases (2026-12-14); a fresh run on the committed suite has not been made. /memory-maintain was not run: a full store sweep would put unrelated commits in this PR.

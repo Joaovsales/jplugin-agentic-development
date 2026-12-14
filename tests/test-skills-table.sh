@@ -37,7 +37,7 @@ assert_exit 0 "fixture: rendering exits 0"
 assert_contains "$output" "rewritten" "fixture: the rewrite is reported"
 assert_file_matches "$box/README.md" '^\| `/build` \|' "fixture: the build row is rendered"
 assert_file_matches "$box/README.md" '^\| `/plan` \|' "fixture: the plan row is rendered"
-assert_file_not_matches "$box/README.md" '^\| `/tidy` \|' \
+assert_file_not_matches "$box/README.md" '^\| `/debug` \|' \
   "fixture: rows come from the fixture's skills, not this checkout's"
 assert_eq "$(sed -n '/^## Philosophy/,$p' README.md)" "$(sed -n '/^## Philosophy/,$p' "$box/README.md")" \
   "fixture: everything outside the markers is untouched"
