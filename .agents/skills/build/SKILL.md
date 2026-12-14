@@ -551,7 +551,7 @@ A sub-agent that **hangs** returns nothing, so no null-check fallback fires and 
 
 ## Claude Code Enhancements
 
-Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model (`model-routing.md` § *Tiers*).
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model (`<this skill>/../../references/model-routing.md` § *Tiers*).
 
 **Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
 and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user

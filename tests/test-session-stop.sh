@@ -76,4 +76,10 @@ stop_hook "$REPO" SKIP_SESSION_STOP=1
 assert_exit 0 "SKIP_SESSION_STOP=1: exits 0"
 assert_eq "" "$output" "SKIP_SESSION_STOP=1: no warning although commits are unpushed"
 
+# ── No session sentinel (#564): no hook writes or reads one ──────────────────
+for hook in .agents/hooks/*.sh; do
+  assert_file_not_matches "$(under_test "$hook")" 'claude-code-session-active|CLAUDE_SESSION_SENTINEL' \
+    "No sentinel: $hook neither writes nor reads the session-active sentinel"
+done
+
 finish

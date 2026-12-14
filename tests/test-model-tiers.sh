@@ -94,15 +94,13 @@ done
 # --- 5. Ceiling roles are not pinned in any routing table -------------------
 # A table row that gives a ceiling agent a concrete Claude Code model reintroduces
 # the cap in documentation even when the agent file is clean.
-for f in "$ROUTING"; do
-  for agent in $CEILING_AGENTS; do
-    pinned_rows="$(grep -E "^\|.*\`$agent\`" "$f" | grep -E '`(sonnet|haiku|opus)`' || true)"
-    if [ -n "$pinned_rows" ]; then
-      fail "ModelTier: $f routes $agent to a concrete model" "$pinned_rows"
-    else
-      pass "ModelTier: $f does not pin $agent in a table"
-    fi
-  done
+for agent in $CEILING_AGENTS; do
+  pinned_rows="$(grep -E "^\|.*\`$agent\`" "$ROUTING" | grep -E '`(sonnet|haiku|opus)`' || true)"
+  if [ -n "$pinned_rows" ]; then
+    fail "ModelTier: $ROUTING routes $agent to a concrete model" "$pinned_rows"
+  else
+    pass "ModelTier: $ROUTING does not pin $agent in a table"
+  fi
 done
 
 # --- 5b. One routing table ------------------------------------------------------
@@ -137,13 +135,11 @@ assert_file_matches "$ROUTING" '^\| .critic. \| .?ceiling \(planner floor\)' \
 # --- 7. No concrete provider model IDs in the routing docs -------------------
 # PI_SETUP.md owns them. Three copies of a release-sensitive fact is three
 # chances to go stale, and the tables are the copies nobody updates.
-for f in "$ROUTING"; do
-  for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
-    assert_file_not_matches "$f" "$vendor" "ModelTier: $f has no hardcoded $vendor ID"
-  done
-  assert_file_contains "$f" 'PI_SETUP.md` § Sub-Agent Routing' \
-    "ModelTier: $f points at PI_SETUP.md for concrete IDs"
+for vendor in 'moonshotai/' 'qwen/' 'z-ai/' 'deepseek/' 'anthropic/claude'; do
+  assert_file_not_matches "$ROUTING" "$vendor" "ModelTier: $ROUTING has no hardcoded $vendor ID"
 done
+assert_file_contains "$ROUTING" 'PI_SETUP.md` § Sub-Agent Routing' \
+  "ModelTier: $ROUTING points at PI_SETUP.md for concrete IDs"
 assert_file_contains PI_SETUP.md "single source of concrete model IDs" \
   "ModelTier: PI_SETUP.md claims ownership of the concrete IDs"
 
