@@ -1,7 +1,7 @@
 ---
 title: A scheduled job covers every period since its last run, not only the latest
 date: 2026-12-14
-problem_type: design-pattern
+problem_type: pattern
 module: specs/session-recap.md (collect's default week range)
 tags: [scheduling, catch-up, retention, dirty-mark, session-recap]
 applies_when: specifying a recurring job whose default input is "the most recent period" (week, day, release) over a source that expires
