@@ -3,7 +3,6 @@ implementation_paths:
   - AGENTS.md
   - README.md
   - PI_SETUP.md
-  - .claude/AGENTS.md
   - .claude-plugin/plugin.json
   - tasks/concepts.md
   - tasks/backlog.md
@@ -32,12 +31,8 @@ implementation_paths:
   - .agents/references/finding-model.md
   - .agents/references/model-routing.md
   - .agents/references/review-dispatch-contract.md
-  - .agents/agents/planner.md
-  - .agents/agents/test-engineer.md
-  - .agents/agents/software-design-expert-review.md
-  - .claude/agents/planner.md
-  - .claude/agents/test-engineer.md
-  - .claude/agents/software-design-expert-review.md
+  - .agents/skills/quality-gate/references/lens-tests.md
+  - .agents/skills/software-design-expert-review/references/red-flags.md
   - config/agent-policy.toml
   - tests/test-slice.sh
   - tests/fixtures/slice/**

@@ -3,14 +3,10 @@ implementation_paths:
   - AGENTS.md
   - .agents/references/finding-model.md
   - .agents/references/review-dispatch-contract.md
-  - .agents/agents/code-reviewer.md
-  - .agents/agents/critic.md
-  - .agents/agents/security-reviewer.md
-  - .agents/agents/software-design-expert-review.md
-  - .claude/agents/code-reviewer.md
-  - .claude/agents/critic.md
-  - .claude/agents/security-reviewer.md
-  - .claude/agents/software-design-expert-review.md
+  - .agents/skills/quality-gate/references/reviewer.md
+  - .agents/references/adversarial-review.md
+  - .agents/skills/security-scan/SKILL.md
+  - .agents/skills/software-design-expert-review/references/red-flags.md
   - .agents/skills/quality-gate/SKILL.md
   - .agents/skills/software-design-expert-review/SKILL.md
   - .agents/skills/wrap-up-session/SKILL.md

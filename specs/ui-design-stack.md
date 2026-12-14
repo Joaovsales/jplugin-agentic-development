@@ -8,10 +8,7 @@ implementation_paths:
   - .agents/skills/build/references/design-stack-gates.md
   - .agents/skills/verify-evidence/**
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/agents/builder.md
-  - .agents/agents/frontend-design-validator.md
-  - .claude/agents/builder.md
-  - .claude/agents/frontend-design-validator.md
+  - .agents/skills/build/references/delegated-slice.md
   - README.md
   - tests/test-design-stack-install.sh
   - tests/test-design-stack-catalog.sh

@@ -18,7 +18,6 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/task-registry.py
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/agents/README.md
   - .agents/git-hooks/pre-push
   - .github/workflows/sync-template.yml
   - codex/hooks/session_start.py
