@@ -49,19 +49,26 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
 
 ---
 
-## The Iron Law
+## The Rules
 
-```
-ONE APPROVAL GATE, AT THE PLAN STEP.
-NO USER PROMPTS BETWEEN BUILD AND PUSH.
-NO PUSH WITHOUT THE APPROVAL.
-```
+The user makes one decision: they approve the plan. Everything after it runs without them.
 
-If you find yourself about to ask the user a second question after they approved the plan — you are violating auto-push mode. The "y" was the only decision they signed up to make.
+- The only question is the approval at the plan step (Phase A). After the `y`, ask nothing more
+  until the final report: details the plan did not cover go into its follow-ups, and the branch
+  is the one pre-flight set.
+- Nothing is pushed without that approval. If the user takes it back ("wait", "actually…") after
+  the `y`, it is withdrawn: stop and ask for it again.
+- Approval is not an override. Tests always run: `/build`'s baseline and wrap-up's full suite
+  gate the push, and a user-facing acceptance criterion needs its e2e walkthrough, not only
+  unit tests.
+- A MUST-FIX, or a quality receipt that is not GO or approved HOLD, blocks the push: stop and
+  report the findings.
+- Never push to `main`, `master` or `develop`.
+- The run happens in a worktree (§ *Isolation*).
 
 ---
 
-## When to Use — and When NOT to
+## When to Use — and When not to
 
 | Use `/auto-push` when… | Use something else when… |
 |---|---|
@@ -75,11 +82,11 @@ If you find yourself about to ask the user a second question after they approved
 
 Before starting:
 
-1. **Branch safety**: Run `git rev-parse --abbrev-ref HEAD`. Confirm we are NOT on `main`, `master`, or `develop`. If we are: STOP and ask the user for a feature branch name.
+1. **Branch safety**: Run `git rev-parse --abbrev-ref HEAD`. Confirm we are not on `main`, `master`, or `develop`. If we are, stop and ask the user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If unrelated uncommitted changes exist, surface them and ask user how to handle before starting.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline STOPS there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 
-If any pre-flight check fails, STOP. Do not proceed past unresolved guards.
+If any pre-flight check fails, stop. Do not proceed past unresolved guards.
 
 ---
 
@@ -103,7 +110,7 @@ This is the **only** user prompt in the entire `/auto-push` flow.
 |---|---|
 | `y` / `yes` / `approved` / `ship it` | Proceed to Phase B immediately. |
 | Any change request (e.g. "add X", "split task 3", "use Y instead") | Edit the spec/plan accordingly, re-present, ask again. Loop here until `y` or abort. |
-| `n` / `no` / `abort` / `cancel` | STOP. Leave spec/plan files in place. Do not proceed to build. |
+| `n` / `no` / `abort` / `cancel` | Stop. Leave spec/plan files in place. Do not proceed to build. |
 | Silence / unclear response | Ask once more, explicitly: "Approve plan and run build+push autonomously? (y/n)". If still unclear, treat as `n`. |
 
 Once `y` is received, **stop asking questions**. The rest is on you.
@@ -116,7 +123,7 @@ Its pre-flight filing is `--approve`d by that `y`. It is already autonomous
 — no other overrides are needed for build itself. Run it to completion.
 
 - All TDD, quality gate, spec validation, backlog update phases run as normal.
-- If `/build`'s Phase 4 spec validation HALTS after 3 rounds: stop the auto-push pipeline. Do NOT proceed to wrap-up. Report the HALT to the user with the validation failures.
+- If `/build`'s Phase 4 spec validation HALTS after 3 rounds: stop the auto-push pipeline. Do not proceed to wrap-up. Report the HALT to the user with the validation failures.
 - If `/build` stops to ask the user because a fix failed twice and could not escalate (§ *When a fix fails twice*): same — stop, and report that summary.
 
 Unlike `/yolo`, there is no outer loop. A build failure ends the auto-push pipeline; the user gets the failure report and decides what to do.
@@ -128,7 +135,7 @@ Invoke `/wrap-up-session` with these overrides:
 | `/wrap-up-session` section | Auto-push override |
 |---|---|
 | § *E2E coverage* | If a user-facing AC lacks an e2e walkthrough, **do not prompt the user**. Run `/verify-evidence --scope e2e` automatically. The approval covered "ship it"; e2e verification is part of shipping. |
-| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `<this skill>/../../references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD is a STOP: report it and do NOT push partial work — the approval did not cover skipping safety gates. |
+| § *Quality receipt* | Run normally, **no prompt added**. A finding the gate did not auto-apply (below `gated_auto` at `confidence >= 75`, `<this skill>/../../references/finding-model.md`) stays unresolved on the receipt. A receipt that is not GO or approved HOLD stops the pipeline: report it and do not push partial work — the approval did not cover skipping safety gates. |
 | § *Commit and push* | Run normally. Push to the feature branch. |
 | `<this skill>/../wrap-up-session/references/closure-actions.md` § *Deployment verification* | Run normally if configured. |
 | § *Terminal PR assertion* — unattended | **This run is unattended.** Declare it, so the assertion runs: the branch is an ordinary feature branch, and nothing in its name tells wrap-up a human stopped watching. |
@@ -153,29 +160,6 @@ Everything else runs as `/wrap-up-session` defines it: the quality receipt check
 - Push permanently rejected (branch protection, permission) → stop, report
 
 In every stop case, leave the working tree in a recoverable state. The user can fix whatever's wrong and re-run `/auto-push`, `/build`, or `/wrap-up-session` directly.
-
----
-
-## Common Rationalizations — Reject These
-
-| Excuse | Reality |
-|---|---|
-| "The user might want to see this implementation detail before I commit" | They approved the plan. The commit is downstream of "ship it". |
-| "I'll skip the E2E gate since the unit tests pass" | No. User-facing ACs need e2e evidence; that's `/verify-evidence --scope e2e`, not unit tests. |
-| "MUST-FIX is annoying — I'll just push anyway" | No. The approval did not authorize skipping safety gates. STOP and report. |
-| "I should ask if they want me to also update the docs" | No. If docs weren't in the plan, they aren't in the build. Mention as a follow-up in the final report. |
-| "Let me confirm the branch name before pushing" | The branch was set at pre-flight. Push to that branch. |
-| "This is similar enough to /yolo that I'll skip the plan approval" | No. The approval gate is what makes auto-push different from yolo. Honor it. |
-
----
-
-## Red Flags — STOP
-
-- About to ask the user anything between approval and push → STOP, that's a second gate.
-- About to push without an explicit approval recorded → STOP, no approval = no push.
-- About to push to `main`/`master` → STOP, wrong branch.
-- About to skip `/wrap-up-session`'s test suite to "save time" → STOP, tests gate push.
-- User said "y" then immediately said "wait" or "actually…" → treat as withdrawn approval. STOP and re-confirm.
 
 ---
 
@@ -222,8 +206,6 @@ Next: <PR review | re-run /auto-push for next feature | manual fix for <stopped 
 
 ## Key Principles
 
-- **One gate, honored** — the plan approval is the only decision the user makes; respect it by not asking again.
-- **Approval ≠ override** — saying "ship it" means run the safety gates and push the result, not skip the gates.
 - **Stop loudly on real problems** — MUST-FIX, spec HALT, push rejection are stop-and-report events, not silent failures.
 - **No loop** — auto-push is single-shot. Multi-feature work belongs in `/yolo` (with a backlog) or repeated `/auto-push` invocations.
 - **Preserve state on stop** — every halt leaves spec, plan, and tree in a state the user can resume from.

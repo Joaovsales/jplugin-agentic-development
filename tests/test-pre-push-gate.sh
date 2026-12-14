@@ -522,6 +522,8 @@ push_hook "$D" "$ROUTINE" "$(sha "$D")" "$ZERO"
 assert_eq "1" "$HOOK_RC" "Unattended scan: a routine push with a high hit is refused"
 assert_contains "$OUT" "BLOCKED: unattended scan" "Unattended scan: the refusal names the scan"
 assert_contains "$OUT" "pipe-to-shell" "Unattended scan: the refusal names the rule"
+assert_contains "$OUT" "Nothing was pushed: file the finding and report it" "Unattended scan: the refusal says what happens next"
+assert_not_contains "$OUT" "--no-verify" "Unattended scan: the refusal names no bypass for an unattended push"
 assert_contains "$OUT" "diff:scripts/setup.sh:1" "Unattended scan: the refusal names the file and line"
 
 push_hook "$D" "$ROUTINE" "$(sha "$D")" "$ZERO" SKIP_PREPUSH=1

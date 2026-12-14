@@ -307,7 +307,7 @@ graphify-out/graph.json — per-project code graph, generated, optional
 tasks/backlog.md — /prd artifact, absent in projects that never ran /prd
 docs/task-tracking.md — optional registry configuration; absence selects a provider
 ~/.pi/agent/models.json — Pi's model registry; lives in the operator's home, never in the repo
-graphify — an external per-machine CLI (README § Optional — graphify), registered in the README skills table on purpose (#48); not a tree skill
+graphify — an external per-machine CLI (README § Optional — graphify), registered in the README skills table on purpose; not a tree skill
 installed:aws-saml2aws-auth — the operator's own skill under ~/.claude/skills; never a template name, so never a removal candidate
 installed:prior-year-evidence — the operator's own skill under ~/.claude/skills; never a template name, so never a removal candidate
 ```

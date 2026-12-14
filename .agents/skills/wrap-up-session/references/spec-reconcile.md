@@ -23,9 +23,8 @@ python3 <this skill>/../wrap-up-session/scripts/spec-reconcile.py discover \
 
 **`<base-branch>` must resolve to a remote-tracking ref.** It is the authority for
 "already on the target branch"; a local branch is a cache nothing keeps fresh, and the
-candidate set grows by however far it lags. On 2026-10-25 a local `master` 192 commits
-behind `origin/master` turned a 10-commit branch into a 184-commit one and returned 22
-candidates that all belonged to earlier sessions. `git fetch` before resolving. The same
+candidate set grows by however far it lags, pulling in candidates that belong to earlier
+sessions. `git fetch` before resolving. The same
 fallback order is implemented by `resolve_base()` in `<this skill>/../../git-hooks/pre-push`, which
 feeds the coverage range and the debt ledger — keep the two in step. Full account:
 `tasks/solutions/bugs/a-stale-local-base-branch-inflates-every-range-the-harness-derives.md`.
