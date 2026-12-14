@@ -154,3 +154,17 @@
 - [x] Quality gate: Phases 1–3 inline, no findings; Phase 4 dispatched GO with 3 SHOULD-FIX applied (consumer-side membership test, `assert_no_ledger`, `commit_wrapup`) and 1 NITPICK reported (the heading grammar now lives in four places — pick one canonical form when the heading is next touched); receipt 01d33db6 GO policy qg1-b803d96b; affected tests 55/55
 - [ ] Run the Codex and Pi harness walkthroughs for the plugin install <!-- task-id: spec-reconciliation.specs-plugin-resolved-payload-md --> — AC3 of specs/plugin-resolved-payload.md: run /build, /quality-gate and /wrap-up-session from ~/.agents after install-co… ([spec-reconciliation.specs-plugin-resolved-payload-md](tasks/details/spec-reconciliation.specs-plugin-resolved-payload-md.md))
 - [ ] enforced-prose in .agents/skills/tidy/SKILL.md <!-- task-id: simplify.agents-skills-tidy-skill-md.enforced-prose-in-agents-skills-tidy-skill-md --> ([#561](https://github.com/Joaovsales/jplugin-agentic-development/issues/561))
+
+## Tidy: 2026-12-14
+
+- [x] `suite`
+- [x] `inventory`
+- [x] `retired`
+- [x] `installed`
+- [x] `refs`
+- [x] `worktrees`
+- [x] `strays`
+- [x] `graph`
+- [x] `registers`
+- [x] `shortcuts`
+- [x] `tools`
