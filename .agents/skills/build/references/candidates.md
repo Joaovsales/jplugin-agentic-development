@@ -8,7 +8,7 @@ checked against one stronger attempt later.
 
 ## Opting in
 
-A slice opts in with one line directly under its heading in `tasks/todo.md`,
+A slice opts in with one line directly under its heading in `tasks/plans/<feature>.md`,
 N ≥ 2:
 
 ```markdown

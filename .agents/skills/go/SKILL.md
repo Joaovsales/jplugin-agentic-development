@@ -134,9 +134,9 @@ the issue reference, when the registry routed it):
 7. `/checkpoint` — keep the answer on disk, only if the human asks — optional
 ```
 
-Plain numbered lines. Never checkbox rows: `/build` executes every `[ ]` row
-it finds in that file and the session banner counts them, so a checkbox lane
-row would be dispatched as a task. The block is a record of what `/go` chose,
+Plain numbered lines. Never checkbox rows: the session banner counts every
+`[ ]` row in that file as open work, so a checkbox lane row would read as a
+task. The block is a record of what `/go` chose,
 not a task list. A step the agent decides not to run keeps its line with
 ` — skip: <reason>` appended; it is never deleted. That append and the
 ` — handed over: build prompt` append (step 3) are the two edits `/go` makes
