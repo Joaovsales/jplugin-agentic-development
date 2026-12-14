@@ -27,7 +27,7 @@ cd "$REPO"
 # describe -- never to stating them.
 DISPATCH_SITE_FILES="skills/quality-gate/SKILL.md skills/software-design-expert-review/SKILL.md skills/system-design-planning/SKILL.md"
 
-REVIEW_PERSONAS="code-reviewer critic security-reviewer software-design-expert-review test-engineer"
+REVIEW_BRIEFS=".agents/skills/quality-gate/references/reviewer.md .agents/references/adversarial-review.md .agents/skills/software-design-expert-review/references/red-flags.md"
 
 # --- 1. The contract exists, in one place ------------------------------------
 # Canonical rather than copied into each skill: #61 removed four model IDs that
@@ -139,20 +139,17 @@ for f in .agents/skills/wrap-up-session/SKILL.md .agents/skills/wrap-up-session/
     "ReviewContext: $f no longer defines its own review passes"
 done
 
-# --- 7. Each reviewer persona declares its intake ----------------------------
+# --- 7. Each reviewer brief declares its intake ------------------------------
 # Anthropic's multi-agent guidance requires four things of a sub-agent prompt:
-# objective, output format, tools/sources, boundaries. Every persona already
-# carries the first two. Before this section none carried the last two, so each
-# agent improvised its own scope -- and a reviewer that decides its own scope is
+# objective, output format, tools/sources, boundaries. Without the last two each
+# agent improvises its own scope -- and a reviewer that decides its own scope is
 # the one that reports pre-existing patterns as this session's defects.
-for tree in .agents/agents .claude/agents; do
-  for p in $REVIEW_PERSONAS; do
-    f="$tree/$p.md"
-    assert_file_matches "$f" '^## Context Intake' \
-      "ReviewContext: $f declares a Context Intake section"
+for f in $REVIEW_BRIEFS; do
+    assert_file_matches "$f" '^## What you are given and what you fetch' \
+      "ReviewContext: $f declares its intake section"
     # Anchored at line start. `assert_file_contains` is a substring match and
     # `**Never out of scope**:` contains `Out of scope`, so the unanchored needle
-    # stayed green with the entire boundary paragraph deleted from the one persona
+    # stayed green with the entire boundary paragraph deleted from the one brief
     # that also carries a carve-out. Found by probing, not by reading.
     assert_file_matches "$f" '^\*\*Out of scope\*\*' \
       "ReviewContext: $f states its boundary"
@@ -164,7 +161,6 @@ for tree in .agents/agents .claude/agents; do
       "ReviewContext: $f points at the contract it is the receiving end of"
     assert_file_contains "$f" 'deferrals: none' \
       "ReviewContext: $f knows an empty deferral list from a missing one"
-  done
 done
 
 # The Ceiling-in-a-table-cell rule lives in tests/test-model-tiers.sh section 8b,

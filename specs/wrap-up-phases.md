@@ -13,8 +13,7 @@ implementation_paths:
   - .agents/skills/system-design-planning/SKILL.md
   - .agents/skills/task-registry/lanes/*.md
   - .agents/git-hooks/pre-push
-  - .agents/agents/code-reviewer.md
-  - .claude/agents/code-reviewer.md
+  - .agents/skills/quality-gate/references/reviewer.md
   - README.md
   - specs/quality-receipt-closure.md
   - tests/test-doc-conventions.sh

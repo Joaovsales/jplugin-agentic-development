@@ -140,8 +140,7 @@ is `references/closure-actions.md` § *Action map* (rationale:
 ### Quality receipt
 
 `/quality-gate` is the one review pass per diff (`AGENTS.md` § *Review Gate
-Taxonomy*, Layer 3). Wrap-up dispatches no `code-reviewer`, `critic`,
-`security-reviewer` or `software-design-expert-review` and runs no
+Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 `/security-scan`; it reuses the gate's receipt:
 `python3 <this skill>/../quality-gate/scripts/receipt.py check`.
 

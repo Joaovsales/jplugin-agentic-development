@@ -51,9 +51,9 @@ and the reviewer is told so.
 
 ---
 
-## Phase 2 — Dispatch APOSD Reviewer Agent
+## Phase 2 — Dispatch the APOSD Reviewer
 
-For each changed file (or grouped batch if <5 files), dispatch the `software-design-expert-review` agent (Ceiling tier — pass no `model` at all, so it inherits the session model; see `<this skill>/../../references/model-routing.md`) in a single tool call. Pass the seven items in `<this skill>/../../references/review-dispatch-contract.md`, which for this gate means:
+For each changed file (or grouped batch if <5 files), dispatch a general agent (Ceiling tier — pass no `model` at all, so it inherits the session model; see `<this skill>/../../references/model-routing.md`) in a single tool call. Its prompt names the brief to read first, `<this skill>/references/red-flags.md`, by its absolute path. Pass the seven items in `<this skill>/../../references/review-dispatch-contract.md`, which for this gate means:
 - The git diff for the file(s)
 - Absolute paths of the files
 - Every spec relevant to this session: each one's path and its acceptance criteria
@@ -74,7 +74,7 @@ Withhold conclusions — no prior findings, no builder rationale: a reviewer han
 an opinion returns it as an echo.
 
 Do **not** ask the agent for the old single-axis `[MUST-FIX]`-only format. The
-persona emits four axes; an instruction to strip them here silently discards the
+brief emits four axes; an instruction to strip them here silently discards the
 `confidence` this gate needs, and every finding then degrades to anchor `50`.
 
 ### Inline fallback
@@ -191,7 +191,7 @@ though nothing else was found.
 ## References
 
 - `<this skill>/../software-design-expert-learn/references/principles.md` — Full APOSD principles catalog
-- `.claude/agents/software-design-expert-review.md` — The agent prompt and red flag definitions
+- `<this skill>/references/red-flags.md` — The reviewer's brief and the red flag definitions
 
 ## Confidence Note for Builders
 

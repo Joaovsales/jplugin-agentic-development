@@ -7,7 +7,7 @@ into its Agents section.
 
 ```
 PHASE                                   AGENT
-BUILD · build                           code-reviewer · review slice 3
+BUILD · build                           general-purpose · review slice 3
 route feature · plan, build             requested sonnet · resolved claude-sonnet-5-5
 spec specs/session-viz-mod.md           parent claude-opus-5-5 · under agent-7
                                         ✓ answer · 12s · 14 tool calls · 3 steps · 9 messages
@@ -18,7 +18,7 @@ session-viz-mod · slice 1/5 · rows 3/11 commands [npm test]
 …
 AGENTS
 ◐ build general-purpose · slice 2 agents
-  ✓ review code-reviewer · review slice 1 · 12s
+  ✓ review general-purpose · review slice 1 · 12s
 GATES
 receipt GO 3f9a1c2e · tests exit 0 · unresolved 0
 MUST-FIX 0 · SHOULD-FIX 1 · NITPICK 2
@@ -36,7 +36,7 @@ MUST-FIX 0 · SHOULD-FIX 1 · NITPICK 2
   or duration. Rows are buttons.
 - **Gates** — the quality receipt, the last `Verdict:` line, finding counts by
   severity, every `[AMBIGUITY]` and `[SURFACE]` line, and the dispatch checks
-  (off-tier, missing contract items).
+  (off-tier, missing contract items), keyed on the brief a dispatch prompt names.
 - **Drill-down** — the pressed agent's brief and footprint: description, type,
   models, parent, the spawn prompt, files read, edited and grepped, commands,
   tool-call, step and message counts, outcome and duration. Pressing the row
@@ -51,8 +51,8 @@ The status line reads `viz · <PHASE> · <skill> · slice k/N · ctx NN% · $X.X
 agents R/T`, every unknown field left out.
 
 Four toasts, and no others: `session-viz: quality gate STOP (<fp8>)`,
-`session-viz: <type> dispatched on <model> (<tier>); model-routing says <tier>`,
-`session-viz: <type> dispatch missing contract item(s) <n, …>` and
+`session-viz: <brief> dispatched on <model> (<tier>); model-routing says <tier>`,
+`session-viz: <brief> dispatch missing contract item(s) <n, …>` and
 `session-viz: active plan unknown — <slice.py's refusal>`. `HOLD` never
 toasts.
 
