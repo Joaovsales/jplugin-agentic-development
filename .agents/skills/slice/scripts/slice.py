@@ -17,6 +17,8 @@ mechanical questions a human should never have to hold in their head:
     surface it declared? Exit 1 on surface drift.
   * **readiness** — may a build prompt be printed at all? Not while a decision
     is `open` or an open question blocks a slice (specs/readable-visual-plans.md).
+  * **review-trigger** — does the spec need a `/spec-review`? A skip is written
+    into the spec as its `> Review: skipped` line (specs/spec-review-trigger.md).
 
 The glob matcher (`match_path`, `patterns_intersect`, `pattern_covered_by`) and
 the `implementation_paths` frontmatter reader live in `registry/globs.py`,
@@ -386,6 +388,92 @@ def cmd_readiness(args: argparse.Namespace) -> int:
     if ids:
         print("not ready: " + ", ".join(ids))
         return 1
+    return 0
+
+
+# ----------------------------------------------------- review requirement
+# specs/spec-review-trigger.md: whether a spec needs a `/spec-review`, read from
+# the spec, its § Build Order and the tree. `review-trigger` decides and, on a
+# skip, records the skip; `readiness` refuses a required review that never ran.
+
+REVIEW_RUN_RE = re.compile(r"^>\s*Review:\s*run\s+(?P<run>\d+)\b")
+SYSTEM_DESIGN_RE = re.compile(r"^##\s+System design\s*$", re.MULTILINE)
+CONTRACT_SECTIONS = ("Data models", "Component contracts", "Interfaces")
+REVIEW_SKIP_REASON = "one slice, one component, no contract change, attended run"
+
+# `spec-review` owns where the `> Review:` line goes (D11); its writer is imported, never copied.
+_SPEC_REVIEW_SCRIPTS = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "spec-review", "scripts")
+)
+
+
+def review_criteria(spec_path: str, unattended: bool) -> List[str]:
+    """The label of every criterion of § *The requirement* that holds, in table order; empty when none does.
+
+    Raises SliceError, SpecPathError or OSError when the spec, its § Build Order
+    or its frontmatter cannot be read, exactly as `validate` would.
+    """
+    prose = _without_fences(read_text(spec_path))
+    slices = resolve_slices(spec_path, os.path.splitext(os.path.basename(spec_path))[0])
+    criteria = []
+    if SYSTEM_DESIGN_RE.search(prose):
+        criteria.append("from /system-design-planning")
+    if unattended:
+        criteria.append("unattended run")
+    if len(slices) >= 2:
+        criteria.append(f"{len(slices)} slices")
+    criteria += [
+        f"contract change: § {section}"
+        for section in CONTRACT_SECTIONS
+        if (_section_body(prose, f"## {section}") or "").strip()
+    ]
+    return criteria
+
+
+def review_run(spec_path: str) -> Optional[int]:
+    """The run number of the spec's `> Review: run <n>` line, or None: a `skipped` line is no run (D8)."""
+    for line in _without_fences(read_text(spec_path)).splitlines():
+        match = REVIEW_RUN_RE.match(line)
+        if match:
+            return int(match.group("run"))
+    return None
+
+
+def _write_skip_line(spec_path: str) -> None:
+    """Write `> Review: skipped — <reason>` under the spec's title, in the spec's own line endings."""
+    sys.dont_write_bytecode = True  # importing spec_review must leave no __pycache__ in its skill
+    if _SPEC_REVIEW_SCRIPTS not in sys.path:
+        sys.path.insert(0, _SPEC_REVIEW_SCRIPTS)
+    from spec_review import Refused, with_review_line  # noqa: E402  (path set up above)
+
+    with open(spec_path, encoding="utf-8", newline="") as handle:
+        text = handle.read()
+    try:
+        updated = with_review_line(text, f"> Review: skipped — {REVIEW_SKIP_REASON}")
+    except Refused as exc:
+        raise SliceError(f"{spec_path}: {exc}")
+    if updated != text:
+        with open(spec_path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(updated)
+
+
+def cmd_review_trigger(args: argparse.Namespace) -> int:
+    """Print `review: required|skipped|done — …`; exit 1 when a review is required, 0 otherwise, 2 when unreadable."""
+    try:
+        criteria = review_criteria(args.spec, args.unattended)
+        run = review_run(args.spec)
+        if run is None and not criteria:
+            _write_skip_line(args.spec)
+    except (SpecPathError, SliceError, OSError) as exc:
+        print(f"slice: {exc}", file=sys.stderr)
+        return 2
+    if run is not None:
+        print(f"review: done — run {run}")
+        return 0
+    if criteria:
+        print("review: required — " + ", ".join(criteria))
+        return 1
+    print(f"review: skipped — {REVIEW_SKIP_REASON}")
     return 0
 
 
@@ -1046,6 +1134,11 @@ def build_parser() -> argparse.ArgumentParser:
         "readiness", help="Refuse a build prompt while a decision is open or a question blocks a slice.")
     readiness_parser.add_argument("--spec", required=True, help="path to the spec")
 
+    trigger_parser = sub.add_parser(
+        "review-trigger", help="Decide whether the spec needs a /spec-review; on a skip, write its `> Review: skipped` line.")
+    trigger_parser.add_argument("--spec", required=True, help="path to the spec")
+    trigger_parser.add_argument("--unattended", action="store_true", help="the run is unattended: a review is required")
+
     check_parser = sub.add_parser("check", help="Check a closed slice's diff against its declared surface.")
     check_parser.add_argument("--spec", required=True, help="path to the spec")
     check_parser.add_argument("--slice", required=True, type=int, help="slice number")
@@ -1063,6 +1156,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return cmd_ready(args)
     if args.command == "readiness":
         return cmd_readiness(args)
+    if args.command == "review-trigger":
+        return cmd_review_trigger(args)
     if args.command == "link":
         return cmd_link(args)
     if args.command == "active":

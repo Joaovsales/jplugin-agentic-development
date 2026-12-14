@@ -356,6 +356,15 @@ assert_exit 0 "record: a spec with no blockquote under its title is recorded"
 assert_eq "> Review: run 1 · not run — no dispatch in this harness · nq.review.md" \
   "$(grep -A2 '^# Spec: Fixture' "$BOX/nq/specs/nq.md" | tail -1 | tr -d '\r')" "record: the Review line is a new blockquote directly under the title"
 
+# `with_review_line` is public: `slice.py review-trigger` writes its skip line
+# through it, and a later run line replaces that skip line (specs/spec-review-trigger.md D11).
+WRL="$(cd "$(dirname "$SR")" && "$PY" -B -c 'import spec_review
+t = "# Spec: X\n\n> Origin: test\n> Review: skipped — one slice, one component, no contract change, attended run\n\nBody\n"
+print(spec_review.with_review_line(t, "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · x.review.md"), end="")')"
+assert_eq $'# Spec: X\n\n> Origin: test\n> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · x.review.md\n\nBody' "$WRL" \
+  "with_review_line: a run line replaces a skip line in place"
+assert_file_not_matches "$SR" '_with_review_line' "with_review_line: the private name is gone, so there is one writer"
+
 # ===========================================================================
 printf '\n--- skill file (AC4) ---\n'
 # ===========================================================================

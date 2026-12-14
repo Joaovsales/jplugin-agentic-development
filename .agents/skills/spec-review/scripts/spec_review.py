@@ -279,8 +279,14 @@ def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]
     return "\n".join(lines) + "\n"
 
 
-def _with_review_line(text: str, line: str) -> str:
-    """The spec with `line` as the last line of the blockquote under its title."""
+def with_review_line(text: str, line: str) -> str:
+    """The spec with `line` as the last line of the blockquote under its title,
+    replacing any earlier `> Review:` line there.
+
+    The one writer of that line: `record` writes the run line through it, and
+    `slice.py review-trigger` its skip line (specs/spec-review-trigger.md D11).
+    Raises Refused when the spec has no `# ` title.
+    """
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.replace("\r\n", "\n").split("\n")
     start = 0
@@ -357,7 +363,7 @@ def cmd_record(args: argparse.Namespace) -> None:
         record = _record_text(args.spec, run, header, findings, given, output)
         open_ids = [f"RV{run}-{f['number']}" for f in findings if given[f["number"]]["answer"] == "open"]
 
-    spec_text = _with_review_line(_read(args.spec), f"> Review: {summary} · {record_name}")
+    spec_text = with_review_line(_read(args.spec), f"> Review: {summary} · {record_name}")
     _write_atomic(record_path(args.spec), record)
     _write_atomic(os.path.abspath(args.spec), spec_text)
     print(f"✓ Review record written: {record_path(args.spec)}")

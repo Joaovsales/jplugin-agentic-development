@@ -17,6 +17,7 @@ PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
 SLICE="$(under_test .agents/skills/slice/scripts)/slice.py"
 GLOBS_ROOT="$(under_test .agents/skills/task-registry/scripts)"
 RENDER_SCRIPTS="$(under_test .agents/skills/visual-plan/scripts)"
+SR_SCRIPTS="$(under_test .agents/skills/spec-review/scripts)"
 # Relative to $REPO (the cwd below): `ready`'s plan-block match compares the
 # `--spec` argument against the fixture's own `> Spec:` line, which is written
 # relative -- exactly as a real `## Plan:` block always is.
@@ -707,6 +708,119 @@ assert_file_contains "$SLICE_DOC" "not ready: <ids>" "readiness: /slice document
 assert_file_contains "$REPO/.agents/skills/slice/references/build-prompt.md" "slice.py readiness" "readiness: the build-prompt reference names the gate"
 assert_file_not_matches "$SLICE_DOC" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired open-row [AMBIGUITY] rule is gone (D26)"
 assert_file_not_matches "$REPO/.agents/skills/slice/references/build-prompt.md" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired rule is gone from the reference too"
+
+printf '\n--- review-trigger: which specs need a /spec-review (specs/spec-review-trigger.md) ---\n'
+# The trigger reads the spec, its § Build Order and the tree; a spec that meets
+# no criterion carries a visible skip line, one that does is reviewed.
+TRIG="$(fixture_dir)"
+trigger_spec() {  # <file> <implementation_paths, one per line> [extra body]
+  {
+    printf -- '---\nimplementation_paths:\n'
+    printf '%s\n' "$2" | sed 's/^/  - /'
+    printf -- '---\n\n# Spec: Trigger fixture\n\n> Origin: test\n\n## Behavior\n\nIt works.\n'
+    [ -n "${3:-}" ] && printf '\n%s\n' "$3"
+    printf '\n## Decisions\n\n| # | Question | Decision | Source | Why |\n|---|---|---|---|---|\n| D1 | Format | CSV | user | fixed |\n'
+  } > "$1"
+}
+SKIP_REASON="one slice, one component, no contract change, attended run"
+
+trigger_spec "$TRIG/plain.md" "src/a/x.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/plain.md"
+assert_exit 0 "review-trigger (AC2): a spec that meets no criterion exits 0"
+assert_eq "review: skipped — $SKIP_REASON" "$output" "review-trigger (AC2): prints the skip reason"
+assert_eq "> Review: skipped — $SKIP_REASON" "$(grep -A1 '^> Origin: test' "$TRIG/plain.md" | tail -1)" \
+  "review-trigger (AC2): the skip line is the last line of the title blockquote"
+cp "$TRIG/plain.md" "$TRIG/plain-once.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/plain.md"
+assert_exit 0 "review-trigger (AC2): a second run exits 0"
+assert_files_identical "$TRIG/plain-once.md" "$TRIG/plain.md" "review-trigger (AC2): a second run leaves the file byte-identical"
+
+trigger_spec "$TRIG/crlf.md" "src/a/x.py"
+"$PY" -c 'import sys; p=sys.argv[1]; t=open(p,newline="").read(); open(p,"w",newline="").write(t.replace("\n","\r\n"))' "$TRIG/crlf.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/crlf.md"
+assert_exit 0 "review-trigger: a CRLF spec is skipped too"
+assert_eq "0" "$(grep -vc $'\r$' "$TRIG/crlf.md")" "review-trigger: the skip line keeps the spec's own CRLF line endings"
+
+printf -- '---\nimplementation_paths:\n  - src/a/x.py\n---\n\n# Spec: No quote\n\n## Behavior\n\nIt works.\n' > "$TRIG/noquote.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/noquote.md"
+assert_exit 0 "review-trigger: a spec with no title blockquote is skipped"
+assert_eq "> Review: skipped — $SKIP_REASON" "$(sed -n '8p' "$TRIG/noquote.md")" "review-trigger: the skip line is inserted under the title"
+
+trigger_spec "$TRIG/done.md" "src/a/x.py" "## Interfaces
+
+- one"
+sed -i 's/^> Origin: test$/> Origin: test\n> Review: run 3 · 0 findings — 0 applied, 0 declined, 0 open · done.review.md/' "$TRIG/done.md"
+cp "$TRIG/done.md" "$TRIG/done-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/done.md" --unattended
+assert_exit 0 "review-trigger (AC3): a reviewed spec exits 0 whatever the criteria say"
+assert_eq "review: done — run 3" "$output" "review-trigger (AC3): names the run"
+assert_files_identical "$TRIG/done-before.md" "$TRIG/done.md" "review-trigger (AC3): a reviewed spec is not written"
+
+trigger_spec "$TRIG/unattended.md" "src/a/x.py"
+cp "$TRIG/unattended.md" "$TRIG/unattended-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/unattended.md" --unattended
+assert_exit 1 "review-trigger (AC5): --unattended requires a review for a spec that otherwise skips"
+assert_eq "review: required — unattended run" "$output" "review-trigger (AC5): names the unattended criterion"
+assert_files_identical "$TRIG/unattended-before.md" "$TRIG/unattended.md" "review-trigger: a required review writes nothing"
+
+trigger_spec "$TRIG/sysdesign.md" "src/a/x.py" "## System design
+
+A box."
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/sysdesign.md"
+assert_exit 1 "review-trigger (AC8): a ## System design heading requires a review"
+assert_eq "review: required — from /system-design-planning" "$output" "review-trigger (AC8): names the planner criterion"
+for section in "Interfaces" "Data models" "Component contracts"; do
+  trigger_spec "$TRIG/contract.md" "src/a/x.py" "## $section
+
+- a thing"
+  run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/contract.md"
+  assert_exit 1 "review-trigger (AC8): a non-empty ## $section requires a review"
+  assert_eq "review: required — contract change: § $section" "$output" "review-trigger (AC8): names § $section"
+done
+trigger_spec "$TRIG/empty-section.md" "src/a/x.py" "## Interfaces
+
+"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/empty-section.md"
+assert_exit 0 "review-trigger (AC8): an empty ## Interfaces section is no contract change"
+trigger_spec "$TRIG/fenced.md" "src/a/x.py" '```markdown
+## Interfaces
+
+- an example
+```'
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/fenced.md"
+assert_exit 0 "review-trigger (AC8): a fenced ## Interfaces example is no section"
+
+trigger_spec "$TRIG/two.md" "src/a/**" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |
+| 2 | Two | y | \`src/a/y.py\` | 1 | 2 | \`make\` | 1 file |"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/two.md" --unattended
+assert_exit 1 "review-trigger (AC1): two slices require a review"
+assert_eq "review: required — unattended run, 2 slices" "$output" "review-trigger (AC1): names every criterion that holds, in table order"
+
+trigger_spec "$TRIG/skipped-grows.md" "src/a/x.py"
+"$PY" -B "$SLICE" review-trigger --spec "$TRIG/skipped-grows.md" >/dev/null
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/skipped-grows.md" --unattended
+assert_exit 1 "review-trigger: a skip line never stands for a review once a criterion holds"
+assert_eq "review: required — unattended run" "$output" "review-trigger: a skipped spec that now meets a criterion is required"
+
+trigger_spec "$TRIG/ragged.md" "src/a/x.py" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One |"
+cp "$TRIG/ragged.md" "$TRIG/ragged-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/ragged.md"
+assert_exit 2 "review-trigger: a malformed Build Order exits 2"
+assert_contains "$output" "ragged.md: Build Order row has 2 cells, header has 8" "review-trigger: names the malformed table as validate does"
+assert_files_identical "$TRIG/ragged-before.md" "$TRIG/ragged.md" "review-trigger: a malformed spec is not written"
+printf '# Spec: no frontmatter\n' > "$TRIG/nofm.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nofm.md"
+assert_exit 2 "review-trigger: a spec with no frontmatter and no Build Order exits 2"
+assert_contains "$output" "no frontmatter block found" "review-trigger: names the missing frontmatter"
+assert_eq "" "$(find "$(dirname "$SR_SCRIPTS")" -name __pycache__)" "review-trigger: importing spec_review writes no bytecode"
 
 printf '\n--- primitives: the skill-script tests keep no private harness (specs/test-suite-aposd.md AC 13) ---\n'
 # The fourteen skill-script files say what they check and let tests/lib.sh own
