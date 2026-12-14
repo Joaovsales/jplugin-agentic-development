@@ -414,7 +414,6 @@ COMPONENT_CONTAINERS = (".agents/skills", ".claude/skills", "skills", "packages"
 NO_COMPONENT_ROOTS = ("tests", "test", "specs", "tasks", "docs")
 _GLOB_CHARS_RE = re.compile(r"[*?\[{]")
 # § Shared scripts: the cross-skill import idiom, `os.path.join(<dir>, "..", "..", "<x>", "scripts")`.
-_SKILL_SCRIPT_RE = re.compile(r"^\.agents/skills/(?P<skill>[^/*?\[{]+)/scripts/")
 _CROSS_SKILL_IMPORT_RE = re.compile(
     r"""(["'])\.\.\1\s*,\s*(["'])\.\.\2\s*,\s*(["'])(?P<skill>[^"'/]+)\3\s*,\s*(["'])scripts\5"""
 )
@@ -448,8 +447,11 @@ def path_components(pattern: str, tree: str = ".") -> set:
     segment counts one component per directory it matches in `tree`.
     """
     parts = pattern.strip("/").split("/")
-    if len(parts) == 1 or parts[0] in NO_COMPONENT_ROOTS:
+    is_dir = pattern.endswith("/") or os.path.isdir(os.path.join(tree, *parts))
+    if parts[0] in NO_COMPONENT_ROOTS:
         return set()
+    if len(parts) == 1:
+        return {parts[0]} if is_dir and not _GLOB_CHARS_RE.search(parts[0]) else set()
     base: List[str] = []
     for container in COMPONENT_CONTAINERS:
         prefix = container.split("/")
@@ -459,7 +461,7 @@ def path_components(pattern: str, tree: str = ".") -> set:
     segment, tail = parts[len(base)], parts[len(base) + 1:]
     if _GLOB_CHARS_RE.search(segment):
         return _expand_segment(tree, base, segment, tail) - set(NO_COMPONENT_ROOTS if not base else ())
-    if base and not tail:
+    if base and not tail and not is_dir:
         return {"/".join(base)}  # a file directly inside a container belongs to the container
     return {segment}
 
@@ -479,13 +481,17 @@ def _cross_skill_importers(tree: str) -> Dict[str, set]:
 
 
 def _shared_script_labels(surface: Sequence[str], tree: str) -> List[str]:
-    """`contract change: <path> imported by <skills>` for each Surface path under a skill's `scripts/` another skill imports."""
+    """`contract change: <path> imported by <skills>` for each Surface path or glob that reaches a skill's
+    `scripts/` another skill imports: `.agents/skills/x/**` reaches them as surely as a literal script path."""
     importers = _cross_skill_importers(tree)
     labels = []
     for pattern in surface:
-        match = _SKILL_SCRIPT_RE.match(pattern)
-        if match and importers.get(match.group("skill")):
-            labels.append(f"contract change: {pattern} imported by {', '.join(sorted(importers[match.group('skill')]))}")
+        reached = set().union(*(
+            by for skill, by in importers.items()
+            if patterns_intersect(pattern + "**" if pattern.endswith("/") else pattern, f".agents/skills/{skill}/scripts/**")
+        ))
+        if reached:
+            labels.append(f"contract change: {pattern} imported by {', '.join(sorted(reached))}")
     return labels
 
 
@@ -531,7 +537,7 @@ def _write_skip_line(spec_path: str) -> None:
     sys.dont_write_bytecode = True  # importing spec_review must leave no __pycache__ in its skill
     if _SPEC_REVIEW_SCRIPTS not in sys.path:
         sys.path.insert(0, _SPEC_REVIEW_SCRIPTS)
-    from spec_review import Refused, with_review_line  # noqa: E402  (path set up above)
+    from spec_review import Refused, with_review_line, write_atomic  # noqa: E402  (path set up above)
 
     with open(spec_path, encoding="utf-8", newline="") as handle:
         text = handle.read()
@@ -540,8 +546,7 @@ def _write_skip_line(spec_path: str) -> None:
     except Refused as exc:
         raise SliceError(f"{spec_path}: {exc}")
     if updated != text:
-        with open(spec_path, "w", encoding="utf-8", newline="") as handle:
-            handle.write(updated)
+        write_atomic(os.path.abspath(spec_path), updated)
 
 
 def cmd_review_trigger(args: argparse.Namespace) -> int:

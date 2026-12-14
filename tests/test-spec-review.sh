@@ -313,6 +313,9 @@ readiness: none"
   run "$PY" -B "$SLICE" readiness --spec "$SPEC"
   assert_exit 1 "record ($SHAPE): the written spec still parses with the visual-plan parser"
   assert_contains "$output" "not ready: RV1-1" "record ($SHAPE): the readiness gate reads the open row"
+  # specs/spec-review-trigger.md AC4: the run line `record` writes satisfies a required review.
+  run "$PY" -B "$SLICE" readiness --spec "$SPEC" --unattended
+  assert_eq "not ready: RV1-1" "$output" "record ($SHAPE): a recorded run satisfies a required review — no review missing"
 
   # A second run: the earlier run's open row must be gone before it records.
   begin_run "$SPEC"

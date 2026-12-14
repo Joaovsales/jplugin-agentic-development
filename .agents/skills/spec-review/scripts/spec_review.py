@@ -136,7 +136,9 @@ def _load_state(spec: str) -> Dict:
         return json.load(handle)
 
 
-def _write_atomic(path: str, text: str) -> None:
+def write_atomic(path: str, text: str) -> None:
+    """Replace `path` with `text` through a temp file and a rename, so an interrupted write
+    leaves the old file intact. `slice.py review-trigger` writes its skip line through it."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
@@ -314,7 +316,7 @@ def cmd_begin(args: argparse.Namespace) -> None:
     run = _next_run(args.spec)
     pair = mint_nonce()
     state = {"run": run, "spec": os.path.abspath(args.spec), **pair}
-    _write_atomic(_state_path(args.spec), json.dumps(state, indent=2, sort_keys=True) + "\n")
+    write_atomic(_state_path(args.spec), json.dumps(state, indent=2, sort_keys=True) + "\n")
     print(f"run: {run}")
     print(f"review-nonce: {pair['review_nonce']}")
     print(f"builder-canary: {pair['builder_canary']}")
@@ -364,8 +366,8 @@ def cmd_record(args: argparse.Namespace) -> None:
         open_ids = [f"RV{run}-{f['number']}" for f in findings if given[f["number"]]["answer"] == "open"]
 
     spec_text = with_review_line(_read(args.spec), f"> Review: {summary} · {record_name}")
-    _write_atomic(record_path(args.spec), record)
-    _write_atomic(os.path.abspath(args.spec), spec_text)
+    write_atomic(record_path(args.spec), record)
+    write_atomic(os.path.abspath(args.spec), spec_text)
     print(f"✓ Review record written: {record_path(args.spec)}")
     print(f"Review: {summary}")
     if open_ids:

@@ -849,13 +849,15 @@ assert_contains "$output" "no frontmatter block found" "review-trigger: names th
 assert_eq "" "$(find "$(dirname "$SR_SCRIPTS")" -name __pycache__)" "review-trigger: importing spec_review writes no bytecode"
 
 printf '\n--- review-trigger: components and shared scripts (specs/spec-review-trigger.md § Components, § Shared scripts) ---\n'
+# Run from the empty fixture directory: in this repository other skills import
+# slice's scripts, which would add a contract criterion to the component checks.
 trigger_spec "$TRIG/one-comp.md" ".agents/skills/slice/**
 tests/test-slice.sh"
-run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/one-comp.md"
+run bash -c "cd '$TRIG' && '$PY' -B '$SLICE' review-trigger --spec one-comp.md"
 assert_exit 0 "components (AC6): a skill and the test that covers it are one component"
 trigger_spec "$TRIG/two-comp.md" ".agents/skills/slice/**
 .agents/skills/plan/SKILL.md"
-run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/two-comp.md"
+run bash -c "cd '$TRIG' && '$PY' -B '$SLICE' review-trigger --spec two-comp.md"
 assert_exit 1 "components (AC6): two skills are two components"
 assert_eq "review: required — surfaces span 2 components: plan, slice" "$output" "components (AC6): names the count and the components"
 trigger_spec "$TRIG/root-files.md" "README.md
@@ -906,6 +908,17 @@ run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/registry.md"
 assert_exit 1 "shared scripts (AC7): task-registry's scripts, which slice.py imports, require a review"
 assert_contains "$output" "contract change: .agents/skills/task-registry/scripts/registry/globs.py imported by " "shared scripts (AC7): names the shared path"
 assert_true "shared scripts (AC7): slice is among the importers" grep -qE 'imported by (.*, )?slice(,|$)' <<<"$output"
+trigger_spec "$TREE/shared-glob.md" ".agents/skills/b/**"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec shared-glob.md"
+assert_eq "review: required — contract change: .agents/skills/b/** imported by a" "$output" "shared scripts (AC7): a skill-wide glob reaches the shared scripts too"
+trigger_spec "$TREE/dir-form.md" ".agents/skills/b/
+.agents/skills/b/SKILL.md"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec dir-form.md"
+assert_eq "review: required — contract change: .agents/skills/b/ imported by a" "$output" "components: a directory-form path is its skill, not a file of the container"
+trigger_spec "$TRIG/root-dir.md" "hooks/
+hooks/a.sh"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/root-dir.md"
+assert_exit 0 "components: a top-level directory and a file under it are one component"
 
 printf '\n--- primitives: the skill-script tests keep no private harness (specs/test-suite-aposd.md AC 13) ---\n'
 # The fourteen skill-script files say what they check and let tests/lib.sh own
