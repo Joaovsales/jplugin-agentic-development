@@ -148,6 +148,8 @@ test('contract: a reviewer prompt with all seven markers is silent, one missing 
   await w.clock.settle()
   expect(w.toasts).toEqual([])
   expect(missingContractItems(names('adversarial-review.md', 'no spec — a pure change'))).toEqual([1, 3, 4, 5, 6, 7])
+  // The tie-break takes only the disputed findings, so it owes no contract item.
+  expect(missingContractItems(names('adversarial-review.md', '§ Tie-break. 1.3: the disputed finding'))).toEqual([])
 
   const partial = REVIEW.replace('deferrals: none', '').replace('boundary: review issues introduced by this session', '')
   await spawn($, { subagentType: 'general-purpose', prompt: partial })

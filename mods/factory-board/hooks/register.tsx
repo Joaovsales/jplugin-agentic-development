@@ -29,7 +29,7 @@ const MIN_COLUMN = 16
  */
 function stageOfType(type: string, description: string): Stage {
   const name = type.toLowerCase()
-  if (/review|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
+  if (/\breview|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
   if (/plan|explore|scout|grill/.test(name)) return 'plan'
   return 'build'
 }

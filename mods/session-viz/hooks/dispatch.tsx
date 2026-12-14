@@ -83,10 +83,13 @@ export function offTier(e: { model?: string; parentModel: string; prompt?: strin
   return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(brief.route)
 }
 
-/** The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other dispatch. */
+/**
+ * The numbers (1..7) of the contract items a reviewer dispatch prompt lacks; none for any other dispatch, nor for the
+ * `/quality-gate` tie-break, which takes only the disputed findings (review-dispatch-contract § The seven items).
+ */
 export function missingContractItems(prompt: string): number[] {
-  if (briefOf(prompt)?.reviewer !== true) return []
   const text = prompt.toLowerCase()
+  if (briefOf(prompt)?.reviewer !== true || text.includes('tie-break')) return []
   return ITEM_PRESENT.flatMap((present, index) => (present(text) ? [] : [index + 1]))
 }
 

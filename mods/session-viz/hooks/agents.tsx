@@ -24,7 +24,7 @@ const LISTS: readonly FootprintList[] = ['read', 'edited', 'grepped', 'commands'
  */
 function stageOfType(type: string, description: string): 'plan' | 'build' | 'review' {
   const name = type.toLowerCase()
-  if (/review|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
+  if (/\breview|critic|security|validator|tie-break/.test(`${name} ${description.toLowerCase()}`)) return 'review'
   if (/plan|explore|scout|grill/.test(name)) return 'plan'
   return 'build'
 }
