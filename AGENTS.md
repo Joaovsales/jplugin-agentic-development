@@ -144,7 +144,7 @@ Task tracking instructions: docs/task-tracking.md
 Full suite: bash tests/run.sh
 Affected tests: bash tests/affected.sh --run {base}
 Expected failures: tests/expected-failures.txt
-Protected paths: tests/run.sh tests/affected.sh tests/lib.sh tests/docker.sh
+Protected paths: tests/run.sh tests/affected.sh tests/lib.sh
 
 ### Code Graph
 
