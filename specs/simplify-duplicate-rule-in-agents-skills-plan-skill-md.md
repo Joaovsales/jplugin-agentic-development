@@ -33,22 +33,22 @@ same prose as before.
 
 - **The colon does not resolve.** The resolver's bold-label pattern is `**<Heading>**` or `**<Heading>.**`; `**Write it to be read:**` would only resolve as the heading `Write it to be read:`. The home's label takes the documented `.` shape instead of the citation carrying a colon.
 - **The copy's own example is dropped.** "the relay retries until the outbox row is acknowledged" illustrated the same rule; `/plan`'s example covers it.
-- **No assertion pins either copy.** `grep -rn "Write it to be read" tests/` is empty at `a1807db`.
+- **The copy was pinned.** `tests/test-plan-render.sh` § editorial asserted the five phrases (`remove repetition`, `empty qualifiers`, `workflow narration`, `connected sentences`, `slash-packed shorthand`) in both skills. Those assertions follow the rule to `/plan`; for `/system-design-planning` they become one citation assertion plus five absence assertions, so pasting the copy back fails the suite.
 
 ## Decisions
 
 | # | Decision | Status |
 |---|----------|--------|
 | D1 | Scope: the two "Write it to be read" paragraphs only; nothing else in either file changes | settled (unattended) |
-| D2 | Byte-identical: every heading, both Required output lines, every test assertion | settled |
+| D2 | Byte-identical: every heading, both Required output lines, every test assertion except § editorial in `tests/test-plan-render.sh` (S3) | settled |
 | D3 | Behavior changes: none — the `/plan` label's `:` becomes `.` (wording only) | settled |
 | D4 | Slice cap: 1 | settled |
 | S1 | Headings are names only (`make-it-simpler/references/safe-moves.md` 1). No heading changes | settled |
 | S2 | Callers cite by § name; `bash tests/test-citations.sh` passes before and after (safe-moves 2). The new pointer is `/plan` § *Write it to be read* | settled |
-| S3 | A moved assertion is repointed, never deleted without a replacement (safe-moves 3). No assertion pins the removed lines | settled |
+| S3 | A moved assertion is repointed, never deleted without a replacement (safe-moves 3). § editorial's five `/system-design-planning` phrase assertions are repointed: the phrases are asserted in `/plan`, absent from `/system-design-planning`, and the citation is asserted in its place | settled |
 | S4 | One home per rule: `/plan` § *Write it to be read* (safe-moves 4) | settled |
 | S5 | No script behavior change unless declared minor (safe-moves 5). No script is touched | settled |
-| S6 | Cross-area deduplication (`safe-moves.md` § *Cross-area deduplication*): one rule moved, the copy becomes a one-line `/<skill>` § citation that resolves from a plugin install, no assertion to repoint — one area for the cap | settled |
+| S6 | Cross-area deduplication (`safe-moves.md` § *Cross-area deduplication*): one rule moved, the copy becomes a one-line `/<skill>` § citation that resolves from a plugin install, its pinning assertions repointed in the same change (S3) — one area for the cap | settled |
 
 ## Acceptance Criteria
 
