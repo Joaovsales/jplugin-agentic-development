@@ -59,8 +59,7 @@ cuts after the sort.
   under the 60-character minimum points at the rule's home; it is what a
   deduplication leaves in every copy, so flagging it would re-file the fix as the
   finding. A longer rule that also cites a section still ranks.
-- **What `/tidy` owns** — its nine checks: `suite`, `inventory`, `retired`,
-  `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`. A citation
+- **What `/tidy` owns** — the checks in its check table (`/tidy` § *The checks*). A citation
   whose file does not resolve is `refs`; one naming a skill with no directory is
   `retired`; a flag beside a script that does not exist is `refs` again. The
   lens reports none of them — it looks for bulk, `/tidy` for rot.

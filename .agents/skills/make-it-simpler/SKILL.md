@@ -57,7 +57,9 @@ picks one or declines: **none today writes nothing** — no task, no spec, no br
 A pick is filed and claimed (§ *Unattended* step b's commands, then
 `task-registry claim <ref> --routine simplify --apply --approve`). A significant
 pick is handed to `/plan`, or to `/system-design-planning` when it crosses its
-bar, and this skill stops. A minor pick goes to `/grilling` with four seeds, then the frontier:
+bar, and this skill stops. A docs-only pick of a few lines skips the grilling,
+the spec and lane steps 2–3: edit it, grep the repo for the same string, run the
+affected tests, then lane steps 4–5. Any other minor pick goes to `/grilling` with four seeds, then the frontier:
 
 1. Scope — what is in and what is out.
 2. What stays byte-identical (outputs, exit codes, headings callers cite).
@@ -122,7 +124,7 @@ never builds. Like `/yolo` Phase A, it owns these overrides, and only these:
 
 - **Called by**: the `simplify` routine (lane step 1), `/go` (the `simplify` lane), the operator.
 - **Calls**: `scripts/signals.py`, `/task-registry`, `/grilling`, `/plan`, `/build`, `/quality-gate`, `/wrap-up-session`.
-- **Pairs with**: `/tidy` — the lens excludes its nine checks; `/sweep --routine architect` — its `tech-debt` tasks are candidates too.
+- **Pairs with**: `/tidy` — the lens excludes its checks; `/sweep --routine architect` — its `tech-debt` tasks are candidates too.
 
 ## Key Principles
 

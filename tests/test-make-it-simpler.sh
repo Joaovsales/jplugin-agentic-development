@@ -177,9 +177,8 @@ assert_not_contains "$POINTER_OUT" '"key": "duplicate-rule in docs/a.md"' \
   "retune AC1: a shared § citation line is a pointer, never a duplicate-rule"
 assert_contains "$POINTER_OUT" '"key": "duplicate-rule in docs/e.md"' \
   "retune AC1: a shared long rule that also cites a section still ranks as duplicate-rule"
-assert_prose_contains "$LENS" "its nine checks: \`suite\`, \`inventory\`, \`retired\`,
-  \`installed\`, \`refs\`, \`worktrees\`, \`strays\`, \`graph\`, \`registers\`" \
-  "AC 5: lens.md names the nine /tidy checks it excludes"
+assert_prose_contains "$LENS" "the checks in its check table (\`/tidy\` § *The checks*)" \
+  "AC 5: lens.md points at the /tidy check table it excludes, with no count to go stale"
 
 # --- AC 6: safe-moves.md states the five practices ------------------------------
 MOVES="$SKILL_DIR/references/safe-moves.md"
