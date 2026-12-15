@@ -168,10 +168,7 @@ Rules that make the spec reviewable rather than readable:
 - Build order is `/slice`'s job (Step 3.5), not this one's — sizing and
   ordering rules live in `<this skill>/../slice/references/sizing.md`.
 
-**Write it to be read:** remove repetition, empty qualifiers and workflow
-narration from the spec — it states the design, not how the session reached
-it — and write connected sentences, not slash-packed shorthand: "the relay
-retries until the outbox row is acknowledged" over "relay/retry/ack".
+Write the spec to be read: `/plan` § *Write it to be read*.
 
 Required output: `✓ Spec written: /absolute/path/specs/<feature>.md`
 

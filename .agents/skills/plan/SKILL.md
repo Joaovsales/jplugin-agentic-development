@@ -202,8 +202,8 @@ row that `Blocks` a slice become blockers, and an `open` decision or a blocking
 question keeps `/slice` from printing a build prompt. Omit a section rather
 than fill it with placeholders.
 
-**Write it to be read:** remove repetition, empty qualifiers and workflow
-narration — the spec states what the system does, not how the interview went —
+**Write it to be read.** The spec states what the system does, not how the
+interview went: remove repetition, empty qualifiers and workflow narration,
 and write connected sentences, not slash-packed shorthand: "an export over
 50000 rows is split into parts" over "export/split/50k".
 § Build Order is not written here — `/slice` writes it in Step 3.
