@@ -84,7 +84,7 @@ Before starting:
 
 1. **Branch safety**: Run `git rev-parse --abbrev-ref HEAD`. Confirm we are not on `main`, `master`, or `develop`. If we are, stop and ask the user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If unrelated uncommitted changes exist, surface them and ask user how to handle before starting.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to start and finish. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 
 If any pre-flight check fails, stop. Do not proceed past unresolved guards.
 

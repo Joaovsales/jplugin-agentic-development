@@ -3,7 +3,7 @@
 # Each test file is a standalone script that sources tests/lib.sh and calls
 # `finish`. Exit non-zero if any test file fails. No external dependencies.
 #
-#   bash tests/run.sh [--jobs N] [file ...]   # or TEST_JOBS=N
+#   bash tests/run.sh [--jobs N] [file ...]   # or TEST_JOBS=N; default: one per CPU
 #
 # With file arguments (paths from the repo root) only those files run —
 # tests/affected.sh --run passes its list here; with none, every
@@ -39,7 +39,18 @@ usage() {
   exit 2
 }
 
-jobs="${TEST_JOBS:-1}"
+# One job per CPU by default: the files are independent, and a serial run left
+# most of every machine idle. Bash before 4.3 has no `wait -n`, so it runs
+# serially unless a job count is asked for (and then refuses below).
+default_jobs() {
+  if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 3 ]; }; then
+    nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf '1\n'
+  else
+    printf '1\n'
+  fi
+}
+args=("$@")
+jobs="${TEST_JOBS:-$(default_jobs)}"
 named=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -67,6 +78,21 @@ command -v timeout >/dev/null 2>&1 || { printf 'tests/run.sh: needs coreutils ti
 if [ "$jobs" -gt 1 ] && { [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 3 ]; }; }; then
   printf 'tests/run.sh: --jobs needs bash 4.3+ (wait -n); this is %s\n' "$BASH_VERSION" >&2
   exit 2
+fi
+
+# On Windows every spawn costs a large fraction of a second: the suite takes
+# half an hour and its timing checks fail under load, while the same files pass
+# in about two minutes in a Linux container. With a Docker daemon reachable the
+# run moves there (tests/docker.sh). TEST_IN_DOCKER=0 keeps it native; =1 sends
+# it to the container on any host.
+in_docker="${TEST_IN_DOCKER:-}"
+if [ -z "$in_docker" ]; then
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) docker info >/dev/null 2>&1 && in_docker=1 ;;
+  esac
+fi
+if [ "$in_docker" = 1 ]; then
+  exec bash tests/docker.sh ${args[@]+"${args[@]}"}
 fi
 
 # Resolve the interpreter once here; every file sourcing tests/lib.sh then

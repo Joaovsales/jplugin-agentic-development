@@ -1644,11 +1644,7 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
-for skill in build wrap-up-session auto-push yolo verify-evidence; do
-  assert_contains "$(flatten ".agents/skills/$skill/SKILL.md")" "suite slot" \
-    "suite admission: /$skill waits for a slot"
-done
-for token in "waits for a suite slot" "background task's completion" "refusal means no test ran"; do
+for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
 

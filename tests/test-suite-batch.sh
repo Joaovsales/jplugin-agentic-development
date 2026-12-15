@@ -152,7 +152,7 @@ rm -f "$WORK/suite-modified.txt"
 COMMON="$(git -C "$WORK" rev-parse --path-format=absolute --git-common-dir)"
 mkdir -p "$COMMON/cached-suite/lock"
 printf '%s 2026-01-01T00:00:00Z\n' "$$" > "$COMMON/cached-suite/lock/owner"
-CACHED_SUITE_SLOTS=1 CACHED_SUITE_MAX_WAIT_SECONDS=0 close_case refused
+CACHED_SUITE_MAX_WAIT_SECONDS=0 close_case refused
 assert_eq 3 "$?" "refused: coordinator propagates cached-suite admission refusal"
 assert_eq "" "$(cat "$BATCH_RUN_LOG")" "refused: the test command never ran"
 assert_unpublished refused
@@ -183,7 +183,7 @@ git -C "$WORK" config push.followTags true
 close_case green
 assert_eq 0 "$?" "green: batch close succeeds"
 assert_eq green "$(cat "$BATCH_RUN_LOG")" "green: one full run tests both workers together"
-assert_contains "$(cat "$BOX/green.log")" "cached-suite: running in slot" "green: uses the cached-suite wrapper"
+assert_contains "$(cat "$BOX/green.log")" "cached-suite: running " "green: uses the cached-suite wrapper"
 assert_eq "$(git -C "$WORK" rev-parse HEAD)" \
   "$(git -C "$WORK" ls-remote origin refs/heads/batch/green | cut -f1)" "green: only the verified integration ref lands"
 assert_eq "$BASE" "$(git -C "$WORK" ls-remote origin refs/heads/master | cut -f1)" "green: the base branch was not pushed"
@@ -233,7 +233,7 @@ docs_branch() { git -C "$DOCS" checkout -q -f master && git -C "$DOCS" clean -qf
 docs_branch docs-only
 printf 'b\n' >> "$DOCS/docs/guide.md"; printf 'c\n' > "$DOCS/README.md"
 git -C "$DOCS" commit -qam docs && git -C "$DOCS" add README.md && git -C "$DOCS" commit -qm readme
-# A held suite slot must not matter: the skip never asks cached-suite for one.
+# A held suite lock must not matter: the skip never asks cached-suite for it.
 STORE="$(git -C "$DOCS" rev-parse --path-format=absolute --git-common-dir)/cached-suite"
 mkdir -p "$STORE/lock" && printf '%s 0\n' "$$" > "$STORE/lock/owner"
 assert_eq docs-only "$(docs_mode)" "docs-only: every changed path matches the declaration"
