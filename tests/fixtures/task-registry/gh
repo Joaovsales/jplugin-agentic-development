@@ -46,6 +46,7 @@
 #   GH_MOCK_FAIL_STATUS_READ fail only native issue status reads
 #   GH_MOCK_CLOSE_ON_STATUS_READ return the issue closed only for a native status read
 #   issue-<n>-after-read.json replaces issue-<n>.json after its first single read
+#   issues-after-read.json replaces issues.json after the next `issues` listing read
 #   GH_MOCK_BLANK_STATUS_NAME return a present native status with a blank name
 #   GH_MOCK_BLANK_STATUS_NAME_WRITE return a PATCH response with a blank status name
 #   GH_MOCK_STATUS_UNAVAILABLE  successful status PATCH is ignored and returns status:null
@@ -353,6 +354,11 @@ if method == "GET":
             listing = listing[:1]
         if fault == "no-prev":
             link_header = link_header.split(", ", 1)[-1]
+        # The listing lagging a write: issues.json answers this read, then
+        # issues-after-read.json takes its place for every later one.
+        lagged = Path(data) / "issues-after-read.json"
+        if lagged.exists():
+            lagged.replace(Path(data) / "issues.json")
         answer(listing)
     found = re.fullmatch(r"issues/(\d+)", route)
     if found:
