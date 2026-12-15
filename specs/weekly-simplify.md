@@ -42,7 +42,7 @@ cloud run, and its mechanical checks were already suite tests.
 | # | Decision | Status |
 |---|---|---|
 | D1 | One weekly routine, Mondays 06:40 BRT, a fresh cloud session per run; the daily `simplify` and weekly `tidy` schedules stop | settled |
-| D2 | Body of work: the week's merges first, then the slowest tests, largest scripts and always-loaded text; `signals.py` is deleted | settled |
+| D2 | Body of work: the week's merges first, then the slowest tests, largest scripts and always-loaded text; a week with no merges reviews the whole tree, areas no earlier weekly PR touched first; `signals.py` is deleted | settled |
 | D3 | The bar: behavior kept (same tests before and after), and net lines removed or a measured saving; a bug only with a failing test; wording only for always-loaded text; no test that only pins prose | settled |
 | D4 | One batched PR; diff stats split code / tests / skill prose / other; no spec, plan or filed issue; nothing clears the bar → no PR; an earlier PR still open is carried forward by cherry-pick into the new branch and closed, because merging the default branch into it would put the week's other work under the unattended scan | settled |
 | D5 | `/quality-gate` and `/wrap-up-session` still run; the reviewer drops a finding with no reproduction | settled |
