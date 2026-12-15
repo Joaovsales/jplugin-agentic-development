@@ -13,7 +13,7 @@
 # The key is the working tree — tracked and untracked files, not ignored ones —
 # hashed through a temporary index, plus the command and the environment it ran
 # in: `uname -s`, the `${TEST_PYTHON:-python3} --version` line (`none` when the
-# interpreter is missing) and whether `gh` is on PATH. A green record from
+# interpreter is missing), whether `gh` is on PATH and TEST_IN_DOCKER. A green record from
 # another platform or toolchain is not evidence for this one, so it is not
 # reused. Records and the lock live under
 # `$(git rev-parse --git-common-dir)/cached-suite/`, shared by every worktree
@@ -66,15 +66,22 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # take_lock: 0 when this run holds the lock. Otherwise 1, with the holder's
-# record in $holder. mkdir is atomic, so exactly one contender creates it.
+# record in $holder. Ownership is the exclusive (noclobber) write of
+# $LOCK/owner, not mkdir alone: some mkdir builds report success to two
+# contenders racing on one directory (#415).
 take_lock() {
-  local stale="$STORE/stale.$$" record="" attempt
+  local stale="$STORE/stale.$$" record="" attempt mine
   # A failed mkdir with no lock on disk is a release in between: try once more.
   for attempt in 1 2; do
     if mkdir "$LOCK" 2>"$SCRATCH/mkdir.err"; then
-      MINE="$$ $(utc_now)"
-      printf '%s\n' "$MINE" > "$LOCK/owner" || die "cannot write $LOCK/owner"
-      return 0
+      mine="$$ $(utc_now)"
+      if ( set -C; printf '%s\n' "$mine" > "$LOCK/owner" ) 2>"$SCRATCH/owner.err"; then
+        MINE=$mine
+        return 0
+      fi
+      # Another contender's record is already there: the lock is theirs.
+      [ -e "$LOCK/owner" ] || die "cannot write $LOCK/owner: $(cat "$SCRATCH/owner.err")"
+      break
     fi
     [ -e "$LOCK" ] && break
   done
@@ -96,7 +103,8 @@ take_lock() {
     printf 'cached-suite: took over the lock of pid %s, which is no longer running\n' "$pid" >&2
     rm -rf "$stale"
   else
-    mv "$stale" "$LOCK" 2>/dev/null || rm -rf "$stale"
+    # Put it back only where no newer lock stands, or mv would nest inside it.
+    if [ -e "$LOCK" ] || ! mv "$stale" "$LOCK" 2>/dev/null; then rm -rf "$stale"; fi
   fi
   return 1
 }
@@ -139,6 +147,8 @@ environment_key() {
   uname -s
   "${TEST_PYTHON:-python3}" --version 2>/dev/null || printf 'none\n'
   if command -v gh >/dev/null 2>&1; then printf 'gh present\n'; else printf 'gh absent\n'; fi
+  # tests/run.sh may hand the run to a Linux container; that is another platform.
+  printf 'docker %s\n' "${TEST_IN_DOCKER-}"
 }
 COMMAND_HASH="$( { environment_key; printf '%s\0' "$@"; } | git hash-object --stdin)"
 wait_for_lock

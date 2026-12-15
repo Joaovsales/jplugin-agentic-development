@@ -349,11 +349,13 @@ def gate_round() -> int:
 def derive_verdict(outcome: Dict, parent: Optional[str], round_number: int = 1) -> str:
     """STOP on a MUST-FIX or red tests; HOLD on more than three SHOULD-FIX (summed
     up the chain) or on an inline review, which only the owner's approval clears.
-    From LIMITS_ROUND on, this round's SHOULD-FIX findings no longer count."""
+    From LIMITS_ROUND on, no SHOULD-FIX counts, this round's or the chain's."""
     unresolved = outcome.get("unresolved", [])
-    should_fix = _should_fix_count(unresolved) if round_number < LIMITS_ROUND else 0
-    if parent:
-        should_fix += chain_should_fix_carry(parent)
+    should_fix = 0
+    if round_number < LIMITS_ROUND:
+        should_fix = _should_fix_count(unresolved)
+        if parent:
+            should_fix += chain_should_fix_carry(parent)
 
     if _has_must_fix(unresolved) or outcome["tests"]["exit"] != 0:
         return "STOP"

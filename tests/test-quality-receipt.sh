@@ -435,6 +435,11 @@ set_round "$STORE2B" "$(git -C "$REPO2B" rev-parse --abbrev-ref HEAD | tr '/' '-
 make_outcome "$BOX/outcome-delta-carry2.json" "$TREE2B3" no 2 GO 0 '["feature.txt"]' ""
 OUT="$(receipt_in "$REPO2B" write --outcome "$BOX/outcome-delta-carry2.json" --parent "$FP2B2")"
 assert_contains "$OUT" "verdict HOLD" "write: SHOULD-FIX carried through a GO link back to the approved HOLD force HOLD"
+# From round 3 the carry stops counting too: the same delta as round 4 is GO.
+set_round "$STORE2B" "$(git -C "$REPO2B" rev-parse --abbrev-ref HEAD | tr '/' '-')" 3
+OUT="$(receipt_in "$REPO2B" write --outcome "$BOX/outcome-delta-carry2.json" --parent "$FP2B2")"
+assert_contains "$OUT" "round: 4" "write: a delta after round 3 is round 4"
+assert_contains "$OUT" "verdict GO" "write: from round 3, SHOULD-FIX carried up the chain no longer derive HOLD"
 
 # --- an inline review in the parent chain stays disclosed on a delta receipt --
 # The delta reviews only its own paths, so the parent's inline review still

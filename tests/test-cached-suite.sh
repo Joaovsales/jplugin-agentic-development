@@ -127,6 +127,8 @@ assert_contains "$OUT" "ran env" "environment: another uname -s is not a reuse"
 OUT="$( (cd "$FIX" && TEST_PYTHON="$BOX/no-such-python" bash "$SCRIPT" -- bash "$BOX/count.sh" env) 2>&1)"
 assert_contains "$OUT" "ran env" "environment: a missing interpreter keys as none and still runs"
 assert_file_contains "$SCRIPT" 'command -v gh' "environment: the key includes whether gh is present"
+OUT="$( (cd "$FIX" && TEST_IN_DOCKER=1 TEST_PYTHON="$BOX/py-a" bash "$SCRIPT" -- bash "$BOX/count.sh" env) 2>&1)"
+assert_contains "$OUT" "ran env" "environment: a run handed to Docker is not a reuse of a host run"
 
 # --- lock (AC 2): one run at a time, a dead holder is taken over ------------
 cat > "$BOX/slow.sh" <<'EOF'
@@ -221,6 +223,18 @@ OUT="$( (cd "$FIX" && CACHED_SUITE_MAX_WAIT_SECONDS=0 bash "$SCRIPT" -- bash "$B
 assert_eq "3" "$STATUS" "unwritten owner: the run does not take the lock"
 assert_not_contains "$OUT" "ran mid-write" "unwritten owner: nothing ran"
 assert_file_exists "$CLAIM" "unwritten owner: the lock is left in place"
+free_claim
+
+# A mkdir that reports success on an existing lock (#415) does not make a
+# second owner: ownership is the exclusive write of the owner record.
+mkdir -p "$BOX/liebin" "$CLAIM"
+printf '#!/bin/sh\n/bin/mkdir -p "$@"\n' > "$BOX/liebin/mkdir"
+chmod +x "$BOX/liebin/mkdir"
+printf '%s 2026-01-01T00:00:00Z\n' "$$" > "$CLAIM/owner"
+OUT="$( (cd "$FIX" && PATH="$BOX/liebin:$PATH" CACHED_SUITE_MAX_WAIT_SECONDS=0 bash "$SCRIPT" -- bash "$BOX/count.sh" mkdir-lie) 2>&1)"; STATUS=$?
+assert_eq "3" "$STATUS" "mkdir lie: the second contender does not take the lock"
+assert_not_contains "$OUT" "ran mkdir-lie" "mkdir lie: nothing ran"
+assert_file_contains "$CLAIM/owner" "$$ 2026-01-01" "mkdir lie: the holder's record is untouched"
 free_claim
 
 # Release removes only this run's own record.
