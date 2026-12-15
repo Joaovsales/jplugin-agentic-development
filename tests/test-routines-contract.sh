@@ -119,7 +119,7 @@ assert_contains "$spine" "non-skippable" "Contract: the spine marks its non-skip
 wrapup_rows="$(grep -cE '^\| [0-9a-c]+ \| .?/wrap-up-session' "$CANON" || true)"
 assert_eq "2" "$wrapup_rows" \
   "Contract: /wrap-up-session appears as exactly two step rows, one per spine"
-for routine in plan fix improve simplify janitor architect tidy workflow; do
+for routine in plan fix improve simplify janitor architect workflow; do
   section="$(awk -v r="$routine" 'index($0, "### `" r "` — steps") == 1 {found=1; next} found && /^### / {exit} found {print}' "$CANON")"
   assert_not_contains "$section" "/wrap-up-session" \
     "Contract: $routine's own section does not restate /wrap-up-session"
@@ -132,14 +132,12 @@ done
 assert_file_matches "$CANON" '^### Crossing the plan handover' \
   "AC1: the plan-handover crossing map has a section of its own"
 crossing="$(awk '/^### Crossing the plan handover/{f=1;next} f&&/^##/{exit} f' "$CANON")"
-for owner in /auto-push /yolo /make-it-simpler; do
+for owner in /auto-push /yolo; do
   assert_contains "$crossing" "$owner" \
     "AC1: the crossing section names $owner as owning its crossing"
 done
-assert_contains "$crossing" "simplify" \
-  "AC1: the crossing section names simplify"
-assert_contains "$crossing" "Overrides" \
-  "AC1: simplify crosses through /make-it-simpler § Overrides"
+assert_contains "$crossing" "\`simplify\` never crosses" \
+  "AC1: the crossing section says simplify has no planner to cross"
 for lane in improve refactor babysit; do
   assert_contains "$crossing" "$lane" \
     "AC1: the crossing section names ownerless lane $lane"
@@ -170,7 +168,7 @@ assert_file_not_matches ".agents/skills/wrap-up-session/references/routine-promp
   "AC2: the improve routine prompt no longer says to confirm the plan yourself"
 
 # --- producers: the second spine ---------------------------------------------
-for routine in janitor architect tidy workflow; do
+for routine in janitor architect workflow; do
   assert_file_matches "$CANON" "^\| \`$routine\` \|" \
     "Contract: producer \`$routine\` has a row in the routine table"
   assert_file_matches "$CANON" "^### .$routine. — steps" \
@@ -197,7 +195,7 @@ done
 # AC6): each routine's section names its lane file and restates no row, so the
 # gates below are read from the lane file and the section is pinned row-free.
 LANES=".agents/skills/task-registry/lanes"
-for routine in plan fix improve simplify janitor architect tidy workflow; do
+for routine in plan fix improve simplify janitor architect workflow; do
   section="$(awk -v r="$routine" 'index($0, "### `" r "` — steps") == 1 {found=1; next} found && /^### / {exit} found {print}' "$CANON")"
   assert_contains "$section" "$routine.md" \
     "Contract: $routine's section names its lane file"
@@ -255,8 +253,8 @@ EOF
 # --- the ledger rule itself --------------------------------------------------
 assert_prose_contains "$CANON" "skip: <reason>" \
   "Contract: a step that could not run is retained with skip: <reason>"
-assert_prose_contains "$CANON" "tasks/todo.md" \
-  "Contract: the executed step list is written to tasks/todo.md"
+assert_prose_contains "$CANON" "into the session file" \
+  "Contract: the executed step list is written to the session file"
 
 # --- concurrency claim -------------------------------------------------------
 assert_prose_contains "$CANON" "in-progress" \

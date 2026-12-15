@@ -6,7 +6,6 @@ implementation_paths:
   - .agents/skills/system-design-planning/SKILL.md
   - .agents/skills/yolo/SKILL.md
   - .agents/skills/auto-push/SKILL.md
-  - .agents/skills/make-it-simpler/SKILL.md
   - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/scripts/spec-reconcile.py
   - README.md
@@ -250,7 +249,7 @@ The outcome file lives outside the worktree and is one of two shapes:
 | A refusal | a planner whose `/spec-review` call ends in a refusal stops there, relays it and prints no build prompt |
 | A settled `RV` row | when the user settles an `RV<run>-<n>` row on option A, the planner makes the edit that finding asks, reading it from the record's report, and then re-runs `/slice`. Option B changes nothing in the spec's body |
 | Change requests | a change request after the review re-runs `/slice` only; the review runs once per planning session unless the user types it again |
-| Unattended callers | no caller crosses a `not ready:` line. `/yolo`'s Step 1 override never answers a row whose ID begins `RV`; `/auto-push` asks no `y`; `/make-it-simpler` and an ownerless lane run stop without building |
+| Unattended callers | no caller crosses a `not ready:` line. `/yolo`'s Step 1 override never answers a row whose ID begins `RV`; `/auto-push` asks no `y`; an ownerless lane run stops without building. `/make-it-simpler` runs no planner since master #581, so it never meets the line |
 
 ```sequence
 caption: a MUST-FIX from the review to the readiness gate
@@ -408,7 +407,7 @@ Sizing: 7 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: 4 sy
 | 3 | Record exclusion | Spec reconciliation never collects a review record as a spec. | `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, `tests/test-living-spec-reconciliation.sh` | — | 5 | `bash tests/test-living-spec-reconciliation.sh` | 2 files · 2 systems · 1 AC |
 | 4 | Lenses and review skill | The four lens files exist and `/spec-review` dispatches its reviewer once, answers every finding and records the run; contract exposed: its closing lines. | `.agents/skills/spec-review/SKILL.md`, `.agents/skills/spec-review/references/**`, `tests/test-spec-review.sh`, `tests/test-review-context.sh`, `tests/test-model-tiers.sh` | 2 | 6, 7, 8 | `bash tests/test-spec-review.sh && bash tests/test-review-context.sh && bash tests/test-model-tiers.sh` | 8 files · 4 systems · 3 ACs |
 | 5 | Planner wiring | `/plan` Step 3.5 and `/system-design-planning` Step 5 invoke the skill and re-run `/slice`, and the build session's live run on a copy of this spec is logged. | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `tests/test-doc-conventions.sh`, `tests/test-review-context.sh` | 4 | 9, 10, 11 | `bash tests/test-doc-conventions.sh && bash tests/test-review-context.sh` | 4 files · 4 systems · 3 ACs |
-| 6 | Unattended callers | No caller crosses a `not ready:` line, and the three callers that build in place say so. | `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md`, `tests/test-doc-conventions.sh` | 5 | 12 | `bash tests/test-doc-conventions.sh` | 5 files · 5 systems · 1 AC |
+| 6 | Unattended callers | No caller crosses a `not ready:` line, and the callers that build in place say so. | `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `tests/test-doc-conventions.sh` | 5 | 12 | `bash tests/test-doc-conventions.sh` | 4 files · 4 systems · 1 AC |
 | 7 | Attribution | The upstream revision, the adapted files and the Apache-2.0 notice are recorded in the notices file, the upstream registry and the skill's body, and the glossary defines the two new terms. | `THIRD_PARTY_NOTICES.md`, `.github/upstreams.json`, `.agents/skills/spec-review/SKILL.md`, `tasks/concepts.md`, `tests/test-spec-review.sh` | 4 | 13, 14 | `bash tests/test-spec-review.sh && bash tests/test-upstream-drift.sh` | 5 files · 5 systems · 2 ACs |
 
 Build prompt:
@@ -416,7 +415,7 @@ Build prompt:
 ```
 Invoke `/build` for `specs/spec-review.md`.
 Plan: `tasks/plans/spec-review.md`, 7 slices, ready set <1, 3>.
-Files: .agents/skills/spec-review/**, .agents/skills/quality-gate/scripts/review_evidence.py, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, .agents/skills/make-it-simpler/SKILL.md, .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/scripts/spec-reconcile.py, README.md, THIRD_PARTY_NOTICES.md, .github/upstreams.json, tasks/concepts.md, tests/test-spec-review.sh, tests/test-quality-receipt.sh, tests/test-review-context.sh, tests/test-model-tiers.sh, tests/test-doc-conventions.sh, tests/test-living-spec-reconciliation.sh.
+Files: .agents/skills/spec-review/**, .agents/skills/quality-gate/scripts/review_evidence.py, .agents/skills/plan/SKILL.md, .agents/skills/system-design-planning/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/scripts/spec-reconcile.py, README.md, THIRD_PARTY_NOTICES.md, .github/upstreams.json, tasks/concepts.md, tests/test-spec-review.sh, tests/test-quality-receipt.sh, tests/test-review-context.sh, tests/test-model-tiers.sh, tests/test-doc-conventions.sh, tests/test-living-spec-reconciliation.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
@@ -478,7 +477,7 @@ Constraints:
 - AC9: `/plan` carries a Step 3.5 that invokes `/spec-review` and then re-runs Step 3; it states that a refusal ends the step with no build prompt, that an `RV` row settled on option A is a change request whose edit is read from the record, and that a change request large enough to doubt the review is a reason to run it again. No existing step is renumbered, and the line that invokes `/slice` in Step 3 still starts with the word Invoke.
 - AC10: `/system-design-planning` Step 5 invokes `/spec-review` for every spec, dispatches no reviewer itself, re-runs Step 3.5 and states the same three rules as AC9; its *Model Routing* and *Integration* sections name the skill; and `tests/test-review-context.sh` no longer lists `skills/system-design-planning/SKILL.md` as a dispatch site.
 - AC11: `/spec-review`, run by the build session itself on a copy of `specs/spec-review.md` in its scratch directory, writes a record beside the copy; `spec_review.py findings` on the outcome it used exits 0; and the walkthrough, with the `Review:` and `Paraphrase:` lines it printed, is logged in `tasks/e2e-log.md`.
-- AC12: `routines.md` § *Crossing the plan handover* states that no caller crosses a `not ready:` line, and `/yolo`, `/auto-push` and `/make-it-simpler` each name that rule beside their `/plan` overrides; `/yolo` states that its Step 1 override never answers a row whose ID begins `RV`.
+- AC12: `routines.md` § *Crossing the plan handover* states that no caller crosses a `not ready:` line, and `/yolo` and `/auto-push` each name that rule beside their `/plan` overrides (`/make-it-simpler` has run no planner since master #581); `/yolo` states that its Step 1 override never answers a row whose ID begins `RV`.
 - AC13: `THIRD_PARTY_NOTICES.md` carries an entry for google/elephant-goldfish-model at revision `70406c4d22cc7ea8299637c2c5b44625c48b3f08` listing the upstream files adapted — `agents/comprehension.md`, `agents/zoom_out.md`, `agents/implementation_readiness.md`, `resources/document_standards/zoom-out-standard.md` and `resources/document_standards/implementation-readiness-standard.md` — stating they were modified, with the Apache-2.0 notice. `.github/upstreams.json` carries a source with `id` `elephant-goldfish-model`, `url` `https://github.com/google/elephant-goldfish-model.git`, `ref` `refs/heads/main`, that `baseline`, those five `paths` plus `LICENSE`, and `source_notice` `THIRD_PARTY_NOTICES.md`. `tests/test-spec-review.sh` asserts the source's id, its baseline, each path and the notices entry, and `tests/test-upstream-drift.sh` still passes. The skill's § *Provenance* says what is upstream's and what is local.
 - AC14: `tasks/concepts.md` defines **goldfish** and **review record** in alphabetical position under *Project vocabulary*, the existing **round** entry is unchanged, the skill's overview calls its reviewer a goldfish, and `tests/test-spec-review.sh` asserts both entries and that use.
 
@@ -488,7 +487,7 @@ Constraints:
 - `.agents/skills/quality-gate/scripts/review_evidence.py` — the lens set becomes an argument; `review_findings` is added
 - `.agents/skills/plan/SKILL.md` — Step 3.5
 - `.agents/skills/system-design-planning/SKILL.md` — Step 5, *Model Routing*, *Integration*
-- `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md` — the `not ready:` rule beside each `/plan` override
+- `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — the `not ready:` rule beside each `/plan` override
 - `.agents/skills/wrap-up-session/references/routines.md` — the rule itself, in § *Crossing the plan handover*
 - `.agents/skills/wrap-up-session/scripts/spec-reconcile.py` — skips `*.review.md`
 - `README.md` — the generated skills-table row

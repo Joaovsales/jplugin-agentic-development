@@ -146,7 +146,10 @@ simplify = simplify
 plan = /plan, /wrap-up-session
 fix = /debug, /quality-gate, /wrap-up-session
 improve = /plan, /build, /quality-gate, /wrap-up-session
-simplify = /make-it-simpler, /plan, /build, /quality-gate, /wrap-up-session
+; Upgrading from a release whose simplify chain ran /plan and /build: a
+; project that declared that chain replaces it with this line, or the lane
+; keeps planning and building after a review that writes no spec.
+simplify = /make-it-simpler, /quality-gate, /wrap-up-session
 build = /build, /quality-gate, /wrap-up-session
 
 ; ---------------------------------------------------------------------------

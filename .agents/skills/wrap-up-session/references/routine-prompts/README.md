@@ -12,19 +12,17 @@ sub-agents where the harness offers them and run inline where it does not.
 |---|---|---|---|---|---|
 | `janitor` | producer | `janitor.md` | `/sweep --routine janitor` | Planner | weekly |
 | `architect` | producer | `architect.md` | `/sweep --routine architect` | Planner | weekly |
-| `tidy` | producer | `tidy.md` | `/tidy` | Planner | weekly |
 | `workflow` | producer | `workflow.md` | `/sweep --routine workflow` | Planner | weekly, after a manual run |
 | `fix` | consumer | `fix.md` | `/debug #N` | Builder | daily |
 | `improve` | consumer | `improve.md` | `/plan` from `task-registry show <N>`, then `/build` | Builder | daily |
 | `plan` | consumer | `plan.md` | `/plan` from `task-registry show <N>` | Planner | daily |
-| `simplify` | consumer | `simplify.md` | `/make-it-simpler --unattended` | Planner | daily |
+| `simplify` | consumer | `simplify.md` | `/make-it-simpler --weekly` | Planner | weekly |
 
 Producers run on the **Planner** tier because verification and design review are
 judgement; consumers `fix` and `improve` run on the **Builder** tier because the
-issue body already carries the reproduction and the proposed fix. `simplify` is a
-consumer that files its own candidates first, so it runs on **Planner**: its
-rank, deep review and minor/significant call are the same judgement a producer
-makes. Cadence is the
+issue body already carries the reproduction and the proposed fix. `simplify`
+reviews a week of merges rather than one issue, so it runs on **Planner**: what
+to share, delete or leave is the same judgement a producer makes. Cadence is the
 operator's — weekly for producers so consumers have a week of daily runs to drain
 what they filed.
 
@@ -53,11 +51,6 @@ Configure once per project:
   needs whatever that skill's doctor step needs — a database, seeded fixtures, a
   browser. A feature that cannot launch is a coverage gap, not a finding, so an
   environment that launches nothing produces a record that proves nothing.
-- **`tidy` only: an authenticated `gh` that can read pull requests.** Its
-  `worktrees` check proves a merge by listing the merged pull requests; without
-  it every worktree is report-only. A fresh checkout has no installed copies
-  and no worktrees, so `installed` and `worktrees` report *skipped* there —
-  those two surfaces are only ever checked by a run on the operator's machine.
 - **`workflow` only: the operator's own transcripts, and a manual run first.**
   The engine reads this repository's sessions under `~/.claude/projects` on
   the machine that runs it — each user's own — and keeps its cursor under
