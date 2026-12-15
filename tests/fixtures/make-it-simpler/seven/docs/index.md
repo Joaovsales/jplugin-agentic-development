@@ -1,3 +1,0 @@
-# Index
-
-- `docs/c.md`

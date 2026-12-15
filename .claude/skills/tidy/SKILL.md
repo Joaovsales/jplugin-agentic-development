@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename, or from the weekly tidy routine; --report writes nothing."
+description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename; --report writes nothing."
 argument-hint: "[--report] [--check <name>[,<name>]]"
 disable-model-invocation: false
 harness: claude
@@ -41,13 +41,12 @@ an issue and fixes it. `/tidy` is deliberately
   onto whatever branch it was given and **opens no pull request**; the host
   routine's `/wrap-up-session` opens it. Review *is* the gate.
 
-`tidy` is registered as a producer-shaped routine on the branch
-`routine/tidy/<YYYYMMDD>-sweep` (formatted by `routine_branch.py format tidy
-<YYYYMMDD> sweep`) in `.agents/skills/wrap-up-session/references/routines.md`
-§ *`tidy` — steps*; the scheduler prompt is
-`.agents/skills/wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
-skill, then `/wrap-up-session`. Cadence and the `TASK_REGISTRY_TRUSTED_CONFIG=1`
-environment are the scheduler's, not this file's.
+`/tidy` runs by hand, on the operator's machine: half its checks read that
+machine (`installed`, `worktrees`, `strays`, `graph`, `tools`) and have nothing
+to read in a fresh cloud checkout. It is no scheduled routine; the weekly
+`simplify` routine covers leftovers in the tree, and the suite's own tests
+(`tests/test-skills-table.sh`, `tests/test-citations.sh`, the retirement tests)
+catch the mechanical drift on the pull request that causes it.
 
 ## Modes
 
