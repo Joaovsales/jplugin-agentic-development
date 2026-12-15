@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename, or from the weekly tidy routine; --report writes nothing."
+description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename; --report writes nothing."
 argument-hint: "[--report] [--check <name>[,<name>]]"
 disable-model-invocation: false
 harness: claude
@@ -38,16 +38,15 @@ an issue and fixes it. `/tidy` is deliberately
   with a derived ID, the dedupe set, a session record — so the `fix` and `improve`
   consumers pick the work up through their normal selectors.
 - Every tree edit still ends in a human-reviewed pull request. The skill commits
-  onto whatever branch it was given and **opens no pull request**; the host
-  routine's `/wrap-up-session` opens it. Review *is* the gate.
+  onto whatever branch it was given and **opens no pull request**; the operator's
+  `/wrap-up-session` opens it. Review *is* the gate.
 
-`tidy` is registered as a producer-shaped routine on the branch
-`routine/tidy/<YYYYMMDD>-sweep` (formatted by `routine_branch.py format tidy
-<YYYYMMDD> sweep`) in `.agents/skills/wrap-up-session/references/routines.md`
-§ *`tidy` — steps*; the scheduler prompt is
-`.agents/skills/wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
-skill, then `/wrap-up-session`. Cadence and the `TASK_REGISTRY_TRUSTED_CONFIG=1`
-environment are the scheduler's, not this file's.
+`/tidy` runs by hand, on the operator's machine: half its checks read that
+machine (`installed`, `worktrees`, `strays`, `graph`, `tools`) and have nothing
+to read in a fresh cloud checkout. It is no scheduled routine; the weekly
+`simplify` routine covers leftovers in the tree, and the suite's own tests
+(`tests/test-skills-table.sh`, `tests/test-citations.sh`, the retirement tests)
+catch the mechanical drift on the pull request that causes it.
 
 ## Modes
 
@@ -243,7 +242,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
 9. **One concern per commit.** Strays, a table row, a banner line, a reference:
    four findings, four commits, each message naming the check —
    `chore(tidy): <check> — <what>`.
-10. **Never on the default branch.** The host supplies the branch; the skill
+10. **Never on the default branch.** The operator supplies the branch; the skill
     verifies before its first commit that it is neither the default branch
     (resolved from `origin/HEAD`; `master`/`main` without a remote) nor a
     detached `HEAD`, and stops if it is either.
@@ -293,7 +292,7 @@ commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
 6. **Step ledger** — the rows from `tasks/todo.md`, ticked.
 
 A clean pass still writes the record (outside `--report`). The skill then stops: it **opens no pull
-request**; the host's `/wrap-up-session` does.
+request**; the operator's `/wrap-up-session` does.
 
 ## Allowlist
 
