@@ -10,8 +10,8 @@ Runs when an issue carries the `simplify` label, or the goal asks to make
 something simpler, remove dead code, share duplicated code, or trim what is too
 long. A simplification preserves behavior and carries its proof; a design
 choice is not one and belongs to `plan`. The scheduled entry is
-`/make-it-simpler --weekly`, which reads the week's merges and every open
-`simplify` issue rather than selecting one.
+`/make-it-simpler --weekly`, which reviews the week's merges and takes the
+issue `select` names as one more candidate rather than claiming it.
 
 1. `/make-it-simpler <ref>` — before-proof, the review, one commit per simplification, after-proof — **non-skippable**
 2. `/quality-gate` — every finding carries a reproduction or is dropped; the declared `Behavior changes:` is the intent — **non-skippable**

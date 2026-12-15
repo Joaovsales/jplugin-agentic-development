@@ -38,8 +38,8 @@ an issue and fixes it. `/tidy` is deliberately
   with a derived ID, the dedupe set, a session record — so the `fix` and `improve`
   consumers pick the work up through their normal selectors.
 - Every tree edit still ends in a human-reviewed pull request. The skill commits
-  onto whatever branch it was given and **opens no pull request**; the host
-  routine's `/wrap-up-session` opens it. Review *is* the gate.
+  onto whatever branch it was given and **opens no pull request**; the operator's
+  `/wrap-up-session` opens it. Review *is* the gate.
 
 `/tidy` runs by hand, on the operator's machine: half its checks read that
 machine (`installed`, `worktrees`, `strays`, `graph`, `tools`) and have nothing
@@ -242,7 +242,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
 9. **One concern per commit.** Strays, a table row, a banner line, a reference:
    four findings, four commits, each message naming the check —
    `chore(tidy): <check> — <what>`.
-10. **Never on the default branch.** The host supplies the branch; the skill
+10. **Never on the default branch.** The operator supplies the branch; the skill
     verifies before its first commit that it is neither the default branch
     (resolved from `origin/HEAD`; `master`/`main` without a remote) nor a
     detached `HEAD`, and stops if it is either.
@@ -292,7 +292,7 @@ commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
 6. **Step ledger** — the rows from `tasks/todo.md`, ticked.
 
 A clean pass still writes the record (outside `--report`). The skill then stops: it **opens no pull
-request**; the host's `/wrap-up-session` does.
+request**; the operator's `/wrap-up-session` does.
 
 ## Allowlist
 

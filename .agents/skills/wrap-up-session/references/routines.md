@@ -345,9 +345,9 @@ Step 4 is the lane file `simplify.md` in `<this skill>/../task-registry/lanes/`:
 routine's step list, its chain is derived from them, and `task-registry lanes
 simplify` prints it. The rows are not restated here (specs/lane-catalogue.md).
 Unlike the other consumers, the scheduled entry `/make-it-simpler --weekly`
-**replaces spine steps 1–3**: it reviews the week's merges and reads every open
-`simplify` issue as a candidate instead of selecting and claiming one, and it
-continues last week's PR while that is still open. A week where nothing clears
+**replaces spine steps 1–3**: it reviews the week's merges, takes the
+`simplify` issue `select` names as one more candidate instead of claiming it,
+and carries last week's still-open PR forward into the new one. A week where nothing clears
 `/make-it-simpler` § *The bar* exits 0 silently, with no branch.
 
 ### `build` — steps (deferred, #98)
@@ -491,9 +491,11 @@ no `Closes #N` and no `--draft`.
 | any other `routine/<name>/<n>-<slug>` | none | conventional | `Closes #N` |
 | outside `routine/` | none | conventional | whatever the session warrants |
 
-A producer branch's number is a **run stamp** (`YYYYMMDD`), not an issue. It is
-never looked up as one, so the "issue is missing or closed" report below does
-not apply to it; the issues a producer PR references are the ones the session
+A producer branch's number is a **run stamp** (`YYYYMMDD`), not an issue, and so
+is the weekly `routine/simplify/<YYYYMMDD>-sweep` branch's. A stamp is never
+looked up as one, so the "issue is missing or closed" report below does not
+apply to it; the issues a simplify PR closes are the ones its body names, and
+the issues a producer PR references are the ones the session
 record's *Filed* section lists, read from that file. When the record says
 `Filed: none`, the body carries no `Refs` line and says so.
 

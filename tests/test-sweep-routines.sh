@@ -228,6 +228,14 @@ assert_file_contains "$readme" "verify-<app>" \
 assert_file_matches "$readme" '^\| `simplify` \| consumer \| `simplify.md` \| `/make-it-simpler --weekly` \|' \
   "AC8: the README table routes simplify to its prompt and skill"
 
+# specs/weekly-simplify.md AC1, AC3: the weekly routine carries no ranking
+# script or reference pages, and the tidy routine left no prompt or lane.
+assert_eq "SKILL.md" "$(git ls-files .agents/skills/make-it-simpler | sed 's|.*/||')" \
+  "weekly-simplify AC1: /make-it-simpler is its SKILL.md alone"
+assert_file_absent "$PROMPTS/tidy.md" "weekly-simplify AC3: no tidy routine prompt"
+assert_file_absent .agents/skills/task-registry/lanes/tidy.md "weekly-simplify AC3: no tidy lane"
+assert_file_not_matches "$readme" '^\| `tidy` \|' "weekly-simplify AC3: the routine table has no tidy row"
+
 # ============================================================================
 # AC9 — the retired skill is gone from everything outside tasks/ and specs/
 # ============================================================================

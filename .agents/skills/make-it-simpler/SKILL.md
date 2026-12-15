@@ -66,9 +66,9 @@ cut; there is no spec and no plan, because the PR is the proposal.
 ## PR body
 
 - **Diff stats by bucket** — code, tests, skill prose, other — from
-  `git diff --numstat <base>...HEAD`, so a large test diff never hides a large code one:
+  `git diff --numstat --no-renames <base>...HEAD`, so a large test diff never hides a large code one:
   ```bash
-  git diff --numstat <base>...HEAD | awk '{b="other"} $3~/^tests\//{b="tests"} $3~/\.(py|sh|ts|tsx|js)$/ && $3!~/^tests\//{b="code"} $3~/\.md$/ && $3~/^(\.agents|\.claude|AGENTS\.md|README\.md)/{b="skill prose"} {a[b]+=$1; d[b]+=$2} END {for (k in a) printf "%s +%d -%d\n", k, a[k], d[k]}'
+  git diff --numstat --no-renames <base>...HEAD | awk '{b="other"} $3~/^tests\//{b="tests"} $3~/\.(py|sh|ts|tsx|js)$/ && $3!~/^tests\//{b="code"} $3~/\.md$/ && $3~/^(\.agents|\.claude|AGENTS\.md|README\.md)/{b="skill prose"} {a[b]+=$1; d[b]+=$2} END {for (k in a) printf "%s +%d -%d\n", k, a[k], d[k]}'
   ```
 - **Changes** — one line each: what, why it pays (lines, seconds or tokens), the commit.
 - **Before- and after-proof** — the commands and their results.
@@ -79,16 +79,16 @@ cut; there is no spec and no plan, because the PR is the proposal.
 
 The scheduled entry: `<this skill>/../wrap-up-session/references/routine-prompts/simplify.md`.
 
-1. **Body of work.** Everything merged to the default branch in the last 7 days (`git log --since='7 days ago' --first-parent`), then one pass over the tree's largest costs: the slowest test files, the largest scripts, the always-loaded text. Every open `simplify` issue is a candidate too; one fixed gets `Closes #N`.
-2. **One PR at a time.** An open PR from an earlier `routine/simplify/` branch is continued: check it out, merge the default branch in, add this week's commits, re-sync its body. Otherwise create `routine_branch.py format simplify <YYYYMMDD> sweep`.
+1. **Body of work.** Everything merged to the default branch in the last 7 days (`git log --since='7 days ago' --first-parent`), then one pass over the tree's largest costs: the slowest test files, the largest scripts, the always-loaded text. The oldest open `simplify` issue, which `task-registry select --routine simplify` names, is a candidate too; fixed, it gets `Closes #N`.
+2. **One PR at a time.** Create `routine_branch.py format simplify <YYYYMMDD> sweep` from the default branch. When an earlier `routine/simplify/` PR is still open, cherry-pick its commits onto the new branch first, then close it with a comment naming the new PR once that PR is open. One PR stays open, holding every week's unmerged work, and the new branch carries only simplify commits, never a merge of the week's other work.
 3. **Run** steps 1–5 above. Nothing clears the bar → exit 0 with no branch and no PR.
 
-It files no issues and writes no spec and no plan. There is no operator: never
-ask, and stop non-zero with one line naming the cause when the suite is red
-before any edit.
+It files no issues and writes no spec and no plan. It reaches the tracker only
+through `/task-registry`. There is no operator: never ask, and stop non-zero
+with one line naming the cause when the suite is red before any edit.
 
 ## Integration
 
 - **Called by**: the `simplify` routine (weekly), the `simplify` lane (`/go`, or an issue labelled `simplify`), the operator.
-- **Calls**: `/quality-gate`, `/wrap-up-session`.
+- **Calls**: `/task-registry` (with `--weekly`), `/quality-gate`, `/wrap-up-session`.
 - **Pairs with**: `/tidy` — the machine-local hygiene checks, run by hand; `/sweep --routine architect` — design debt, filed rather than fixed.
