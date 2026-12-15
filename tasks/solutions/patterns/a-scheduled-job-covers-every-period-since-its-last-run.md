@@ -4,31 +4,26 @@ date: 2026-12-14
 problem_type: pattern
 module: specs/session-recap.md (the run window)
 tags: [scheduling, catch-up, retention, cursor, cumulative, snapshots, session-recap]
-applies_when: specifying a recurring job whose default input is "the most recent period" (week, day, release) over a source that expires
+applies_when: specifying a recurring job whose default input is "the most recent period" (week, day, release) over a source that expires or reports cumulative values
 ---
 
-The SQLite revision of `/session-recap` first defaulted `collect` to "the most
-recent week that ended". The first quality-gate pass caught the cost: a cron
-run missed on a closed laptop is never caught up, and 30 days later the
-transcripts that week depended on are deleted, so the week is lost with no
-trace in any recap.
+A job that reads only "the most recent period that ended" never catches up a
+missed run, and once the source expires that period is lost with no trace.
+Start each run where the last *published* run ended, read from the remote
+store rather than a local checkout, and publish a run record even when the run
+found nothing, so the cursor always moves. A cursor read off "the newest stored
+period" has holes: a period with no data writes nothing, so the cursor sticks.
 
-Derive the default range from the store instead: every settled period after
-the newest one the store already holds, capped at what the source still keeps
-(five weeks for 30-day transcripts). An empty store takes the latest period
-alone.
+Do not promise to re-read an item a run refused: the next run starts after
+that period, so the item is gone. Refuse only what cannot be stored (a broken
+computed field), and store a bad judged value as null with a count.
 
-The same review round replaced a cross-run resume list and a compare-and-clear
-counter with one boolean `dirty` mark per week. Writers set it, and the
-renderer clears it inside its own transaction. When a run renders "whatever
-changed", that is all the resumption state it needs.
+When the source's values are cumulative (session cost, tokens), store each
+run's snapshot as-is and compute a period's figure at render time as the change
+since the newest earlier snapshot that holds the item. A long-lived item is
+then never counted twice, an item idle for a period is not counted again, and
+nothing is merged in place.
 
-The cloud revision (2026-12-15) went one step further after a critic pass. A
-cursor read off "the newest stored week" has two holes: a period with no data
-writes nothing, so the cursor never moves past it, and an item refused this
-run can never be re-read, because the next run starts after its period. Make
-the cursor the end of the last published run, and publish a run record even
-when it found nothing. When the source's values are cumulative (session cost),
-store each run's snapshot as-is and compute the per-period change at render
-time: a period's figure is the change since the item's previous snapshot, so a
-long-lived item is never counted twice and nothing is merged in place.
+History: the `/session-recap` SQLite draft (2026-12-14) used a newest-week
+cursor and a dirty mark per week; the cloud revision (2026-12-15) replaced both
+after a critic pass and a quality-gate pass.
