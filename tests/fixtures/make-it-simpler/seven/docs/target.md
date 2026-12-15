@@ -1,5 +1,0 @@
-# Target
-
-## Present Heading
-
-Body.

@@ -1,133 +1,94 @@
 ---
 name: make-it-simpler
-description: "Ship one behavior-preserving simplification, sized to one review, as a pull request; --unattended is the daily simplify routine. Use when a skill, doc or script has grown bulky or one rule lives in several files: 'make it simpler', 'simplify this', 'one home per rule', 'trim'. Not for bug fixes or behavior changes."
-argument-hint: "[#N | registry id | <path> | <focus text>] [--unattended | --prepare]"
+description: "Review a body of work for missed simplifications and apply them: code worth sharing, dead code, leftovers from earlier attempts, shortcuts taken, slow tests, always-loaded bulk. --weekly is the scheduled simplify routine. Use for 'make it simpler', 'simplify this', 'clean this up', 'dead code', 'dedupe', 'trim'. Not for behavior changes."
+argument-hint: "[#N | <path> | <a>..<b> | <focus text>] [--weekly]"
 disable-model-invocation: false
 harness: universal
 ---
 
-# /make-it-simpler — One simplification a day
+# /make-it-simpler — Review the body of work, apply what it missed
 
-## Overview
+One static prompt, run over a body of work, then the changes that clear the bar,
+each with its proof. The prompt is the skill; everything below scopes it,
+measures it and ships it.
 
-Finds the harness-shaped bulk ordinary review misses — one rule in many files,
-dead citations, always-loaded prose over budget — and turns one piece of it into
-a behavior-preserving pull request. Discovery is cheap signals first
-(`scripts/signals.py`, defined in `references/lens.md`), then a deep review of
-the top few. Every spec it writes carries the five practices of
-`references/safe-moves.md`. It never replaces `/tidy` (rot) or
-`/sweep --routine architect` (design debt, whose open `tech-debt` tasks are an
-input here), and it never builds a *significant* change.
+## The prompt
 
-## The Process
+> Review the complete body of work in scope. Identify missed opportunities for
+> simplicity and apply them. Reuse code that makes sense to be shared. Remove
+> code that is now dead. Find leftovers from previous attempts. Find the
+> shortcuts that were taken. Find the slow paths and the always-loaded bulk.
 
-### Read the argument
+Read the code, not a signal about it: open the files, trace the callers, run
+what you doubt. What it covers, concretely:
 
-First match wins:
+- **Shared code.** Two functions, scripts, test helpers or skill sections doing one job; fold them into the one that already has the callers.
+- **Dead code.** A function, flag, file, reference page or test nothing reaches (`git grep` the name; a test that exercises only the dead path goes with it).
+- **Leftovers.** Files and branches of logic an earlier attempt left behind: a fallback for a removed path, a register nothing reads, a stale `tasks/` file the tree has outgrown.
+- **Shortcuts.** A `TODO(shortcut):` whose trigger has fired; a special case a general path already covers.
+- **Slow paths.** The slowest test files (`bash tests/run.sh` prints seconds per file), a repeated process spawn, a fixture rebuilt per assertion.
+- **Always-loaded bulk.** Text every session pays for: `AGENTS.md`, skill `description` lines, the session banner.
 
-| `<arg>` | Mode |
+## Scope
+
+| Argument | Body of work |
 |---|---|
-| `#N` or a registry id | that task. On a `routine/simplify/` branch it is unattended lane step 1; anywhere else it is interactive and grilled — `<this skill>/../wrap-up-session/references/routines.md` § *Unattended detection* decides |
-| a tracked path prefix | interactive, candidates narrowed to it (`rank --path`) |
-| any other text | interactive; the text is the focus the top 3 are chosen against (how `/go` passes a goal) |
-| nothing | interactive over the whole tree |
+| `#N` | the issue's evidence; the PR carries `Closes #N` |
+| a path | that subtree |
+| `<a>..<b>` | the files that range changed |
+| other text | the whole tree, read against that focus |
+| nothing | the current branch's diff against the default branch; on a clean branch, the whole tree |
+| `--weekly` | § *Weekly* |
 
-`--unattended` is the scheduled entry (§ *Unattended*); `--prepare` runs its
-steps a–b only, interactively, and the operator commits the index rows.
+## The bar
 
-### Rank, review, classify, size
+A change goes in only with its proof, and a finding without proof is dropped,
+not reported:
 
-```bash
-python3 <this skill>/scripts/signals.py rank [--path <p>]...
-```
+- **It preserves behavior.** The tests that cover it pass before and after, the same command both times. A script keeps its inputs, outputs and exit codes; any change the simplification needs is listed under `Behavior changes:`.
+- **It pays.** It removes net lines, or it shows a measured saving: suite seconds, or always-loaded tokens (characters ÷ 4). Write the number.
+- **A bug needs a failing test.** A suspected bug goes in only with a test that fails before the fix. No reproduction, no change.
+- **Wording alone does not pay** unless the text is always loaded.
+- **No new guard for prose.** Do not add a test whose only job is to pin a sentence.
+- **A design choice is not a simplification.** A change that meets the bar in `/system-design-planning` § *When to Use / When Not* is not built: interactively, ask; with `--weekly`, list it under `Not done:` in the PR body.
 
-A non-zero exit stops the run loudly before anything is filed. Deep-review the
-top candidates: read each file, confirm or drop every **cue** (`lens.md`), and
-estimate the lines saved and the callers touched.
+## Run
 
-- **Significant** when the change meets the bar in `/system-design-planning` § *When to Use / When Not*; otherwise **minor**. The bar is cited, never restated.
-- **Size** against `<this skill>/../slice/references/sizing.md`. An unattended build is at most 3 slices and one area — one skill with its `references/`, or one script with its tests; a `duplicate-rule` move is one area under `references/safe-moves.md` § *Cross-area deduplication*.
+1. **Before-proof.** Run the tests that cover the scope through `<this skill>/../build/scripts/cached-suite.sh` and record the command and result; on `--weekly` or a whole-tree scope that is the full suite.
+2. **Review and apply.** Run the prompt over the scope. One commit per simplification, so each can be reverted alone.
+3. **After-proof.** The same commands, recorded beside the before-proof.
+4. **`/quality-gate`** on the changed files. The reviewer's brief adds the bar: a finding carries a concrete reproduction (a failing test or a command) or it is dropped.
+5. **`/wrap-up-session`.** The PR body carries the § *PR body* sections.
 
-### Offer the top 3
+Interactively, show what you would change before step 2 and take the operator's
+cut; there is no spec and no plan, because the PR is the proposal.
 
-Each candidate shown carries its signal, a `file:line` evidence quote, the
-estimated lines saved, the callers touched, and minor/significant. The operator
-picks one or declines: **none today writes nothing** — no task, no spec, no branch.
+## PR body
 
-A pick is filed and claimed (§ *Unattended* step b's commands, then
-`task-registry claim <ref> --routine simplify --apply --approve`). A significant
-pick is handed to `/plan`, or to `/system-design-planning` when it crosses its
-bar, and this skill stops. A minor pick goes to `/grilling` with four seeds, then the frontier:
+- **Diff stats by bucket** — code, tests, skill prose, other — from
+  `git diff --numstat --no-renames <base>...HEAD`, so a large test diff never hides a large code one:
+  ```bash
+  git diff --numstat --no-renames <base>...HEAD | awk '{b="other"} $3~/^tests\//{b="tests"} $3~/\.(py|sh|ts|tsx|js)$/ && $3!~/^tests\//{b="code"} $3~/\.md$/ && $3~/^(\.agents|\.claude|AGENTS\.md|README\.md)/{b="skill prose"} {a[b]+=$1; d[b]+=$2} END {for (k in a) printf "%s +%d -%d\n", k, a[k], d[k]}'
+  ```
+- **Changes** — one line each: what, why it pays (lines, seconds or tokens), the commit.
+- **Before- and after-proof** — the commands and their results.
+- **`Behavior changes:`** — a list, or `none`.
+- **`Not done:`** — design choices and anything found but not fixed, each with `file:line`.
 
-1. Scope — what is in and what is out.
-2. What stays byte-identical (outputs, exit codes, headings callers cite).
-3. The minor behavior changes expected, or `none`.
-4. The slice cap for this change.
+## Weekly
 
-### Write the spec and run the lane
+The scheduled entry: `<this skill>/../wrap-up-session/references/routine-prompts/simplify.md`.
 
-Write `specs/simplify-<slug>.md`, the path derived from the task's slug; an
-existing spec for it is reopened, not duplicated. The registry write always
-precedes the spec write. Its § Decisions seeds the five `safe-moves.md`
-practices as rows, in every spec this skill writes, beside the grilled answers;
-a task sized as one area through § *Cross-area deduplication* also seeds that section as a row.
+1. **Body of work.** Everything merged to the default branch in the last 7 days (`git log --since='7 days ago' --first-parent`), then one pass over the tree's largest costs: the slowest test files, the largest scripts, the always-loaded text. A week that merged nothing reviews the whole tree instead, starting with the areas no earlier weekly PR touched (`git log --first-parent --grep='^refactor(simplify): week of ' --name-only --format=` lists the ones that were; on a shallow clone, `git fetch --unshallow` first). The oldest open `simplify` issue, which `task-registry select --routine simplify` names, is a candidate too; fixed, it gets `Closes #N`.
+2. **One PR at a time.** Create `routine_branch.py format simplify <YYYYMMDD> sweep` from the default branch. When an earlier `routine/simplify/` PR is still open, cherry-pick its commits onto the new branch first, then close it with a comment naming the new PR once that PR is open. One PR stays open, holding every week's unmerged work, and the new branch carries only simplify commits, never a merge of the week's other work.
+3. **Run** steps 1–5 above. Nothing clears the bar → exit 0 with no branch and no PR.
 
-Before the first edit, record the **before-proof**: the affected-test command
-plus `bash tests/test-citations.sh`, command and result. Then run lane steps
-2–5 (`task-registry lanes simplify`); lane step 5 is the one home of what the PR
-body carries. `Simplified:` lists lines before→after per file and the
-always-loaded delta.
-
-### Unattended
-
-a. Rank, deep review, classify and size (§ *Rank, review, classify, size*) over the whole tree.
-b. File. For each confirmed candidate run `task-registry show <derived-id>` first and skip a `done` or `cancelled` id — `upsert` would reopen it. Then:
-   ```bash
-   python3 <this skill>/../task-registry/scripts/task-registry.py upsert \
-     --derive-id simplify --source <path> --fold-title --title '<signal> in <path>' \
-     --kind task --label simplify --evidence '<file:line> — <quote>' --criterion '<checkable>' --apply
-   ```
-   Minor and within the cap files `--kind task`; significant or over the cap files `--kind decision` (its `design-decision` label hands it to the `plan` routine). Only the `simplify` label is ever passed.
-c. Spine 1–3 (`<this skill>/../wrap-up-session/references/routines.md` § *The shared spine*): `select --routine simplify`, `claim`, branch `routine/simplify/<n>-<slug>`. The `tasks/todo.md` index rows step b wrote are the branch's first commit.
-d. Lane step 1 is `/make-it-simpler <ref>`: § *Scope stop*, then § *Write the spec and run the lane*, ending in a ready PR.
-
-The run has three ends, and the clone is clean after each (`git status --porcelain` empty):
-
-- **Ready PR** — a task was selected and built.
-- **Record PR** — decisions were filed but nothing was selected: a docs-only PR of the index rows on `routine/simplify/<YYYYMMDD>-record`, `Refs #N` per filed issue.
-- **Silent exit 0** — nothing filed and nothing selected: no output, no branch.
-
-An unreachable tracker prints the registry's `local-pending` lines and opens no branch.
-
-### Scope stop
-
-At lane step 1, before any edit, re-check the claimed task at `HEAD`. When it is
-significant, over the cap, or no longer reproduces: exit non-zero, open no PR,
-leave the claim in place, and print one line naming the task, the reason and
-the remedy — `scope stop: #N — <reason> — relabel design-decision, or close it`.
-
-### Overrides
-
-This skill is the third named exception to the fresh-session rule in
-`AGENTS.md` § *Workflow: PRD → Plan → Build → Wrap Up* — a planning session
-never builds. Like `/yolo` Phase A, it owns these overrides, and only these:
-
-| Step | Override |
-|---|---|
-| `/plan` Step 1 — Interview | the spec this skill wrote carries § Decisions; `/plan` prints `DECISIONS CARRIED` and asks nothing unattended. An interactive run was already grilled |
-| `/plan` Step 3 and Step 3.5 — Slice, review | an unattended run passes the flag to both: `/slice specs/<feature>.md --unattended` and `slice.py review-trigger --spec specs/<feature>.md --unattended`, so its spec is always reviewed. An interactive run passes neither |
-| `/plan` Step 6 — Hand over | no build prompt is printed; `/build` runs in place, in this session. On a `not ready: <ids>` line it builds nothing: the run stops and reports the line (`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* — no caller crosses a `not ready:` line) |
-| `/build` pre-flight — feature issue | files nothing: the claimed `simplify` task is the plan's `> Issue:`, the slices stay plan-block rows, and slice headers are not claimed |
+It files no issues and writes no spec and no plan. It reaches the tracker only
+through `/task-registry`. There is no operator: never ask, and stop non-zero
+with one line naming the cause when the suite is red before any edit.
 
 ## Integration
 
-- **Called by**: the `simplify` routine (lane step 1), `/go` (the `simplify` lane), the operator.
-- **Calls**: `scripts/signals.py`, `/task-registry`, `/grilling`, `/plan`, `/build`, `/quality-gate`, `/wrap-up-session`.
-- **Pairs with**: `/tidy` — the lens excludes its nine checks; `/sweep --routine architect` — its `tech-debt` tasks are candidates too.
-
-## Key Principles
-
-- One simplification, one review, one pull request.
-- Behavior-preserving by proof: the same commands before and after; every minor change declared.
-- A significant change is never built unattended.
-- The registry first, the spec second — a crash between resumes, never duplicates.
+- **Called by**: the `simplify` routine (weekly), the `simplify` lane (`/go`, or an issue labelled `simplify`), the operator.
+- **Calls**: `/task-registry` (with `--weekly`), `/quality-gate`, `/wrap-up-session`.
+- **Pairs with**: `/tidy` — the machine-local hygiene checks, run by hand; `/sweep --routine architect` — design debt, filed rather than fixed.

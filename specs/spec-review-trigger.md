@@ -59,9 +59,9 @@ requirement. When a review is required and the spec carries no
 today, `not ready: D3, review missing` or `not ready: review missing`, and
 exits 1. `/slice` forwards its own `--unattended` argument to `readiness`.
 
-The unattended routes — `/yolo`, `/auto-push`, `/make-it-simpler` and the
-lane runs of `routines.md` — pass `--unattended` to `review-trigger` and to
-`/slice`. A user forces a review at any time by typing `/spec-review`: its
+The unattended routes — `/yolo`, `/auto-push` and the lane runs of
+`routines.md` — pass `--unattended` to `review-trigger` and to `/slice`
+(`/make-it-simpler` runs no planner since master #581). A user forces a review at any time by typing `/spec-review`: its
 `record` writes a `> Review: run <n>` line over a skipped one.
 
 ### The requirement
@@ -211,7 +211,7 @@ Constraints: D15 — build on a branch cut from `claude/elephant-goldfish-jplugi
 |---|---|---|---|---|
 | D1 | Where the trigger is computed | `slice.py`, beside the readiness gate, so every planner and unattended route inherits it through `/slice` | user | agreed with the owner while reviewing PR #558 |
 | D2 | How a spec from `/system-design-planning` is recognised | a `## System design` heading, which its template requires and `/plan`'s template lacks | assumed | the only data in the spec that tells the two planners apart; wrong when a `/plan` spec adds that heading or the architecture template renames it, and then an `> Origin:` field written by the planner is the signal instead |
-| D3 | How an unattended run is known | an explicit `--unattended` argument on `review-trigger`, `readiness` and `/slice`, passed by `/yolo`, `/auto-push`, `/make-it-simpler` and the lane runs of `routines.md` | assumed | `slice.py` holds no other trace of who is running it; wrong when a route is found running without the flag, and then the routes set an environment variable the harness exports instead |
+| D3 | How an unattended run is known | an explicit `--unattended` argument on `review-trigger`, `readiness` and `/slice`, passed by `/yolo`, `/auto-push` and the lane runs of `routines.md` (`/make-it-simpler` runs no planner since master #581) | assumed | `slice.py` holds no other trace of who is running it; wrong when a route is found running without the flag, and then the routes set an environment variable the harness exports instead |
 | D4 | The slice threshold | two or more slices requires a review | user | first guess; wrong when two-slice specs come back from review with no MUST-FIX most of the time, or one-slice specs carry defects the build then finds |
 | D5 | The component threshold | more than one component, by the rule in § *Components* | user | first guess; wrong when nearly every spec in this harness spans two skills, so the trigger rarely skips, and then the threshold is three components or a contract-only test |
 | D6 | What counts as a contract change | a non-empty `## Data models`, `## Component contracts` or `## Interfaces` section, or a Surface script another skill imports through `os.path.join(<dir>, "..", "..", "<x>", "scripts")` | user | first guess; wrong when a shared script is imported another way, a shell `source` for one, or when a downstream project has no `.agents/skills/` and the scan finds nothing; then the scan reads a declared list instead |
@@ -236,7 +236,7 @@ Constraints: D15 — build on a branch cut from `claude/elephant-goldfish-jplugi
 - AC7: A Surface path under `.agents/skills/task-registry/scripts/` meets the contract criterion, because `slice.py` imports that directory; a path under a skill no other skill imports does not.
 - AC8: A spec with a `## System design` heading, or a non-empty `## Interfaces`, `## Data models` or `## Component contracts` section, meets its criterion.
 - AC9: `/plan` Step 3.5 and `/system-design-planning` Step 5 run `review-trigger` and invoke `/spec-review` only on `required`; neither says the review runs for every spec. `tests/test-doc-conventions.sh` asserts both.
-- AC10: The override rows of `/yolo`, `/auto-push`, `/make-it-simpler` and the lane-run section of `routines.md` pass `--unattended`; `tests/test-doc-conventions.sh` asserts each one.
+- AC10: The override rows of `/yolo`, `/auto-push` and the lane-run section of `routines.md` pass `--unattended` (`/make-it-simpler` has run no planner since master #581); `tests/test-doc-conventions.sh` asserts each one.
 - AC11: `specs/spec-review.md` D5 names this spec as narrowing when the review runs.
 
 ## Implementation Paths
@@ -247,7 +247,7 @@ Constraints: D15 — build on a branch cut from `claude/elephant-goldfish-jplugi
 - `.agents/skills/spec-review/SKILL.md` — states that the planners call it only when `review-trigger` requires it, and that a user may always run it.
 - `.agents/skills/plan/SKILL.md` — Step 3.5 runs `review-trigger` before `/spec-review`.
 - `.agents/skills/system-design-planning/SKILL.md` — Step 5 does the same.
-- `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/make-it-simpler/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md` — pass `--unattended`.
+- `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md` — pass `--unattended`. Slice 5 also edited `.agents/skills/make-it-simpler/SKILL.md`; master #581 then removed the planner path that row overrode.
 - `specs/spec-review.md` — D5 amended (D14).
 - `tests/test-slice.sh` — AC1 to AC8 against fixture specs.
 - `tests/test-spec-review.sh` — `with_review_line` still writes the run line in place of a skip line.

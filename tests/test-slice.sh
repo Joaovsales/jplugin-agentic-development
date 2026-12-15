@@ -934,7 +934,7 @@ printf '\n--- primitives: the skill-script tests keep no private harness (specs/
 # strings for the same reason.
 SKILL_SCRIPT_FILES=(
   tests/test-slice.sh tests/test-plan-render.sh tests/test-agent-policy.sh
-  tests/test-make-it-simpler.sh tests/test-visual-render.sh tests/test-html-presentation.sh
+  tests/test-visual-render.sh tests/test-html-presentation.sh
   tests/test-e2e-evidence.sh tests/test-eval-skill.sh tests/test-diagram-skill.sh
   tests/test-design-stack-brief.sh tests/test-design-stack-catalog.sh
   tests/test-design-stack-evidence.sh tests/test-design-stack-install.sh

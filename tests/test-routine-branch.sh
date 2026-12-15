@@ -47,10 +47,9 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(parse("routine/build/3-x"), ("build", 3))
 
     def test_simplify_formats_and_parses_back(self):
-        # specs/make-it-simpler.md AC15, and the record branch's run stamp (AC16).
-        self.assertEqual(fmt("simplify", 12, "trim-agents"), "routine/simplify/12-trim-agents")
-        self.assertEqual(parse("routine/simplify/12-trim-agents"), ("simplify", 12))
-        self.assertEqual(parse(fmt("simplify", 20260929, "record")), ("simplify", 20260929))
+        # The weekly run's branch carries a run stamp, not an issue.
+        self.assertEqual(fmt("simplify", 20261221, "sweep"), "routine/simplify/20261221-sweep")
+        self.assertEqual(parse("routine/simplify/20261221-sweep"), ("simplify", 20261221))
 
     def test_ac4_rejects_everything_outside_the_namespace_or_shape(self):
         # `fix/2024-refactor` is the reason the namespace exists: prefix-anchoring
@@ -188,7 +187,7 @@ class ProducerTests(unittest.TestCase):
     """
 
     def test_both_producers_are_contract_routines(self):
-        for name in ("janitor", "architect", "tidy", "workflow"):
+        for name in ("janitor", "architect", "workflow"):
             with self.subTest(routine=name):
                 self.assertIn(name, CONTRACT_ROUTINES)
 
@@ -196,10 +195,6 @@ class ProducerTests(unittest.TestCase):
         self.assertEqual(fmt("janitor", 20260907, "sweep"), "routine/janitor/20260907-sweep")
         self.assertEqual(parse("routine/janitor/20260907-sweep"), ("janitor", 20260907))
         self.assertEqual(parse(fmt("architect", 20260907, "sweep")), ("architect", 20260907))
-        self.assertEqual(fmt("tidy", 20260915, "sweep"), "routine/tidy/20260915-sweep")
-        self.assertEqual(parse("routine/tidy/20260915-sweep"), ("tidy", 20260915))
-        self.assertEqual(fmt("tidy", 20260915, "sweep"), "routine/tidy/20260915-sweep")
-        self.assertEqual(parse("routine/tidy/20260915-sweep"), ("tidy", 20260915))
 
     def test_docstring_names_the_run_stamp(self):
         # The number's meaning differs by routine; the module is where a reader
