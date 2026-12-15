@@ -340,7 +340,7 @@ global config.
 
 ## Deferred
 
-Two limits are deliberate, each filed rather than folded in:
+One limit is deliberate, filed rather than folded in, and one is since resolved:
 
 - The syncable-path list is still enumerated by hand across seven regions in
   three files. This spec makes the script an eighth *consumer* of the canonical

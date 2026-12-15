@@ -551,9 +551,10 @@ class Plan:
     retire: List[str] = dataclasses.field(default_factory=list)
     kept: List[Tuple[str, str]] = dataclasses.field(default_factory=list)
     # `bootstrap` discriminates: it selects whether `candidates` or
-    # `retire`/`kept` carry meaning, and both consumers branch on it. Modelled
-    # as one type with a flag rather than two types, which keeps the invalid
-    # combinations representable; splitting it into two types is the eventual fix.
+    # `retire`/`kept` carry meaning, and both consumers branch on it.
+    # TODO(shortcut): one type with a flag keeps the invalid combinations
+    # representable. Upgrade path: split it into a bootstrap plan and a
+    # retirement plan, so each consumer receives only the fields it reads.
     candidates: List[str] = dataclasses.field(default_factory=list)
     unmatched: List[str] = dataclasses.field(default_factory=list)
     # Patterns that reach only a skipped root: inactive this run, but the only
