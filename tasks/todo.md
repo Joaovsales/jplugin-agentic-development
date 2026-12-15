@@ -168,3 +168,4 @@
 - [x] `registers`
 - [x] `shortcuts`
 - [x] `tools`
+- [ ] duplicate-rule in .agents/skills/plan/SKILL.md <!-- task-id: simplify.agents-skills-plan-skill-md.duplicate-rule-in-agents-skills-plan-skill-md --> ([#579](https://github.com/Joaovsales/jplugin-agentic-development/issues/579))
