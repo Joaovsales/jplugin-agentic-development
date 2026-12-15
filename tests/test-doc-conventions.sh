@@ -196,8 +196,7 @@ for f in .claude/skills/tidy/SKILL.md; do
                "## Allowlist" "CLAUDE.local.md — " "installed:" "graphify — " \
                "'.claude/skills/*/SKILL.md'" "headRefOid" "--untracked-files=no" \
                "is-shallow-repository" "detached" \
-               "unshipped, provenance unknown" "routine/tidy/<YYYYMMDD>-sweep" \
-               "routine-prompts/tidy.md"; do
+               "unshipped, provenance unknown"; do
     assert_file_contains "$f" "$token" "tidy: $f contains '$token'"
   done
   flat_tidy="$(flatten "$f")"
@@ -207,11 +206,6 @@ for f in .claude/skills/tidy/SKILL.md; do
     assert_file_matches "$f" "^\| \`$check\` \|" \
       "tidy: $f defines the \`$check\` check as a table row"
   done
-  # #202: the routine contract, the lane and the routine prompt restate the
-  # check list; they said "eight" and left out `graph` while the skill ran
-  # nine, then missed `shortcuts` and `tools` too. The list is read from the
-  # skill's check table, so a new row fails every restatement that lacks it,
-  # and the restatements carry no count word to go stale.
   tidy_checks="$(awk '/^### The checks$/ { p = 1; next }
     p && /^## / { exit }
     p' "$f" | tr -d '\r' | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')"
@@ -224,16 +218,6 @@ for f in .claude/skills/tidy/SKILL.md; do
     "tidy: the description points at the check table (non-vacuity)"
   assert_false "tidy: the description gives no check count that can drift from the table" -- \
     bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) checks"' _ "$tidy_description"
-  for doc in .agents/skills/wrap-up-session/references/routines.md \
-             .agents/skills/task-registry/lanes/tidy.md \
-             .agents/skills/wrap-up-session/references/routine-prompts/tidy.md; do
-    flat_doc="$(flatten "$doc")"
-    assert_false "tidy: $doc gives no check count that can drift from the table" -- \
-      bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) (\`/tidy\` )?checks"' _ "$flat_doc"
-    for check in $tidy_checks; do
-      assert_contains "$flat_doc" "\`$check\`" "tidy: $doc lists the \`$check\` check"
-    done
-  done
   # The banner lists no skills since specs/single-instruction-file.md slice 3, so
   # it is not an inventory surface any more.
   assert_file_not_matches "$f" 'SKILLS AVAILABLE' \
@@ -296,7 +280,7 @@ done
 # surface.
 # /tidy is this repository's own skill (.claude/skills/), so it has no table
 # row; the README names it beside the table instead.
-assert_file_contains "README.md" '`/tidy` (the weekly harness-hygiene routine)' \
+assert_file_contains "README.md" '`/tidy` (the harness-hygiene sweep, run by hand)' \
   "tidy: README names it beside the skills table"
 
 # --- Banned construct: load-time shell pre-resolution in skill bodies ---
@@ -1064,17 +1048,6 @@ assert_file_contains "$AUTO_PUSH_SKILL" "--approve" \
 assert_file_contains "$AUTO_PUSH_SKILL" "fresh session" \
   "pipelines: auto-push names the fresh-session rule it is excepted from"
 
-# specs/make-it-simpler.md AC11: the third named exception owns its overrides
-# the way /yolo Phase A does, and AGENTS.md names it beside the other two.
-SIMPLER_SKILL=.agents/skills/make-it-simpler/SKILL.md
-assert_file_contains "$SIMPLER_SKILL" '| `/plan` Step 1 — Interview |' \
-  "pipelines: make-it-simpler overrides /plan Step 1"
-assert_file_matches "$SIMPLER_SKILL" '^\| `/plan` Step 6 — Hand over \| no build prompt is printed; `/build` runs in place' \
-  "pipelines: make-it-simpler's Step 6 row prints no prompt and builds in place"
-assert_file_matches "$SIMPLER_SKILL" '^\| `/build` pre-flight — feature issue \| files nothing.*slice headers are not claimed' \
-  "filing-callers: make-it-simpler's /build pre-flight row files nothing and claims no header"
-assert_file_not_matches "$SIMPLER_SKILL" '--file' \
-  "filing-callers: make-it-simpler names no /slice --file"
 assert_file_not_matches .agents/skills/task-registry/SKILL.md '--file' \
   "filing-callers: task-registry/SKILL.md names no /slice --file"
 ROUTINES_REF=.agents/skills/wrap-up-session/references/routines.md
@@ -1098,12 +1071,10 @@ assert_eq "" "$fc_left" "filing-callers: no /slice --file under .agents (other t
 # excluded files record the removal itself (aposd-first-build D16; plan-slices-and-handover's decision row).
 fc_specs="$(grep -rn -e 'slice.*--file' specs --exclude='aposd-first-build.*' --exclude=plan-slices-and-handover.md || true)"
 assert_eq "" "$fc_specs" "filing-callers: no build prompt under specs/ names the removed /slice --file"
-assert_prose_contains "$SIMPLER_SKILL" "the third named exception to the fresh-session rule" \
-  "pipelines: make-it-simpler names the fresh-session rule it is excepted from"
-assert_prose_contains AGENTS.md 'four named exceptions' \
-  "pipelines: AGENTS.md's named-exceptions sentence names /make-it-simpler"
-# specs/lane-plan-handover.md AC5: step 3 names all four exceptions and cites the section.
-for token in '`/auto-push`' '`/yolo`' '`/make-it-simpler`' "unattended lane run" "Crossing the plan handover"; do
+assert_prose_contains AGENTS.md 'three named exceptions' \
+  "pipelines: AGENTS.md's named-exceptions sentence counts three"
+# specs/lane-plan-handover.md AC5: step 3 names all three exceptions and cites the section.
+for token in '`/auto-push`' '`/yolo`' "unattended lane run" "Crossing the plan handover"; do
   assert_prose_contains AGENTS.md "$token" \
     "pipelines: AGENTS.md step 3 names $token among the named exceptions"
 done
@@ -1939,7 +1910,7 @@ for lane in .agents/skills/task-registry/lanes/*.md; do
   assert_file_not_matches "$lane" 'wrap-up-session` — review passes' \
     "routine spine: $lane no longer says wrap-up runs review passes"
 done
-for lane in architect build fix improve janitor plan tidy workflow; do
+for lane in architect build fix improve janitor plan workflow; do
   assert_file_contains ".agents/skills/task-registry/lanes/$lane.md" \
     "\`/wrap-up-session\` — checks the quality receipt, tests" \
     "routine spine: lanes/$lane.md names the quality receipt check"

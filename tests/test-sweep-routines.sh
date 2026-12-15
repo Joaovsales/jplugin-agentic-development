@@ -187,14 +187,6 @@ for tree in $TREES; do
   w="$tree/skills/wrap-up-session/references/routines.md"
   assert_file_matches "$w" '^\| `routine/(janitor|architect|\(janitor\|architect\))/' \
     "AC7: $tree/wrap-up-session linkage table has a producer row"
-  assert_file_matches "$w" '^\| `routine/tidy/<YYYYMMDD>-sweep` \|' \
-    "AC7: $tree/wrap-up-session linkage table has the tidy row"
-  assert_file_contains "$w" "chore(tidy):" \
-    "AC7: $tree/wrap-up-session states the tidy PR title format"
-  assert_file_matches "$w" '^\| `routine/tidy/<YYYYMMDD>-sweep` \|' \
-    "AC7: $tree/wrap-up-session linkage table has the tidy row"
-  assert_file_contains "$w" "chore(tidy):" \
-    "AC7: $tree/wrap-up-session states the tidy PR title format"
   assert_file_contains "$w" "chore(sweep):" \
     "AC7: $tree/wrap-up-session states the producer PR title format"
   assert_prose_contains "$w" "run stamp" \
@@ -204,8 +196,8 @@ done
 # ============================================================================
 # AC8 — seven routine prompts, each short and project-agnostic
 # ============================================================================
-declare -A PROMPT_SKILL=([janitor]="/sweep" [architect]="/sweep" [tidy]="/tidy" [fix]="/debug" [improve]="/plan" [plan]="/plan" [simplify]="/make-it-simpler")
-for name in janitor architect tidy fix improve plan simplify; do
+declare -A PROMPT_SKILL=([janitor]="/sweep" [architect]="/sweep" [fix]="/debug" [improve]="/plan" [plan]="/plan" [simplify]="/make-it-simpler")
+for name in janitor architect fix improve plan simplify; do
   p="$PROMPTS/$name.md"
   assert_file_exists "$p" \
     "AC8: routine prompt $name.md exists"
@@ -233,8 +225,16 @@ assert_file_contains "$readme" "allow_label_creation" \
   "AC8: the README checklist covers pre-existing labels"
 assert_file_contains "$readme" "verify-<app>" \
   "AC8: the README checklist covers janitor's app launch prerequisite"
-assert_file_matches "$readme" '^\| `tidy` \| producer \| `tidy.md` \| `/tidy` \|' \
-  "AC8: the README table routes tidy to its prompt and skill"
+assert_file_matches "$readme" '^\| `simplify` \| consumer \| `simplify.md` \| `/make-it-simpler --weekly` \|' \
+  "AC8: the README table routes simplify to its prompt and skill"
+
+# specs/weekly-simplify.md AC1, AC3: the weekly routine carries no ranking
+# script or reference pages, and the tidy routine left no prompt or lane.
+assert_eq "SKILL.md" "$(git ls-files .agents/skills/make-it-simpler | sed 's|.*/||')" \
+  "weekly-simplify AC1: /make-it-simpler is its SKILL.md alone"
+assert_file_absent "$PROMPTS/tidy.md" "weekly-simplify AC3: no tidy routine prompt"
+assert_file_absent .agents/skills/task-registry/lanes/tidy.md "weekly-simplify AC3: no tidy lane"
+assert_file_not_matches "$readme" '^\| `tidy` \|' "weekly-simplify AC3: the routine table has no tidy row"
 
 # ============================================================================
 # AC9 — the retired skill is gone from everything outside tasks/ and specs/
