@@ -1,20 +1,13 @@
 #!/bin/bash
-# Session Stop hook — runs when a Claude Code session ends.
-# Responsibilities:
-#   1. Remove the session-active sentinel so cron jobs resume normal reporting.
-#   2. Warn if the session ends with local commits not pushed to upstream.
+# Session end hook — registered on SessionEnd, so it runs once when a Claude
+# Code session terminates (Codex maps it to its own SessionEnd).
+# Warns if the session ends with local commits not pushed to upstream.
 #
 # Kill switch: SKIP_SESSION_STOP=1
 
 set -uo pipefail
 [ "${SKIP_SESSION_STOP:-0}" = "1" ] && exit 0
 
-SENTINEL="${CLAUDE_SESSION_SENTINEL:-/tmp/claude-code-session-active}"
-
-# ── 1. Clear sentinel ────────────────────────────────────────────────────────
-[ -f "$SENTINEL" ] && rm -f "$SENTINEL"
-
-# ── 2. Unpushed-commit warning ───────────────────────────────────────────────
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   BRANCH=$(git branch --show-current 2>/dev/null || echo "")
   if [ -n "$BRANCH" ]; then

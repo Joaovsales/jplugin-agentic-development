@@ -102,10 +102,9 @@ and the union of the selectors are the same set.
 ### Priority is not a selector
 
 `now` and `next` are the **priority** axis. They order candidates *within* a
-routine's pool; they never select a routine. Measured against the pipeline repo,
-9 of 28 open issues carried both a priority and a kind label — so a design that
-selected on both axes had two routines claiming one issue in a third of all
-cases. Ordering within a pool is what makes the selectors a total function.
+routine's pool; they never select a routine — selecting on both axes would let
+two routines claim one issue. Ordering within a pool is what makes the selectors
+a total function.
 
 ### An unclassified issue belongs to nobody
 
@@ -148,10 +147,10 @@ or collaborator, naming the claimant (the Actions run, else a hash of the host a
 `--claimant`), plus the **claim label** (configured; default `in-progress`) for
 people and boards to read. The earliest lease that is under 12 hours old holds
 the issue. So two runs that race both write, both read back, and agree on one
-winner; the loser exits non-zero naming the holder (#413). A lease that lapsed
+winner; the loser exits non-zero naming the holder. A lease that lapsed
 holds nothing. A run that died, or whose pull request was closed unmerged, gives
 its issue back to the pool without anyone removing the label, and `select`
-names it as `reclaimable` (#414). A label with no lease comment counts from when
+names it as `reclaimable`. A label with no lease comment counts from when
 the label went on. With the local provider the label alone is the claim.
 
 Every routine also excludes any issue that already has an **open linked pull
@@ -208,8 +207,8 @@ four problems at once:
 The tracker keeps that promise only for some mergers. GitHub closes the issue
 when a person merges, but a merge made with a workflow's `GITHUB_TOKEN` — an
 auto-merge job merging as the `github-actions` app — fires no
-closing keyword, and granting the token `issues: write` does not change that
-(#146). Whatever performs such a merge runs the registry's post-merge check
+closing keyword, and granting the token `issues: write` does not change that.
+Whatever performs such a merge runs the registry's post-merge check
 right after its merge call:
 
 ```bash
@@ -418,6 +417,7 @@ architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ### `tidy` — steps
 
+Template repository only: `/tidy` lives in its `.claude/skills/`, not in the plugin.
 Lens: harness hygiene. Engine: every `/tidy` check — `suite`, `inventory`,
 `retired`, `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
 `shortcuts`, `tools` (the list is `/tidy` § *The checks*;

@@ -25,40 +25,24 @@ WHEN receiving code review feedback:
 6. IMPLEMENT: One item at a time, test each
 ```
 
-## Forbidden Responses
+## How to Respond
 
-**NEVER use performative agreement:**
-- "You're absolutely right!"
-- "Great point!" / "Excellent feedback!"
-- "Thanks for catching that!"
-- "Let me implement that now" (before verification)
-- ANY gratitude expression toward feedback
-
-**INSTEAD:**
-- Restate the technical requirement
-- Ask clarifying questions
-- Push back with technical reasoning if wrong
-- Just start working — actions speak louder than words
-
-**If you catch yourself about to write "Thanks":** DELETE IT. State the fix instead.
+Answer feedback with its technical substance: restate the requirement, ask what is unclear, push
+back with reasons when it is wrong, or fix it and say what changed.
 
 ## Handling Unclear Feedback
 
-```
-IF any item is unclear:
-  STOP — do not implement anything yet
-  ASK for clarification on unclear items
+Items may be related, so understand all of them before implementing any. When some
+are unclear and a user is present, ask about those items in one message before
+implementing anything: "I understand items 1, 2, 3 and 6. I need clarification on 4
+and 5 before proceeding."
 
-WHY: Items may be related. Partial understanding = wrong implementation.
-```
+In an unattended run (the `babysit` lane, a routine, `/yolo`) nobody will answer.
+For each unclear item, pick the most likely reading, proceed, and emit the
+`AGENTS.md` § *Ambiguity Protocol* line:
 
-**Example:**
 ```
-User: "Fix items 1-6"
-You understand 1,2,3,6. Unclear on 4,5.
-
-WRONG: Implement 1,2,3,6 now, ask about 4,5 later
-RIGHT: "I understand items 1,2,3,6. Need clarification on 4 and 5 before proceeding."
+[AMBIGUITY] <what is unclear> | options: A) <reading> B) <reading> | picked: <letter> | reason: <one sentence>
 ```
 
 ## Source-Specific Handling
@@ -82,11 +66,15 @@ IF suggestion seems wrong:
   Push back with technical reasoning
 
 IF can't easily verify:
-  Say so: "I can't verify this without [X]. Should I investigate or proceed?"
+  Say so: "I can't verify this without [X]." Investigate if you can;
+  otherwise state what is unverified and proceed
 
 IF conflicts with user's prior architectural decisions:
-  Stop and discuss with user first
+  Keep the decision; push back with the decision as the reason
 ```
+
+With a user present, a conflict with their prior decision is theirs to settle, so raise it
+before implementing. Unattended, keep the decision and emit an `[AMBIGUITY]` line.
 
 ## YAGNI Check
 
@@ -212,26 +200,13 @@ Push back when:
 
 ## Acknowledging Correct Feedback
 
-When feedback IS correct:
-```
-CORRECT: "Fixed. [Brief description of what changed]"
-CORRECT: "Good catch — [specific issue]. Fixed in [location]."
-CORRECT: [Just fix it and show the diff]
-
-WRONG: "You're absolutely right!"
-WRONG: "Great point!"
-WRONG: ANY gratitude expression
-```
+When feedback is correct, fix it and say what changed and where: "Fixed. [what changed, in
+which file]."
 
 ## Gracefully Correcting Your Pushback
 
-If you pushed back and were wrong:
-```
-CORRECT: "You were right — I checked [X] and it does [Y]. Implementing now."
-WRONG: Long apology or defending why you pushed back
-```
-
-State the correction factually and move on.
+If you pushed back and were wrong, say what you checked and what you found ("I checked [X] and
+it does [Y]. Implementing now."), then implement it.
 
 ## Common Mistakes
 

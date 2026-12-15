@@ -1,0 +1,16 @@
+{
+  "base_sha": "28b04c873443ebf89f46877c1d61d3d54d0108a1",
+  "branch": "claude/project-thread-fy29e4",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 568,
+  "recorded_at": "2026-12-14T14:52:51Z",
+  "run_id": "claude-project-thread-fy29e4-28b04c873443",
+  "schema": "run-ledger/1",
+  "slices": [],
+  "spec": null,
+  "tokens": "unknown"
+}

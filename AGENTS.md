@@ -57,7 +57,7 @@ Every finding any layer emits carries the four axes of the *Finding Model* — `
 ## Quality Gate
 
 Before marking any task complete, confirm:
-- All relevant tests pass, and new code has ≥80% test coverage
+- All relevant tests pass, and every acceptance criterion has a test that exercises it
 - Every user-facing acceptance criterion has an e2e walkthrough in `tasks/e2e-log.md` (`/verify-evidence --scope e2e`)
 - No linting or type errors
 - Code passes the `/quality-gate` review — its structure lens (Clean Code and SOLID), its design lens, and its security lens — and introduces no security vulnerability
@@ -78,7 +78,7 @@ tasks/checkpoint.md        → Session snapshots
 
 ## Agents
 
-One focused task per sub-agent. Canonical personas live in `<jplugin root>/agents/` and never pin a `model:`; the plugin's `.claude/agents/` is the Claude Code copy and may pin built-in aliases. Which tier each agent runs on — Planner `opus`, Builder and Reviewer `sonnet`, Scout `haiku`, `test-engineer` (Reviewer tier), and *Ceiling* (`code-reviewer`, `security-reviewer`, `software-design-expert-review`, `critic` with a planner floor), which inherits the session model — is `<jplugin root>/references/model-routing.md`. On Claude Code pass `model` explicitly for the Planner, Builder, Reviewer and Scout tiers and pass **nothing** for Ceiling agents; on Pi pass no per-call model params for routine routing, `subagents.agentOverrides` resolves them (exceptions: `<jplugin root>/references/model-routing.md` § *Rules*).
+One focused task per sub-agent. A dispatch is a general agent at a tier whose prompt names the skill to run or the brief file to follow; the briefs, the tiers — Planner `opus`, Builder and Reviewer `sonnet`, Scout `haiku`, and *Ceiling*, which inherits the session model (the adversarial review with a planner floor) — and the agent each harness dispatches for a tier are `<jplugin root>/references/model-routing.md`. On Claude Code pass `model` explicitly for the Planner, Builder, Reviewer and Scout tiers and pass **nothing** for Ceiling; on Pi pass no per-call model params for routine routing, `subagents.agentOverrides` resolves them (exceptions: `<jplugin root>/references/model-routing.md` § *Rules*).
 
 ## Task Tracking
 

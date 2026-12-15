@@ -1,6 +1,6 @@
 ---
 name: system-design-planning
-description: Turn an issue or a feature idea into an upstream architecture review — system design, component contracts, data models, constraints, and a dependency-ordered build plan — rendered as a self-contained HTML document, then ends with a build prompt for a fresh session. Nothing is filed and nothing is built in this session; the reviewer approves by starting the build session with that prompt. Use instead of /brainstorm + /plan when the change crosses a component boundary, adds or changes a persisted data model, or introduces or changes an external contract.
+description: "Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract."
 argument-hint: "[#issue | task-id | feature idea or problem statement]"
 disable-model-invocation: false
 harness: universal
@@ -44,11 +44,11 @@ produce no file.
 ## Model Routing
 
 Runs in the main context at the session model. Recon (Step 2) delegates to the
-scout tier — `haiku` on Claude Code, `scout` on Pi. The Step 5 `critic` is
+scout tier — `haiku` on Claude Code, `scout` on Pi. The Step 5 adversarial review is
 ceiling with a planner floor: pass no `model` unless the session model is below
 planner tier. See `<this skill>/../../references/model-routing.md`.
 On Codex, dispatch the managed `explorer` role for read-only recon. For the
-`critic`, resolve the parent tier against its planner floor before dispatch;
+adversarial review's `ceiling-planner-floor` role, resolve the parent tier against its planner floor before dispatch;
 inherit when the parent meets the floor, and request the policy's planner
 model and effort only when the floor requires escalation. The provider mapping
 lives in `config/agent-policy.toml`.
@@ -84,8 +84,8 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
   documents in the same module; `tasks/project-context.md` `[ARCHITECTURE]`
   and `[PROTECTION]` when present.
 
-When more than three modules are involved, dispatch one scout per module with a
-tool-call budget — `<this skill>/../../references/subagent-resilience.md`.
+When more than three modules are involved, dispatch one scout per module with an
+escape hatch — `<this skill>/../../references/subagent-resilience.md`.
 
 Output: a *current-state* ASCII sketch. A path or symbol you did not read is
 written `NEW` or `UNVERIFIED`, never presented as fact.
@@ -198,8 +198,10 @@ the skill body and the reference come from one release on every harness, and pas
 is never read. When the file is missing, stop before dispatch:
 `review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`. Never dispatch a reviewer with no output format.
 
-When any slice changes a persisted schema or an external contract, dispatch
-`critic` under `<this skill>/../../references/review-dispatch-contract.md`. Item 1 has no empty
+When any slice changes a persisted schema or an external contract, dispatch the
+adversarial review, a general agent whose prompt names
+`<this skill>/../../references/adversarial-review.md` as its brief, under
+`<this skill>/../../references/review-dispatch-contract.md`. Item 1 has no empty
 form, so the spec itself is the diff: `git diff --no-index /dev/null
 specs/<feature>.md`, inline when small, else truncated-plus-path per
 *Large-Artifact Handoff*. Then the spec path and its acceptance criteria
@@ -209,7 +211,7 @@ the repository — check only that its `file:line` claims are true", and the
 four-axis output format read as below. Every finding is answered in the spec — as an edit
 when it is accepted, as a *Decisions* row when it is declined — and the spec's
 status line records how many were applied and how many declined, so the human
-reviewer can see the critic's hand before approving. Accept and decline under
+reviewer can see the adversarial review's hand before approving. Accept and decline under
 the `<this skill>/../quality-gate/SKILL.md` § *Apply Gate*: `gated_auto` at confidence 75 or
 above is applied; an anchor-75 finding is resolved first by reading the
 dependency it names; `manual` and `advisory` findings become *Decisions* rows
@@ -311,7 +313,7 @@ implementation surface moves.
   bar. Not a replacement for `/debug` (bugs) or `/prd` (greenfield projects).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);
-  `<this skill>/../visual-plan/scripts/plan_render.py` (render, Step 6); `critic` (Step 5).
+  `<this skill>/../visual-plan/scripts/plan_render.py` (render, Step 6); the adversarial review (Step 5).
 - **Precedes**: `/build`, which a fresh session starts with the build prompt
   this skill prints; that session, not this one, files the plan block and the
   slice tasks. `/auto-push` and `/yolo` still start from `/plan`; this skill is

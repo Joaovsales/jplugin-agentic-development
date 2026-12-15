@@ -1,0 +1,4 @@
+## Session Summary — [2026-12-14] [edac03e..c4f1955]
+- Completed: #564 — one routing table (model-routing.md § Tiers), /tdd single instruction for a test that passes at once, unattended [AMBIGUITY] path in /receive-review and html-presentation, tasks/todo.md leftovers (/go, candidates.md, quality-gate description, slice.py docstring and --index), writing-skills spliced sentence, unpushed-commit warning on SessionEnd with the session sentinel and cron-quiet-hours.sh deleted. Full suite green (117 files). Quality receipt HOLD 73328316, awaiting owner approval.
+- Pending: owner approval of the HOLD items (see the PR's Review notes).
+- Carry-forward: helix-checkpoint-loop slice 11 ("Stop reminder") is built on the removed Stop hook and sentinel; re-plan it. SessionEnd hook stdout visibility in Claude Code is unverified. A shallow clone made receipt.py pick a stale merge-base; unshallow before /quality-gate.

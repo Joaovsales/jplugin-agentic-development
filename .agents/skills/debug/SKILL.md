@@ -133,8 +133,8 @@ source before forming hypotheses, and use the learning store's matches as priors
 steps may reproduce the bug while you diagnose; they never stand in for the failing regression
 test Phase 2 starts from.
 
-Do this in the session by default. Delegate to `builder` with the `diagnose` work type (Builder
-tier, Model Routing in `/build`) only when the investigation would crowd the session's
+Do this in the session by default. Delegate to a Builder-tier agent with the `diagnose` work type and the brief
+`<this skill>/../build/references/delegated-slice.md` (`<this skill>/../../references/model-routing.md` § *Tiers*) only when the investigation would crowd the session's
 context — a large unfamiliar subsystem, long logs — and then brief it with the bug report,
 the store matches, and the outcome above; it returns the root cause, its evidence level, the
 affected files and lines, the reproduction and a recommended fix.
@@ -146,8 +146,8 @@ affected files and lines, the reproduction and a recommended fix.
 **A failing regression test comes before any edit to source** (`/tdd` § *Prove-It — for bugs*), on both
 paths. In the session, run the bug through `/tdd`: write the test that exhibits it, run it, and
 read the failure — it must be the reported symptom — before touching the fix; then fix the root
-cause, not the symptom, and run the test green. A delegated fix goes to `builder` with the
-`debug` work type, the root cause, the affected files and lines, the reproduction, and the same
+cause, not the symptom, and run the test green. A delegated fix goes to a Builder-tier agent with the
+same brief, the `debug` work type, the root cause, the affected files and lines, the reproduction, and the same
 order spelled out: the failing test and its red output first, the fix after; its report shows
 both runs. Name the test on the bug document's `**Regression test**:` line. When no automated
 test can exhibit the bug, stop before editing and ask the user how to prove it; unattended on a

@@ -2,7 +2,8 @@
 
 You are the `tidy` routine: a weekly harness-hygiene sweep. You repair only what
 the tree fully determines (Tier 0), you file the rest, you never judge. No
-sub-agent dispatch is required; run every check inline and say so.
+sub-agent dispatch is required; run every check inline and say so. Only the
+template repository has `/tidy` (in `.claude/skills/`); without it, stop non-zero.
 
 1. Run `task-registry doctor` and note the destination policy it reports. A
    fresh checkout has no `~/.claude/` and no worktrees: those checks are skipped

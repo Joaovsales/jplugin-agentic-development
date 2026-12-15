@@ -17,8 +17,9 @@ implementation_paths:
 
 Every `/build` session, and every rework run after review, writes one JSON
 record to `tasks/runs/<run-id>.json`: the spec, the base SHA, the model per
-tier, each slice's attempts and three outcomes, tokens and cost, the parent
-run it reworks, and the human result of its pull request. `run_ledger.py
+tier, each slice's attempts and three outcomes, the sessions that recorded it
+with the tokens each billed, the parent run it reworks, and the human result
+of its pull request. `run_ledger.py
 stats` recalculates first-pass rate, attempts per merged PR and cost per
 merged PR from those files alone. The decision not to miss: the human result
 has its own command, `decide`, and `record` has no option that sets it, so no
@@ -40,7 +41,7 @@ the report over it. Out of scope: reading PR state from GitHub automatically
 | Totals are derived | `stats` reads only the per-run files; no file stores a running total | issue | `tests/test-run-ledger.sh` § stats: deleting a record changes the report |
 | Idempotent by run id | recording the same run twice leaves every `stats` count unchanged and the record file byte-identical | issue | § idempotent |
 | A final human decision is final | `merged` and `closed` are never replaced; `record` cannot set `human_result` at all | issue | § human decision |
-| Unknown is not zero | missing tokens or cost are stored as the string `unknown` and an aggregate over any unknown value prints `unknown` with a count | issue | § unknown |
+| Unknown is not zero | a session whose tokens could not be read stores the string `unknown`, a run with no session counts as missing, and an aggregate over any missing value prints `unknown` with a count | issue | § unknown |
 | The three outcomes are #441's | slice outcomes reuse `slice_outcome.py`'s values and its `derive()`; a label inconsistent with its results is refused | issue (depends on #441) | § record validation |
 | A bad record is loud | an unreadable, wrong-schema or misnamed file makes `stats` exit 1 naming the file; nothing is skipped silently | inferred | § stats refuses a malformed record |
 | Rollback | deleting `tasks/runs/` and the Phase 6 call restores the prior behaviour; no other store reads the ledger | inferred | no migration exists |
@@ -88,7 +89,7 @@ commits and handovers are already written, and Phase 6 reports the error.
 ```text
 run_ledger.py record --branch B --base SHA [--run-id ID] [--spec PATH] [--pr N]
                      [--parent RUN_ID] [--model TIER=NAME]... [--slice "<id> attempts=<n> <outcome line>"]...
-                     [--tokens N|unknown] [--cost USD|unknown] [--ledger DIR]   -> 0 recorded | 2 usage
+                     [--session ID] [--ledger DIR]                              -> 0 recorded | 2 usage
 run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
                                                                                -> 0 recorded/unchanged | 1 refused | 2 usage
 run_ledger.py last --branch B [--ledger DIR]                                    -> 0 prints run id | 1 none/error
@@ -116,8 +117,8 @@ Stored decision history and finite non-negative telemetry are validated on load.
 run-ledger: runs=<n> prs=<n> merged=<n> closed=<n> open=<n>
 run-ledger: first_pass_rate=<k>/<decided> (<pct>%)
 run-ledger: attempts_per_merged_pr=<x.xx>
-run-ledger: cost_per_merged_pr=<usd> | unknown — cost missing on <k> of <n> merged PRs
-run-ledger: tokens_per_merged_pr=<n> | unknown — tokens missing on <k> of <n> merged PRs
+run-ledger: cost_per_merged_pr=<usd> (estimate, prices of <date>) | unknown — tokens missing on <k> of <n> merged PRs | unknown — no price for <model>, ...
+run-ledger: tokens_per_merged_pr=input:<n> cache_write_5m:<n> cache_write_1h:<n> cache_read:<n> output:<n> | unknown — tokens missing on <k> of <n> merged PRs
 ```
 
 With no decided or no merged PR, the rate and the per-PR values print
@@ -152,8 +153,8 @@ receive -> ledger : record --branch B --base HEAD --parent parent
 | `spec`, `pr`, `parent_run_id` | string, int ≥ 1, run id — or `null` | `parent_run_id` ≠ `run_id` | `record` |
 | `models` | `{tier: name}` | non-empty strings | `--model` parser |
 | `slices` | list of `{id, attempts, agent_result, verification_result, slice_result, label}` | label and slice_result equal `slice_outcome.derive(agent, verification)` | `--slice` parser |
-| `tokens` | int ≥ 0 or `"unknown"` | never a stand-in 0 | `--tokens` parser, default `unknown` |
-| `cost_usd` | number ≥ 0 or `"unknown"` | never a stand-in 0 | `--cost` parser, default `unknown` |
+| `sessions` | list of `{id, tokens}`, one per session id | `tokens` is `{model: {input, cache_write_5m, cache_write_1h, cache_read, output}}` summed from the session's transcript and sub-agent files, or `"unknown"` when no transcript was readable — never a stand-in 0; recording the same session again replaces its entry (#566, #535) | `--session`, through `read_transcript.session_usage` |
+| `tokens`, `cost_usd` | int ≥ 0 / number ≥ 0 or `"unknown"`, optional | written by records before `sessions` existed; validated on load, read by nothing | `load_record` |
 | `recorded_at` | ISO-8601 UTC | set on first record, kept after | `record` |
 | `candidates` | `{slice id: [entry]}`, optional | one entry per candidate with rank, selected, the three outcomes, measurements and reason; `record` keeps it (specs/parallel-candidates.md) | `candidates.py rank` through `add_candidates` only |
 | `human_result` | `null`, `changes_requested`, `merged`, `closed` | follows the transition table | `decide` only |
@@ -186,10 +187,13 @@ no parent (or whose parent is not in the ledger). A chain is `merged` when any
 run in it is `merged`, otherwise `closed` when any is `closed`, otherwise
 `open`. *First pass* is a merged chain of one run whose `decisions` are
 exactly `["merged"]`; the rate's denominator is the merged plus closed chains.
-*Attempts* are the runs in a chain. Cost and tokens per merged PR sum every
-run in the merged chains and divide by their count; one `unknown` run makes
-its chain unknown, and any unknown chain makes the aggregate `unknown` with
-the count. A parent cycle exits 1 naming the runs.
+*Attempts* are the runs in a chain. Tokens per merged PR sum each session of
+a merged chain's runs once, per billing class, and divide by the merged
+count; cost prices those tokens with `eval/scripts/token_cost.py` and is
+labelled an estimate. A run with no session or a session with `unknown`
+tokens makes its chain unknown, any unknown chain makes the aggregate
+`unknown` with the count, and an unpriced model makes the cost `unknown`
+naming the model. A parent cycle exits 1 naming the runs.
 
 ### Migration and compatibility
 
@@ -244,7 +248,7 @@ Constraints: record has no human-result option (D3); outcomes reuse slice_outcom
 - AC1: `run_ledger.py stats` prints `first_pass_rate`, `attempts_per_merged_pr` and `cost_per_merged_pr` derived from the records in the ledger directory, and removing a record changes the report.
 - AC2: recording the same run twice — the same `record` call run again — leaves the record file byte-identical and every `stats` count unchanged.
 - AC3: once a run is decided `merged` or `closed`, `decide` with another result exits 1 and a later `record` of the same run keeps the decision; `record` accepts no human-result option.
-- AC4: a run recorded without tokens or cost stores `"unknown"` for each, and `stats` prints `cost_per_merged_pr=unknown` and `tokens_per_merged_pr=unknown` with the count of merged PRs missing them, never `0`.
+- AC4: a run recorded with no session stores an empty `sessions` list, a session whose transcript could not be read stores `"tokens": "unknown"`, and `stats` prints `cost_per_merged_pr=unknown` and `tokens_per_merged_pr=unknown` with the count of merged PRs missing them, never `0`.
 - AC5: `/build` Phase 6 records the run through `run_ledger.py record`; `/receive-review` decides the parent `changes_requested` and records the rework with `--parent`; `.agents/skills/build/references/run-ledger.md` names every caller, including the merger's `decide`.
 
 ## Implementation Paths

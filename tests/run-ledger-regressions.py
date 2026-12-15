@@ -76,6 +76,11 @@ class LedgerRegressions(unittest.TestCase):
         target.mkdir(parents=True, exist_ok=True)
         for source in SCRIPT.parent.glob("*.py"):
             shutil.copyfile(source, target / source.name)
+        # run_ledger.py imports the transcript reader and the price table from the eval skill.
+        readers = self.box / ".agents/skills/eval/scripts"
+        readers.mkdir(parents=True, exist_ok=True)
+        for name in ("read_transcript.py", "token_cost.py"):
+            shutil.copyfile(SCRIPT.parent.parent.parent / "eval" / "scripts" / name, readers / name)
         # The skill names its files from its own directory; the model writes the
         # resolved path, which is what this substitution stands in for.
         skill_dir = self.box / ".agents/skills/receive-review"
@@ -124,11 +129,11 @@ class LedgerRegressions(unittest.TestCase):
 
     def test_record_vs_decide_preserves_merged(self):
         code, output = self.race(["record", "--branch", "review", "--base", "aaaaaaaaaaaa",
-                                  "--run-id", "R", "--cost", "2"], "merged")
+                                  "--run-id", "R", "--spec", "specs/r.md"], "merged")
         self.assertEqual(code, 0, output)
         record = json.loads(self.path.read_text())
-        self.assertEqual((record["human_result"], record["decisions"], record["cost_usd"]),
-                         ("merged", ["merged"], 2))
+        self.assertEqual((record["human_result"], record["decisions"], record["spec"]),
+                         ("merged", ["merged"], "specs/r.md"))
 
     def test_decide_vs_decide_refuses_overwriting_merged(self):
         code, output = self.race(["decide", "--run-id", "R", "--result", "merged"], "closed")
@@ -168,11 +173,15 @@ class LedgerRegressions(unittest.TestCase):
                  ("cost_usd", "oops"), ("cost_usd", -5), ("cost_usd", float("inf")),
                  ("cost_usd", float("nan")), ("cost_usd", True),
                  ("tokens", -1), ("tokens", 1.5), ("tokens", "12"), ("tokens", False),
+                 ("sessions", "S1"), ("sessions", [{"id": "../S1", "tokens": "unknown"}]),
+                 ("sessions", [{"id": "S1", "tokens": "unknown"}, {"id": "S1", "tokens": "unknown"}]),
+                 ("sessions", [{"id": "S1", "tokens": {"m": {"input": -1}}}]),
+                 ("sessions", [{"id": "S1", "tokens": 0}]),
                  ("branch", []), ("recorded_at", 42), ("parent_run_id", [])]
-        cases += [(key, None) for key in ("human_result", "decisions", "cost_usd", "tokens")]
+        cases += [(key, None) for key in ("human_result", "decisions")]
         for index, (field, value) in enumerate(cases):
             bad = {**original, field: value}
-            if index >= len(cases) - 4:
+            if index >= len(cases) - 2:
                 del bad[field]
             if value == ["merged", "closed"]:
                 bad["human_result"] = "closed"

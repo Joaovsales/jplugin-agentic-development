@@ -8,13 +8,6 @@ set -eo pipefail
 # Kill switch: skip hook if SKIP_SESSION_START=1
 [ "${SKIP_SESSION_START:-0}" = "1" ] && exit 0
 
-# ── Active-session sentinel ──────────────────────────────────────────────────
-# Written here, removed by session-stop.sh. Cron jobs that source
-# cron-quiet-hours.sh use its presence to suppress human-readable reporting
-# during active sessions (failure-only path in observability discipline).
-SENTINEL="${CLAUDE_SESSION_SENTINEL:-/tmp/claude-code-session-active}"
-printf 'pid=%s\nstarted=%s\nrepo=%s\n' "$$" "$(date -u +%FT%TZ)" "$(pwd)" > "$SENTINEL" 2>/dev/null || true
-
 DIVIDER="════════════════════════════════════════"
 
 # ── Compaction-aware restore ─────────────────────────────────────────────────
@@ -501,7 +494,7 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
 fi
 
 # ── Vendored Harness Check ───────────────────────────────────────────────────
-# Skills, references, hooks and personas run from the install, so a copy an
+# Skills, references and hooks run from the install, so a copy an
 # earlier /sync checked into the project runs nowhere — and Codex loads a
 # vendored skill beside the installed one (specs/plugin-resolved-payload.md
 # AC8). Named when a tracked copy differs from the install at the same path;
@@ -515,8 +508,7 @@ if [ "$ADOPTING" = "1" ] && [ -n "$PY_BIN" ] && [ -d "$JPLUGIN_ROOT/skills" ]; t
 import filecmp, os, subprocess, sys
 root = sys.argv[1]
 pairs = (("skills", ".agents/skills"), ("references", ".agents/references"),
-         ("hooks", ".agents/hooks"), ("git-hooks", ".agents/git-hooks"),
-         ("agents", ".agents/agents"), ("../.claude/agents", ".claude/agents"))
+         ("hooks", ".agents/hooks"), ("git-hooks", ".agents/git-hooks"))
 listed = subprocess.run(["git", "ls-files", "-z", "--", *(d for _, d in pairs)],
                         stdout=subprocess.PIPE, universal_newlines=True).stdout
 for path in filter(None, listed.split("\0")):

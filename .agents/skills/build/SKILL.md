@@ -11,19 +11,10 @@ Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
 
 ## Model Routing
 
-Sub-agent model assignment for build orchestration. The Tier column is canonical;
-concrete provider model IDs live in `PI_SETUP.md` § Sub-Agent Routing for Pi and
-`config/agent-policy.toml` for Codex — do not copy them back here.
-
-| Role | Agent | Tier | Claude Code |
-|------|-------|------|-------------|
-| Planning / architecture | `planner` | Planner | `opus` |
-| Second opinion (advisory) | `oracle` (extension builtin) | Planner | `opus` |
-| Implementing and fixing a delegated slice | `builder` | Builder | `sonnet` |
-| Escalated fix (a fix failed twice) | `builder` | one tier up | `ceiling (builder floor)` |
-| Highest-stakes review (correctness, security, design, adversarial) | `code-reviewer`, `security-reviewer`, `software-design-expert-review`, `critic` | Ceiling | *inherit* (`critic`: planner floor) |
-| Search / recon | `scout` (extension builtin) | Scout | `haiku` |
-| Context / docs | `context-builder` (builtin), `context-document-optimizer` | Scout | `haiku` |
+Sub-agent tiers are `<this skill>/../../references/model-routing.md` § *Tiers*; it is the one
+routing table, so none is copied here. Each dispatch is a general agent at a tier, § *Agents*
+there names the agent each harness dispatches for one, and a delegated slice runs at Builder
+tier with the brief `<this skill>/references/delegated-slice.md`.
 
 Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
 stronger one only when the cheaper one has shown it cannot.
@@ -195,8 +186,8 @@ the next batch.
    Independence assessed at plan time is a prediction; worktree isolation makes
    it structurally true, so a mis-grouping surfaces as a merge conflict you can
    see rather than two agents silently overwriting each other.
-2. Before dispatching, give every sub-agent a tool-call budget with an explicit
-   "stop and write partial work" escape hatch, and arm a stall monitor. A hung agent
+2. Before dispatching, give every sub-agent an explicit "stop and write partial
+   work" escape hatch, and arm a stall monitor. A hung agent
    returns nothing, so null-check fallbacks never fire and the batch never finishes.
    See `<this skill>/../../references/subagent-resilience.md`.
 3. Take each result as it lands. When one fails in a way that makes the others' work moot (the
@@ -251,7 +242,7 @@ Before either path, read the whole `> Handover:` blockquote (every `>` line) of 
 and for UI work recheck the design approval receipt and the concept digest
 (`<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
 the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
-rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch `builder` and name the work type in the brief: `backend` (API, database,
+rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
 auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
 **Delegation prompt must include** (a delegated slice only):
@@ -264,9 +255,9 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
   it; a file you must touch outside it is reported as
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
 - The `> Handover:` blockquote (every `>` line) of each slice this one is blocked by, verbatim
-- For frontend implementation and `frontend-design-validator`: the context in
+- For frontend implementation: the context in
   `<this skill>/references/design-stack-gates.md` § *Delegation context*
-- The tool-call budget and escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
+- The escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
   1, and the instruction to list unfinished acceptance criteria under
   `## Not finished`
 - The blocked exit, `<this skill>/references/harness-dispatch.md` § *Blocked exit*:
@@ -282,7 +273,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
-**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a `builder`, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a
+**Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a delegated slice, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
@@ -300,9 +291,9 @@ delegated) and the check repeated.
 
 ### Step 3 — Fix Failures
 
-If a criterion fails, fix it with the full failure context — here, or through a `builder` dispatch with the `debug`
+If a criterion fails, fix it with the full failure context — here, or through a Builder-tier dispatch with the `debug`
 work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it,
-and a builder that returns `fix failed twice:` under `## Not finished` has reached that bound.
+and a dispatch that returns `fix failed twice:` under `## Not finished` has reached that bound.
 The affected-test command runs once, at Slice Close. A slice blocked by a
 previous failure is noted and skipped for the next unblocked one. Then go to
 Slice Close, the only place a header is marked `[x]`.
@@ -562,12 +553,12 @@ A sub-agent that **hangs** returns nothing, so no null-check fallback fires and 
 
 ## Claude Code Enhancements
 
-Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with the Model Routing table's model.
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model (`<this skill>/../../references/model-routing.md` § *Tiers*).
 
-**Ceiling-tier agents take no `model` at all.** `code-reviewer`, `security-reviewer`, `software-design-expert-review`,
-and `critic` inherit the session model — passing an override caps the highest-stakes review below the model the user
-chose. `critic` is the one exception: it carries a **planner floor**, so pass the planner alias when the session model
-is below planner tier and omit `model` otherwise. See `<this skill>/../../references/model-routing.md`.
+Every dispatch is `subagent_type: general-purpose` with the tier's `model`. **Ceiling-tier dispatches take no `model`
+at all**: the reviews inherit the session model — passing an override caps the highest-stakes review below the model
+the user chose. The adversarial review is the one exception: it carries a **planner floor**, so pass the planner alias
+when the session model is below planner tier and omit `model` otherwise. See `<this skill>/../../references/model-routing.md`.
 
 ### Pi and Codex Dispatch
 

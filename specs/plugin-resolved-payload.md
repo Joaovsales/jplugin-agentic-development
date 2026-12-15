@@ -12,8 +12,6 @@ implementation_paths:
   - .claude/browsers/*.md
   - codex/hooks/session_start.py
   - tests/test-browser-runbook.sh
-  - .agents/agents/*.md
-  - .claude/agents/*.md
   - AGENTS.md
   - .agents/skills/sync/SKILL.md
   - .agents/skills/sync/scripts/sync-retire.py

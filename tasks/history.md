@@ -1453,6 +1453,9 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: Plan blocks live in `tasks/plans/<feature>.md` and session summaries in `tasks/sessions/<date>-<branch-slug>-<sha>.md`, so `tasks/todo.md` holds only rows that belong to no plan and parallel PRs stop conflicting on it. `/task-registry` reads the index and every plan file as one; `slice.py active` is the one active-plan rule for the banner, pre-compact, session-viz, `/yolo` and `spec-reconcile.py`; the pre-push gate reads both summary locations for one release; `migrate_task_files.py` (with `--from` for branches cut before it) migrated this repository's own `tasks/todo.md`.
 - Learnings captured: [A newest-by-commit rule must say what a tie means](solutions/patterns/a-newest-by-commit-rule-must-say-what-a-tie-means.md).
 
+
+### [2026-12-13] — simplify #453: priority section states the rule only
+- Key changes: `wrap-up-session/references/routines.md` § *Priority is not a selector* drops the measurement history (its home is `specs/category-routines.md`) and keeps the rule, a one-clause reason, and the pinned tokens. Prose only, no behavior change.
 ### [2026-12-12] — /tidy check headings are names (#437)
 - Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
 - Learnings captured: none (safe-moves 1 already states the rule).
@@ -1460,3 +1463,13 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-14] — Session recap spec: local SQLite instead of Notion
 - Key changes: `specs/session-recap.md` keeps the history in one local SQLite file outside any repository, written only by `session_recap.py` (`collect`, `label`, `report`), with a markdown recap per week beside it. The Notion connector, its parent-page argument and its partial-write rules are gone, and rows outlive transcript retention. Re-sliced into five slices. Reviewed by one critic pass and two quality-gate passes, with every finding applied; receipt GO.
 - Learnings captured: [A scheduled job covers every period since its last run](solutions/patterns/a-scheduled-job-covers-every-period-since-its-last-run.md).
+### [2026-12-14] — Remove prompt scaffolding (#567)
+- Key changes: No skill or reference states a tool-call budget; `/yolo` and `/auto-push` keep every gate as a plain rule and lose their all-caps law blocks, excuse tables and red-flag lists; compression-layer read rules are pasted only when a layer is present and the 400-line Read rule is gone; the managed block's Quality Gate names the per-criterion test instead of a coverage percentage; `/receive-review` states how to respond instead of listing banned phrases; issue numbers and incident stories leave six rule texts; the unattended pre-push refusal no longer names `--no-verify`. The core plugin-eval suite showed no score drop.
+- Learnings captured: none.
+### [2026-12-14] — Measure the harness: session tokens and the core eval suite (#566, #535)
+- Key changes: `run_ledger.py record --session <id>` stores each session with the tokens its transcript and sub-agent files billed, per model and billing class, read through `read_transcript.py`; `stats` prices them with the new `eval/scripts/token_cost.py` (an estimate) and `--tokens`/`--cost` are gone. `/wrap-up-session` and `/build` pass the session id; Pi and Codex mint one. `evals/core` (five cases on a small CLI, `compare.py` for two builds) is the yardstick for later scaffolding removals. The read-shunt `parent-read` graders, which scored and failed both arms, are removed.
+- Learnings captured: [A tool_used grader with arm both scores](solutions/tooling/a-tool-used-grader-scores-under-arm-both-so-indicators-sink-both-arms.md).
+
+### [2026-12-14] — Remove the agent personas (#548, #375)
+- Key changes: `.agents/agents/` and `.claude/agents/` are gone. A dispatch is a general agent at a tier whose prompt names a brief: quality-gate's `reviewer.md`, `references/adversarial-review.md`, software-design-expert-review's `red-flags.md`, build's `delegated-slice.md`; `model-routing.md` § *Agents* lists the briefs and the agent each harness dispatches per tier. Codex renders tier roles from `config/agent-policy.toml` (`--adopt-legacy` removed); Pi dispatches the pi-subagents builtins; the persona prompt problems the audit found were not carried over. No eval first, by the owner's decision.
+- Learnings captured: [A drift guard that compares keys passes a disabled entry](solutions/patterns/a-drift-guard-that-compares-keys-passes-a-disabled-entry.md).

@@ -151,7 +151,7 @@ assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
 # match. The session-start hook lists no skills since the plugin took over
 # (#156), so the hook root is swept like every other host: zero mentions.
 GO_INVOCATION='(^|[^A-Za-z0-9_/.-])/go([^A-Za-z0-9_/-]|$)'
-HOST_ROOTS=".agents/skills/sweep .agents/skills/tidy .agents/skills/yolo .agents/skills/auto-push
+HOST_ROOTS=".agents/skills/sweep .claude/skills/tidy .agents/skills/yolo .agents/skills/auto-push
   .agents/skills/wrap-up-session/references .agents/skills/task-registry/lanes
   .agents/hooks"
 # A negative sweep passes on nothing if a root moved or the regex is dead, so

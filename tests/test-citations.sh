@@ -16,7 +16,7 @@
 # "Reference files") and skill citations:
 #
 #   `<path>.md` § *<Heading>*
-#   `/<skill>` § *<Heading>*  →  .agents/skills/<skill>/SKILL.md
+#   `/<skill>` § *<Heading>*  →  .agents/skills/<skill>/SKILL.md, else .claude/skills/<skill>/SKILL.md
 #
 # The target must exist and hold a `## <Heading>` or
 # `### <Heading>` line — or a line that opens with a bold `**<Heading>**` or
@@ -100,7 +100,8 @@ for f in files:
         if target.endswith(".md"):
             candidates = [Path(target), f.parent / target]
         else:
-            candidates = [Path(".agents/skills") / target[1:] / "SKILL.md"]
+            # .claude/skills/ holds the skills only this repository runs (#565).
+            candidates = [Path(root) / target[1:] / "SKILL.md" for root in (".agents/skills", ".claude/skills")]
         found = next((c for c in candidates if c.is_file()), None)
         line = text.count("\n", 0, m.start()) + 1
         if found is None:

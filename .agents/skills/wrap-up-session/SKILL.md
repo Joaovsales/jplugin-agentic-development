@@ -140,8 +140,7 @@ is `references/closure-actions.md` § *Action map* (rationale:
 ### Quality receipt
 
 `/quality-gate` is the one review pass per diff (`AGENTS.md` § *Review Gate
-Taxonomy*, Layer 3). Wrap-up dispatches no `code-reviewer`, `critic`,
-`security-reviewer` or `software-design-expert-review` and runs no
+Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 `/security-scan`; it reuses the gate's receipt:
 `python3 <this skill>/../quality-gate/scripts/receipt.py check`.
 
@@ -228,7 +227,7 @@ from `references/routines.md` § *Draft and linkage*, with the executed step lis
 --body-file <draft>` and repair what it lists (§ *PR re-sync* there), then run
 `python3 <this skill>/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*).
 
-**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" [--pr <n>]` — no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; the totals stay `unknown` until a `decide` runs (#457).
+**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" --session <id> [--pr <n>]` — `<id>` is `$CLAUDE_CODE_SESSION_ID`, or on a harness without one the id this session minted at its first ledger write (`<this skill>/../build/references/run-ledger.md` § *The session*); no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; the totals stay `unknown` until a `decide` runs (#457).
 
 ### Worktree integration
 

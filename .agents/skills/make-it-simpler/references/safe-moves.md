@@ -1,9 +1,8 @@
 # Safe moves
 
 The five practices every spec `/make-it-simpler` writes carries as § Decisions
-rows, so the build and the design review hold the simplification to them. They
-came out of the wrap-up-phases rewrite (#204), where each one was a regression
-caught late. § *Cross-area deduplication* is a sixth row, seeded only for a task
+rows, so the build and the design review hold the simplification to them.
+§ *Cross-area deduplication* is a sixth row, seeded only for a task
 sized through it.
 
 1. **Headings are names only.** A heading says what the section is, never a
@@ -36,7 +35,3 @@ skills its copies sit in, when every condition holds:
   install, and moving the rule into `.agents/references/` first is its own change.
 - Every assertion pinning a copy is repointed in the same change (practice 3).
 
-Copies under `.agents/agents/` or `.claude/agents/` are out of the move's scope and stay
-byte-identical — a sub-agent persona starts in a fresh context and may never
-open a citation — and their presence does not disqualify the move. Practice 4
-yields to this rule for them.

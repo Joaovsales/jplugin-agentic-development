@@ -12,16 +12,15 @@ Enter plan mode to define a spec and task breakdown **before any code is written
 
 ## Model Routing
 
-Sub-agent delegations follow the Model Routing table in `/build` (planner tier for planning/architecture, scout tier for exploration).
-- **Claude Code** — pass `model` explicitly per that table, except for *ceiling*-tier
-  agents (`code-reviewer`, `security-reviewer`, `software-design-expert-review`,
-  `critic`), which take no `model` so they inherit the session model. `critic` carries a
-  **planner floor**: pass the planner alias if the session model is below planner tier.
-  See `<this skill>/../../references/model-routing.md`.
+Sub-agent delegations follow `<this skill>/../../references/model-routing.md` § *Tiers* (planner tier for planning/architecture, scout tier for exploration).
+- **Claude Code** — dispatch `general-purpose` and pass `model` explicitly per tier,
+  except for Ceiling-tier reviews, which take no `model` so they inherit the session
+  model. The adversarial review carries a **planner floor**: pass the planner alias if
+  the session model is below planner tier.
 - **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` (requires the `pi-subagents` extension). Use `scout` for codebase exploration.
 - **Codex** — use the managed `explorer` role for read-only codebase
-  exploration and the managed `planner` role for planning. Resolve `critic`'s
-  planner floor against the parent tier before dispatch; inherit when the
+  exploration and the managed `planner` role for planning. Resolve the
+  `ceiling-planner-floor` role's floor against the parent tier before dispatch; inherit when the
   parent meets the floor. The provider mapping lives in `config/agent-policy.toml`.
 - The planning phase requires the strongest reasoning model for architecture decisions
 

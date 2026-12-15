@@ -2,13 +2,14 @@
 name: sync
 description: Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files.
 harness: universal
+disable-model-invocation: true
 ---
 
 # /sync — Sync Workflow Updates from Template Repo
 
 Write what a project still receives from the `jplugin-agentic-development` template, the `AGENTS.md` managed block, the `CLAUDE.md` pointer and the plugin declaration in `.claude/settings.json`, and remove the project's vendored copies of the harness files.
 
-Skills, references, hooks, git hooks and personas run from the install, not the project (`specs/plugin-resolved-payload.md`): `<jplugin root>` is the plugin on Claude Code and `~/.agents` on Codex and Pi. A release reaches every project when the install updates; `/sync` is needed only when the managed block or the settings change, and once to remove the copies an earlier sync vendored.
+Skills, references, hooks and git hooks run from the install, not the project (`specs/plugin-resolved-payload.md`): `<jplugin root>` is the plugin on Claude Code and `~/.agents` on Codex and Pi. A release reaches every project when the install updates; `/sync` is needed only when the managed block or the settings change, and once to remove the copies an earlier sync vendored.
 
 ## Layered Configuration Model
 
@@ -45,7 +46,7 @@ removes them. The line needs no remote and prints nothing once they are gone.
 
 **Where the hook is registered:** in the plugin's `hooks/hooks.json`, against
 `<jplugin root>/hooks/session-start.sh` — once, for every project the plugin is enabled in,
-together with `PreCompact` and `Stop`. Neither `.claude/settings.json` nor `install.sh`
+together with `PreCompact` and `SessionEnd`. Neither `.claude/settings.json` nor `install.sh`
 registers any of the three. Hooks from every source merge and all run, so a project
 file that still carries an entry pointing at `.claude/hooks/<name>.sh` would fire the
 same event twice; the Step 5 settings merge removes such entries (D16). Do not
@@ -98,11 +99,11 @@ AGENTS.md             → MANAGED — the block between the markers is replaced 
 CLAUDE.md             → Pointer: the single line @AGENTS.md, written by the same script (Step 5), never checked out
 .claude/settings.json → plugin declaration, merged by Step 5 (Claude Code only — registers no hook, see above)
 .agents/skills/       → RETIRED — the skills run from the install (the plugin, or ~/.agents/skills); a project's own skill stays
-.agents/agents/       → RETIRED — the canonical personas install with the plugin and, for Pi, under ~/.pi/agent/agents/
+.agents/agents/       → RETIRED — the personas were removed; skills dispatch general agents by tier
 .agents/references/   → RETIRED — the protocol references are read from the install
 .agents/hooks/        → RETIRED — the plugin's hooks/hooks.json runs the installed lifecycle scripts
 .agents/git-hooks/    → RETIRED — the pre-push hook installs from the jplugin root (see below)
-.claude/agents/       → RETIRED — the plugin names these as its agents (Claude Code only)
+.claude/agents/       → RETIRED — the personas were removed; skills dispatch general agents by tier
 .claude/browsers/     → RETIRED — the browser runbooks ship with the install
 .claude/skills/       → RETIRED — the jplugin plugin reads its own skills; kept so /sync retires downstream copies
 .claude/hooks/        → RETIRED — the scripts run from the plugin; kept so /sync retires downstream copies
@@ -386,7 +387,7 @@ enabling an id that no longer resolves.
    - Suggested message: `chore: sync workflow updates from jplugin-agentic-development`
 3. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
 
-4. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills, personas included. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
+4. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
 
 ### Step 6.4 — Vendored Copy Removal
 

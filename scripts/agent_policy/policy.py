@@ -14,9 +14,8 @@ DEFAULT_POLICY = Path(__file__).resolve().parents[2] / "config/agent-policy.toml
 TIERS = {"Scout", "Builder", "Reviewer", "Planner", "Ceiling"}
 PERMISSIONS = {"read-only", "mcp-read", "workspace-write"}
 WORKFLOW_ROLES = {
-    "builder", "code-reviewer", "context-document-optimizer",
-    "critic", "frontend-design-validator", "planner",
-    "security-reviewer", "software-design-expert-review", "explorer", "scout",
+    "explorer", "scout", "planner", "builder", "reviewer",
+    "ceiling", "ceiling-planner-floor",
 }
 
 
@@ -70,6 +69,8 @@ def _validate_tiers(policy: dict) -> None:
 
 
 def _validate_role(name: str, route: dict, policy: dict) -> None:
+    if not isinstance(route.get("description"), str) or not route["description"].strip():
+        raise PolicyError(f"role {name}: description must be non-empty text")
     if route.get("tier") not in policy["tiers"]:
         raise PolicyError(f"role {name}: unknown tier {route.get('tier')!r}")
     if route.get("permission") not in PERMISSIONS:

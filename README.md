@@ -10,7 +10,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, T
 |-------|-------------|
 | **AGENTS.md** (managed block) | Core rules: Spec → Plan → TDD workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
-| **Agents** (`.claude/agents/`) | 8 specialized subagents for planning, coding, review, debugging, security |
+| **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
 | **Learning store** (`tasks/solutions/`) | Typed per-document learnings, grep-first retrieval, written via `/learn` |
 
@@ -29,9 +29,8 @@ bash scripts/install-codex.sh
 ```
 
 The adapter installs the harness under `~/.agents` — `skills/`, `references/`,
-`hooks/`, `git-hooks/` and `agents/` — and, when `~/.pi/agent/` exists, the canonical personas
-into Pi's user-scope `~/.pi/agent/agents/`. It converts the same Markdown
-agents into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
+`hooks/` and `git-hooks/` — renders one Codex agent per tier role of
+`config/agent-policy.toml` into `~/.codex/agents/*.toml`, and merges optional lifecycle hooks into
 `~/.codex/hooks.json`. The preview reports planned changes without writing.
 Named Scout agents get their model and effort from `config/agent-policy.toml`;
 the installer also merges a three-child concurrency default into Codex config
@@ -42,12 +41,10 @@ removal by `install.sh`). Existing personal content is preserved and rerunning
 the command is idempotent. Review the hook commands with Codex's `/hooks` command
 before enabling them.
 
-If preview identifies an exact older generated agent file, adopt it explicitly
-after reviewing the plan. Adoption backs up the old file first; personal or
-ambiguous agent files are preserved.
+A personal agent file with the same name as a tier role is preserved, and the
+install stops until you rename or remove it.
 
 ```bash
-bash scripts/install-codex.sh --adopt-legacy
 python3 scripts/agent-policy explain --harness codex --lane how-explore
 python3 scripts/agent-policy doctor --harness codex
 ```
@@ -108,11 +105,12 @@ That's it. Claude is fully oriented from the first message.
 
 ### Layer 1 — Global Claude config (`~/.claude/`)
 
-Copies the agents into `~/.claude/agents/`, and registers this checkout as a Claude Code plugin marketplace with the `jplugin` plugin installed at user scope. Claude Code reads all of it for **every session in every project** — no per-project setup needed. Nothing else is written under `~/.claude/`: the shared rules live in the managed block of each project's `AGENTS.md` (written by `/sync`), and the session hook runs from the plugin's `hooks/hooks.json`.
+Registers this checkout as a Claude Code plugin marketplace with the `jplugin` plugin installed at user scope. Claude Code reads all of it for **every session in every project** — no per-project setup needed. Nothing else is written under `~/.claude/`: the shared rules live in the managed block of each project's `AGENTS.md` (written by `/sync`), and the session hook runs from the plugin's `hooks/hooks.json`.
+
+It names the persona copies an earlier install left in `~/.claude/agents/`, `~/.agents/agents/` or `~/.pi/agent/agents/`, with a removal command for the unchanged ones, and deletes nothing there.
 
 ```
 ~/.claude/
-├── agents/            ← all agents available in every project
 └── plugins/           ← Claude Code's own records: the jplugin-agentic-development
                          marketplace (this checkout) and the installed jplugin plugin
 ```
@@ -192,8 +190,8 @@ CLI remains optional; a missing or broken graph always leaves ordinary search av
 
 ## Where the Harness Runs From
 
-Skills, their scripts and references, the lifecycle hooks, the pre-push hook and the
-personas run from the **install**, never from the project. Every install has one jplugin
+Skills, their scripts and references, the lifecycle hooks and the pre-push hook run
+from the **install**, never from the project. Every install has one jplugin
 root with the same shape:
 
 ```
@@ -201,13 +199,12 @@ root with the same shape:
 <jplugin root>/references/      finding-model.md, review-dispatch-contract.md, model-routing.md, …
 <jplugin root>/hooks/           session-start.sh, pre-compact.sh, session-stop.sh
 <jplugin root>/git-hooks/pre-push
-<jplugin root>/agents/          the canonical personas
 ```
 
 | Harness | jplugin root |
 |---|---|
-| Claude Code | the plugin's `.agents` (`${CLAUDE_PLUGIN_ROOT}/.agents`), personas from its `.claude/agents/` |
-| Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh`; Pi personas in `~/.pi/agent/agents/` |
+| Claude Code | the plugin's `.agents` (`${CLAUDE_PLUGIN_ROOT}/.agents`) |
+| Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh` |
 | this template repository | its own `.agents` |
 
 A skill names its files from the directory it was loaded from — `<this skill>/scripts/x.py`,
@@ -345,7 +342,7 @@ flowchart TD
     E --> F["/wrap-up-session\nReceipt, test, push"]
 
     %% Skills called by /build
-    D -->|"after each task"| D2["code-reviewer\nSpec compliance + quality"]
+    D -->|"after each task"| D2["Spec compliance check\ninline, per slice"]
     D -->|"on failure"| D3["/debug\nRoot cause analysis"]
     D -->|"after all tasks"| D4["/quality-gate\nOne fresh reviewer, five lenses"]
     D -->|"before claims"| D5["/verify-evidence\nEvidence-based verification"]
@@ -377,7 +374,7 @@ flowchart TD
 
 **Alternate entry**: `/system-design-planning` replaces brainstorm → plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
 
-**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a `builder` with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
+**Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a Builder-tier dispatch with the `debug` work type (a fix that fails twice escalates once or asks), /quality-gate after all tasks, and /verify-evidence before any completion claims.
 
 Project verification maps use a two-speed update path. `/build` and
 `/wrap-up-session` invoke `/maintain-verification-skill --scope changed` before
@@ -403,40 +400,38 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/create-verification-skill` | Generate a project-local verification skill that drives the real app through its user surface. Use when a repository has no grounded way to prove UI, CLI, desktop, API, mobile, or library behavior. |  |
 | `/debug` | Systematically investigate, diagnose, and fix bugs using root cause analysis. Use when debugging errors, test failures, runtime issues, or when the user reports a bug. Integrates with the typed learning store (tasks/solutions/). |  |
 | `/design-stack` | Set up, update, and browse the shared UI design sources used by jplugin. Installs Taste, Impeccable, design references, img2threejs and HyperFrames once in user scope. |  |
-| `/diagram` | Draw a checked, explorable standalone HTML diagram of a system, flow, schema or history through the installed Archify tool — architecture, workflow, sequence, dataflow, lifecycle, ERD, class, tree, timeline or waterfall. Use whenever the user wants a picture of how something is built or runs: 'draw the architecture', 'visualize the flow', 'map the module tree', 'diagram the request path', 'sketch the steps of this script', 'show me how X fits together', or 'archify this' — including when a step-by-step flow or a browser-openable picture is asked for and no diagram type is named. Always this skill, never ASCII, Mermaid or a hand-written SVG in chat. A diagram of a real codebase cites source at the pinned HEAD; `--refresh <path>` re-authors a committed one. Not for narrative pages, reports or slides (html-presentation), rendered plans (visual-plan) or branch recaps (visual-recap). |  |
-| `/eval` | Blinded A/B evaluation of a skill, prompt, or workflow change before promoting it. Candidates run in sanitized worktrees on organic prompts and never learn they are being measured; grading comes from session transcripts, not self-report. Three runnable modes: triggerability (does the harness route to this skill at all), variant lift (does variant A beat variant B) and behavioural lift with cost (does a gate or hook change what the main loop reads, and what did it cost). Use before merging a skill edit, when a skill seems never to fire, or when deciding whether a rewrite actually helped. Triggers on: 'does this skill even fire', 'A/B this prompt', 'did the rewrite improve anything', 'evaluate my skills', 'run an eval'. |  |
-| `/find-implicit-state-machines` | Find the implicit state machines in a codebase — status/mode/phase variables, boolean flags, guard chains, lock and marker files, handlers and async chains that move shared state with no declared machine — then document each one (states, transitions, entry, exits, tests, confidence), flag hidden transitions the code allows but nobody intended and machines with thin transition coverage, and write .jplugin/state-machines/findings.json. Read-only. Can bridge a found machine to a TLA+ skeleton for /statechart. Triggers on: 'find implicit state machines', 'what states can this get into', 'hidden transitions', 'unexpected state paths', 'map the state machines'. |  |
+| `/diagram` | Draw or visualize a system, flow, schema or timeline as an explorable HTML diagram with Archify. Use whenever the user wants a picture of how something is built or runs ('draw the architecture', 'diagram the request path', 'archify this'), never ASCII or Mermaid in chat. Not for reports or slides (html-presentation), plans (visual-plan) or branch recaps (visual-recap). |  |
+| `/eval` | Blinded A/B evaluation of a skill, prompt or workflow change: whether a skill fires, whether variant A beats B, and what a change costs. Use before merging a skill edit, when a skill never seems to fire, or to check a rewrite helped: 'does this skill fire', 'A/B this prompt', 'run an eval'. |  |
+| `/find-implicit-state-machines` | Find and document the implicit state machines in a codebase (status flags, guard chains, marker files) and flag hidden or untested transitions. Read-only. Use for 'what states can this get into', 'hidden transitions', 'map the state machines'. |  |
 | `/folder-context-optimization` | Sweep a folder to identify legacy/unused files, propose archival, and update docs. Use when a directory feels bloated or disorganized. |  |
-| `/go` | Natural-language front door for interactive work. Give it a goal in plain words — a question about the code, a defect, a rename, a slowness, an open PR to drive green, or a feature — and it picks one lane from the shared lane catalogue, prints a [ROUTE] line, records the lane's steps in tasks/todo.md, and runs the existing skills that lane names. Use when starting any interactive task and the right slash command is not obvious. Triggers on: 'how does X work', 'this is broken', 'rename/extract/dedupe', 'this is slow', 'get PR #N green', 'add support for'. |  |
+| `/go` | Natural-language front door: give a goal in plain words and it picks one lane from the lane catalogue, prints a [ROUTE] line and runs the skills that lane names. Use when starting interactive work and the right slash command is not obvious. |  |
 | `/grill-me` | A relentless interview to sharpen a plan, decision, or idea, typed by the user and never started by the agent. Use when the user says 'grill me' about something. |  |
 | `/grilling` | Interview the user relentlessly about a plan, decision, or idea until a shared understanding is reached, working the design tree in frontier rounds with a recommended answer on every question. Use when the user wants to stress-test their thinking, uses any 'grill' phrasing, or when another skill needs the decisions behind a piece of work settled before it acts. |  |
 | `/how` | Use for \"how does X work\", code walkthroughs before changing something, and placement / ownership / layering questions (\"where should this live\", \"which package owns this\", \"is this the right layer\"). Explains subsystem architecture, runtime flow, onboarding mental models. Use why for motivation. |  |
-| `/html-presentation` | Generate a polished, self-contained HTML presentation (report or slide-deck) from structured content. Use when another skill or the user needs to publish a session review, design audit, project summary, or any narrative as a beautiful HTML document with strong visual and information-design quality. Triggers on: 'make an html presentation', 'generate a report', 'turn this into slides', or invocation by another skill (e.g. software-design-expert-learn). |  |
+| `/html-presentation` | Render structured content as a polished, self-contained HTML report or slide deck. Use when the user or another skill needs a narrative published as HTML: 'make an html presentation', 'turn this into slides'. Not for diagrams (diagram) or plans (visual-plan). |  |
 | `/learn` | Extract durable learnings from the current session and persist them as typed documents in tasks/solutions/. |  |
 | `/maintain-verification-skill` | Reconcile a project verification skill after changed user behavior or run a full source-and-live feature audit. Use after user-facing changes or when auditing a verify-app feature map. |  |
-| `/make-it-simpler` | One behavior-preserving simplification a day, sized to one review and shipped as a pull request. Ranks the tree with scripts/signals.py (a rule stated in many files, citations that no longer resolve, always-loaded prose over budget, docs contradicting their scripts, prose a test already enforces, orphaned references, oversized scripts), deep-reviews the top candidates, classifies each minor or significant, then grills the operator on one pick (interactive) or files and builds within a three-slice cap (--unattended, the simplify routine). Use when a skill, doc or script has grown bulky, one rule lives in several files, or the harness wants its daily trim. Triggers on: 'make it simpler', 'simplify this', 'one home per rule', 'this is too long', 'trim'. |  |
+| `/make-it-simpler` | Ship one behavior-preserving simplification, sized to one review, as a pull request; --unattended is the daily simplify routine. Use when a skill, doc or script has grown bulky or one rule lives in several files: 'make it simpler', 'simplify this', 'one home per rule', 'trim'. Not for bug fixes or behavior changes. |  |
 | `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count. |  |
-| `/perf` | Performance work in two modes, with numbers that survive noise. Audit (proactive) inventories an app's critical paths, measures each as N runs with min/median/spread, estimates how fast each should be, reviews the hot paths for wasted work (N+1 queries, awaits in loops, await waterfalls), and writes a ranked report that files one task per finding. Debug (reactive) measures one slow path's baseline and expected number before /debug and /build, then proves the after from the same command — a change inside the noise is not an improvement. Use from the perf lane, or directly. Triggers on: 'audit the performance of', 'how fast is this app', 'performance audit', 'this is slow', 'takes N seconds', 'latency'. |  |
+| `/perf` | Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
 | `/prd` | Interview the user about a greenfield project, produce a structured PRD, ordered backlog, and agent context file. Use as the entry point for new projects. |  |
-| `/quality-gate` | The post-build review gate: run when all tasks in tasks/todo.md are done, before wrap-up or commit. One fresh-context reviewer reads five lenses — structure, deslop, security and load, APOSD design, test adequacy — and emits four-axis findings (severity, confidence, autofix_class, owner) with one line per lens; disputed findings go to a tie-break; then the affected tests and a quality receipt bound to the diff. Triggers on: 'review before I call it done', 'thorough review of what I just built', 'I finished the tasks, check the code', 'run the quality gate', 'post-build review'. |  |
+| `/quality-gate` | Post-build review gate: one fresh-context reviewer over five lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'. |  |
 | `/receive-review` | Process incoming code review feedback with technical rigor. Use when receiving review comments on PRs, from users, or from automated review tools. |  |
-| `/refresh` | Context reset for a session running out of room: snapshot working state to disk, then continue the work in a fresh context rebuilt from that snapshot. Distinct from /checkpoint, which saves progress and stops — reach for /refresh when the work continues but the context must be recycled. Triggers on: 'this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full', 'reset and continue', or when a /build fix has failed twice and is about to escalate. |  |
+| `/refresh` | Snapshot working state to disk and continue in a fresh context rebuilt from it. Use when the work continues but the context must be recycled ('this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full'), or when a /build fix has failed twice. /checkpoint saves and stops instead. |  |
 | `/security-scan` | OWASP-focused security audit scoped to the files changed in this session, worked through an explicit per-category checklist (input validation, authn/authz, secrets, crypto, dependencies, error handling). Use before committing or deploying changed code. Triggers on: 'security scan', 'check for vulnerabilities', 'any security issues in what I changed', 'is this safe to ship', 'OWASP audit'. |  |
 | `/setup-deployment` | One-time interactive bootstrap for deployment verification. Scans the project for deployment signal files, asks the user to confirm detected services and project IDs, and writes the routing table into AGENTS.md below the managed block. | claude |
 | `/slice` | Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan file in tasks/plans/, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes. |  |
-| `/software-design-expert-learn` | End-of-session code review and design tutorial based on 'A Philosophy of Software Design' by John Ousterhout. Use when the user wants to review all code written in the current session, understand design trade-offs, learn software design principles, or improve code review skills. Triggers on: 'review my code', 'explain the design', 'why did we do it this way', 'session review', 'code critique', 'design critique', or explicit /skill:software-design-expert-learn invocation. |  |
-| `/software-design-expert-review` | Run a focused APOSD design review on recently changed files. Scans for the 10 red flags from 'A Philosophy of Software Design' plus Error Design (R11), emits four-axis findings (severity, confidence, autofix_class, owner), and produces a GO / HOLD / STOP verdict. A standalone design review; /quality-gate's design lens holds the same red-flag catalogue. |  |
+| `/software-design-expert-learn` | End-of-session design tutorial: walks the session's code through 'A Philosophy of Software Design' and renders the lesson as HTML. Use when the user wants to learn design from what was just written: 'teach me the design', 'explain the design trade-offs', 'design tutorial'. For a review use /quality-gate; for rationale use /why. |  |
+| `/software-design-expert-review` | Standalone APOSD design review of recently changed files: red-flag findings and a GO / HOLD / STOP verdict. Use for a design-only review outside /quality-gate, whose design lens holds the same catalogue. |  |
 | `/start-qa` | Discover project config, restart app, and launch browser for manual QA testing. |  |
 | `/sweep` | Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit. |  |
 | `/sync` | Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files. |  |
-| `/system-design-planning` | Turn an issue or a feature idea into an upstream architecture review — system design, component contracts, data models, constraints, and a dependency-ordered build plan — rendered as a self-contained HTML document, then ends with a build prompt for a fresh session. Nothing is filed and nothing is built in this session; the reviewer approves by starting the build session with that prompt. Use instead of /brainstorm + /plan when the change crosses a component boundary, adds or changes a persisted data model, or introduces or changes an external contract. |  |
+| `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
-| `/tidy` | Harness hygiene sweep for a jplugin-agentic-development repository — the template, its mirror, and any project that vendored the harness through /sync. It checks the surfaces that duplicate by design, listed in its check table. Mechanical drift is fixed and committed one concern per commit, machine-side remedies are printed as commands and never run, larger drift is filed through /task-registry. Use by hand after a retirement or rename, or from a scheduled routine; --report sweeps without writing anything. |  |
-| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a builder fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
+| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
-| `/verify-task-registry` | Verify this repository's task-registry CLI through isolated local task creation, reading, and routine selection with retained PTY evidence. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
 | `/visual-recap` | Turn a completed branch's git diff into a self-contained HTML visual recap — narrative, file-tree, and annotated key changes. Use after implementation to produce a richer review artifact than a plain diff. |  |
 | `/why` | Use for 'why does X work this way', 'why we picked Y', design rationale, regressions, postmortems, or data-backed thresholds. Returns a cited read on decisions and tradeoffs. Use how for runtime behavior. |  |
@@ -444,6 +439,8 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/writing-skills` | Author new skills with proper structure, iron laws, and reference docs. Use when creating or improving skills for the workflow. |  |
 | `/yolo` | Fully autonomous loop. User describes an idea; the agent runs /plan, /build, and /wrap-up-session in a Ralph-style loop until the backlog is empty or a circuit breaker trips. No user prompts between phases. |  |
 <!-- skills-table:end -->
+
+Two skills maintain this repository and do not ship in the plugin: `/tidy` (the weekly harness-hygiene routine) and `/verify-task-registry` live in its own `.claude/skills/`, so Claude Code loads them only in a checkout of this repository.
 
 ---
 
@@ -468,19 +465,12 @@ This workflow is built on patterns that prevent common AI agent failure modes:
 
 ## Agents
 
-Claude delegates to these automatically (or you can invoke them via the Agent tool):
-
-| Agent | Best For |
-|-------|---------|
-| `planner` | Spec writing, task breakdown, architecture decisions |
-| `builder` | Implementing or fixing a delegated slice, or diagnosing a failure — backend, frontend, debug or diagnose, named in the brief |
-| `frontend-design-validator` | Verify UI matches design references |
-| `code-reviewer` | Post-implementation quality review (the `/quality-gate` reviewer) |
-| `security-reviewer` | OWASP checks, auth flows, injection vectors |
-| `critic` | Adversarial quality gate for plans, code, specs |
-| `context-document-optimizer` | Compress large docs for token efficiency |
-| `software-design-expert-review` | Read-only APOSD design audit — depth, leakage, error design |
-| `test-engineer` | Read-only review of test adequacy against the spec's acceptance criteria and interface (Review job) |
+The workflow ships no agent personas. A skill dispatches a general agent at a tier and
+names the brief it follows: `/quality-gate`'s reviewer reads
+`.agents/skills/quality-gate/references/reviewer.md`, a delegated slice reads
+`.agents/skills/build/references/delegated-slice.md`, the adversarial review reads
+`.agents/references/adversarial-review.md`. The tiers, the briefs and the agent each
+harness dispatches for a tier are `.agents/references/model-routing.md`.
 
 ---
 
