@@ -2,6 +2,7 @@
 implementation_paths:
   - .agents/skills/plan/SKILL.md
   - .agents/skills/system-design-planning/SKILL.md
+  - tests/test-plan-render.sh
 ---
 
 # Spec: simplify — duplicate-rule in .agents/skills/plan/SKILL.md
@@ -60,6 +61,7 @@ same prose as before.
 
 - `.agents/skills/plan/SKILL.md` — the home's label.
 - `.agents/skills/system-design-planning/SKILL.md` — the copy becomes a citation.
+- `tests/test-plan-render.sh` — § editorial follows the rule to its one home (S3).
 
 ## Build Order
 
@@ -67,4 +69,4 @@ Sizing: 1 slice. Ceiling: per `slice/references/sizing.md`. Over: none.
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | system-design-planning cites plan's Write it to be read | the copy becomes a one-line citation of the home | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md` | — | 1, 2, 3 | `bash tests/test-citations.sh && bash tests/affected.sh --run origin/master` | 2 files · 1 system · 3 ACs |
+| 1 | system-design-planning cites plan's Write it to be read | the copy becomes a one-line citation of the home | `.agents/skills/plan/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `tests/test-plan-render.sh` | — | 1, 2, 3 | `bash tests/test-citations.sh && bash tests/affected.sh --run origin/master` | 3 files · 1 system · 3 ACs |
