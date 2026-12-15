@@ -1,0 +1,28 @@
+{
+  "base_sha": "99abc0291d5126f54faf3855014030fe5205b617",
+  "branch": "routine/simplify/20261215-sweep",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 583,
+  "recorded_at": "2026-12-15T14:35:26Z",
+  "run_id": "routine-simplify-20261215-sweep-99abc0291d51",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "53ba5a73-6651-527b-bba5-9b495790d98e",
+      "tokens": {
+        "claude-opus-5-5": {
+          "cache_read": 14233642,
+          "cache_write_1h": 163440,
+          "cache_write_5m": 78738,
+          "input": 197,
+          "output": 34266
+        }
+      }
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
