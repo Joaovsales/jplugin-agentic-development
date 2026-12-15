@@ -391,10 +391,8 @@ section lands in the commit message.
 
 ### `/task-registry`
 
-`registry/globs.py` holds the `implementation_paths` matcher that
-`spec-reconcile.py` carries today; `slice.py` imports it. Repointing
-`spec-reconcile.py` and `sync-retire.py` to it is the open task
-`glob-matcher-shared-module`.
+`registry/globs.py` holds the `implementation_paths` matcher;
+`slice.py`, `spec-reconcile.py` and `sync-retire.py` all import it.
 
 ## Inputs
 
