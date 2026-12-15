@@ -2,17 +2,14 @@
 > Spec: specs/session-recap.md
 - [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
 
-### Slice 1/5 — Session records
-- [ ] Session records — the reader extension and collect writing the week's settled rows with their counted fields and the summary line
+### Slice 1/4 — Records
+- [ ] Records — ingest and weeks: the record schema, redaction, the week window, deep candidates and the scratch records
 
-### Slice 2/5 — Cost, routing, test wait
-- [ ] Cost, routing, test wait — estimated cost, route source and lane, and suite runs with their wait time on each row
+### Slice 2/4 — Recap
+- [ ] Recap — the route derivation and the recap renderer over every project's records
 
-### Slice 3/5 — Redacted packets, gaps, bounds
-- [ ] Redacted packets, gaps, bounds — redacted packets and slowest calls, per-session gaps, and the exit rules
+### Slice 3/4 — Publish
+- [ ] Publish — the private-repository check, pull, write, commit, push and the one retry
 
-### Slice 4/5 — Durable history
-- [ ] Durable history — re-collect, resume, retention and zone rules, packet export with its manifest, and the label subcommand
-
-### Slice 5/5 — Weekly recap
-- [ ] Weekly recap — the report subcommand, SKILL.md with the rubric and run order, and its README row
+### Slice 4/4 — Skill
+- [ ] Skill — SKILL.md with the run order, reader briefs, rubric and setup, and its README row
