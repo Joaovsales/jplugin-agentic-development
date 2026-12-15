@@ -69,6 +69,18 @@
           "output": 37202
         }
       }
+    },
+    {
+      "id": "bbeb75a4-71c3-590b-b3ce-af1a134777fc",
+      "tokens": {
+        "claude-opus-5-5": {
+          "cache_read": 11911712,
+          "cache_write_1h": 148139,
+          "cache_write_5m": 87937,
+          "input": 177,
+          "output": 27694
+        }
+      }
     }
   ],
   "slices": [],
