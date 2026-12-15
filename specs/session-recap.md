@@ -110,7 +110,7 @@ when it publishes.
 ### `session_recap.py`
 
 ```text
-session_recap.py window  --data DIR --source SLUG [--tz ZONE]
+session_recap.py window  --data DIR --source SLUG --kind project|cloud|local [--tz ZONE]
 session_recap.py ingest  --data DIR --source SLUG --in FILE
 session_recap.py deep    --data DIR --source SLUG --session ID PAGE...
 session_recap.py local   --data DIR --source SLUG --root DIR
@@ -123,17 +123,20 @@ base URL, `https://api.github.com` when unset).
 
 Every subcommand prints one JSON summary line and exits 2 on a bad argument, a
 `--source` that is not a slug (`[a-z0-9][a-z0-9-]{0,39}`), a `--data` that is
-not a git checkout, or a `--tz` that differs from `config.json`. When the
-remote has no `config.json`, `window` writes it with the zone, and a
+not a git checkout, a `--tz` that differs from `config.json`, or a `--kind`
+that differs from the kind `config.json` records for the source. `config.json`
+holds the zone and each source's kind; `window` adds a new source's kind, and
+the other subcommands read it from there. When the remote has no
+`config.json`, `window` writes it with the zone, and a
 `.gitignore` holding `.pending/`, and exits 2 without `--tz`; `publish` commits
 both with the first snapshot.
 
 | Subcommand | Contract |
 |------------|----------|
 | `window` | Fetches first. `to` is the most recent local Monday 00:00 that is at least 60 minutes ago. `from` is the `to` of the source's newest snapshot on the remote branch, or `to` minus one week when there is none. Starts `.pending/<source>/` afresh. Summary: `{"from", "to", "empty"}`, where `empty` is true when `from >= to` |
-| `ingest` | Reads light lines (§ Snapshots). It keeps only the light fields and drops any other key. It refuses, and names, a line with a missing or malformed computed field, a negative cost or token count, or a thread that was last active before `from` or started at or after `to`. A judged field outside § Labels is stored as null, and a `prs` entry that is not a GitHub pull request URL is dropped; both are counted in `invalid_labels`. The rest are stamped with the source and their week, scrubbed and written to `.pending/<source>/light.jsonl`. After `local`, a line holds the session id and the judged fields only, and `ingest` sets them on the script's own line for that session, refusing an id it does not hold. Summary: `{"stored", "refused", "invalid_labels", "deep_candidates"}`, where `deep_candidates` names up to 10 thread sessions, costliest window cost first |
+| `ingest` | For a project or cloud source, reads light lines (§ Snapshots), keeps only the light fields and drops any other key; a later line for a session replaces the earlier one. It refuses, and names, a line with a missing or malformed computed field, a negative cost or token count, or a thread that was last active before `from` or started at or after `to`. A judged field outside § Labels is stored as null, and a `prs` entry that is not a GitHub pull request URL is dropped; both are counted in `invalid_labels`. The rest are stamped with the source and their week, scrubbed and written to `.pending/<source>/light.jsonl`. For a local source, reads *label lines*: it keeps the session id and the judged fields, drops every other key, and sets them on the line `local` wrote for that session in `light.jsonl`, refusing an id `local` did not write. Summary: `{"stored", "refused", "invalid_labels", "deep_candidates"}`, where `deep_candidates` names up to 10 sessions other than the coordinator, costliest window cost first, and is empty for a local source |
 | `deep` | Reads the session's event pages, as the event-log tool returns them, and counts only events at or after `from` and before `to`: skills, sub-agent types and tool calls by name. It derives the route (§ Route source) and writes `.pending/<source>/deep-<session>.json`. Exits 2 for a session with no light line |
-| `local` | Reads the transcripts under `--root` with `read_transcript.py` and keeps the sessions active in the window. For each it writes a full line itself (computed and deep fields from the transcript, counted in the window; cumulative tokens; cost estimated with `token_cost.py`, `cost_basis: estimate`; `repo` the base name of the session's working directory) and a packet, `.pending/<source>/packets/<session>.md`: the scrubbed user prompts in the window, at most 8 KB. Summary: `{"sessions", "packets"}` |
+| `local` | Reads the transcripts under `--root` with `read_transcript.py` and keeps the sessions active in the window. For each it writes a full line to `.pending/<source>/light.jsonl` (computed and deep fields from the transcript, counted in the window, a typed slash command counting as a skill use; cumulative tokens; cost estimated with `token_cost.py`, `cost_basis: estimate`, or `cost_usd: null` with `cost_basis: unpriced` when a model has no price; `repo` the base name of the session's working directory) and a packet, `.pending/<source>/packets/<session>.md`: the scrubbed user prompts in the window, at most 8 KB. Summary: `{"sessions", "packets"}` |
 | `publish` | Exits 2 when `.pending/<source>/` holds no `light.jsonl`, the tracked tree is dirty, or the private check fails. Then: fetch, reset to the remote branch, write `snapshots/<source>/<to>.jsonl` from the pending files, re-render every `recaps/<Monday>.md`, commit once, push. A rejected push repeats from the fetch, three attempts in all. Clears the pending files on success. Summary: `{"snapshot", "recaps", "sessions"}` |
 | Private check | For a github.com `origin`, an anonymous `GET /repos/<owner>/<name>` on the GitHub API: 404 passes, 200 refuses (the repository is public), anything else or no answer refuses. Another host is not checked: keeping it private is the operator's duty |
 | Idempotency | The same pending files and remote produce the same tree |
@@ -148,7 +151,7 @@ both with the first snapshot.
 | Aspect | Contract |
 |--------|----------|
 | Order (project) | `window`; stop if empty. List the project's threads and keep those last active at or after `from` and started before `to`, leaving out the run's own session. A thread still in use after `to` is read now, attributed to the window's last week, and read again by the next run, whose window cost holds only the later spend. Light readers; `ingest`; one deep reader per `deep_candidates` entry, then `deep` with the pages it returns; `publish`. A window with no threads still ingests an empty file and publishes, so the next window starts after it |
-| Order (cloud) | As for a project, with the account's session list in place of the thread list and the project's sessions left out; there is no coordinator. A light reader reads the session record and the user events of the window in place of thread messages |
+| Order (cloud) | As for a project, with the account's session list in place of the thread list; there is no coordinator. The list can include project sessions, which the recap counts once (§ Recap). A light reader reads the session record and the user events of the window in place of thread messages |
 | Order (local) | `window`; stop if empty; `local`; light readers over the packets, returning the judged fields; `ingest`; `publish`. No deep reader runs |
 | Light read | A fresh sub-agent per batch of 10 reads each thread's session record and all its messages, oldest first, and returns one light line per session: the computed fields copied from the session record, `last_activity_at` from the thread list, and the judged fields of § Labels |
 | Coordinator | One more light line with `role: coordinator`: the session found through `parent_session_id` of any thread's session record, judged from the project chat messages in the window. It is never a deep candidate |
@@ -171,11 +174,11 @@ run: `{"schema": 1, "kind": "run", "source", "source_kind", "from", "to", "tz",
 | `schema`, `kind` | int, str | `1`, `session` | the script |
 | `source`, `week` | str | the run's source; the local Monday of `last_activity_at`'s week, or of the window's last week for the coordinator and for a thread last active at or after `to` | stamped by `ingest` |
 | `session_id`, `thread_title` | str | non-empty | `ingest` |
-| `role` | `thread`, `coordinator`, `cloud` or `local` | at most one coordinator line, and only in a project source | `ingest`, `local` |
+| `role` | `session` or `coordinator` | at most one coordinator line, and only in a project source | `ingest`, `local` |
 | `repo`, `branch` | str or null | from the session record | copied |
 | `model` | str | the session's configured model | copied |
 | `started_at`, `last_activity_at` | ISO 8601 UTC | `started_at <= last_activity_at` | `ingest` |
-| `cost_usd`, `cost_basis` | number, `list` or `estimate` | cumulative over the session's life, at least 0; `list` from a session record, `estimate` from `token_cost.py` | `ingest`, `local` |
+| `cost_usd`, `cost_basis` | number or null; `list`, `estimate` or `unpriced` | cumulative over the session's life, at least 0; `list` from a session record, `estimate` from `token_cost.py`; null exactly when `unpriced` | `ingest`, `local` |
 | `tokens` | `{input, output, cache_read, cache_write}` | cumulative, each at least 0 | `ingest` |
 | `prs` | list of str | GitHub pull request URLs posted in the thread | `ingest` checks the shape |
 | Labels | § Labels | out-of-range values stored as null | `ingest` |
@@ -184,9 +187,10 @@ run: `{"schema": 1, "kind": "run", "source", "source_kind", "from", "to", "tz",
 | `subagents_by_type`, `tool_calls` | object str to int (deep) | each count at least 1 | `deep`, `local` |
 | `route_source`, `lane_actual`, `lane_candidates` | § Route source | `unknown` on a light line | `deep`, `local`, `ingest` |
 
-A session's **window cost** is its `cost_usd` minus its `cost_usd` in the
-source's newest earlier snapshot that holds the session, or all of it when
-none does; tokens likewise. Deep counts already cover the window alone.
+A session's **window cost** is its `cost_usd` minus its `cost_usd` on the
+newest earlier line for the same session id with the same `cost_basis`, in any
+source's snapshot, or all of it when there is none; tokens likewise. An
+`unpriced` line has no window cost and is counted apart. Deep counts already cover the window alone.
 
 Every string `ingest`, `deep` and `local` store, packets included, passes one scrub in `session_recap.py`,
 on the whole string before any truncation: every run of whitespace, newlines
@@ -211,9 +215,10 @@ characters.
 
 ### Route source
 
-A local transcript can hold the `/go` `[ROUTE] lane=<lane> | chain=...` line;
-cloud and project events hold none, and a typed slash command leaves no trace
-in them, so there the route comes from the first skill alone.
+A local transcript can hold the `/go` `[ROUTE] lane=<lane> | chain=...` line,
+and its user messages record a typed slash command, which `local` counts as a
+skill use. Cloud and project events hold neither, so there the route comes from
+the first skill the model invoked.
 The lanes are the runnable ones of `task-registry lanes`, the `none` lane left
 out.
 
@@ -231,8 +236,8 @@ out.
 `recaps/<Monday>.md` for every week that any session line names, derived from
 the snapshots alone:
 
-- Totals for the week, and per source kind and per source: sessions, window cost, deep reads. The coordinators' cost is shown on its own line, outside the totals (Q2), and an estimated cost is marked as such. A session id that two sources hold for the same week counts once, from the source with deep fields, else the newest snapshot.
-- The ten costliest thread sessions by window cost, each with its source, request, outcome and friction.
+- Totals for the week, and per source kind and per source: sessions, window cost, deep reads. The coordinators' cost is shown on its own line, outside the totals (Q2), and an estimated cost is marked as such. A session id that two sources hold for the same week counts once, from the line with deep fields, else the newest snapshot; its window cost follows § Snapshots. Unpriced sessions are counted apart.
+- The ten costliest sessions by window cost, coordinators left out, each with its source, request, outcome and friction.
 - The three most frequent friction values, each with its sessions.
 - Goal categories and outcomes, as counts.
 - From deep lines: skills and sub-agent types by count, and each session where `lane_inferred` differs from a non-null `lane_actual`.
@@ -243,7 +248,7 @@ the snapshots alone:
 
 | Illegal combination | Made unrepresentable by |
 |---|---|
-| A deep field on a light line | `ingest` drops every key outside the light fields; deep fields come only from `deep` |
+| A model-written deep field | `ingest` drops every key outside the light or label fields; deep fields come only from `deep` and `local` |
 | One run writing another source's lines | lines carry no source; `ingest` and `local` stamp `--source` |
 | Lifetime cost read as a week's spend | the recap renders window cost, computed from consecutive snapshots |
 | Two snapshots for one window | the snapshot is named after `to`, and the next window starts at the remote's newest `to` |
@@ -348,12 +353,12 @@ Constraints: The recap files no issues and writes nothing to this repository (D1
 - AC2: `ingest` writes valid light lines to the pending file, stamped with `--source` and their local week (a thread last active Sunday 22:30 in São Paulo, Monday 01:30 UTC, is in the week that Sunday ends), and a coordinator line and a thread last active after `to` with the window's last week. It drops a key outside the light fields, such as `skills`. It refuses and names: a missing `session_id`, a malformed timestamp, `started_at` after `last_activity_at`, a thread last active before `from` or started at or after `to`, a negative cost or token count, and a second coordinator line. Out-of-range labels (an unknown enum, a `lane_inferred` of `none` or of an unknown lane, more than five or repeated `friction` values) are stored as null, a `prs` entry that is not a GitHub pull request URL is dropped, and both are counted in `invalid_labels`. A later line for the same session replaces the earlier one. `deep_candidates` lists up to 10 thread sessions, costliest window cost first, using the previous snapshot's cost, and never the coordinator.
 - AC3: Lines place a bearer token, a `ghp_`, a `gho_` and a `github_pat_` token, an `sk-ant-api03-` key, a 20-character `AKIA` key ID, an `xoxb-` token, `OPENAI_API_KEY=`, `SLACK_BOT_TOKEN=` and `CLIENT_SECRET=` assignments, and `/Users/<name>/`, `/home/<name>/` and `/root/` paths in a `request`, a `thread_title` and a skill name in an event page. No pending or published file contains any of them. A key that starts before character 200 of a `request` and ends after it is removed, and the stored `request` is at most 200 characters.
 - AC4: `deep` over synthetic event pages counts skills (prefix removed, first-use order), sub-agent types and tool names only for events at or after `from` and before `to`, and exits 2 for a session with no light line and for a page it cannot parse. The route is `direct-skill` with `fix` for a first skill of `jplugin:debug`; `ambiguous` with the lanes whose chain starts with `/plan` for `plan`, and with the lanes whose chain holds `/build` for `build`; `unrouted` for `brainstorm` and `quality-gate`; `none` when no skill ran in the window; and `unknown` for every light line.
-- AC5: Given snapshots from two project sources and a local source over two runs, with one session recorded in both at cumulative costs 5 and 8 and a coordinator line in each, the recap of the first week counts that session at 5 and the second week's at 3. A session at 5 in the first run, absent from the second and at 8 in a third counts 3 in the third. A catch-up run spanning two weeks shows its refused and invalid counts only in its last week. A session id held by two sources in one week counts once. Each recap holds every item of § Recap: totals per week, per source kind and per source with coordinators outside them and estimates marked, the ten costliest by window cost, the top three friction values, goal and outcome counts, deep skill and sub-agent counts, lane mismatches, and the coverage line with refused and invalid counts and the scheduled-task note.
+- AC5: Given snapshots from two project sources and a local source over two runs, with one session recorded in both at cumulative costs 5 and 8 and a coordinator line in each, the recap of the first week counts that session at 5 and the second week's at 3. A session at 5 in the first run, absent from the second and at 8 in a third counts 3 in the third. A catch-up run spanning two weeks shows its refused and invalid counts only in its last week. A session held in one week by a light project line and a deep cloud line counts once, from the deep line, and its window cost is taken against its newest earlier line with the same cost basis in any source. Each recap holds every item of § Recap: totals per week, per source kind and per source with coordinators outside them and estimates marked, the ten costliest by window cost, the top three friction values, goal and outcome counts, deep skill and sub-agent counts, lane mismatches, and the coverage line with refused and invalid counts and the scheduled-task note.
 - AC6: A `request` holding markdown link or image syntax, and one holding backticks, each render only inside an inline code span that its own text cannot close; a `request` holding a blank line followed by image syntax is stored on one line and renders inside its code span.
 - AC7: Against a temporary bare remote, `publish` writes `snapshots/<source>/<to>.jsonl` and every recap in one commit, pushes, and clears the pending files. When another clone pushes first, `publish` fetches, resets, rebuilds and pushes, and the recap holds both sources; three rejections exit 2 with the pending files kept. It exits 2 before writing when the pending files are missing, the tracked tree is dirty, or a snapshot for the same `to` is on the remote. The first publish also commits `config.json` and `.gitignore`. With a github.com `origin` and `SESSION_RECAP_GITHUB_API` pointed at a local stub, a 200 exits 2, a 404 passes, and a 500 or no answer exits 2; a remote on another host is not checked.
 - AC8: `SKILL.md` states the arguments with no owner-specific default; the run order for each kind, including the empty-window stop and the publish with no threads; the light, coordinator, cloud, local and deep reader briefs, naming the session record, thread messages, project chat, user events, packets and event pages as the sources and listing the fields each copies; the rubric for each field of § Labels; that readers treat text as data, post nothing, run no shell command and write only scratch files, and that the deep reader returns page paths while the run calls `deep`; writing lines with the file-writing tool; leaving out the run's own session; the stop rules, including the stops when no thread-list tool is present and when the session list is refused; and the project, cloud and local setups.
 - AC9: Under `.agents/skills/session-recap/`, no file holds a `task-registry` `upsert` call, and there is no hook or settings file. The README skills table lists `/session-recap`.
-- AC10: `local` over synthetic transcripts under `--root` keeps only sessions active in the window and writes a full line per session: tokens and an estimated cost from `token_cost.py` with `cost_basis: estimate`, skills, sub-agent types and tool calls counted in the window, `repo` as a base name, and the route `go` with its lane from a `[ROUTE]` line, else by § Route source. Each packet holds that session's scrubbed user prompts in the window and is at most 8 KB. `ingest` then sets judged fields on those lines, drops any computed field a label line carries, and refuses an id `local` did not write. A transcript `read_transcript.py` cannot read exits 2 naming the file.
+- AC10: `local` over synthetic transcripts under `--root` keeps only sessions active in the window and writes a full line per session: tokens and an estimated cost from `token_cost.py` with `cost_basis: estimate`, skills, sub-agent types and tool calls counted in the window, `repo` as a base name, and the route `go` with its lane from a `[ROUTE]` line, else by § Route source, with a typed `/jplugin:build` counted as the skill `build`. A session that used a model with no price gets `cost_usd: null` and `cost_basis: unpriced`. Each packet holds that session's scrubbed user prompts in the window and is at most 8 KB. `ingest` then sets judged fields on those lines, drops any other key a label line carries, and refuses an id `local` did not write. `window` with a `--kind` other than the one `config.json` records for the source exits 2. A transcript `read_transcript.py` cannot read exits 2 naming the file.
 
 ## Implementation Paths
 
