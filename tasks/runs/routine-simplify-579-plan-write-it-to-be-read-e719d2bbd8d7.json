@@ -1,0 +1,28 @@
+{
+  "base_sha": "e719d2bbd8d76dc299e75f19d311e66f292df8f5",
+  "branch": "routine/simplify/579-plan-write-it-to-be-read",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 580,
+  "recorded_at": "2026-12-15T09:28:28Z",
+  "run_id": "routine-simplify-579-plan-write-it-to-be-read-e719d2bbd8d7",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "300002ab-0a85-5355-b168-e97233536eb3",
+      "tokens": {
+        "claude-opus-5-5": {
+          "cache_read": 10692385,
+          "cache_write_1h": 140735,
+          "cache_write_5m": 90488,
+          "input": 197,
+          "output": 48058
+        }
+      }
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
