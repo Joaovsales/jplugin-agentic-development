@@ -146,7 +146,7 @@ Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 
 | Result | Action |
 |--------|--------|
-| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body |
+| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and from gate round 3 (`/quality-gate` § *Rounds*) list the receipt's unresolved findings under `Known limits` |
 | `receipt: stale record-only base <sha> (tasks/** only)` | Follow `references/closure-actions.md` § *Record-only closure*. The closure loop checks the PR target merge-base before running the full suite. |
 | `receipt: stale verdict HOLD` | The gate already reviewed this tree and left a HOLD — see *Approving a HOLD*. Never re-run the gate for it |
 | `receipt: stale diff-changed parent <fp> delta <path> ...` | Invoke `/quality-gate --scope <delta paths> --parent <fp>` **once** |

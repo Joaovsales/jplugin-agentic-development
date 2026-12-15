@@ -151,6 +151,7 @@ mint_nonce() {
   NONCE="$(printf '%s\n' "$out" | awk '/^review-nonce: /{print $2}')"
   CANARY="$(printf '%s\n' "$out" | awk '/^builder-canary: /{print $2}')"
   NONCE_REPO="$1"
+  NONCE_ROUND="$(printf '%s\n' "$out" | awk '/^round: /{print $2}')"
 }
 
 # patch_outcome <in> <out> <python statements over o (the outcome) and r (its review)>
@@ -215,6 +216,18 @@ BRANCH_SAN="$(git -C "$REPO2" rev-parse --abbrev-ref HEAD | tr '/' '-')"
 assert_file_exists "$STORE2/branch-$BRANCH_SAN.json" "write: stores the branch pointer"
 assert_file_contains "$STORE2/branch-$BRANCH_SAN.json" "\"fingerprint\": \"$FP2\"" "write: pointer names this fingerprint"
 assert_contains "$OUT" "base $(fp_field 1 "$FP_OUT")" "write: identifies the resolved base of the reviewed diff"
+assert_contains "$OUT" "round: 1" "write: the branch's first receipt is round 1"
+assert_file_contains "$STORE2/branch-$BRANCH_SAN.json" '"round": 1' "write: the pointer records the round"
+
+# set_round <store> <branch> <n>: the pointer as if <n> gate rounds had run on the branch.
+set_round() {
+  "$TEST_PYTHON" - "$1/branch-$2.json" "$3" <<'PY'
+import json, sys
+pointer = json.load(open(sys.argv[1]))
+pointer["round"] = int(sys.argv[2])
+json.dump(pointer, open(sys.argv[1], "w"))
+PY
+}
 
 # --- review evidence: a dispatched review is accepted only with verifiable evidence
 # (specs/single-fresh-reviewer.md AC1, AC3, AC6)
@@ -338,9 +351,24 @@ OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-redtests.json")"
 assert_contains "$OUT" "verdict STOP" "write: tests.exit != 0 forces STOP"
 
 # --- >3 unresolved SHOULD-FIX forces HOLD ----------------------------------
+set_round "$STORE2" "$BRANCH_SAN" 1
 make_outcome "$BOX/outcome-hold4.json" "$TREE2" no 4 GO 0 '"full"' ""
 OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-hold4.json")"
 assert_contains "$OUT" "verdict HOLD" "write: more than 3 unresolved SHOULD-FIX forces HOLD"
+assert_contains "$OUT" "round: 2" "write: the next receipt on the branch is the next round"
+mint_nonce "$REPO2"
+assert_eq "3" "$NONCE_ROUND" "nonce: names the round this gate run will record"
+make_outcome "$BOX/outcome-hold4.json" "$TREE2" no 4 GO 0 '"full"' ""
+make_outcome "$BOX/outcome-mustfix.json" "$TREE2" yes 0 GO 0 '"full"' ""
+
+# --- round 3: SHOULD-FIX are known limits, a MUST-FIX still stops ------------
+OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-hold4.json")"
+assert_contains "$OUT" "round: 3" "write: the third receipt on the branch is round 3"
+assert_contains "$OUT" "verdict GO" "write: from round 3, SHOULD-FIX findings no longer derive HOLD"
+assert_file_contains "$STORE2/$FP2.json" '"severity": "SHOULD-FIX"' "write: the round-3 SHOULD-FIX findings stay recorded"
+OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-mustfix.json")"
+assert_contains "$OUT" "verdict STOP" "write: from round 3, a MUST-FIX still forces STOP"
+set_round "$STORE2" "$BRANCH_SAN" 1
 
 # --- exactly 3 SHOULD-FIX stays GO -----------------------------------------
 make_outcome "$BOX/outcome-should3.json" "$TREE2" no 3 GO 0 '"full"' ""
@@ -403,6 +431,7 @@ printf 'second delta\n' > "$REPO2B/feature.txt"
 git -C "$REPO2B" add -A
 git -C "$REPO2B" -c commit.gpgsign=false commit -q -m "second delta"
 TREE2B3="$(fp_field 2 "$(receipt_in "$REPO2B" fingerprint --base main)")"
+set_round "$STORE2B" "$(git -C "$REPO2B" rev-parse --abbrev-ref HEAD | tr '/' '-')" 1
 make_outcome "$BOX/outcome-delta-carry2.json" "$TREE2B3" no 2 GO 0 '["feature.txt"]' ""
 OUT="$(receipt_in "$REPO2B" write --outcome "$BOX/outcome-delta-carry2.json" --parent "$FP2B2")"
 assert_contains "$OUT" "verdict HOLD" "write: SHOULD-FIX carried through a GO link back to the approved HOLD force HOLD"
