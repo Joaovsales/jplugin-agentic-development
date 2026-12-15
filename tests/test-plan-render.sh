@@ -563,6 +563,8 @@ printf '\n--- editorial: both planners tell the author how to write a readable s
 # One home: /plan states the rule, /system-design-planning cites it by § name.
 for phrase in 'remove repetition' 'empty qualifiers' 'workflow narration' 'connected sentences' 'slash-packed shorthand'; do
   assert_prose_contains "$REPO_ROOT/.agents/skills/plan/SKILL.md" "$phrase" "editorial: plan says '$phrase'"
+  assert_not_contains "$(tr -s '[:space:]' ' ' < "$SDP_SKILL")" "$phrase" \
+    "editorial: system-design-planning does not restate '$phrase'"
 done
 assert_file_contains "$SDP_SKILL" '`/plan` § *Write it to be read*' \
   "editorial: system-design-planning cites /plan § Write it to be read"
