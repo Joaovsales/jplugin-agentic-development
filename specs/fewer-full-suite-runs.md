@@ -182,7 +182,7 @@ on the coordinator's integrated tree.
 | 8 | Enforce "one suite at a time" in code or prose | Both: the lock refuses a second full run; the skills forbid targeted runs beside a running suite | assumed | Only full runs pass through the script; the load-contention cost (2.4×) came from targeted loops beside a suite |
 | 9 | CI timeout | Unchanged at 15 min | assumed | Linux suite runs in ~1 min; the cancellation had another cause, already fixed |
 | 10 | How every skill spells the full-suite command | A `Full suite:` line beside `Affected tests:`, used verbatim; the affected-test command also runs through `cached-suite.sh` | assumed | The key hashes the command, so a hand-spelled variant is a silent cache miss; the lock then covers affected runs too |
-| 14 | How a stale claim is recovered | The wrapper takes over a lock whose recorded pid is no longer running; ownership is the exclusive write of the owner record, so a mkdir that reports success twice (#415) still yields one owner | user, 2026-12-15 (supersedes the #415 owner's by-hand rule) | Recovery by hand stopped every later run until someone noticed; the exclusive owner write closes the double-mkdir race the issue was filed for, and a pid check is local to the clone |
+| 14 | How a stale claim is recovered | The wrapper takes over a lock whose recorded pid is no longer running; ownership is the exclusive write of the owner record, so a mkdir that reports success twice (#415) still yields one owner | assumed, 2026-12-15 (supersedes the #415 owner's by-hand rule) | Recovery by hand stopped every later run until someone noticed; the exclusive owner write closes the double-mkdir race the issue was filed for, and a pid check is local to the clone |
 
 ## Acceptance Criteria
 
