@@ -719,7 +719,7 @@ assert_eq "1" "$CODE" "readiness (AC4): a skip line never satisfies a required r
 assert_eq "not ready: review missing" "$OUT" "readiness (AC4): review missing alone"
 readiness_spec "$READY_TMP/not-run.md" settled none "> Review: run 2 · not run — no dispatch · fixture.review.md" "| RV2 | Review did not run | rerun | rerun | — | open |"
 OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/not-run.md" 2>&1)"; CODE=$?
-assert_eq "not ready: RV2" "$OUT" "readiness: a not-run line satisfies review missing; its open RV row still blocks"
+assert_eq "not ready: RV2, review missing" "$OUT" "readiness (AC4): a not-run line is no review — its RV row and review missing both refuse"
 printf -- '---\nimplementation_paths:\n  - src/a/x.py\n---\n\n# Spec: One\n\n> Origin: test\n\n## Decisions\n\n| # | Question | Decision | Source | Why |\n|---|---|---|---|---|\n| D1 | Format | CSV | user | fixed |\n' > "$READY_TMP/one.md"
 OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/one.md" 2>&1)"; CODE=$?
 assert_eq "0" "$CODE" "readiness (D10): a spec that needs no review passes with no Review line at all"
@@ -775,11 +775,21 @@ assert_eq "> Review: skipped — $SKIP_REASON" "$(sed -n '8p' "$TRIG/noquote.md"
 trigger_spec "$TRIG/done.md" "src/a/x.py" "## Interfaces
 
 - one"
-sed -i 's/^> Origin: test$/> Origin: test\n> Review: run 3 · 0 findings — 0 applied, 0 declined, 0 open · done.review.md/' "$TRIG/done.md"
+# rhash <spec> — the spec's review hash (plan_model.review_sha256, specs/spec-review-trigger.md D16).
+rhash() { ( cd "$RENDER_SCRIPTS" && "$PY" -B -c 'import sys, plan_model
+print(plan_model.review_sha256(open(sys.argv[1], encoding="utf-8").read()))' "$1" ) | tr -d '\r'; }
+# add_review_line <spec> <line> — the line as the last line of the title blockquote.
+add_review_line() {
+  "$PY" -c 'import sys
+p, line = sys.argv[1:3]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("> Origin: test\n", "> Origin: test\n" + line + "\n", 1))' "$1" "$2"
+}
+DONE_H="$(rhash "$TRIG/done.md")"
+add_review_line "$TRIG/done.md" "> Review: run 3 · 0 findings — 0 applied, 0 declined, 0 open · spec $DONE_H · done.review.md"
 cp "$TRIG/done.md" "$TRIG/done-before.md"
 run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/done.md" --unattended
 assert_exit 0 "review-trigger (AC3): a reviewed spec exits 0 whatever the criteria say"
-assert_eq "review: done — run 3" "$output" "review-trigger (AC3): names the run"
+assert_eq "review: done — run 3 at $DONE_H" "$output" "review-trigger (AC3): names the run and the hash it reviewed"
 assert_files_identical "$TRIG/done-before.md" "$TRIG/done.md" "review-trigger (AC3): a reviewed spec is not written"
 
 trigger_spec "$TRIG/body-quote.md" "src/a/x.py" "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · x.review.md"
@@ -850,6 +860,115 @@ run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nofm.md"
 assert_exit 2 "review-trigger: a spec with no frontmatter and no Build Order exits 2"
 assert_contains "$output" "no frontmatter block found" "review-trigger: names the missing frontmatter"
 assert_eq "" "$(find "$(dirname "$SR_SCRIPTS")" -name __pycache__)" "review-trigger: importing spec_review writes no bytecode"
+
+printf '\n--- review status in the gate: not run, stale, fresh (specs/spec-review-trigger.md AC4, AC14, AC15) ---\n'
+# AC14: a not-run line is never done. With a criterion holding the trigger
+# requires a review; with none it keeps the line and skips.
+trigger_spec "$TRIG/nr-req.md" "src/a/x.py"
+add_review_line "$TRIG/nr-req.md" "> Review: run 2 · not run — no dispatch · spec $(rhash "$TRIG/nr-req.md") · nr-req.review.md"
+cp "$TRIG/nr-req.md" "$TRIG/nr-req-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nr-req.md" --unattended
+assert_exit 1 "review-trigger (AC14): a not-run line with a criterion holding exits 1"
+assert_eq "review: required — unattended run, run 2 did not run" "$output" "review-trigger (AC14): names the criteria, then the run that did not run"
+assert_files_identical "$TRIG/nr-req-before.md" "$TRIG/nr-req.md" "review-trigger (AC14): a required review writes nothing over the not-run line"
+trigger_spec "$TRIG/nr-skip.md" "src/a/x.py"
+add_review_line "$TRIG/nr-skip.md" "> Review: run 2 · not run — no dispatch · spec $(rhash "$TRIG/nr-skip.md") · nr-skip.review.md"
+cp "$TRIG/nr-skip.md" "$TRIG/nr-skip-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nr-skip.md"
+assert_exit 0 "review-trigger (AC14): a not-run line on a spec that needs no review exits 0"
+assert_eq "review: skipped — $SKIP_REASON (run 2 did not run)" "$output" "review-trigger (AC14): skips, naming the run that did not run"
+assert_files_identical "$TRIG/nr-skip-before.md" "$TRIG/nr-skip.md" "review-trigger (AC14): keeps the not-run line byte for byte and writes no skip line"
+
+# AC15: a review of an earlier version is labelled attended and refused unattended.
+trigger_spec "$TRIG/stale.md" "src/a/x.py" "## Interfaces
+
+- one"
+STALE_H="$(rhash "$TRIG/stale.md")"
+add_review_line "$TRIG/stale.md" "> Review: run 1 · 2 findings — 2 applied, 0 declined, 0 open · spec 0123456789ab · stale.review.md"
+cp "$TRIG/stale.md" "$TRIG/stale-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/stale.md"
+assert_exit 0 "review-trigger (AC15): a review of an earlier version exits 0 attended"
+assert_eq "review: done — run 1, of an earlier version: reviewed 0123456789ab, spec now $STALE_H" "$output" \
+  "review-trigger (AC15): names both hashes"
+assert_files_identical "$TRIG/stale-before.md" "$TRIG/stale.md" "review-trigger (AC15): writes nothing"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/stale.md"
+assert_exit 0 "readiness (AC15): an attended run passes on a review of an earlier version"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/stale.md" --unattended
+assert_exit 1 "review-trigger (AC15): an unattended run refuses a review of an earlier version"
+assert_eq "review: required — unattended run, contract change: § Interfaces, run 1 reviewed an earlier version: reviewed 0123456789ab, spec now $STALE_H" \
+  "$output" "review-trigger (AC15): the unattended refusal names both hashes"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/stale.md" --unattended
+assert_exit 1 "readiness (AC15): --unattended refuses a review of an earlier version"
+assert_eq "not ready: review stale" "$output" "readiness (AC15): names review stale"
+
+# A line recorded before the hash existed counts as a review of an unrecorded version.
+trigger_spec "$TRIG/legacy.md" "src/a/x.py" "## Interfaces
+
+- one"
+LEGACY_H="$(rhash "$TRIG/legacy.md")"
+add_review_line "$TRIG/legacy.md" "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · legacy.review.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/legacy.md"
+assert_exit 0 "review-trigger: a line with no hash passes attended"
+assert_eq "review: done — run 1, of an earlier version: reviewed version not recorded, spec now $LEGACY_H" "$output" \
+  "review-trigger: a line with no hash reads reviewed version not recorded"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/legacy.md" --unattended
+assert_eq "not ready: review stale" "$output" "readiness: an unattended run refuses a line with no hash as review stale"
+
+# AC15, end to end: record a review that ran, then rewrite § Build Order and its
+# fence as /slice does and settle the RV row — the review stays fresh.
+SRX="$(fixture_repo)"
+printf 'x\n' > "$SRX/seed.txt"
+git -C "$SRX" add -A && git -C "$SRX" commit -q -m init
+mkdir -p "$SRX/specs"
+trigger_spec "$SRX/specs/e.md" "src/a/x.py" "## Interfaces
+
+- one
+
+## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |"
+SRX_BEGIN="$(cd "$SRX" && "$PY" -B "$SR_SCRIPTS/spec_review.py" begin specs/e.md)"
+# The skill writes the finding's open row after begin, as /spec-review does.
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.rstrip("\n") + "\n| RV1-1 | reword it | A) reword, B) keep | open | — |\n")' "$SRX/specs/e.md"
+SRX_NONCE="$(printf '%s\n' "$SRX_BEGIN" | awk '/^review-nonce: /{print $2}' | tr -d '\r')"
+{
+  printf 'review-nonce: %s\n' "$SRX_NONCE"
+  printf 'What this proposes: a fixture.\nHow the existing system works, per this spec: one file.\n'
+  printf 'comprehension: none\nzoom-out: none\nreadiness: none\ndesign: 1 finding\n\n'
+  printf '1. [NITPICK | confidence: 50 | autofix_class: advisory | owner: agent] specs/e.md:1 — wording (lens: design)\n  failure: a reader pauses\n'
+} > "$SRX/output.md"
+"$PY" -c 'import json, sys
+d, nonce = sys.argv[1:3]
+with open(d + "/transcript.jsonl", "w") as fh:
+    fh.write(json.dumps({"type": "user", "message": {"content": "Review this spec. review-nonce: " + nonce}}) + "\n")
+    fh.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": open(d + "/output.md", encoding="utf-8").read()}]}}) + "\n")
+json.dump({"review": {"dispatch": "dispatched", "passes": [{"agent": "general-purpose", "dispatch_id": "agent-1",
+           "transcript": d + "/transcript.jsonl", "output": d + "/output.md"}]},
+           "answers": [{"finding": 1, "answer": "open"}]}, open(d + "/outcome.json", "w"))' "$SRX" "$SRX_NONCE"
+# An applied finding edits the spec before record runs.
+sed -i 's/^It works\.$/It works, as the finding asked./' "$SRX/specs/e.md"
+run bash -c "cd '$SRX' && '$PY' -B '$SR_SCRIPTS/spec_review.py' record specs/e.md --outcome '$SRX/outcome.json'"
+assert_exit 0 "review status (AC15): record writes the run line"
+SRX_H="$(rhash "$SRX/specs/e.md")"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+t = t.replace("| 1 | One | x |", "| 1 | One, resliced | x |")
+t = t.replace("\n## Decisions\n", "\nBuild prompt:\n\n```\nInvoke `/build` for `specs/e.md`.\n```\n\n## Decisions\n")
+t = t.replace("| RV1-1 | reword it | A) reword, B) keep | open |", "| RV1-1 | reword it | A | user |")
+open(p, "w", encoding="utf-8").write(t)' "$SRX/specs/e.md"
+assert_file_contains "$SRX/specs/e.md" "| 1 | One, resliced | x |" "review status (AC15): § Build Order was rewritten"
+assert_file_contains "$SRX/specs/e.md" "| RV1-1 | reword it | A | user |" "review status (AC15): the RV row was settled"
+run "$PY" -B "$SLICE" review-trigger --spec "$SRX/specs/e.md" --unattended
+assert_exit 0 "review status (AC15): the re-sliced spec's review is still done"
+assert_eq "review: done — run 1 at $SRX_H" "$output" "review status (AC15): done at the hash record took"
+run "$PY" -B "$SLICE" readiness --spec "$SRX/specs/e.md" --unattended
+assert_exit 0 "review status (AC15): readiness --unattended passes after the re-slice and the settled row"
+assert_eq "" "$output" "review status (AC15): readiness names no review id"
+assert_file_not_matches "$SLICE" 'REVIEW_RUN_RE' "review status (D19): slice.py holds no Review line grammar of its own"
 
 printf '\n--- review-trigger: components and shared scripts (specs/spec-review-trigger.md § Components, § Shared scripts) ---\n'
 # Run from the empty fixture directory: in this repository other skills import

@@ -376,9 +376,8 @@ def cmd_readiness(args: argparse.Namespace) -> int:
     """Exit 0 silently when a build prompt may be printed, 1 with `not ready: <ids>`, 2 when unreadable.
 
     The ids are the open decisions and blocking questions, then `review missing`
-    when the spec requires a `/spec-review` and carries no `> Review: run` line
-    (specs/spec-review-trigger.md): a `skipped` line never satisfies it, and any
-    run line does, however the spec changed after it.
+    or `review stale` when the spec requires a `/spec-review` that its
+    `> Review:` line does not satisfy (`review_refusal`, specs/spec-review-trigger.md).
     """
     _use_visual_plan_parser()
     from plan_md import SpecError  # noqa: E402  (path set up above)
@@ -386,8 +385,9 @@ def cmd_readiness(args: argparse.Namespace) -> int:
 
     try:
         ids = not_ready_ids(read_plan(args.spec))
-        if review_run(args.spec) is None and review_criteria(args.spec, args.unattended):
-            ids.append("review missing")
+        refusal = review_refusal(review_status(args.spec), review_criteria(args.spec, args.unattended), args.unattended)
+        if refusal:
+            ids.append(refusal)
     except SpecError as exc:
         print(f"slice: {args.spec}:{exc.line}: {exc.reason}", file=sys.stderr)
         return 2
@@ -405,7 +405,6 @@ def cmd_readiness(args: argparse.Namespace) -> int:
 # the spec, its § Build Order and the tree. `review-trigger` decides and, on a
 # skip, records the skip; `readiness` refuses a required review that never ran.
 
-REVIEW_RUN_RE = re.compile(r"^>\s*Review:\s*run\s+(?P<run>\d+)\b")
 SYSTEM_DESIGN_RE = re.compile(r"^##\s+System design\s*$", re.MULTILINE)
 CONTRACT_SECTIONS = ("Data models", "Component contracts", "Interfaces")
 REVIEW_SKIP_REASON = "one slice, one component, no contract change, attended run"
@@ -533,15 +532,34 @@ def _spec_review():
     return spec_review
 
 
-def review_run(spec_path: str) -> Optional[int]:
-    """The run number of the `> Review: run <n>` line under the spec's title, or None.
+def review_status(spec_path: str):
+    """The spec's `plan_model.ReviewStatus`: plan_model is the one reader of the
+    `> Review:` line's grammar (D19), so this module holds none of it."""
+    _use_visual_plan_parser()
+    from plan_model import review_status as read_status  # noqa: E402  (path set up above)
 
-    A `skipped` line is no run (D8), and neither is a Review line quoted in the
-    spec's body: the line is read where `with_review_line` writes it.
+    return read_status(read_text(spec_path))
+
+
+def review_refusal(status, criteria: List[str], unattended: bool) -> Optional[str]:
+    """The id `readiness` appends for the review, or None when no review is
+    required or the line satisfies it (D8, D17).
+
+    A review that ran satisfies an attended run whatever version it read; an
+    unattended run takes only a review of this version, else `review stale`.
+    A skip line, a `not run` line and no line are `review missing`.
     """
-    line = _spec_review().review_line(read_text(spec_path))
-    match = REVIEW_RUN_RE.match(line or "")
-    return int(match.group("run")) if match else None
+    if not criteria:
+        return None
+    if status.kind == "reviewed":
+        return "review stale" if status.stale and unattended else None
+    return "review missing"
+
+
+def _earlier_version(status) -> str:
+    """`reviewed <old>, spec now <new>` for a review of an earlier version."""
+    old = f"reviewed {status.reviewed_hash}" if status.reviewed_hash else "reviewed version not recorded"
+    return f"{old}, spec now {status.current_hash}"
 
 
 def _write_skip_line(spec_path: str) -> None:
@@ -561,15 +579,25 @@ def cmd_review_trigger(args: argparse.Namespace) -> int:
     """Print `review: required|skipped|done — …`; exit 1 when a review is required, 0 otherwise, 2 when unreadable."""
     try:
         criteria = review_criteria(args.spec, args.unattended)
-        run = review_run(args.spec)
-        if run is None and not criteria:
+        status = review_status(args.spec)
+        if status.kind in ("none", "skipped") and not criteria:
             _write_skip_line(args.spec)
     except (SpecPathError, SliceError, OSError) as exc:
         print(f"slice: {exc}", file=sys.stderr)
         return 2
-    if run is not None:
-        print(f"review: done — run {run}")
-        return 0
+    if status.kind == "reviewed":
+        if not status.stale:
+            print(f"review: done — run {status.run} at {status.current_hash}")
+            return 0
+        if review_refusal(status, criteria, args.unattended) is None:
+            print(f"review: done — run {status.run}, of an earlier version: {_earlier_version(status)}")
+            return 0
+        criteria = criteria + [f"run {status.run} reviewed an earlier version: {_earlier_version(status)}"]
+    elif status.kind in ("not_run", "waived"):
+        if not criteria:
+            print(f"review: skipped — {REVIEW_SKIP_REASON} (run {status.run} did not run)")
+            return 0
+        criteria = criteria + [f"run {status.run} did not run"]
     if criteria:
         print("review: required — " + ", ".join(criteria))
         return 1
