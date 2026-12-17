@@ -1478,3 +1478,13 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 
 - Key changes: `/make-it-simpler` rewritten around a static review prompt (shared code, dead code, leftovers, shortcuts, slow paths, always-loaded bulk) and a proof bar; `--weekly` reviews the week's merges and the tree's largest costs and ships one PR, carrying an open earlier PR forward. `signals.py`, `lens.md`, `safe-moves.md` and `test-make-it-simpler.sh` deleted; the simplify lane chain is `/make-it-simpler -> /quality-gate -> /wrap-up-session`. The tidy routine, lane and prompt deleted; `/tidy` stays a hand-run skill.
 - Why: the daily routine's text signals only found wording drift in its own docs (#559, #560, #563, #580), each wrapped in a spec and plan, and unmerged PRs were pruned and redone. Learning: `tasks/solutions/process/a-routine-that-finds-work-by-text-signals-ends-up-editing-its-own-docs.md`.
+
+### [2026-12-17] — A review that did not run never satisfies the gate (#578)
+- Key changes:
+  - `record` stamps `spec <hash>` on every `> Review:` line. The hash is `plan_model.review_sha256`: the spec without that line, § Build Order or the `RV` rows.
+  - `plan_model.review_status` is the line grammar's only reader.
+  - `slice.py` never treats a `not run` line as done. It refuses a review of an earlier version only when the run is unattended (`review stale`).
+  - `spec_review.py waive` writes the owner's waiver once `RV<run>` is settled on B. The waiver passes only when the run is attended, and when it covers an earlier version it is labelled as such.
+  - The plan page header shows the review status.
+  - specs/spec-review.md R9 is closed.
+- Learnings captured: none.
