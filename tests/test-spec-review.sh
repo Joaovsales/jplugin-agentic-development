@@ -511,6 +511,67 @@ assert_file_contains "$E2E" "| RV1-1 | change the spec as finding asks | A) chan
 assert_eq "reviewed 1 $E2E_H False" "$(rstatus "$E2E" | tr -d '\r')" "review hash (AC12): after the re-slice and the settled row the review is fresh, of the text record read"
 assert_eq "$E2E_H" "$(rhash "$E2E")" "review hash (AC12): the re-slice and the settled row leave the hash unchanged"
 
+# ===========================================================================
+printf '\n--- waive: the owner waives a review that did not run (specs/spec-review-trigger.md AC16, D18) ---\n'
+# ===========================================================================
+
+for SHAPE in plan sdp; do
+  WDIR="$BOX/w-$SHAPE"
+  WSPEC="$WDIR/specs/feature.md"
+  WREC="$WDIR/specs/feature.review.md"
+  make_spec "$WSPEC" "$SHAPE"
+  begin_run "$WSPEC"
+  edit_rows "$WSPEC" "" "$(rv_row "$SHAPE" RV1 open)"
+  printf '{"not_run": "no dispatch in this harness"}\n' > "$WDIR/notrun.json"
+  run sr record "$WSPEC" --outcome "$WDIR/notrun.json"
+  assert_exit 0 "waive ($SHAPE): the fixture records a review that did not run"
+  WH="$(rhash "$WSPEC")"
+  # waive_refused <fragment> <message> <words>
+  waive_refused() {
+    cp "$WSPEC" "$WDIR/before.md"; cp "$WREC" "$WDIR/before.review.md"
+    assert_refused 2 "$1" "waive ($SHAPE): $2" -- sr waive "$WSPEC" --words "$3"
+    assert_files_identical "$WDIR/before.md" "$WSPEC" "waive ($SHAPE): $2 — the spec is unchanged"
+    assert_files_identical "$WDIR/before.review.md" "$WREC" "waive ($SHAPE): $2 — the record is unchanged"
+  }
+  waive_refused "the owner's words are required" "empty words are refused" "  "
+  waive_refused "RV1 is open" "an open RV row is refused" "ship it"
+  if [ "$SHAPE" = plan ]; then
+    edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | A) run it again, B) build without a review | user | — |"
+    waive_refused "RV1 is settled but does not choose B — replace its Decision cell with B" "a settled row listing both options is refused" "ship it"
+    edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | A | user | — |"
+    waive_refused "does not choose B" "a row settled on A is refused" "ship it"
+    edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | B) build without a review | user | — |"
+  else
+    edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | A) run it again, B) build without a review | A | — | settled |"
+    waive_refused "replace its Recommended cell with B" "an architecture row settled on A is refused, naming its Recommended cell" "ship it"
+    edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | A) run it again, B) build without a review | B | — | settled |"
+  fi
+  waive_refused "'·' separates the Review line's fields" "words carrying the field separator are refused" "ship · it"
+  run sr waive "$WSPEC" --words "ship it,  the owner said"
+  assert_exit 0 "waive ($SHAPE): a not-run review whose row is settled on B is waived"
+  assert_file_contains "$WSPEC" "> Review: run 1 · waived — ship it, the owner said · not run — no dispatch in this harness · spec $WH · feature.review.md" \
+    "waive ($SHAPE): the line reads as the owner's waiver (AC16)"
+  assert_eq "1" "$(grep -c '^> Review:' "$WSPEC")" "waive ($SHAPE): one Review line"
+  assert_file_contains "$WREC" "> Run: 1 · not run — no dispatch in this harness · spec $WH · waived — ship it, the owner said" \
+    "waive ($SHAPE): the record's run line carries the waiver"
+  assert_eq "waived 1 $WH False" "$(rstatus "$WSPEC" | tr -d '\r')" "waive ($SHAPE): review_status reads the waiver"
+  waive_refused "is not a review that did not run" "a waived line is not waived twice" "again"
+  run "$PY" -B "$SLICE" readiness --spec "$WSPEC"
+  assert_exit 0 "waive ($SHAPE): readiness passes attended once no other id is open"
+  run "$PY" -B "$SLICE" readiness --spec "$WSPEC" --unattended
+  assert_eq "not ready: review missing" "$output" "waive ($SHAPE): an unattended run takes no waiver (AC16)"
+done
+make_spec "$BOX/w-fresh/specs/f.md" plan
+begin_run "$BOX/w-fresh/specs/f.md"
+make_review "$BOX/w-fresh/rev" "$NONCE" 'comprehension: none
+zoom-out: none
+readiness: none
+design: none'
+make_outcome "$BOX/w-fresh/ok.json" "$BOX/w-fresh/rev" "[]"
+sr record "$BOX/w-fresh/specs/f.md" --outcome "$BOX/w-fresh/ok.json" >/dev/null
+assert_refused 2 "only a \`not run\` review is waived" "waive: a review that ran is never waived" -- \
+  sr waive "$BOX/w-fresh/specs/f.md" --words "ship it"
+
 # review_line reads through plan_model (D19): spec_review holds no grammar of its own.
 assert_file_not_matches "$SR" 'REVIEW_LINE = ' "review_line: spec_review.py no longer defines the Review line pattern"
 

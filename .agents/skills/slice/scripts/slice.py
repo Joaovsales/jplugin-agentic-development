@@ -547,12 +547,15 @@ def review_refusal(status, criteria: List[str], unattended: bool) -> Optional[st
 
     A review that ran satisfies an attended run whatever version it read; an
     unattended run takes only a review of this version, else `review stale`.
-    A skip line, a `not run` line and no line are `review missing`.
+    The owner's waiver satisfies an attended run only (D18). A skip line, a
+    `not run` line, no line, and a waiver on an unattended run are `review missing`.
     """
     if not criteria:
         return None
     if status.kind == "reviewed":
         return "review stale" if status.stale and unattended else None
+    if status.kind == "waived" and not unattended:
+        return None
     return "review missing"
 
 
@@ -576,7 +579,7 @@ def _write_skip_line(spec_path: str) -> None:
 
 
 def cmd_review_trigger(args: argparse.Namespace) -> int:
-    """Print `review: required|skipped|done — …`; exit 1 when a review is required, 0 otherwise, 2 when unreadable."""
+    """Print `review: required|skipped|done|waived — …`; exit 1 when a review is required, 0 otherwise, 2 when unreadable."""
     try:
         criteria = review_criteria(args.spec, args.unattended)
         status = review_status(args.spec)
@@ -593,7 +596,12 @@ def cmd_review_trigger(args: argparse.Namespace) -> int:
             print(f"review: done — run {status.run}, of an earlier version: {_earlier_version(status)}")
             return 0
         criteria = criteria + [f"run {status.run} reviewed an earlier version: {_earlier_version(status)}"]
-    elif status.kind in ("not_run", "waived"):
+    elif status.kind == "waived" and not args.unattended:
+        print(f"review: waived — run {status.run} did not run; owner waiver: {status.words}")
+        return 0
+    elif status.kind == "waived":
+        criteria = criteria + [f"run {status.run} did not run (a waiver does not count unattended)"]
+    elif status.kind == "not_run":
         if not criteria:
             print(f"review: skipped — {REVIEW_SKIP_REASON} (run {status.run} did not run)")
             return 0

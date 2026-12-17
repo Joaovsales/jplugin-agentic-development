@@ -901,6 +901,26 @@ run "$PY" -B "$SLICE" readiness --spec "$TRIG/stale.md" --unattended
 assert_exit 1 "readiness (AC15): --unattended refuses a review of an earlier version"
 assert_eq "not ready: review stale" "$output" "readiness (AC15): names review stale"
 
+# AC16: a waived line passes attended and never unattended.
+trigger_spec "$TRIG/waived.md" "src/a/x.py" "## Interfaces
+
+- one"
+WV_H="$(rhash "$TRIG/waived.md")"
+add_review_line "$TRIG/waived.md" "> Review: run 2 · waived — ship it · not run — no dispatch · spec $WV_H · waived.review.md"
+cp "$TRIG/waived.md" "$TRIG/waived-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md"
+assert_exit 0 "review-trigger (AC16): a waived line passes attended"
+assert_eq "review: waived — run 2 did not run; owner waiver: ship it" "$output" "review-trigger (AC16): names the run and the owner's words"
+assert_files_identical "$TRIG/waived-before.md" "$TRIG/waived.md" "review-trigger (AC16): writes nothing"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/waived.md"
+assert_exit 0 "readiness (AC16): a waiver satisfies an attended run"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md" --unattended
+assert_exit 1 "review-trigger (AC16): an unattended run takes no waiver"
+assert_eq "review: required — unattended run, contract change: § Interfaces, run 2 did not run (a waiver does not count unattended)" \
+  "$output" "review-trigger (AC16): the unattended refusal names the waiver"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/waived.md" --unattended
+assert_eq "not ready: review missing" "$output" "readiness (AC16): an unattended run names review missing for a waiver"
+
 # A line recorded before the hash existed counts as a review of an unrecorded version.
 trigger_spec "$TRIG/legacy.md" "src/a/x.py" "## Interfaces
 
