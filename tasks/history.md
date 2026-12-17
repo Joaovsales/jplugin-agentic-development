@@ -1472,6 +1472,10 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: by the owner's choice, `specs/session-recap.md` covers laptop, standalone cloud and project sessions through three kinds of source writing one snapshot shape: a task per project, a laptop job reading transcripts (new `local` subcommand over `read_transcript.py` and `token_cost.py`, counted in full, cost estimated), and a personal cloud task over the account's session list (Q3: unverified outside projects). A session two sources hold counts once; window cost compares lines of the same cost basis across sources. Six slices. One delta quality-gate pass, every finding applied; receipt GO.
 - Learnings captured: none.
 
+### [2026-12-17] — Session recap spec: reader model, run cost and weekly analysis
+- Key changes: `specs/session-recap.md` pins every reader to Scout tier (`haiku`) passed explicitly (D16), and makes each run record its own cost at publish time so the recap reports what it costs. A new weekly analysis run (D17) on the strongest model reads the week's recap, the three before it and the harness (skills, learning-store frontmatter, `evals/core/`), and writes at most three recommendations, each with a target file, sessions and an eval, through a new `analysis` subcommand into the private data repository; it files nothing. Seven slices. Two delta quality-gate passes, every finding applied; receipt GO.
+- Learnings captured: none.
+
 ### [2026-12-14] — Remove prompt scaffolding (#567)
 - Key changes: No skill or reference states a tool-call budget; `/yolo` and `/auto-push` keep every gate as a plain rule and lose their all-caps law blocks, excuse tables and red-flag lists; compression-layer read rules are pasted only when a layer is present and the 400-line Read rule is gone; the managed block's Quality Gate names the per-criterion test instead of a coverage percentage; `/receive-review` states how to respond instead of listing banned phrases; issue numbers and incident stories leave six rule texts; the unattended pre-push refusal no longer names `--no-verify`. The core plugin-eval suite showed no score drop.
 - Learnings captured: none.
