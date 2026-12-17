@@ -26,7 +26,7 @@
 # whitespace collapsed, because the prose is hard-wrapped and a citation can
 # straddle a line break.
 #
-# Scope: every Markdown file under .agents/ and .claude/agents/, plus AGENTS.md
+# Scope: every Markdown file under .agents/, plus AGENTS.md
 # — the files the spec names as citing sites. File paths resolve from the repo
 # root first, then relative to the citing file's directory (a skill citing its
 # own references/x.md). `<this skill>/…` resolves from the citing skill's
@@ -72,7 +72,6 @@ def visible_lines(text):
             yield line
 
 files = [p for p in Path(".agents").rglob("*.md") if ".claude/worktrees" not in p.as_posix()]
-files += list(Path(".claude/agents").glob("*.md"))
 files += [Path("AGENTS.md")]
 headings = {}
 def headings_of(path):
@@ -186,7 +185,7 @@ check_headings .agents/references/model-routing.md \
 
 # The moved sections have one home: no skill or persona cites CLAUDE.md for them.
 stale="$(grep -rnE 'CLAUDE\.md` § \*?(Finding Model|Review Dispatch Contract|Model Routing|Independence Accounting)' \
-  .agents .claude/agents 2>/dev/null | grep -vF '.claude/worktrees' || true)"
+  .agents | grep -vF '.claude/worktrees' || true)"
 assert_eq "" "$stale" \
   "Citations: no skill or persona still cites CLAUDE.md for a moved section
 ${stale}"

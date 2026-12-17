@@ -1941,7 +1941,7 @@ import re, subprocess
 from pathlib import Path
 
 files = subprocess.run(
-    ["git", "ls-files", "--", ".agents", ".claude/agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
+    ["git", "ls-files", "--", ".agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
     capture_output=True, text=True, check=True).stdout.split()
 # A `/wrap-up-session` § citation names a SKILL.md section. A section of a
 # reference file is cited by its path, which tests/test-citations.sh resolves;

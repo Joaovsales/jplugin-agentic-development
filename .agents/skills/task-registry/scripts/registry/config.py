@@ -242,10 +242,6 @@ class Config:
         """
         return confine(self.root, relative, "configured path")
 
-    @property
-    def is_configured(self) -> bool:
-        return self.source_path is not None
-
 
 def confine(root: str, relative: str, what: str) -> str:
     """Absolute path for `relative` under `root`, or ConfigError if it escapes."""
