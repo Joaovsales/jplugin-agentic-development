@@ -31,6 +31,7 @@ class Plan:
     risks: Optional[Risks] = None
     questions: List[Question] = field(default_factory=list)
     diagrams: Dict[int, object] = field(default_factory=dict)  # fence line -> Flow | Sequence
+    review: Optional["ReviewStatus"] = None  # the `> Review:` line's status, read from the spec alone (D13)
 
     @property
     def short_sha(self) -> str:
@@ -255,7 +256,7 @@ def review_status(text: str) -> ReviewStatus:
 
 
 def analyse(doc: Document, text: str, spec_path: str, out_path: str) -> Plan:
-    plan = Plan(doc, spec_path, out_path, spec_sha256(text))
+    plan = Plan(doc, spec_path, out_path, spec_sha256(text), review=review_status(text))
     _read_typed(plan)
     plan.summary = _summary(doc)
     _read_diagrams(plan)
