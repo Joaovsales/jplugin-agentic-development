@@ -55,16 +55,51 @@
 > Dispatched: attempt 1 · gate base 8586a8a3 · 2026-12-14T16:17Z · returned 2026-12-14T16:22Z
 
 ### Slice 6/10 — Review hash and status
-- [ ] Review hash and status — `plan_model.review_sha256` hashes the spec without the review line, § Build Order and `RV` rows; `plan_model.review_status` parses every line form, `waived` included; `record` stamps `spec <hash>` on the line and the record, and `review_line` reads through `plan_model`
+- [x] Review hash and status — `plan_model.review_sha256` hashes the spec without the review line, § Build Order and `RV` rows; `plan_model.review_status` parses every line form, `waived` included; `record` stamps `spec <hash>` on the line and the record, and `review_line` reads through `plan_model`
+
+> Dispatched: attempt 1 · gate base fd55eb1e538830bbe23471b3bef322a8e2b9017b · 2026-12-17T13:15Z · returned 2026-12-17T13:38Z
+
+> Handover: landed afcd2c7d..49dbb4ab — `plan_model.review_sha256`, `review_status` (`ReviewStatus` with kind/run/reviewed_hash/current_hash/stale/words/reason/record and a `label` property), `title_quote`, `review_line` and `REVIEW_LINE` live in plan_model.py; `spec_review.record` stamps `spec <hash>` on the Review line and the record's `> Run:` line; spec_review's `review_line` and `with_review_line` read the title blockquote through plan_model
+> Do not re-derive: the review hash also collapses runs of blank lines to one, because `with_review_line` adds a blank line above a first Review line under a bare title; `review_status` reads a run line with no `spec <hash>` as `reviewed_hash` None, `stale` True, and an unparseable Review line as kind `none`; `label` gives the page's six strings, "version not recorded" for a line with no hash
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none (gate integrity: 5 ASSERTION_DELETED flags in tests/test-spec-review.sh are the record-line assertions rewritten to expect `spec <hash>`, refuted)
 
 ### Slice 7/10 — Not-run and stale in the gate
-- [ ] Not-run and stale in the gate — `review-trigger` and `readiness` read `review_status`: a `not run` line is never done, a stale review is labelled attended and refused unattended (`review stale`); `REVIEW_RUN_RE` goes
+- [x] Not-run and stale in the gate — `review-trigger` and `readiness` read `review_status`: a `not run` line is never done, a stale review is labelled attended and refused unattended (`review stale`); `REVIEW_RUN_RE` goes
+
+> Dispatched: attempt 1 · gate base 02095ff8ac4612a9870d2fe3f20700b8a32b105b · 2026-12-17T13:38Z · returned 2026-12-17T13:56Z
+
+> Handover: landed 49dbb4ab..53835db4 — slice.py's `review_status(spec)` reads plan_model's status; `review_refusal(status, criteria, unattended)` is the one rule readiness and the trigger share (None, `review missing` or `review stale`); `review-trigger` prints `done — run <n> at <hash>`, the attended earlier-version label, and adds `run <n> reviewed an earlier version: …` or `run <n> did not run` to the required list; `REVIEW_RUN_RE` and `review_run` are gone
+> Do not re-derive: the trigger and readiness still treat a `waived` line exactly like `not run` — slice 8 makes it pass attended in `review_refusal` and prints `review: waived`; in a /plan-format § Decisions table the row's status is the Source column, so a fixture RV row is opened by `| A) …, B) … | open | — |`
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none (gate integrity: 2 ASSERTION_DELETED flags in tests/test-slice.sh are the not-run readiness line and the AC3 done line, rewritten to the reversed D8 and the hashed done line, refuted)
 
 ### Slice 8/10 — Owner waiver
-- [ ] Owner waiver — `spec_review.py waive` writes the waived line; the trigger prints `review: waived` attended and refuses it unattended
+- [x] Owner waiver — `spec_review.py waive` writes the waived line; the trigger prints `review: waived` attended and refuses it unattended
+
+> Dispatched: attempt 1 · gate base 8abb96e1faa7fc45c0832c53e76ccc470a385c8e · 2026-12-17T14:01Z · returned 2026-12-17T14:16Z
+
+> Handover: landed a1132ffd..3607ad7a — `spec_review.py waive <spec> --words` refuses unless the line is `not run`, `RV<run>` is settled and its chosen cell (`Decision` or `Recommended`) matches `^B\b`, and the words are non-empty; it writes `> Review: run <n> · waived — <words> · not run — <reason> · spec <hash> · <record>` and appends `· waived — <words>` to the record's `> Run:` line; `review_refusal` passes a waiver attended only; the trigger prints `review: waived — run <n> did not run; owner waiver: <words>`
+> Do not re-derive: `waive` keeps the not-run line's own `spec <hash>` (the current hash only for a line that has none), normalizes the words' whitespace and refuses words containing `·`, the line's field separator; an open row's refusal reads `RV<run> is open — settle it on B (build without a review) first`
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none (gate integrity: clean)
 
 ### Slice 9/10 — Page review status
-- [ ] Page review status — the plan page header shows the review status, naming both hashes for a review of an earlier version
+- [x] Page review status — the plan page header shows the review status, naming both hashes for a review of an earlier version
+
+> Dispatched: attempt 1 · gate base c2b62416689bd9787f87260f676df502c68af9de · 2026-12-17T13:57Z · returned 2026-12-17T14:01Z
+
+> Handover: landed 53835db4..a1132ffd — the masthead's third line is `<p class="review-line" data-review="<kind>">Review: <label></p>`, data-review `stale` for a review of an earlier version; `Plan.review` is set by `analyse` from `plan_model.review_status`
+> Do not re-derive: the page still adds no `review missing` to its Not ready list (D13); the label text is `ReviewStatus.label`, so the page and any other reader print the same six strings
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: .agents/skills/visual-plan/scripts/plan_model.py — the `Plan.review` field the page reads (gate integrity: clean)
 
 ### Slice 10/10 — Waiver and grammar in the docs
-- [ ] Waiver and grammar in the docs — `/spec-review`, `/slice` and `specs/spec-review.md` state that `not run` never satisfies the gate, that B is the owner's waiver, the `spec <hash>` grammar and `review stale`
+- [x] Waiver and grammar in the docs — `/spec-review`, `/slice` and `specs/spec-review.md` state that `not run` never satisfies the gate, that B is the owner's waiver, the `spec <hash>` grammar and `review stale`
+
+> Dispatched: attempt 1 · gate base 5ef6da7980ba6dda5c82c1447f7a3c93779e9e06 · 2026-12-17T14:16Z · returned 2026-12-17T14:30Z
+
+> Handover: landed 3607ad7a..a35dbc6c — `/spec-review`'s SKILL, `/slice`'s Step 5 and `specs/spec-review.md` now say that a `not run` review never satisfies the gate, that option B of `RV<run>` is the owner's waiver given through `spec_review.py waive`, give every `> Review:` form with `spec <hash>`, and document `review stale` as refused unattended only
+> Do not re-derive: test-doc-conventions pins the AC18 phrases ("never satisfies the gate", the three line forms, "row is the owner's waiver, and only the owner gives it", "no unattended run settles the row on B or calls `waive`", "review stale"); the D7 wording of specs/spec-review.md is unchanged
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none (gate integrity: clean)
