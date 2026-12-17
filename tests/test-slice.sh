@@ -878,6 +878,17 @@ run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nr-skip.md"
 assert_exit 0 "review-trigger (AC14): a not-run line on a spec that needs no review exits 0"
 assert_eq "review: skipped — $SKIP_REASON (run 2 did not run)" "$output" "review-trigger (AC14): skips, naming the run that did not run"
 assert_files_identical "$TRIG/nr-skip-before.md" "$TRIG/nr-skip.md" "review-trigger (AC14): keeps the not-run line byte for byte and writes no skip line"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t + "| RV2 | Spec review run 2 did not run: no dispatch | A) run it again, B) build without a review | open | the review is not run |\n")' "$TRIG/nr-skip.md"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/nr-skip.md"
+assert_exit 1 "readiness (§ Edge Cases): the open RV row of a not-run review still blocks a spec that needs no review"
+assert_eq "not ready: RV2" "$output" "readiness (§ Edge Cases): names the RV row and no review missing"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("A) run it again, B) build without a review | open |", "A | user |"))' "$TRIG/nr-skip.md"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/nr-skip.md"
+assert_exit 0 "readiness (§ Edge Cases): once the RV row is settled a spec that needs no review is ready"
 
 # AC15: a review of an earlier version is labelled attended and refused unattended.
 trigger_spec "$TRIG/stale.md" "src/a/x.py" "## Interfaces
@@ -920,6 +931,14 @@ assert_eq "review: required — unattended run, contract change: § Interfaces, 
   "$output" "review-trigger (AC16): the unattended refusal names the waiver"
 run "$PY" -B "$SLICE" readiness --spec "$TRIG/waived.md" --unattended
 assert_eq "not ready: review missing" "$output" "readiness (AC16): an unattended run names review missing for a waiver"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("It works.", "It works, changed after the waiver."))' "$TRIG/waived.md"
+WV_NOW="$(rhash "$TRIG/waived.md")"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md"
+assert_exit 0 "review-trigger (D9): a waiver of an earlier version still passes attended"
+assert_eq "review: waived — run 2 did not run; owner waiver: ship it; waived for an earlier version: reviewed $WV_H, spec now $WV_NOW" \
+  "$output" "review-trigger (D9): a waiver of an earlier version names both hashes"
 
 # A line recorded before the hash existed counts as a review of an unrecorded version.
 trigger_spec "$TRIG/legacy.md" "src/a/x.py" "## Interfaces

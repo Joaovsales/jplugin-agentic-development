@@ -363,6 +363,8 @@ review_page rv-notrun "> Review: run 2 · not run — no dispatch · spec $RH ·
 assert_contains "$RHEAD" 'data-review="not_run">Review: run 2 did not run</p>' "review status (AC17): a review that did not run"
 review_page rv-waived "> Review: run 2 · waived — ship it · not run — no dispatch · spec $RH · rv-waived.review.md"
 assert_contains "$RHEAD" 'data-review="waived">Review: run 2 waived by the owner</p>' "review status (AC17): an owner waiver"
+review_page rv-waived-old "> Review: run 2 · waived — ship it · not run — no dispatch · spec 0123456789ab · rv-waived-old.review.md"
+assert_contains "$RHEAD" "data-review=\"waived\">Review: run 2 waived by the owner for an earlier version (0123456789ab → $RH)</p>" "review status (D9): a waiver of an earlier version names both hashes"
 review_page rv-fresh "> Review: run 3 · 1 finding — 1 applied, 0 declined, 0 open · spec $RH · rv-fresh.review.md"
 assert_contains "$RHEAD" "data-review=\"reviewed\">Review: reviewed run 3 at $RH</p>" "review status (AC17): a review of this version names its hash"
 review_page rv-stale "> Review: run 3 · 1 finding — 1 applied, 0 declined, 0 open · spec 0123456789ab · rv-stale.review.md"

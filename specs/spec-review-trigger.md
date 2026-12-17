@@ -293,8 +293,10 @@ checked out, and a skill that imports only itself is not counted.
   through the same cross-skill idiom.
 - **Depth:** one call answers "what review does this spec carry, and is it of
   this version" for the trigger, readiness, `record`, `waive` and the page.
-  `spec_review.review_line` delegates to it, and `slice.py`'s `REVIEW_RUN_RE`
-  goes away.
+  `spec_review.py` reads the line through it and keeps no reader of its own,
+  and `slice.py`'s `REVIEW_RUN_RE` goes away. A waiver keeps the `spec <hash>`
+  of the run it waives, so a waiver given for an earlier version is labelled
+  as one on the trigger and the page, and still passes an attended run.
 
 ### `spec_review.py waive`
 

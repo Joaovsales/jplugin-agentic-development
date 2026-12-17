@@ -547,6 +547,18 @@ for SHAPE in plan sdp; do
     edit_rows "$WSPEC" "RV1" "| RV1 | review did not run | A) run it again, B) build without a review | B | — | settled |"
   fi
   waive_refused "'·' separates the Review line's fields" "words carrying the field separator are refused" "ship · it"
+  mv "$WREC" "$WDIR/kept.review.md"
+  cp "$WSPEC" "$WDIR/before.md"
+  assert_refused 2 "the review record feature.review.md is missing" "waive ($SHAPE): a missing record is refused" -- \
+    sr waive "$WSPEC" --words "ship it"
+  assert_files_identical "$WDIR/before.md" "$WSPEC" "waive ($SHAPE): a missing record — the spec is unchanged"
+  grep -v '^> Run:' "$WDIR/kept.review.md" > "$WREC"
+  waive_refused "holds no \`> Run: 1\` line" "a record with no run line is refused" "ship it"
+  mv "$WDIR/kept.review.md" "$WREC"
+  # A retry after a spec write that failed: the record already carries a waiver.
+  "$PY" -c 'import sys, re
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(re.sub(r"^(> Run: 1 .*)$", r"\1 · waived — an earlier try", t, count=1, flags=re.M))' "$WREC"
   run sr waive "$WSPEC" --words "ship it,  the owner said"
   assert_exit 0 "waive ($SHAPE): a not-run review whose row is settled on B is waived"
   assert_file_contains "$WSPEC" "> Review: run 1 · waived — ship it, the owner said · not run — no dispatch in this harness · spec $WH · feature.review.md" \
@@ -572,8 +584,9 @@ sr record "$BOX/w-fresh/specs/f.md" --outcome "$BOX/w-fresh/ok.json" >/dev/null
 assert_refused 2 "only a \`not run\` review is waived" "waive: a review that ran is never waived" -- \
   sr waive "$BOX/w-fresh/specs/f.md" --words "ship it"
 
-# review_line reads through plan_model (D19): spec_review holds no grammar of its own.
-assert_file_not_matches "$SR" 'REVIEW_LINE = ' "review_line: spec_review.py no longer defines the Review line pattern"
+# The Review line is read through plan_model (D19): spec_review holds no grammar of its own.
+assert_file_not_matches "$SR" 'REVIEW_LINE = ' "review line: spec_review.py no longer defines the Review line pattern"
+assert_file_not_matches "$SR" 'def review_line' "review line: spec_review.py keeps no reader of its own"
 
 # `with_review_line` is public: `slice.py review-trigger` writes its skip line
 # through it, and a later run line replaces that skip line (specs/spec-review-trigger.md D11).

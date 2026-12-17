@@ -160,6 +160,9 @@ class ReviewStatus:
             return "review skipped"
         if self.kind == "not_run":
             return "run %d did not run" % self.run
+        if self.kind == "waived" and self.stale:
+            return "run %d waived by the owner for an earlier version (%s → %s)" % (
+                self.run, self.reviewed_hash or "version not recorded", self.current_hash)
         if self.kind == "waived":
             return "run %d waived by the owner" % self.run
         if self.stale:

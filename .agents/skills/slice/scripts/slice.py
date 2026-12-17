@@ -597,7 +597,8 @@ def cmd_review_trigger(args: argparse.Namespace) -> int:
             return 0
         criteria = criteria + [f"run {status.run} reviewed an earlier version: {_earlier_version(status)}"]
     elif status.kind == "waived" and not args.unattended:
-        print(f"review: waived — run {status.run} did not run; owner waiver: {status.words}")
+        earlier = f"; waived for an earlier version: {_earlier_version(status)}" if status.stale else ""
+        print(f"review: waived — run {status.run} did not run; owner waiver: {status.words}{earlier}")
         return 0
     elif status.kind == "waived":
         criteria = criteria + [f"run {status.run} did not run (a waiver does not count unattended)"]

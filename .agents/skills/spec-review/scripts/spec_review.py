@@ -289,12 +289,6 @@ def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]
     return "\n".join(lines) + "\n"
 
 
-def review_line(text: str) -> Optional[str]:
-    """The `> Review:` line of the blockquote under the spec's title, or None —
-    read through `plan_model`, the one reader of the line's grammar (D19)."""
-    return plan_model.review_line(text)
-
-
 def with_review_line(text: str, line: str) -> str:
     """The spec with `line` as the last line of the blockquote under its title,
     replacing any earlier `> Review:` line there.
@@ -420,7 +414,9 @@ def cmd_waive(args: argparse.Namespace) -> None:
     if not run_line.search(record_text):
         raise Refused(f"spec-review refused: {os.path.basename(record)} holds no `> Run: {status.run}` line")
     waiver = f"waived — {words}"
-    record_text = run_line.sub(lambda m: f"{m.group(1)} · {waiver}{m.group(2)}", record_text, count=1)
+    # A retry after a failed spec write replaces the earlier waiver instead of appending a second one.
+    record_text = run_line.sub(
+        lambda m: f"{re.sub(r' · waived — .*$', '', m.group(1))} · {waiver}{m.group(2)}", record_text, count=1)
     stamp = status.reviewed_hash or status.current_hash
     line = f"> Review: run {status.run} · {waiver} · not run — {status.reason} · spec {stamp} · {os.path.basename(record)}"
     spec_text = with_review_line(text, line)
