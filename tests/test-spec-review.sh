@@ -12,6 +12,7 @@ SKILL_DIR="$(under_test .agents/skills/spec-review)"
 SKILL="$SKILL_DIR/SKILL.md"
 REPO_ROOT="${SKILL_DIR%/.agents/skills/spec-review}"
 SLICE="$REPO_ROOT/.agents/skills/slice/scripts/slice.py"
+VP_DIR="$REPO_ROOT/.agents/skills/visual-plan/scripts"
 
 BOX="$(fixture_dir)"
 
@@ -22,6 +23,15 @@ printf 'x\n' > "$WORK/seed.txt"
 git -C "$WORK" add -A && git -C "$WORK" commit -q -m init
 
 sr() { ( cd "$WORK" && "$PY" -B "$SR" "$@" ); }
+
+# rhash <spec> — plan_model.review_sha256 of the spec (specs/spec-review-trigger.md D16).
+rhash() { ( cd "$VP_DIR" && "$PY" -B -c 'import sys, plan_model
+print(plan_model.review_sha256(open(sys.argv[1], encoding="utf-8").read()))' "$1" ); }
+
+# rstatus <spec> — plan_model.review_status of the spec, as `kind run reviewed_hash stale`.
+rstatus() { ( cd "$VP_DIR" && "$PY" -B -c 'import sys, plan_model
+s = plan_model.review_status(open(sys.argv[1], encoding="utf-8").read())
+print(s.kind, s.run, s.reviewed_hash, s.stale)' "$1" ); }
 
 # make_spec <path> <sdp|plan> [extra decision rows...] — a fixture spec whose
 # § Decisions table has the architecture shape (sdp) or the /plan shape.
@@ -302,9 +312,13 @@ readiness: none"
   assert_file_contains "$REC" "| 3 | design | NITPICK | 50 | advisory | agent | applied | — |" "record ($SHAPE): an applied answer's basis is a dash"
   assert_file_contains "$REC" "What this proposes: a fixture" "record ($SHAPE): the report is kept verbatim, paraphrases included"
   assert_file_contains "$REC" "## Report" "record ($SHAPE): the report section"
-  assert_file_contains "$SPEC" "> Review: run 1 · 3 findings — 1 applied, 1 declined, 1 open · feature.review.md" "record ($SHAPE): the spec carries the Review line"
-  assert_eq "> Review: run 1 · 3 findings — 1 applied, 1 declined, 1 open · feature.review.md" \
+  H="$(rhash "$SPEC")"
+  assert_eq "12" "${#H}" "record ($SHAPE): the review hash is 12 characters"
+  assert_file_contains "$SPEC" "> Review: run 1 · 3 findings — 1 applied, 1 declined, 1 open · spec $H · feature.review.md" "record ($SHAPE): the spec carries the Review line, stamped with the review hash (AC13)"
+  assert_eq "> Review: run 1 · 3 findings — 1 applied, 1 declined, 1 open · spec $H · feature.review.md" \
     "$(grep -A1 '^> Origin: test' "$SPEC" | tail -1 | tr -d '\r')" "record ($SHAPE): the Review line is the last line of the blockquote under the title"
+  assert_file_contains "$REC" "> Run: 1 · general-purpose · dispatch agent-7 · spec $H" "record ($SHAPE): the record's run line ends with the review hash (AC13)"
+  assert_eq "reviewed 1 $H False" "$(rstatus "$SPEC" | tr -d '\r')" "record ($SHAPE): review_status reads a review that ran back, fresh (AC13)"
   SUM1="$(cat "$REC" "$SPEC" | cksum)"
   run sr record "$SPEC" --outcome "$DIR/ok.json"
   assert_exit 0 "record ($SHAPE): recording the same outcome again exits 0"
@@ -330,9 +344,11 @@ readiness: none"
   run sr record "$SPEC" --outcome "$DIR/notrun2.json"
   assert_exit 0 "record ($SHAPE): a not-run review with its row is recorded"
   assert_contains "$output" "open: RV2" "record ($SHAPE): the not-run row is named open"
-  assert_file_contains "$REC" "> Run: 2 · not run — the reviewer returned no report" "record ($SHAPE): the not-run record's run line"
+  H="$(rhash "$SPEC")"
+  assert_file_contains "$REC" "> Run: 2 · not run — the reviewer returned no report · spec $H" "record ($SHAPE): the not-run record's run line ends with the review hash (AC13)"
   assert_file_not_matches "$REC" "^## (Answers|Report)" "record ($SHAPE): a not-run record carries neither section"
-  assert_file_contains "$SPEC" "> Review: run 2 · not run — the reviewer returned no report · feature.review.md" "record ($SHAPE): the not-run Review line"
+  assert_file_contains "$SPEC" "> Review: run 2 · not run — the reviewer returned no report · spec $H · feature.review.md" "record ($SHAPE): the not-run Review line, stamped with the review hash (AC13)"
+  assert_eq "not_run 2 $H False" "$(rstatus "$SPEC" | tr -d '\r')" "record ($SHAPE): review_status reads a review that did not run back (AC13)"
   assert_eq "1" "$(grep -c '^> Review:' "$SPEC")" "record ($SHAPE): the new Review line replaced the earlier one"
 
   # A § Decisions table the parser no longer reads.
@@ -356,8 +372,147 @@ edit_rows "$BOX/nq/specs/nq.md" "" "$(rv_row sdp RV1 open)"
 printf '{"not_run": "no dispatch in this harness"}\n' > "$BOX/nq/notrun.json"
 run sr record "$BOX/nq/specs/nq.md" --outcome "$BOX/nq/notrun.json"
 assert_exit 0 "record: a spec with no blockquote under its title is recorded"
-assert_eq "> Review: run 1 · not run — no dispatch in this harness · nq.review.md" \
+assert_eq "> Review: run 1 · not run — no dispatch in this harness · spec $(rhash "$BOX/nq/specs/nq.md") · nq.review.md" \
   "$(grep -A2 '^# Spec: Fixture' "$BOX/nq/specs/nq.md" | tail -1 | tr -d '\r')" "record: the Review line is a new blockquote directly under the title"
+
+# ===========================================================================
+printf '\n--- review hash and status (specs/spec-review-trigger.md AC12, AC13) ---\n'
+# ===========================================================================
+
+# AC12: the hash leaves out the Review line, the whole § Build Order (its prompt
+# fence included) and the RV rows; any other line changes it.
+HASHES="$(cd "$VP_DIR" && "$PY" -B -c 'import plan_model
+base = """---
+implementation_paths:
+  - src/x.py
+---
+
+# Spec: H
+
+> Origin: test
+> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · spec 000000000000 · h.review.md
+
+## Summary
+
+A fixture.
+
+## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | `src/x.py` | — | 1 | `make` | 1 file |
+
+Build prompt:
+
+```
+Invoke `/build` for `specs/h.md`.
+```
+
+## Decisions
+
+| # | Question | Decision | Source | Why |
+|---|----------|----------|--------|-----|
+| D1 | One | A | user | — |
+| RV1-1 | change it | open | — | — |
+
+## Acceptance Criteria
+
+- AC1: it works.
+"""
+h = plan_model.review_sha256
+same = {
+    "review line": base.replace("spec 000000000000 · h.review.md", "spec 111111111111 · h.review.md"),
+    "no review line": base.replace("> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · spec 000000000000 · h.review.md\n", ""),
+    "build order": base.replace("| 1 | One | x |", "| 1 | Two | y |").replace("Invoke `/build`", "Run `/build`"),
+    "rv row": base.replace("| RV1-1 | change it | open | — | — |", "| RV1-1 | change it | A | user | — |"),
+    "crlf": base.replace("\n", "\r\n"),
+}
+other = {
+    "summary": base.replace("A fixture.", "A changed fixture."),
+    "decision": base.replace("| D1 | One | A |", "| D1 | One | B |"),
+    "criterion": base.replace("it works.", "it still works."),
+}
+print(len(h(base)))
+for name, text in same.items():
+    print(name, "same" if h(text) == h(base) else "differs")
+for name, text in other.items():
+    print(name, "same" if h(text) == h(base) else "differs")
+print("full-text hash", "same" if plan_model.spec_sha256(base)[:12] == h(base) else "differs")
+')"
+HASHES="$(printf '%s' "$HASHES" | tr -d '\r')"
+assert_contains "$HASHES" $'12\n' "review_sha256: 12 characters"
+for name in "review line" "no review line" "build order" "rv row" "crlf"; do
+  assert_contains "$HASHES" "$name same" "review_sha256 (AC12): unchanged by the $name"
+done
+for name in summary decision criterion; do
+  assert_contains "$HASHES" "$name differs" "review_sha256 (AC12): a changed $name changes the hash"
+done
+assert_contains "$HASHES" "full-text hash differs" "review_sha256: not the page's full-text hash, which plan_render.py --hash keeps"
+
+# AC13: review_status reads every line form; a line with no hash is stale with no reviewed hash.
+FORMS="$(cd "$VP_DIR" && "$PY" -B -c 'import plan_model
+head = "# Spec: F\n\n> Origin: test\n"
+body = "\n## Summary\n\nA fixture.\n"
+cur = plan_model.review_sha256(head + body)
+lines = {
+    "none": None,
+    "skipped": "> Review: skipped — one slice, one component, no contract change, attended run",
+    "reviewed": "> Review: run 3 · 2 findings — 2 applied, 0 declined, 0 open · spec %s · f.review.md" % cur,
+    "stale": "> Review: run 3 · 2 findings — 2 applied, 0 declined, 0 open · spec 0123456789ab · f.review.md",
+    "legacy": "> Review: run 3 · 2 findings — 2 applied, 0 declined, 0 open · f.review.md",
+    "not_run": "> Review: run 4 · not run — no dispatch · spec %s · f.review.md" % cur,
+    "waived": "> Review: run 4 · waived — ship it · not run — no dispatch · spec %s · f.review.md" % cur,
+    "quoted": None,
+}
+for name, line in lines.items():
+    text = head + (line + "\n" if line else "") + body
+    if name == "quoted":
+        text = head + body + "\n> Review: run 9 · 0 findings — 0 applied, 0 declined, 0 open · spec %s · f.review.md\n" % cur
+    s = plan_model.review_status(text)
+    print(name, s.kind, s.run, "cur" if s.reviewed_hash == cur else s.reviewed_hash, s.stale, s.words, "|", s.label)
+')"
+FORMS="$(printf '%s' "$FORMS" | tr -d '\r')"
+assert_contains "$FORMS" "none none None None False None | not reviewed" "review_status (AC13): no line"
+assert_contains "$FORMS" "skipped skipped None None False None | review skipped" "review_status (AC13): a skip line"
+assert_contains "$FORMS" "reviewed reviewed 3 cur False None | reviewed run 3 at " "review_status (AC13): a review that ran, of this version"
+assert_contains "$FORMS" "stale reviewed 3 0123456789ab True None | run 3 reviewed an earlier version (0123456789ab → " "review_status (AC13): a review of an earlier version names both hashes"
+assert_contains "$FORMS" "legacy reviewed 3 None True None | run 3 reviewed an earlier version (version not recorded → " "review_status (AC13): a line with no hash is stale, with no reviewed hash"
+assert_contains "$FORMS" "not_run not_run 4 cur False None | run 4 did not run" "review_status (AC13): a review that did not run"
+assert_contains "$FORMS" "waived waived 4 cur False ship it | run 4 waived by the owner" "review_status (AC13): an owner waiver keeps its words"
+assert_contains "$FORMS" "quoted none None None False None | not reviewed" "review_status: a Review line quoted in the body is no review line"
+
+# AC12, end to end: an applied finding edits the spec, record runs, then /slice
+# rewrites § Build Order and its fence and the user settles the RV row — the
+# review stays fresh.
+E2E="$BOX/e2e/specs/e.md"
+make_spec "$E2E" plan
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+t = t.replace("\n## Decisions\n", "\n## Build Order\n\n| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |\n|---|-------|----------|---------|------------|-----|--------|------|\n| 1 | One | x | `src/x.py` | — | 1 | `make` | 1 file |\n\n## Decisions\n")
+open(p, "w", encoding="utf-8").write(t)' "$E2E"
+begin_run "$E2E"
+edit_rows "$E2E" "" "$(rv_row plan RV1-1 open)"
+make_review "$BOX/e2e/rev" "$NONCE"
+make_outcome "$BOX/e2e/ok.json" "$BOX/e2e/rev" "$ANSWERS_OK"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("A fixture.", "A fixture, with the finding applied."))' "$E2E"
+run sr record "$E2E" --outcome "$BOX/e2e/ok.json"
+assert_exit 0 "review hash (AC12): record runs on the edited spec"
+E2E_H="$(rhash "$E2E")"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+t = t.replace("| 1 | One | x |", "| 1 | One, resliced | x |")
+t = t.replace("\n## Decisions\n", "\nBuild prompt:\n\n```\nInvoke `/build` for `specs/e.md`.\n```\n\n## Decisions\n")
+t = t.replace("| RV1-1 | change the spec as finding asks | A) change the spec, B) keep it | open | — |", "| RV1-1 | change the spec as finding asks | A) change the spec, B) keep it | A | — |")
+open(p, "w", encoding="utf-8").write(t)' "$E2E"
+assert_file_contains "$E2E" "| 1 | One, resliced | x |" "review hash (AC12): the fixture's § Build Order was rewritten"
+assert_file_contains "$E2E" "| RV1-1 | change the spec as finding asks | A) change the spec, B) keep it | A | — |" "review hash (AC12): the fixture's RV row was settled"
+assert_eq "reviewed 1 $E2E_H False" "$(rstatus "$E2E" | tr -d '\r')" "review hash (AC12): after the re-slice and the settled row the review is fresh, of the text record read"
+assert_eq "$E2E_H" "$(rhash "$E2E")" "review hash (AC12): the re-slice and the settled row leave the hash unchanged"
+
+# review_line reads through plan_model (D19): spec_review holds no grammar of its own.
+assert_file_not_matches "$SR" 'REVIEW_LINE = ' "review_line: spec_review.py no longer defines the Review line pattern"
 
 # `with_review_line` is public: `slice.py review-trigger` writes its skip line
 # through it, and a later run line replaces that skip line (specs/spec-review-trigger.md D11).

@@ -13,7 +13,8 @@
   prints one line per finding.
 * **record** checks the same, then every answer against § Decisions, and only
   then writes `<feature>.review.md` beside the spec and the spec's `> Review:`
-  line. Any refusal writes nothing.
+  line, both stamped `spec <hash>`: the review hash of the spec as it reads it
+  (`plan_model.review_sha256`). Any refusal writes nothing.
 
 The script reads § Decisions through the visual-plan parser, as `slice.py`
 does, and never writes it: the skill writes the `RV` rows, and `record` refuses
@@ -42,7 +43,8 @@ for _scripts in (os.path.join(_SKILLS, "quality-gate", "scripts"), os.path.join(
         sys.path.insert(0, _scripts)
 
 from plan_md import SpecError, parse_document, plain  # noqa: E402  (path set up above)
-from plan_model import find, read_plan  # noqa: E402
+import plan_model  # noqa: E402
+from plan_model import REVIEW_LINE, find, read_plan, review_sha256  # noqa: E402
 from review_evidence import EvidenceError, mint_nonce, review_findings, verify_review  # noqa: E402
 
 LENSES = ("comprehension", "zoom-out", "readiness", "design")
@@ -50,7 +52,6 @@ ANSWERS = ("applied", "declined", "open")
 PARAPHRASES = ("What this proposes", "How the existing system works, per this spec")
 RV_ID = re.compile(r"^RV(\d+)(?:-(\d+))?$")
 RUN_LINE = re.compile(r"^>\s*Run:\s*(\d+)\b", re.MULTILINE)
-REVIEW_LINE = re.compile(r"^>\s*Review:")
 
 
 class Refused(Exception):
@@ -281,36 +282,10 @@ def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]
     return "\n".join(lines) + "\n"
 
 
-def _title_quote(lines: List[str]) -> Tuple[int, int, int]:
-    """(title, first, end) of the blockquote under the spec's `# ` title: lines[first:end]
-    are its `>` lines, empty (first == end) when the title has none. Refused with no title."""
-    start = 0
-    if lines and lines[0].strip() == "---":
-        start = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
-    title = next((i for i in range(start, len(lines)) if lines[i].startswith("# ")), None)
-    if title is None:
-        raise Refused("spec-review refused: the spec has no '# ' title line to put the Review line under")
-    first = title + 1
-    while first < len(lines) and not lines[first].strip():
-        first += 1
-    end = first
-    while end < len(lines) and lines[end].startswith(">"):
-        end += 1
-    return title, first, end
-
-
 def review_line(text: str) -> Optional[str]:
-    """The `> Review:` line of the blockquote under the spec's title, or None.
-
-    Read where `with_review_line` writes it, so a Review line quoted in the
-    spec's body never stands for one. A spec with no `# ` title has none.
-    """
-    lines = text.replace("\r\n", "\n").split("\n")
-    try:
-        _title, first, end = _title_quote(lines)
-    except Refused:
-        return None
-    return next((q for q in lines[first:end] if REVIEW_LINE.match(q)), None)
+    """The `> Review:` line of the blockquote under the spec's title, or None —
+    read through `plan_model`, the one reader of the line's grammar (D19)."""
+    return plan_model.review_line(text)
 
 
 def with_review_line(text: str, line: str) -> str:
@@ -323,7 +298,10 @@ def with_review_line(text: str, line: str) -> str:
     """
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.replace("\r\n", "\n").split("\n")
-    title, first, end = _title_quote(lines)
+    quote = plan_model.title_quote(lines)
+    if quote is None:
+        raise Refused("spec-review refused: the spec has no '# ' title line to put the Review line under")
+    title, first, end = quote
     if end > first:
         quote = [q for q in lines[first:end] if not REVIEW_LINE.match(q)] + [line]
         lines[first:end] = quote
@@ -361,6 +339,9 @@ def cmd_record(args: argparse.Namespace) -> None:
     outcome = _load_outcome(args.outcome)
     decisions = _decisions(args.spec)
     record_name = os.path.basename(record_path(args.spec))
+    # The review vouches for the text it settled: the spec as record reads it,
+    # after the author's answers (specs/spec-review-trigger.md D16).
+    stamp = f"spec {review_sha256(_read(args.spec))}"
 
     if "not_run" in outcome:
         reason = outcome["not_run"]
@@ -372,7 +353,7 @@ def cmd_record(args: argparse.Namespace) -> None:
         _check_this_run_rows(run, decisions, None)
         _check_no_stale_rows(run, decisions)
         summary = f"run {run} · not run — {reason}"
-        record = _record_text(args.spec, run, f"not run — {reason}", None, {}, "")
+        record = _record_text(args.spec, run, f"not run — {reason} · {stamp}", None, {}, "")
         open_ids = [f"RV{run}"]
     else:
         findings, output, entry = _verified_review(outcome["review"], state)
@@ -382,11 +363,11 @@ def cmd_record(args: argparse.Namespace) -> None:
         counts = {name: sum(1 for a in given.values() if a["answer"] == name) for name in ANSWERS}
         summary = (f"run {run} · {_plural(len(findings), 'finding')} — {counts['applied']} applied, "
                    f"{counts['declined']} declined, {counts['open']} open")
-        header = f"{entry['agent'].strip()} · dispatch {entry['dispatch_id'].strip()}"
+        header = f"{entry['agent'].strip()} · dispatch {entry['dispatch_id'].strip()} · {stamp}"
         record = _record_text(args.spec, run, header, findings, given, output)
         open_ids = [f"RV{run}-{f['number']}" for f in findings if given[f["number"]]["answer"] == "open"]
 
-    spec_text = with_review_line(_read(args.spec), f"> Review: {summary} · {record_name}")
+    spec_text = with_review_line(_read(args.spec), f"> Review: {summary} · {stamp} · {record_name}")
     write_atomic(record_path(args.spec), record)
     write_atomic(os.path.abspath(args.spec), spec_text)
     print(f"✓ Review record written: {record_path(args.spec)}")
