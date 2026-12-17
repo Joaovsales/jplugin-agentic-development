@@ -1,0 +1,15 @@
+{
+  "base_sha": "571663460734920175e707d1111e4aeb43901a92",
+  "branch": "claude/spec-review-trigger-80d2fc",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 578,
+  "recorded_at": "2026-12-17T14:56:23Z",
+  "run_id": "claude-spec-review-trigger-80d2fc-571663460734",
+  "schema": "run-ledger/1",
+  "sessions": [],
+  "slices": [],
+  "spec": null
+}
