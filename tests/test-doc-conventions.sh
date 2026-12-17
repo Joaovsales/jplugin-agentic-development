@@ -1205,6 +1205,21 @@ done
 assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
 assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
 assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
+# specs/spec-review-trigger.md AC18 (D8, D16, D18): a not-run review never
+# satisfies the gate, option B is the owner's waiver through `waive`, and the
+# Review line carries `spec <hash>`.
+SR_DOC=.agents/skills/spec-review/SKILL.md
+for doc in "$SR_DOC" specs/spec-review.md; do
+  assert_file_contains "$doc" "never satisfies the gate" "review line (AC18): $doc says a not-run review never satisfies the gate"
+  assert_file_contains "$doc" "· waived — <words> · not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the waived line"
+  assert_file_contains "$doc" "open · spec <hash> ·" "review line (AC18): $doc gives the run line with spec <hash>"
+  assert_file_contains "$doc" "not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the not-run line with spec <hash>"
+done
+assert_file_contains "$SR_DOC" 'spec_review.py waive <spec> --words "<the owner'"'"'s words>"' "review line (AC18): /spec-review names the waive command"
+assert_file_contains "$SR_DOC" "row is the owner's waiver, and only the owner gives it" "review line (AC18): /spec-review says option B is the owner's waiver"
+assert_file_contains "$SR_DOC" "no unattended run settles the row on B or calls \`waive\`" "review line (AC18): /spec-review keeps the waiver off unattended runs"
+assert_file_contains specs/spec-review.md "B) build without a review — the owner's waiver, through \`waive\`" "review line (AC18): the living spec's RV<run> row names the waiver"
+assert_file_contains .agents/skills/slice/SKILL.md "review stale" "review line (AC18): /slice names review stale"
 # specs/spec-review-trigger.md AC10 (D3): every unattended route passes the flag
 # to the trigger and to /slice, so an unattended spec is always reviewed.
 # /make-it-simpler runs no planner since master #581, so it has no row here.

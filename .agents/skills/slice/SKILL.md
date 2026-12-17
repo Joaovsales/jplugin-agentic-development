@@ -111,17 +111,19 @@ python3 <this skill>/scripts/slice.py readiness --spec specs/<feature>.md [--una
 
 Silent and exit 0 when every § Decisions row is settled and no open question
 blocks a slice. Otherwise it prints `not ready: <ids>` — the open decisions,
-then the questions whose `Blocks` names a slice, then `review missing` — and
-exits 1: `/slice` writes no prompt fence, still runs Step 6, then prints that
-line in place of the prompt and exits non-zero. `review missing` means the
-spec requires a `/spec-review` (`slice.py review-trigger` names why,
-specs/spec-review-trigger.md) and carries no `> Review: run <n>` line; a
-`> Review: skipped` line never satisfies it, and any run line does, however
-the spec changed after it.
+then the questions whose `Blocks` names a slice, then `review missing` or
+`review stale` — and exits 1: `/slice` writes no prompt fence, still runs Step
+6, then prints that line in place of the prompt and exits non-zero. `review
+missing` means the spec requires a `/spec-review` (`slice.py review-trigger`
+names why, specs/spec-review-trigger.md) and its `> Review:` line is no review
+that ran: no line, a `skipped` line or a `not run` line. The owner's `waived`
+line satisfies it on an attended run only. `review stale` refuses, on an
+unattended run only, a review whose `spec <hash>` is not the spec's current
+review hash or that records none; an attended run passes it.
 A question whose `Blocks` is `none` never gates. Exit 2 names a malformed
 section as `<spec>:<line>: <reason>`. The visual plan page reads the spec the
 same way and shows the same decision and question ids as **Not ready** with
-copy disabled. It never shows `review missing`, which it cannot compute without
+copy disabled. It never shows `review missing` or `review stale`, which it cannot compute without
 `--unattended`: when that is the only refusal the page carries no build prompt
 and no **Not ready** ids, and the `not ready: review missing` line `/slice`
 prints is the record — run `/spec-review`, then `/slice` again.
