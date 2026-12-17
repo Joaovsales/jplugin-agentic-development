@@ -22,6 +22,7 @@ implementation_paths:
 # Spec: when `/spec-review` runs, and proof that it ran
 
 > Origin: "prompt" — follow-up to PR #558 (`/spec-review`): the owner found one review costs about 280k reviewer tokens, too much for every spec, and that nothing checks a required review ran · Designed 2026-12-14 on `claude/elephant-goldfish-jplugin-3d12b8` (PR #558) merged into `claude/bold-gould-07fff7`
+> Review: run 1 · 4 findings — 4 applied, 0 declined, 0 open · spec-review-trigger.review.md
 
 ## Summary
 
@@ -34,7 +35,9 @@ contract. Otherwise the review is skipped and the spec carries a visible
 readiness` prints `not ready: review missing` until the spec carries a
 `> Review: run <n>` line for a review that ran. A `not run` line is no review;
 only the owner's explicit waiver lets an attended build go ahead without one.
-Every review line carries the 12-character hash of the spec version it read.
+Every review line carries the 12-character hash of the spec version the review
+settled. That version is the text `record` reads, after the author's answers
+to the findings, not the text the reviewer read before them.
 When the spec changes afterwards, the review stays linked but reads as "of an
 earlier version", naming both hashes. An attended run is only told this. An
 unattended run refuses, as it does on a missing review. The hash leaves out
@@ -99,8 +102,13 @@ It also writes `· spec <hash>` at the end of the record's `> Run:` line. The
 record stays the file the line names; a later run writes a new line and a new
 record.
 
-`<hash>` is the first 12 characters of `plan_model.spec_sha256`, the scheme
-the plan page shows, applied to the spec text with three things removed:
+`record` computes `<hash>` from the spec as it reads it, after `/spec-review`
+Steps 5 and 7 have edited it for the paraphrases and the applied findings.
+`begin` stores no hash. The review vouches for the text it settled: the
+reviewer's reading plus the author's answers to it. A fix the author applied
+therefore never makes the review stale. `<hash>` is the first 12 characters of
+`plan_model.spec_sha256`, the scheme the plan page shows. It is applied to the
+spec text with three things removed:
 
 - the `> Review:` line of the blockquote under the title;
 - the whole `## Build Order` section, from its heading up to the next `## `
@@ -121,7 +129,14 @@ does not satisfy the gate by itself. The waiver is
 unless all of these hold:
 
 - the spec's line is `not run`;
-- its `RV<run>` row is settled on B;
+- its `RV<run>` row is settled on B. `waive` reads the row through
+  `plan_model`'s § Decisions parse. The row's status must be settled, and its
+  chosen cell must match `^B\b` after leading whitespace is stripped: `B`, or
+  `B) build without a review`. The chosen cell is `Decision` in a
+  `/plan`-format table and `Recommended` in an architecture-format table. A
+  settled row whose chosen cell still lists both options, `A) … , B) …`, is
+  refused with `spec-review refused: RV<run> is settled but does not choose B —
+  replace its Decision cell with B`;
 - `--words` is non-empty.
 
 It then rewrites the line as
@@ -331,7 +346,7 @@ Instructions:
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
-Constraints: D15 — build on PR #578's branch `claude/spec-review-trigger-80d2fc` (stacked on PR #558) and push there; never merge #558 or #578 and never enable auto-merge; leave `tasks/wrap-up-debt.md` as it is. D8 — a `not run` or `skipped` line never satisfies a required review; only a `waived` line does, and only attended. D9, D16 — every review line carries `spec <hash>`, the first 12 characters of `plan_model.spec_sha256` over the spec without the title's `> Review:` line, the whole § Build Order and the `RV` rows; `plan_render.py --hash` is unchanged. D17 — a review of an earlier version is labelled attended and refused unattended (`review stale`). D18 — `waive` refuses unless the line is `not run`, `RV<run>` is settled on B and `--words` is non-empty. D19 — the line's grammar is read only in `plan_model.py`. D11 — the line is written only through `spec_review.py`'s `with_review_line`. D3 — the unattended signal is the `--unattended` argument, nothing else. D14 — fetch `claude/elephant-goldfish-jplugin-3d12b8` before editing `specs/spec-review.md` and keep its D7 wording.
+Constraints: D15 — build on PR #578's branch `claude/spec-review-trigger-80d2fc` (stacked on PR #558) and push there; never merge #558 or #578 and never enable auto-merge; leave `tasks/wrap-up-debt.md` as it is. D8 — a `not run` or `skipped` line never satisfies a required review; only a `waived` line does, and only attended. D9, D16 — every review line carries `spec <hash>`, computed by `record` after the author's answers, the first 12 characters of `plan_model.spec_sha256` over the spec without the title's `> Review:` line, the whole § Build Order and the `RV` rows; `plan_render.py --hash` is unchanged. D17 — a review of an earlier version is labelled attended and refused unattended (`review stale`). D18 — `waive` refuses unless the line is `not run`, `RV<run>` is settled with a chosen cell matching `^B\b`, and `--words` is non-empty. D19 — the line's grammar is read only in `plan_model.py`. D11 — the line is written only through `spec_review.py`'s `with_review_line`. D3 — the unattended signal is the `--unattended` argument, nothing else. D14 — fetch `claude/elephant-goldfish-jplugin-3d12b8` before editing `specs/spec-review.md` and keep its D7 wording.
 ```
 
 ## Decisions
@@ -353,7 +368,7 @@ Constraints: D15 — build on PR #578's branch `claude/spec-review-trigger-80d2f
 | D13 | The visual plan page | revisited for the hash: the page header shows the review status from `plan_model.review_status` (§ *Outputs*), read from the spec alone. It still adds no `review missing` to its Not ready list, because only `slice.py` knows `--unattended` and the requirement; the page shows no build prompt when `/slice` wrote no fence | assumed | the status and hash are now on the line, so showing them costs one call and one header element; wrong when a reader trusts the page's Not ready list as complete |
 | D14 | The amended row in `specs/spec-review.md` | its D5 reads "A, narrowed by specs/spec-review-trigger.md: both planners call `slice.py review-trigger`", and its D7 keeps the wording it carries when the build starts | assumed | the living spec must state when the review runs now; the build fetches PR #558's branch before editing it, because its D7 is being reworded there |
 | D15 | Where this change lands | B) its own PR, based on PR #558's branch `claude/elephant-goldfish-jplugin-3d12b8`, so #558's diff stays apart; merging this PR into #558's branch first is how the fix lands before #558 merges. Rejected: A) further commits on #558's branch, C) its own PR on master after #558 merges | assumed | settled (inferred — the owner has not picked a letter and may reopen it): the owner said "I don't want to merge before working on the fix" and the planning brief said "a separate spec and PR, kept apart from #558"; B is the only option that fits both, and C contradicts the owner's words. The 2026-12-17 change request (D8, D9, D16 to D19) lands as further commits on that PR, #578, branch `claude/spec-review-trigger-80d2fc` |
-| D16 | What the review hash covers | the first 12 characters of `plan_model.spec_sha256` over the spec without (a) the title blockquote's `> Review:` line, (b) the whole `## Build Order` section, and (c) every § Decisions row whose id is `RV<n>` or `RV<n>-<m>`. `plan_render.py --hash`, the page's full-text hash for review exports, is unchanged | assumed | the mandated `/slice` re-run after `record` rewrites § Build Order and its prompt fence, and the user settles a review's own rows after it. Hashing any of them would make every review stale at once. Wrong when a re-slice changes what is built while every AC and path stays the same, and a second review would have caught it. Then § Build Order's table, minus its prompt fence, is hashed |
+| D16 | What the review hash covers | computed by `record` over the spec as it reads it, after the author's answers (`begin` stores none); the first 12 characters of `plan_model.spec_sha256` over the spec without (a) the title blockquote's `> Review:` line, (b) the whole `## Build Order` section, and (c) every § Decisions row whose id is `RV<n>` or `RV<n>-<m>`. `plan_render.py --hash`, the page's full-text hash for review exports, is unchanged | assumed | the mandated `/slice` re-run after `record` rewrites § Build Order and its prompt fence, and the user settles a review's own rows after it. Hashing any of them would make every review stale at once. Wrong when a re-slice changes what is built while every AC and path stays the same, and a second review would have caught it. Then § Build Order's table, minus its prompt fence, is hashed |
 | D17 | What a review of an earlier version blocks | an attended run is labelled only: trigger `done … of an earlier version`, page status, readiness passes. An unattended run (`--unattended`) refuses: trigger `required`, readiness `review stale`. A line with no hash counts as stale | assumed | the parent session recommended it and the owner has seen it and not objected. A loop with no one to judge the change must not build past a review of other text. Wrong when unattended loops stop on trivial edits, and then a size threshold on the changed lines decides |
 | D18 | A review that did not run, and "B) build without a review" | B stays as the owner's explicit waiver. `spec_review.py waive --words` writes a `waived — <words>` line, which reads as a waiver in the line, the trigger and the page and never as done. An unattended run never accepts it. Rejected: removing B, which would leave a harness that cannot hand over a transcript (specs/spec-review.md R6) with no way to build | assumed | the owner asked that a not-run review never count as done, and a waiver typed by the owner is not a review counted as done. Wrong when the owner says no build without a review, ever, and then B and `waive` are removed and R6 is accepted as a stop |
 | D19 | Where the review line's grammar lives | `plan_model.py` (`review_status`, `review_sha256`). `spec_review.py` keeps the writer (D11) and reads through `plan_model`; `slice.py` drops `REVIEW_RUN_RE` | assumed | the page needs the status, and the grammar in `spec_review.py` would make the visual plan and spec-review skills import each other. Wrong when the visual plan skill is meant to stay free of review knowledge, and then the page shows the raw line |
@@ -371,10 +386,10 @@ Constraints: D15 — build on PR #578's branch `claude/spec-review-trigger-80d2f
 - AC9: `/plan` Step 3.5 and `/system-design-planning` Step 5 run `review-trigger` and invoke `/spec-review` only on `required`; neither says the review runs for every spec. `tests/test-doc-conventions.sh` asserts both.
 - AC10: The override rows of `/yolo`, `/auto-push` and the lane-run section of `routines.md` pass `--unattended` (`/make-it-simpler` has run no planner since master #581); `tests/test-doc-conventions.sh` asserts each one.
 - AC11: `specs/spec-review.md` D5 names this spec as narrowing when the review runs.
-- AC12: `plan_model.review_sha256` is unchanged by each of these: editing the `> Review:` line, rewriting § Build Order and its prompt fence, and settling an `RV` row. It changes when any other line of the spec changes. A `tests/test-spec-review.sh` case runs `record`, then rewrites § Build Order and the fence as `/slice` does and settles an `RV` row. Afterwards `review-trigger` prints `review: done — run <n> at <hash>` and `readiness --unattended` names no review id.
+- AC12: `plan_model.review_sha256` is unchanged by each of these: editing the `> Review:` line, rewriting § Build Order and its prompt fence, and settling an `RV` row. It changes when any other line of the spec changes. A `tests/test-spec-review.sh` case edits the spec as an applied finding would and runs `record`. It then rewrites § Build Order and the fence as `/slice` does and settles an `RV` row. Afterwards `review_status` reports `kind` `reviewed`, `stale` False, and a `reviewed_hash` equal to `review_sha256` of the edited text.
 - AC13: `record` ends the review line and the record's `> Run:` line with `spec <hash>` for both a review that ran and one that did not; `review_status` reads `kind`, `run`, `reviewed_hash` and `stale` back from each form, and reads a line with no hash as `reviewed_hash` None, `stale` True.
-- AC14: `review-trigger` never prints `review: done` for a `not run` line. With a criterion holding it prints `review: required — <labels>, run <n> did not run` and exits 1.
-- AC15: After the spec changes, `review-trigger` prints `review: done — run <n>, of an earlier version: reviewed <old>, spec now <new>`, and `readiness` passes. With `--unattended`, `review-trigger` exits 1 naming both hashes, and `readiness` prints `review stale`.
+- AC14: `review-trigger` never prints `review: done` for a `not run` line. With a criterion holding it prints `review: required — <labels>, run <n> did not run` and exits 1. With none holding it keeps the `not run` line byte for byte, writes no skip line, prints `review: skipped — <reason> (run <n> did not run)` and exits 0.
+- AC15: After the spec changes, `review-trigger` prints `review: done — run <n>, of an earlier version: reviewed <old>, spec now <new>`, and `readiness` passes. With `--unattended`, `review-trigger` exits 1 naming both hashes, and `readiness` prints `review stale`. A `tests/test-slice.sh` case runs `record`, then the `/slice` rewrite of § Build Order and the fence, then settles an `RV` row. It ends with `review: done — run <n> at <hash>` and a `readiness --unattended` that names no review id.
 - AC16: `spec_review.py waive` refuses unless the line is `not run`, `RV<run>` is settled on B and `--words` is non-empty; on success the line reads `> Review: run <n> · waived — <words> · not run — <reason> · spec <hash> · <record file>`. `review-trigger` then prints `review: waived — …` and exits 0, and `readiness` passes once no other id is open; with `--unattended` the trigger exits 1 and `readiness` prints `review missing`.
 - AC17: The plan page header shows the review status (§ *Outputs*) for none, skipped, not run, waived, fresh and earlier-version lines, naming both hashes for the last; `tests/test-plan-render.sh` asserts each.
 - AC18: `/spec-review`'s SKILL.md and `specs/spec-review.md` say that a `not run` review never satisfies the gate, and that option B of `RV<run>` is the owner's waiver through `waive`, never used by an unattended run. They also give the line grammar with `spec <hash>`. `/slice`'s SKILL.md names `review stale`. `tests/test-doc-conventions.sh` asserts the waiver and the grammar.
