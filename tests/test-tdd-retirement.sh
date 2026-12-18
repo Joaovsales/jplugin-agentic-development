@@ -40,7 +40,7 @@ assert_file_absent .agents/skills/build/references/testing-anti-patterns.md \
 # it restates neither phrase, so it is already covered.
 for phrase in "Test written after implementation" "Too simple to test" \
               "Rationalizing \"just this once\"" "Tests-after"; do
-  hits="$(grep -rlF "$phrase" --include='*.md' .agents .claude/agents 2>/dev/null \
+  hits="$(grep -rlF "$phrase" --include='*.md' .agents \
           | grep -v '^\.agents/skills/tdd/' || true)"
   assert_eq "" "$hits" "Only: '$phrase' appears only under tdd/"
 done

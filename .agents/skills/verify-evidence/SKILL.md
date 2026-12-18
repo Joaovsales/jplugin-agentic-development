@@ -26,11 +26,10 @@ When the output does not confirm the claim, state the actual status with the sam
 run, a skimmed log or an earlier result proves nothing about the current tree.
 
 When a test command runs through `cached-suite.sh`, wait for the background
-task to obtain a suite slot and finish. Exit 3 with its suite refusal line
-means no test ran.
+task to start and finish. Exit 3 with its refusal line means no test ran.
 
 **Not checked is never clean.** A check that did not run — no command to run, a
-suite admission refusal, a missing tool, a review that could not be dispatched — is reported as
+suite lock refusal, a missing tool, a review that could not be dispatched — is reported as
 `not checked: <check> — <reason>`: never as a pass, never omitted. A skip carries its reason.
 
 ### Common Failures

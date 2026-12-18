@@ -1724,11 +1724,7 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
-for skill in build wrap-up-session auto-push yolo verify-evidence; do
-  assert_contains "$(flatten ".agents/skills/$skill/SKILL.md")" "suite slot" \
-    "suite admission: /$skill waits for a slot"
-done
-for token in "waits for a suite slot" "background task's completion" "refusal means no test ran"; do
+for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
 
@@ -2050,7 +2046,7 @@ import re, subprocess
 from pathlib import Path
 
 files = subprocess.run(
-    ["git", "ls-files", "--", ".agents", ".claude/agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
+    ["git", "ls-files", "--", ".agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
     capture_output=True, text=True, check=True).stdout.split()
 # A `/wrap-up-session` § citation names a SKILL.md section. A section of a
 # reference file is cited by its path, which tests/test-citations.sh resolves;

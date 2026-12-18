@@ -60,6 +60,20 @@ A `MUST-FIX` that the gate will not auto-apply is still a `MUST-FIX`. Report it
 under `owner` and let the caller's gate decide — do not downgrade it to make
 the run come out clean.
 
+### Rounds
+
+Every receipt written on a branch is one round; `receipt.py nonce` prints the
+round this run will record (`round: <n>`). A reviewer asked for problems finds
+two or three more each round, so from round 3 the gate stops hunting: Phase 2
+applies only a `MUST-FIX` the Apply Gate clears, and every other finding stays
+in `unresolved` without deriving HOLD. `/wrap-up-session` lists them in the PR
+body as known limits. A `MUST-FIX` still makes the receipt STOP.
+
+A delta round (`--parent`) resumes the reviewer that reviewed the parent, on
+the delta paths only, when this session dispatched it: it already holds the
+diff, and a fresh full review would restart the hunt. With no reviewer to
+resume, dispatch a fresh one at delta scope.
+
 ---
 
 ## Phase 0 — Gate Integrity
@@ -111,7 +125,8 @@ transcript carrying it proves the reviewer inherited your context.
 
 ### 1.2 Dispatch the reviewer
 
-Dispatch a general agent at Ceiling tier in a **fresh context**. A fork is never a
+Dispatch a general agent at Ceiling tier in a **fresh context** (a delta round
+resumes its parent's reviewer instead, § *Rounds*). A fork is never a
 reviewer: it inherits the builder's conversation, which is exactly the prior the
 review exists to keep out. The prompt carries:
 
@@ -272,7 +287,8 @@ a delta receipt, for each ancestor's, ending `(inherited from <fp8>)`.
 ## Claude Code Enhancements
 
 Dispatch the reviewer and the tie-break with the Agent tool,
-`subagent_type: general-purpose`. The reviewer is Ceiling tier: pass no `model`, so
+`subagent_type: general-purpose`. Resume a delta round's reviewer with
+SendMessage to the parent round's agent id. The reviewer is Ceiling tier: pass no `model`, so
 it inherits the session model. The tie-break carries a planner floor: pass the
 planner alias only when the session model is below planner tier. Never pass
 `subagent_type: fork`.

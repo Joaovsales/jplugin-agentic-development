@@ -35,21 +35,22 @@ already on origin/master and was merged through a PR:
 
 None of these ranges came from the 2026-11-15/16 session's own pushes.
 Do not file issues for them.
+
+Two more rows were voided on 2026-12-15 by the weekly simplify run. Each one's
+own note or history shows it covered, but as live rows the session banner asked
+every session to file them:
+
+  ## Joaovsales/airllm a97f2d0..15177ce   (6 commits, recorded 2026-11-15)
+     A merge-range false positive: the push carried c84b542, a merge of
+     origin/master into the branch, and all six commits are ancestors of
+     origin/master, covered by their own sessions.
+  ## HEAD 1dbb9cc..1dbb9cc   (1 commit, recorded 2026-12-09)
+     A self-referential row: it landed inside PR #532's own squash (15209b9),
+     so 1dbb9cc is that PR's branch commit, and #532's tasks/history.md entry
+     is its wrap-up.
+
+Do not file issues for them.
 -->
-
-## Joaovsales/airllm a97f2d0..15177ce
-- Recorded: 2026-11-15
-- Uncovered commits: 6
-- Note: a merge-range false positive, not real debt. The push carried
-  `c84b542`, a merge of `origin/master` (37 commits) into this branch, and the
-  gate's range spans master's history rather than this branch's two commits.
-  All six — `15177ce e8dd1e2 17a7a15 7903e3a 02a2416 830db7c` — are ancestors
-  of `origin/master` and were covered by their own sessions. Do not file issues
-  for them.
-
-## HEAD 1dbb9cc..1dbb9cc
-- Recorded: 2026-12-09
-- Uncovered commits: 1
 
 ## claude/spec-review-trigger-80d2fc 1247c0c9..fcfa5e6c
 - Recorded: 2026-12-14

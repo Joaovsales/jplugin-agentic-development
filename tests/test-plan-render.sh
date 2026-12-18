@@ -589,12 +589,14 @@ assert_file_contains "$SDP_SKILL" 'a `sequence` diagram for each changed externa
 assert_file_contains "$SDP_SKILL" '| Risks |' "template: /system-design-planning requires § Risks"
 
 printf '\n--- editorial: both planners tell the author how to write a readable spec ---\n'
-for f in "$REPO_ROOT/.agents/skills/plan/SKILL.md" "$SDP_SKILL"; do
-  name="$(basename "$(dirname "$f")")"
-  for phrase in 'remove repetition' 'empty qualifiers' 'workflow narration' 'connected sentences' 'slash-packed shorthand'; do
-    assert_prose_contains "$f" "$phrase" "editorial: $name says '$phrase'"
-  done
+# One home: /plan states the rule, /system-design-planning cites it by § name.
+for phrase in 'remove repetition' 'empty qualifiers' 'workflow narration' 'connected sentences' 'slash-packed shorthand'; do
+  assert_prose_contains "$REPO_ROOT/.agents/skills/plan/SKILL.md" "$phrase" "editorial: plan says '$phrase'"
+  assert_not_contains "$(tr -s '[:space:]' ' ' < "$SDP_SKILL")" "$phrase" \
+    "editorial: system-design-planning does not restate '$phrase'"
 done
+assert_file_contains "$SDP_SKILL" '`/plan` § *Write it to be read*' \
+  "editorial: system-design-planning cites /plan § Write it to be read"
 for heading in '## Summary' '## Risks' '## Open questions'; do
   assert_file_contains "$REPO_ROOT/.agents/skills/plan/SKILL.md" "$heading" "template: /plan's template offers $heading"
 done

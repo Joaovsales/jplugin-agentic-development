@@ -1488,3 +1488,13 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
   - The plan page header shows the review status.
   - specs/spec-review.md R9 is closed.
 - Learnings captured: none.
+### [2026-12-15] — Session-efficiency audit: faster suite, review rounds, lighter session start
+- Key changes: `tests/run.sh` runs one job per CPU by default and, on Windows with Docker answering, hands the run to `tests/docker.sh`. `cached-suite.sh` is one lock: a second run waits (up to 3 h, then exit 3), a dead holder is taken over, and ownership is the exclusive owner write. `receipt.py` counts gate rounds; from round 3 no SHOULD-FIX derives HOLD. `/memory-maintain` leaves session start for wrap-up; AGENTS.md says "wrap up" means `/wrap-up-session` and adds a docs-only light path. `task-registry select` re-reads an empty GitHub pool once. Sixteen closed todo rows ticked.
+- Learnings captured: none.
+### [2026-12-15] — simplify: /system-design-planning cites /plan for the spec-prose rule (#579)
+- Key changes: the "Write it to be read" rule keeps one home in `/plan` (label `**Write it to be read.**`, so it can be cited by name); `/system-design-planning` cites `/plan` § *Write it to be read* (334 → 331 lines). `tests/test-plan-render.sh` § editorial asserts the phrases in `/plan`, their absence from `/system-design-planning`, and the citation.
+- Learnings captured: [Search test pins by the rule's phrases](solutions/process/search-test-pins-by-the-rules-phrases-not-its-label.md), [A shallow routine clone gives /quality-gate a stale merge-base](solutions/tooling/a-shallow-routine-clone-gives-quality-gate-a-stale-merge-base.md).
+### [2026-12-15] — weekly simplify: week of 2026-12-15
+- Key changes: carried #580 forward (the "Write it to be read" rule's one home in `/plan`, #579); deleted four `/debug` reference files no SKILL.md links (−236 lines); dropped `Config.is_configured` and `Task.is_linked`, which nothing reads.
+- Not done: `tests/test-routine-selectors.sh` is the suite's slowest file (95 s of 407 s serial) because each of its ~1,850 `gh` mock calls starts bash plus Python (~45 ms); the open #582 already changes that mock and test, so it is left to that PR.
+- Learning captured: [A skill file no SKILL.md links ships and reaches no session](solutions/process/a-skill-file-no-skill-md-links-ships-and-reaches-no-session.md).
