@@ -15,6 +15,9 @@ implementation_paths:
   - tests/test-run-sh.sh
   - tests/test-doc-conventions.sh
   - tests/test-skill-invocation-chain.sh
+  - tests/test-slice-outcome.sh
+  - tests/docker.sh
+  - tests/test-docker-sh.sh
   - .gitignore
 ---
 
@@ -57,23 +60,19 @@ a cached record instead of re-running.
   theirs could never be reused, and `/build`'s baseline stops a red loop
   instead. A `/wrap-up-session` § *Full suite* on a tree already proved green costs
   nothing.
-- **Clone-wide admission.** Full and targeted commands share the numbered
-  slots described in [Queue test runs across worktrees](suite-admission-queue.md).
-  The exclusive creation of each slot's `owner` line via `set -C` decides who owns
-  it. An affected `mkdir` binary can report success twice under contention (#415),
-  so its status does not establish ownership. Slot 1 uses the original
-  `cached-suite/lock` directory. A directory with no owner line can be claimed
-  without removing it. Release unlinks only the invocation's own record and
-  uses `rmdir` so a successor's record survives.
-- **Refusals.** A live holder queues the new invocation. After timeout, exit 3
-  preserves the diagnostic `cached-suite: a suite is already running` with its
-  PID and UTC start and prints no removal command. Dead and indeterminate
-  claims refuse immediately with their exact path and the manual recovery
-  procedure. This includes a symbolic link or a non-directory claim, a
-  non-regular owner record, or an owner line that cannot be read as a
-  positive PID. A claim that disappears during acquisition is retried once;
-  a persistent failure with nothing on the path reports the acquisition
-  error and prints no removal command.
+- **One suite at a time per clone.** Full and targeted commands share one
+  lock, the `cached-suite/lock` directory: whoever creates it holds it, and its
+  `owner` line records the holder's PID and UTC start. Release removes only the
+  invocation's own record, so a lock taken over meanwhile survives. With the
+  suite at a few minutes (one job per CPU, Docker on Windows), a second slot
+  bought less than its admission logic cost.
+- **Waits and refusals.** A live holder queues the new invocation, which
+  prints `cached-suite: waiting for the running suite (<pid> <start>)` once.
+  After `CACHED_SUITE_MAX_WAIT_SECONDS` (default three hours), exit 3 prints
+  `cached-suite: a suite is already running (<pid> <start>)`. A lock whose
+  holder is no longer running is taken over, with a line saying so. A lock that
+  disappears during acquisition is retried once; a persistent failure with
+  nothing on the path is the same exit-3 refusal, naming the mkdir error.
 - **No test result on refusal.** A refusal never goes to the debugger and
   never counts as a fix attempt. Wait for the wrapper's own background task,
   even when the holder belongs to another worktree. A waiting message is
@@ -106,6 +105,12 @@ a cached record instead of re-running.
   runs only the named files. With no file arguments it runs every
   `tests/test-*.sh` as today. A named path that does not exist is a usage
   error (exit 2).
+- **Parallel by default, Docker on Windows.** `tests/run.sh` runs one file
+  per CPU unless `--jobs N` or `TEST_JOBS` says otherwise, and serially on bash
+  before 4.3. On Windows with a Docker daemon answering, or on any host with
+  `TEST_IN_DOCKER=1`, it hands the run to `tests/docker.sh`, which tests the
+  exact working tree in `python:3.12-bookworm` as an unprivileged user and
+  passes the exit status through. `TEST_IN_DOCKER=0` keeps the run native.
 
 Workers launched with `JPLUGIN_BATCH_ID` follow
 [the worker batch workflow](suite-batch.md). A batch's full suite runs once
@@ -124,20 +129,9 @@ on the coordinator's integrated tree.
 - Records under `$(git rev-parse --git-common-dir)/cached-suite/`, one file
   per green key. The records are shared across the repository's worktrees and
   never committed.
-- One owner claim per active slot under `cached-suite/`. A green record can
-  include the sampled Linux process-tree peak RSS in KiB.
+- The lock directory `cached-suite/lock` while a wrapped command runs.
 - The wrapped command's stdout, stderr and exit status, unchanged, when the
   command runs.
-
-## Manual recovery
-
-If a claim cannot be inspected or its process is gone, pause new suite starts
-in **every** worktree sharing the clone. Confirm that **every wrapper invocation
-and every wrapped suite process** has stopped. A wrapper hashing its tree under
-a claim may have no suite process yet. Keep starts paused, remove the exact
-claim directory printed by the wrapper, then resume runs. The wrapper quotes
-the path as a single shell operand. For a live PID known to have been reassigned,
-use the same paused-and-idle procedure.
 
 ## Edge Cases
 
@@ -151,14 +145,12 @@ use the same paused-and-idle procedure.
 - **Same tree, different command** (for example `--jobs 4` against serial):
   different key, real run.
 - **Killed run.** No record was written, because only a finished green run writes
-  one, and the claim is left where it is. The next invocation stops and says which
-  directory to remove and what to confirm first. An operator clearing it by hand,
-  after checking every worktree of the clone, is the whole recovery path — nothing
-  is inferred from a pid, from an ownerless directory or from its age.
-- **Worktrees still running the old wrapper.** The newest single-slot wrapper
-  shares slot 1 but does not recognize additional slots. Wrappers preceding
-  #415 could also reclaim dead claims. Update every worktree with `/sync`
-  before using additional slots.
+  one, and the lock is left behind. The next invocation sees that its PID is not
+  running and takes it over.
+- **A reassigned PID.** A dead holder's PID reused by an unrelated process reads
+  as live, so the next run waits out the timeout and exits 3 naming the lock.
+- **An owner line not written yet.** Reads as a live holder starting up, never as
+  a dead one.
 - **Renamed file.** `tests/affected.sh` lists both the old and the new path,
   so a test naming the old one is selected.
 - **Handoff logs.** `tasks/*.log` is ignored, so a Large-Artifact Handoff log
@@ -190,7 +182,7 @@ use the same paused-and-idle procedure.
 | 8 | Enforce "one suite at a time" in code or prose | Both: the lock refuses a second full run; the skills forbid targeted runs beside a running suite | assumed | Only full runs pass through the script; the load-contention cost (2.4×) came from targeted loops beside a suite |
 | 9 | CI timeout | Unchanged at 15 min | assumed | Linux suite runs in ~1 min; the cancellation had another cause, already fixed |
 | 10 | How every skill spells the full-suite command | A `Full suite:` line beside `Affected tests:`, used verbatim; the affected-test command also runs through `cached-suite.sh` | assumed | The key hashes the command, so a hand-spelled variant is a silent cache miss; the lock then covers affected runs too |
-| 14 | How a stale claim is recovered | By hand, and only after confirming that no suite is running in any worktree that shares the clone; the wrapper never removes a claim it did not create | #415 owner | Reclaiming by pid liveness or age is the race the issue was filed for; a human decision costs a stop, and a guess costs two suites running |
+| 14 | How a stale claim is recovered | The wrapper takes over a lock whose recorded pid is no longer running; ownership is the exclusive write of the owner record, so a mkdir that reports success twice (#415) still yields one owner | assumed, 2026-12-15 (supersedes the #415 owner's by-hand rule) | Recovery by hand stopped every later run until someone noticed; the exclusive owner write closes the double-mkdir race the issue was filed for, and a pid check is local to the clone |
 
 ## Acceptance Criteria
 
@@ -199,8 +191,8 @@ use the same paused-and-idle procedure.
    same command prints `cached-suite: reused green run` and exits 0 without
    running `<cmd>`. A red run is not recorded. An edited or added file, or a
    different command, runs again (`tests/test-cached-suite.sh`).
-2. Live contention queues up to the configured timeout; abandoned and
-   indeterminate claims print recovery and exit 3 without starting a command.
+2. Live contention queues up to the configured timeout, then exits 3 without
+   starting a command; a lock whose holder died is taken over.
    The checkpoint recognizes a refusal by its stderr line and exit status 3
    (`tests/test-cached-suite.sh`, `tests/test-slice-outcome.sh`).
 3. `tests/affected.sh <base>` prints the changed or added test files plus the
@@ -231,7 +223,7 @@ use the same paused-and-idle procedure.
 
 ## Implementation Paths
 
-- `.agents/skills/build/scripts/cached-suite.sh` — the tree-keyed cache and the slot claims around any full-suite command
+- `.agents/skills/build/scripts/cached-suite.sh` — the tree-keyed cache and the lock around any full-suite command
 - `.agents/skills/build/SKILL.md` — baseline through the cache; affected tests at every other checkpoint; the concurrency and no-poll rules
 - `.agents/skills/wrap-up-session/SKILL.md` — § Full suite through the cache; the concurrency and no-poll rules
 - `.agents/skills/wrap-up-session/references/closure-actions.md` — § Local worktree merge, the merged-result run through the cache

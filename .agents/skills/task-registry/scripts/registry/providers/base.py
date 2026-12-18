@@ -130,6 +130,10 @@ class TrackerProvider(abc.ABC):
     #: parser's — an index that hard-codes it has to be edited for every new
     #: tracker (AGENTS.md § *SOLID*, open/closed).
     url_markers: Sequence[str] = ()
+    #: Seconds a just-written task can take to appear in `list_tasks`. `select`
+    #: re-reads once after this long when its pool comes back empty; 0 means
+    #: the listing is read-your-writes and is never re-read.
+    listing_settle_seconds: float = 0
 
     @classmethod
     def owns_url(cls, url: str) -> bool:

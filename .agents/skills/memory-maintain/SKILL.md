@@ -1,6 +1,6 @@
 ---
 name: memory-maintain
-description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count.
+description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked by /wrap-up-session; self-gates on session count.
 argument-hint: "[--force]"
 harness: universal
 ---
@@ -11,18 +11,17 @@ Keep the typed learning store healthy: resolve `needs_review` documents, merge
 duplicates, prune stale content, correct contradicted claims. The store schema
 and category map live in `tasks/solutions/README.md`.
 
-Invoked at every session start (AGENTS.md Session Start Checklist) and by
-`/wrap-up-session` § *Learnings*. Self-gates on session count so it only does real work
+Invoked by `/wrap-up-session` § *Learnings*. Self-gates on session count so it only does real work
 every 5 sessions. Run manually with /memory-maintain --force at any time.
 
 ## When to run
 
 This skill runs two passes at different cadences (a Reflector-style split): a
-cheap light pass every session, and the heavy consolidation only every 5.
+cheap light pass every wrap-up, and the heavy consolidation only every 5.
 
 ### Light pass — every session (cheap, continuous decay)
 
-Runs on **every** invocation (session start + wrap-up). Bounded work only:
+Runs on **every** invocation (each wrap-up). Bounded work only:
 - Count documents and `needs_review` flags (`grep -rlE '^needs_review: true' tasks/solutions/*/`). Anchored to column 0 because the flag is a frontmatter field: scoping to category dirs excludes the store README, but not a document that quotes the flag in its own prose.
 - Check `tasks/concepts.md` for a `> Sweep: pending` marker line (cheap grep).
   If present, run **Phase 0** now — the bootstrap sweep fires on the first
