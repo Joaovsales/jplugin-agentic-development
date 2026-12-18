@@ -17,7 +17,7 @@ Nothing is classified at run time. Given the same template revision, the same
 project tree and the same sync-keep, the retirement set is identical on every
 run and from every project branch.
 
-Stdlib only, Python 3.8+.
+Python 3.8+, stdlib plus the sibling task-registry `registry` package.
 """
 
 from __future__ import annotations
@@ -31,6 +31,18 @@ import subprocess
 import sys
 from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
+# The three-token matcher (`*`, `?`, `**`) is shared with spec-reconcile.py,
+# /slice and the quality gate, so a fix to it reaches every surface at once.
+# Only the validator stays here: a sync-keep pattern must also name a syncable
+# root, which a spec's implementation_paths entry need not.
+_TASK_REGISTRY_SCRIPTS = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "task-registry", "scripts")
+)
+if _TASK_REGISTRY_SCRIPTS not in sys.path:
+    sys.path.insert(0, _TASK_REGISTRY_SCRIPTS)
+
+from registry.globs import UNSUPPORTED_GLOB_CHARS, match_path  # noqa: E402  (path must be set up first)
+
 KEEP_FILE = ".claude/sync-keep"
 CANDIDATE_FILE = ".claude/sync-keep.candidate"
 SKILL_DOC = ".agents/skills/sync/SKILL.md"
@@ -42,10 +54,6 @@ SETTINGS_FILE = ".claude/settings.json"
 # Right-hand column prefix that marks a doc-block root as retired.
 RETIRED_MARKER = "RETIRED"
 
-# `[`, `]`, `{`, `}` and `!` are the glob syntax this format does *not* accept.
-# Silently ignoring them would let an author record intent that protects
-# nothing, which is the failure mode the whole allowlist exists to prevent.
-UNSUPPORTED_GLOB_CHARS = "[]{}!"
 
 # A syncable root must be a direct subdirectory of one of the two harness trees:
 # `.agents/skills/`, `.claude/hooks/`, and so on. The doc block that names the
@@ -72,45 +80,6 @@ class RetireError(Exception):
 
 
 # ------------------------------------------------------- patterns and matching
-
-
-def _pattern_to_regex(pattern: str) -> str:
-    """Translate the three supported tokens; everything else is a literal.
-
-    Hand-written rather than `fnmatch`, whose `*` happily crosses `/` and whose
-    `[seq]` syntax this format does not accept. Borrowing it would silently
-    widen every allowlist entry.
-    """
-    # TODO(shortcut): this and `match_path` duplicate
-    # `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, which has the
-    # same three-token semantics. Not shared yet because that file's hyphenated
-    # name makes it importable only through `importlib`, and the two validators
-    # have different contracts — a sync-keep pattern must additionally name a
-    # syncable root. Upgrade path: extract the matcher into an importable module
-    # both scripts read (filed as `glob-matcher-shared-module`).
-    # Kept as a `#` comment, not docstring prose: the /wrap-up-session shortcut
-    # ledger greps for comment syntax, and a marker it cannot see is a deferral
-    # that rots silently.
-    out: List[str] = []
-    index = 0
-    while index < len(pattern):
-        if pattern.startswith("**", index):
-            out.append(".*")
-            index += 2
-        elif pattern[index] == "*":
-            out.append("[^/]*")
-            index += 1
-        elif pattern[index] == "?":
-            out.append("[^/]")
-            index += 1
-        else:
-            out.append(re.escape(pattern[index]))
-            index += 1
-    return "".join(out)
-
-
-def match_path(pattern: str, path: str) -> bool:
-    return re.fullmatch(_pattern_to_regex(pattern), path) is not None
 
 
 def validate_pattern(pattern: str, line_number: int, roots: Optional[Sequence[str]]) -> str:
@@ -582,10 +551,10 @@ class Plan:
     retire: List[str] = dataclasses.field(default_factory=list)
     kept: List[Tuple[str, str]] = dataclasses.field(default_factory=list)
     # `bootstrap` discriminates: it selects whether `candidates` or
-    # `retire`/`kept` carry meaning, and both consumers branch on it. Modelled
-    # as one type with a flag rather than two types, which keeps the invalid
-    # combinations representable — see the `glob-matcher-shared-module` sibling
-    # follow-up for the split this wants eventually.
+    # `retire`/`kept` carry meaning, and both consumers branch on it.
+    # TODO(shortcut): one type with a flag keeps the invalid combinations
+    # representable. Upgrade path: split it into a bootstrap plan and a
+    # retirement plan, so each consumer receives only the fields it reads.
     candidates: List[str] = dataclasses.field(default_factory=list)
     unmatched: List[str] = dataclasses.field(default_factory=list)
     # Patterns that reach only a skipped root: inactive this run, but the only

@@ -333,24 +333,22 @@ global config.
 - `.agents/skills/sync/SKILL.md` — canonical skill. Owns the `## Syncable Paths`
   doc block the script parses, documents `.claude/sync-keep` in the never-sync
   list, and adds the retirement pass to the procedure.
-- `.agents/skills/sync/scripts/sync-retire.py` — the mechanism. Stdlib-only
-  Python 3; computes, reports, and applies the retirement set.
+- `.agents/skills/sync/scripts/sync-retire.py` — the mechanism. Python 3,
+  stdlib plus the shared `registry/globs.py` matcher; computes, reports, and applies the retirement set.
 - `tests/test-sync-retirement.sh` — the behavioral suite for every criterion
   above.
 
 ## Deferred
 
-Two limits are deliberate, each filed rather than folded in:
+One limit is deliberate, filed rather than folded in, and one is since resolved:
 
 - The syncable-path list is still enumerated by hand across seven regions in
   three files. This spec makes the script an eighth *consumer* of the canonical
   block instead of an eighth copy, but does not collapse the other six.
-- `_pattern_to_regex` / `match_path` are re-implemented here rather than shared
-  with `.agents/skills/wrap-up-session/scripts/spec-reconcile.py`, which has the
-  same three-token semantics. That file's hyphenated name makes it importable
-  only through `importlib`, and the two validators have different contracts
-  (`sync-keep` additionally requires a syncable root). Extracting a shared module
-  would widen this change beyond the routed radius.
+- `_pattern_to_regex` / `match_path` were re-implemented here at first. Since
+  2026-12-15 the script imports `match_path` from task-registry's
+  `registry/globs.py`, the module `spec-reconcile.py` and `/slice` share; the
+  sync-keep validator stays here because it also requires a syncable root.
 
 Review raised four more, all filed and none fixed here:
 
