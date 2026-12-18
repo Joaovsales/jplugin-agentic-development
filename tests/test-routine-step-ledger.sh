@@ -10,10 +10,8 @@
 # leaves nothing in the diff a human reads. What fixed it was not the radius
 # tripwire; it was a row on disk that had to carry `skip: <reason>`.
 #
-# So this test pins the two sinks. A ledger written to one of them is a ledger
-# with a blind spot: the session file is where the running session sees it, the PR
-# body is where the reviewer does, and the omission that caused #93 is invisible
-# in exactly the second one.
+# So this test pins the sink: the PR body, where the reviewer sees the rows, and
+# where the omission that caused #93 was invisible.
 . "$(dirname "$0")/lib.sh"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -68,6 +66,11 @@ assert_prose_contains "$CONTRACT" "keeps its row" \
   "AC9: the contract states a step that could not run keeps its row"
 assert_prose_contains "$CONTRACT" 'that list into the PR body, always' \
   "AC9: the contract names the PR body as the step list's home"
+# specs/wrap-up-check-in-recap.md AC2: wrap-up writes no session file any more.
+for f in "$CONTRACT" ".agents/skills/wrap-up-session/SKILL.md"; do
+  assert_file_not_matches "$f" 'tasks/sessions/' \
+    "wrap-up-check-in-recap AC2: $f sends nothing to a session file"
+done
 
 # --- the two artifacts agree on the marker -----------------------------------
 # One literal token, so a routine emits it and a reviewer greps it. Two spellings

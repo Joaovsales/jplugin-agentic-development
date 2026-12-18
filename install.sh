@@ -775,7 +775,7 @@ mkdir -p "$GIT_TEMPLATE_DIR/hooks"
 # rules in hooks/jplugin/ beside it, so a fresh clone is scanned too
 bash "$REPO_DIR/.agents/git-hooks/pre-push" --install "$GIT_TEMPLATE_DIR/hooks" \
   || { echo "  ERROR: could not install the pre-push hook into $GIT_TEMPLATE_DIR/hooks" >&2; exit 1; }
-ok "installed" "pre-push hook (package.json gates + wrap-up gate + unattended scanner)"
+ok "installed" "pre-push hook (package.json gates + unattended scanner)"
 
 # A git template applies only to repositories created *after* installation, so
 # every already-cloned repo — including this one — would never receive the hook.

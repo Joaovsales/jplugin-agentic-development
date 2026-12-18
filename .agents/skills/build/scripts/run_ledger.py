@@ -419,9 +419,13 @@ def _outcome(chain: List[Dict[str, object]]) -> str:
 
 
 def _chain_pr(chain: List[Dict[str, object]]) -> Optional[int]:
-    """The PR of a chain's newest run that names one."""
-    prs = [r["pr"] for r in chain if r.get("pr")]
-    return prs[-1] if prs else None
+    """The PR the chain's runs name, last in run-id order; a stored `pr` that is
+    not a positive integer is refused before it reaches a GitHub API path."""
+    prs = [r for r in chain if r.get("pr") is not None]
+    for r in prs:
+        if type(r["pr"]) is not int or r["pr"] < 1:
+            raise Refused(f"run-ledger: run {r['run_id']}: pr must be a positive integer, got {r['pr']!r}")
+    return prs[-1]["pr"] if prs else None
 
 
 def _github_outcome(pr: int) -> str:

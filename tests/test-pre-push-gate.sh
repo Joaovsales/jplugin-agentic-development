@@ -18,11 +18,8 @@ unset $GIT_LOCAL_VARS
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$(fixture_dir)/gitconfig"
 unset ALLOW_FORCE_PUSH SKIP_PREPUSH UNATTENDED_SCAN
 
-# new_repo <label> — an initialised repo with one base commit on master.
-# Ships a tracked tasks/todo.md carrying no session summary: this is a repo that
-# uses the workflow and simply has not wrapped up. A repo that does *not* use the
-# workflow is modelled by deleting that file (see the noworkflow fixture), which
-# is the signal the gate keys on.
+# new_repo <label> — an initialised repo with one base commit on master and a
+# tracked tasks/todo.md, the way a project using the workflow looks.
 new_repo() {
   d="$(fixture_repo)"
   mkdir -p "$d/tasks"
@@ -153,7 +150,11 @@ for prog in curl wget gh nc ssh; do
 done
 cp "$HOOK" "$D/hook"; chmod +x "$D/hook"
 ( cd "$D" && printf 'refs/heads/master %s refs/heads/master %s\n' "$(sha "$D")" "$BASE" \
-    | PATH="$D/shims:$PATH" ./hook origin url >/dev/null 2>&1 )
+    | PATH="$D/shims:$PATH" ./hook origin url >"$D/.out" 2>&1 )
+# specs/wrap-up-check-in-recap.md AC1: a code push with no wrap-up is not the
+# hook's business any more -- it prints nothing and records no debt.
+assert_eq "" "$(cat "$D/.out")" "Hook: an ordinary code push prints nothing"
+assert_file_absent "$D/tasks/wrap-up-debt.md" "Hook: an ordinary code push records no wrap-up debt"
 if [ -f "$D/.invoked" ]; then
   assert_eq "none" "$(tr '\n' ' ' < "$D/.invoked")" "Hook: no network or tracker command invoked"
 else

@@ -316,13 +316,26 @@ ledger record --ledger "$L" --branch g1 --base "$B" --pr 1
 ledger record --ledger "$L" --branch g2 --base "$B" --pr 2
 ledger record --ledger "$L" --branch g3 --base "$B" --pr 3
 ledger record --ledger "$L" --branch g4 --base "$B"
+# A recorded result wins, and its PR is never asked about: the stub fails PR 9.
+ledger record --ledger "$L" --branch g5 --base "$B" --pr 9
+ledger decide --ledger "$L" --run-id g5-0123456789ab --result closed
 run env PATH="$STUB:$PATH" "$PY" "$SCRIPT" stats --ledger "$L" --github
-assert_exit 0 "stats --github reports"
-assert_contains "$output" "runs=4 prs=4 merged=1 closed=1 open=2" \
-  "GitHub's merged and closed states count; an open PR and a run with no PR stay open"
-assert_contains "$output" "first_pass_rate=1/2 (50%)" "a PR merged in one run with no changes requested is a first pass"
+assert_exit 0 "stats --github reports, never querying the decided PR"
+assert_contains "$output" "runs=5 prs=5 merged=1 closed=2 open=2" \
+  "GitHub's merged and closed states count, a decided result stands, and an open PR or a run with no PR stays open"
+assert_contains "$output" "first_pass_rate=1/3 (33%)" "a PR merged in one run with no changes requested is a first pass"
 ledger stats --ledger "$L"
-assert_contains "$output" "merged=0 closed=0 open=4" "without --github nothing reaches the network and every PR stays open"
+assert_contains "$output" "merged=0 closed=1 open=4" "without --github nothing reaches the network and undecided PRs stay open"
+"$PY" - "$L/g4-0123456789ab.json" <<'PY'
+import json, sys
+p = sys.argv[1]; r = json.load(open(p)); r["pr"] = "1/files"; json.dump(r, open(p, "w"))
+PY
+assert_refused 1 "pr must be a positive integer" "a stored pr that is not a number never reaches the API path" -- \
+  env PATH="$STUB:$PATH" "$PY" "$SCRIPT" stats --ledger "$L" --github
+"$PY" - "$L/g4-0123456789ab.json" <<'PY'
+import json, sys
+p = sys.argv[1]; r = json.load(open(p)); r["pr"] = None; json.dump(r, open(p, "w"))
+PY
 ledger record --ledger "$L" --branch g9 --base "$B" --pr 9
 assert_refused 1 "could not read PR #9" "a PR GitHub cannot report stops stats instead of counting it open" -- \
   env PATH="$STUB:$PATH" "$PY" "$SCRIPT" stats --ledger "$L" --github
