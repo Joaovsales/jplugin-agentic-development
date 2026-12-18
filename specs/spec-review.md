@@ -229,7 +229,8 @@ The outcome file lives outside the worktree and is one of two shapes:
 | `findings` outcomes | reads only, and ignores `answers`. Verifies the dispatch evidence and the output contract, then prints one line per finding, `<n> <severity> <confidence> <autofix_class> <owner> <lens>`. Exit 2 naming the first thing that does not hold |
 | `record` outcomes | takes the run number `begin` stored and never computes one. Verifies as `findings` does, then the answers and rows of § *Illegal states*; exit 2 and nothing written when any fails. Otherwise writes the record, then the `> Review:` line, and prints the first lines of § `/spec-review` Outcomes |
 | Dispatch evidence | exactly one pass; `dispatch` is `dispatched`; the agent is named and is not a fork; the transcript carries this run's review nonce and not the builder canary; the output carries a `review-nonce: <value>` line and both paraphrase lines; its lens lines appear in the transcript |
-| `> Review:` line | `> Review: run <n> · <k> findings — <a> applied, <d> declined, <o> open · <record file name>`, or `> Review: run <n> · not run — <reason> · <record file name>`; written as the last line of the blockquote under the spec's title, replacing an earlier `> Review:` line, or as a new blockquote directly under the title when there is none |
+| `> Review:` line | `> Review: run <n> · <k> findings — <a> applied, <d> declined, <o> open · spec <hash> · <record file name>`, or `> Review: run <n> · not run — <reason> · spec <hash> · <record file name>`, or, after `waive`, `> Review: run <n> · waived — <words> · not run — <reason> · spec <hash> · <record file name>`; `spec <hash>` is `plan_model.review_sha256` of the spec as `record` reads it (specs/spec-review-trigger.md D16); written as the last line of the blockquote under the spec's title, replacing an earlier `> Review:` line, or as a new blockquote directly under the title when there is none |
+| `waive` outcomes | refuses unless the line is `not run`, its `RV<run>` row is settled with a chosen cell that picks `B`, and `--words` is non-empty; then rewrites the line as the waived form and appends `· waived — <words>` to the record's `> Run:` line (specs/spec-review-trigger.md D18) |
 | Idempotency | `begin` and `findings` never write in the worktree; `record` with the same outcome writes the same bytes |
 
 ### `review_evidence.py` (changed)
@@ -302,8 +303,11 @@ The review record, `specs/<feature>.review.md`, holds the latest run only.
 ~~~
 ```
 
-A run that did not run writes `> Run: <n> · not run — <reason>` and neither
-section.
+A run that did not run writes `> Run: <n> · not run — <reason> · spec <hash>`
+and neither section. A `not run` review never satisfies the gate: only the
+owner's waiver, option B of its `RV<run>` row written through `waive`, lets an
+attended build go ahead without a review, and an unattended run never takes
+one (specs/spec-review-trigger.md D8, D18).
 
 | Field | Type | Invariant | Enforced by |
 |-------|------|-----------|-------------|
@@ -325,7 +329,7 @@ Status column, the `Source` cell.
 | ID | Title | Options | Written when | Removed when |
 |----|-------|---------|--------------|--------------|
 | `RV<run>-<n>` | one sentence saying what finding `<n>` asks the spec to change | A) change the spec as the finding asks, B) keep the spec as written, with the author's reason when it has one | a finding is answered `open` | a later run reaches arrow (5) while the row is still `open` |
-| `RV<run>` | Spec review run `<run>` did not run: `<reason>` | A) run `/spec-review` again, B) build without a review | the review is `not run` | as above |
+| `RV<run>` | Spec review run `<run>` did not run: `<reason>` | A) run `/spec-review` again, B) build without a review — the owner's waiver, through `waive` | the review is `not run` | as above |
 
 A row a person changed to `settled` is the person's decision and is never
 rewritten or removed, and a later reviewer reads it as part of the design.
@@ -391,10 +395,10 @@ skips `*.review.md`.
 | R3 | The reviewer misses the output shape, as lens-in-prompt reviewers did in master's studies | M | L | `findings` checks the shape at once and the skill retries once; a second miss is `not run` and blocks | 4 |
 | R4 | A planner skips the review, or its session stops before `record`, while the first `/slice` run has already put a build prompt in the spec | L | H | accepted: the planner step is pinned by tests, the planner's hand-over comes after the skill's closing lines, and the page shows no `> Review:` line for a spec never reviewed; the 2026-12-11 learning names the failure | 5 |
 | R5 | the reviewer's habits compete with the lens contract the prompt carries | M | L | the prompt states the contract last and `findings` enforces it; since #572 the reviewer is a general agent with no persona output format of its own | 4 |
-| R6 | A run stops on `not ready:` because a review did not run: a provider failure in an unattended run, or a harness whose transcript `review_evidence.py` cannot be pointed at | M | M | accepted: the evidence rule is the one `/quality-gate` already holds every harness to; an attended user settles the `RV<run>` row on option B once, and an unattended loop stopping is the behaviour the user chose | 6 |
+| R6 | A run stops on `not ready:` because a review did not run: a provider failure in an unattended run, or a harness whose transcript `review_evidence.py` cannot be pointed at | M | M | accepted: the evidence rule is the one `/quality-gate` already holds every harness to; an attended owner settles the `RV<run>` row on option B once and runs `waive` with their own words, and an unattended loop stopping is the behaviour the user chose | 6 |
 | R7 | The change to `review_evidence.py` alters what `/quality-gate` accepts, and it changes the gate's policy hash | L | H | the lens set defaults to the gate's five and `receipt.py` is untouched; `tests/test-quality-receipt.sh` runs its unedited cases first. The policy hash changes once: every branch open at merge reads `stale` and re-runs the gate, which the pull request states | 1 |
 | R8 | A `/build` sub-agent is asked to run the live review and cannot dispatch | M | M | AC11 is the build session's own walkthrough on a copy of this spec, stated in the build prompt's constraints | 5 |
-| R9 | The `> Review:` line is read as covering text that changed after the review: a change request re-runs `/slice` only, and the line carries a run and counts, not a hash | M | M | accepted: the line states a past event and names its run; a change large enough to doubt is a reason to type `/spec-review` again, which the planner's Step 3.5 text says; binding the line to a hash is left out because applying the findings changes the spec the hash would name | 5 |
+| R9 | The `> Review:` line is read as covering text that changed after the review: a change request re-runs `/slice` only | M | M | closed by specs/spec-review-trigger.md D9, D16, D17: the line carries `spec <hash>`, taken by `record` after the author's answers, so applied findings, the `/slice` re-run and a settled `RV` row leave it fresh; any other change labels it a review of an earlier version, which an attended run sees and an unattended run refuses as `review stale` | 5 |
 
 ## Build Order
 
@@ -440,7 +444,7 @@ Constraints:
 | D2 | Reviewers | A) one fresh-context reviewer reading lens files, no new persona, B) `critic` plus three new personas, C) upstream's ten agents | A | a spec eval shows separate reviewers clearly beating one | settled (owner, 2026-12-11: personas are being retired in favour of skills) |
 | D3 | Which agent is dispatched | A) a general agent at Ceiling tier with a planner floor, briefed by the skill's lens files and output contract, B) a general agent briefed by `references/adversarial-review.md`, C) a new brief file beside the skill | A | the reviewer misses the output shape more often than one retry absorbs | settled (2026-12-14: was `critic`, unchanged; master's #572 removed the personas, so the skill dispatches a general agent by tier as every other skill now does) |
 | D4 | Lenses | A) four: comprehension, zoom-out, readiness, design, B) three, leaving design to the adversarial brief | A | the reviewer is briefed by `references/adversarial-review.md` and it covers what the design lens asks | settled (inferred — the design lens carries what Step 5's conditional pass looked for, so the skill does not depend on the persona's text) |
-| D5 | When the review runs | A) both planners, the same lenses, B) `/system-design-planning` only, C) standalone only | A | below-the-bar specs prove too small to be worth a Ceiling dispatch | settled |
+| D5 | When the review runs | A) both planners, the same lenses, B) `/system-design-planning` only, C) standalone only | A, narrowed by specs/spec-review-trigger.md: both planners call `slice.py review-trigger` | below-the-bar specs prove too small to be worth a Ceiling dispatch | settled |
 | D6 | Passes | A) one fresh pass and no re-check, B) one fresh pass, then resumed scoped re-checks, cap 3, C) fresh passes until one is clean | A | applied fixes are found wrong often enough in the build to pay for a re-check | settled (inferred — changed from B: master's gate has no re-check, and the 2026-12-11 learning records that passes over a spec do not converge; the reviewer may reopen) |
 | D7 | What blocks the build prompt | A) a finding the author left `open` — every MUST-FIX it did not apply, and any lesser finding it puts to the user — or a review that did not run, B) nothing, C) any unapplied finding | A | SHOULD-FIX findings turn out to cause build failures | settled (owner, 2026-12-14: reworded in answer to RV1-1 to state what the code does; the rule is unchanged) |
 | D8 | A finding the author thinks is wrong | A) no tie-break agent: a MUST-FIX becomes an `open` row the user settles, and a lesser finding is declined with a reason, B) a `critic` tie-break as in `/quality-gate` Phase 3 | A | unattended runs stop too often on MUST-FIX findings that are wrong | settled (inferred — the user is present in a planning session; the reviewer may reopen) |

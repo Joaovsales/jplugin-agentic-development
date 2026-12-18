@@ -1471,7 +1471,20 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: `.agents/agents/` and `.claude/agents/` are gone. A dispatch is a general agent at a tier whose prompt names a brief: quality-gate's `reviewer.md`, `references/adversarial-review.md`, software-design-expert-review's `red-flags.md`, build's `delegated-slice.md`; `model-routing.md` § *Agents* lists the briefs and the agent each harness dispatches per tier. Codex renders tier roles from `config/agent-policy.toml` (`--adopt-legacy` removed); Pi dispatches the pi-subagents builtins; the persona prompt problems the audit found were not carried over. No eval first, by the owner's decision.
 - Learnings captured: [A drift guard that compares keys passes a disabled entry](solutions/patterns/a-drift-guard-that-compares-keys-passes-a-disabled-entry.md).
 
+### [2026-12-14] — The spec review runs only when the spec needs it (#573)
+- Key changes: `slice.py review-trigger` decides whether a spec needs `/spec-review`. A review is required for a system-design-planning heading, a contract section, more than one slice, more than one component or a shared-scripts surface, or an `--unattended` run. Otherwise it writes `> Review: skipped — <reason>` through `spec_review.py`'s public `with_review_line`. It reports `done` when a run line is under the title. `slice.py readiness` adds `review missing` when a required review never ran. `/plan` and `/system-design-planning` call the trigger instead of reviewing every spec, and `/yolo`, `/auto-push`, `/make-it-simpler` and the ownerless routine lane pass `--unattended`. The Review line is read only from the title blockquote, through `spec_review.review_line`, which shares its locator with the writer.
+- Learnings captured: [Session-start fresh-graph test flakes under parallel load](solutions/bugs/session-start-fresh-graph-test-flakes-under-parallel-load.md) (open). The reader/writer split the gate review caught is the pattern in [Metadata parser read a different span than the writer owned](solutions/bugs/metadata-parser-read-a-different-span-than-the-writer-owned.md).
 ### [2026-12-15] — one weekly simplify routine; tidy routine retired
 
 - Key changes: `/make-it-simpler` rewritten around a static review prompt (shared code, dead code, leftovers, shortcuts, slow paths, always-loaded bulk) and a proof bar; `--weekly` reviews the week's merges and the tree's largest costs and ships one PR, carrying an open earlier PR forward. `signals.py`, `lens.md`, `safe-moves.md` and `test-make-it-simpler.sh` deleted; the simplify lane chain is `/make-it-simpler -> /quality-gate -> /wrap-up-session`. The tidy routine, lane and prompt deleted; `/tidy` stays a hand-run skill.
 - Why: the daily routine's text signals only found wording drift in its own docs (#559, #560, #563, #580), each wrapped in a spec and plan, and unmerged PRs were pruned and redone. Learning: `tasks/solutions/process/a-routine-that-finds-work-by-text-signals-ends-up-editing-its-own-docs.md`.
+
+### [2026-12-17] — A review that did not run never satisfies the gate (#578)
+- Key changes:
+  - `record` stamps `spec <hash>` on every `> Review:` line. The hash is `plan_model.review_sha256`: the spec without that line, § Build Order or the `RV` rows.
+  - `plan_model.review_status` is the line grammar's only reader.
+  - `slice.py` never treats a `not run` line as done. It refuses a review of an earlier version only when the run is unattended (`review stale`).
+  - `spec_review.py waive` writes the owner's waiver once `RV<run>` is settled on B. The waiver passes only when the run is attended, and when it covers an earlier version it is labelled as such.
+  - The plan page header shows the review status.
+  - specs/spec-review.md R9 is closed.
+- Learnings captured: none.

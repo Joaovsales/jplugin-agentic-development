@@ -338,10 +338,39 @@ assert_contains "$NR" 'card card-prompt not-ready' "not-ready: the panel switche
 assert_contains "$NR" '<p class="not-ready-msg">Not ready: <a href="#d2">D2</a>, <a href="#q1">Q1</a></p>' "not-ready: the panel names the same ids /slice prints"
 assert_contains "$NR" 'data-copy-from="build-prompt-text" disabled>Copy build prompt</button>' "not-ready: copy is disabled"
 assert_not_contains "$NR" '<details class="prompt-stale" open' "not-ready: the superseded prompt text is not shown as executable"
-assert_eq "not ready: D2, Q1" "$(cd "$FIX" && "$TEST_PYTHON" "$REPO_ROOT/.agents/skills/slice/scripts/slice.py" readiness --spec full.md)" "not-ready: /slice readiness names the same ids for the same spec"
+# `review missing` is /slice's alone: the page cannot know `--unattended` (specs/spec-review-trigger.md D13).
+assert_eq "not ready: D2, Q1, review missing" "$(cd "$FIX" && "$TEST_PYTHON" "$REPO_ROOT/.agents/skills/slice/scripts/slice.py" readiness --spec full.md)" "not-ready: /slice readiness names the page's ids, then the review full.md requires"
 assert_contains "$(between '<header class="masthead"' '</header>' "$FULL")" 'Not ready' "not-ready: the first screen says the prompt is not ready"
 assert_contains "$PANEL" 'quote &quot;values&quot; &amp; &lt;escape&gt; them' "prompt: the prompt payload is HTML-escaped"
 assert_not_contains "$PSHAPE" 'id="build-prompt"' "prompt: an unsliced spec has no prompt panel"
+
+printf '\n--- review status: the header shows the review the spec carries (specs/spec-review-trigger.md AC17) ---\n'
+# review_page <name> <Review line or ""> — a spec carrying the line, rendered; leaves its header in RHEAD.
+review_page() {
+  { printf '# Spec: Review fixture\n\n> Origin: test\n'
+    [ -n "$2" ] && printf '%s\n' "$2"
+    printf '\n## Summary\n\nA fixture.\n'; } > "$TMP/$1.md"
+  (cd "$TMP" && "$TEST_PYTHON" "$RENDER" "$1.md" -o "$TMP/$1.html" >/dev/null 2>&1)
+  RHEAD="$(between '<header class="masthead"' '</header>' "$(cat "$TMP/$1.html")")"
+}
+review_page rv-none ""
+RH="$(cd "$REPO_ROOT/.agents/skills/visual-plan/scripts" && "$TEST_PYTHON" -B -c 'import sys, plan_model
+print(plan_model.review_sha256(open(sys.argv[1], encoding="utf-8").read()))' "$TMP/rv-none.md" | tr -d '\r')"
+assert_contains "$RHEAD" 'data-review="none">Review: not reviewed</p>' "review status (AC17): no Review line reads not reviewed"
+review_page rv-skipped "> Review: skipped — one slice, one component, no contract change, attended run"
+assert_contains "$RHEAD" 'data-review="skipped">Review: review skipped</p>' "review status (AC17): a skip line"
+review_page rv-notrun "> Review: run 2 · not run — no dispatch · spec $RH · rv-notrun.review.md"
+assert_contains "$RHEAD" 'data-review="not_run">Review: run 2 did not run</p>' "review status (AC17): a review that did not run"
+review_page rv-waived "> Review: run 2 · waived — ship it · not run — no dispatch · spec $RH · rv-waived.review.md"
+assert_contains "$RHEAD" 'data-review="waived">Review: run 2 waived by the owner</p>' "review status (AC17): an owner waiver"
+review_page rv-waived-old "> Review: run 2 · waived — ship it · not run — no dispatch · spec 0123456789ab · rv-waived-old.review.md"
+assert_contains "$RHEAD" "data-review=\"waived\">Review: run 2 waived by the owner for an earlier version (0123456789ab → $RH)</p>" "review status (D9): a waiver of an earlier version names both hashes"
+review_page rv-fresh "> Review: run 3 · 1 finding — 1 applied, 0 declined, 0 open · spec $RH · rv-fresh.review.md"
+assert_contains "$RHEAD" "data-review=\"reviewed\">Review: reviewed run 3 at $RH</p>" "review status (AC17): a review of this version names its hash"
+review_page rv-stale "> Review: run 3 · 1 finding — 1 applied, 0 declined, 0 open · spec 0123456789ab · rv-stale.review.md"
+assert_contains "$RHEAD" "data-review=\"stale\">Review: run 3 reviewed an earlier version (0123456789ab → $RH)</p>" "review status (AC17): a review of an earlier version names both hashes"
+review_page rv-legacy "> Review: run 3 · 1 finding — 1 applied, 0 declined, 0 open · rv-legacy.review.md"
+assert_contains "$RHEAD" "data-review=\"stale\">Review: run 3 reviewed an earlier version (version not recorded → $RH)</p>" "review status: a line with no hash reads as an earlier, unrecorded version"
 
 printf '\n--- source: the header names the spec and its hash; nothing is embedded or fetched ---\n'
 SHA="$("$TEST_PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],encoding="utf-8").read().encode()).hexdigest()[:12])' "$FIX/full.md")"

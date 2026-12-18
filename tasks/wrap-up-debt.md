@@ -50,3 +50,7 @@ Do not file issues for them.
 ## HEAD 1dbb9cc..1dbb9cc
 - Recorded: 2026-12-09
 - Uncovered commits: 1
+
+## claude/spec-review-trigger-80d2fc 1247c0c9..fcfa5e6c
+- Recorded: 2026-12-14
+- Uncovered commits: 5

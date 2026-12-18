@@ -144,10 +144,14 @@ def render_masthead(plan: Plan) -> str:
         prompt = '<a href="#build-prompt">Not ready: %s</a>' % esc(", ".join(not_ready_ids(plan)))
     else:
         prompt = '<a href="#build-prompt">Build prompt ↓</a>'
+    review = plan.review
+    kind = "stale" if review.kind == "reviewed" and review.stale else review.kind
     return (
         '<p class="folio"><span>Visual plan</span><span>%s</span></p><h1>%s</h1>'
         '<p class="source">Source: <a href="%s">%s</a> · sha256 <code>%s</code></p>'
-        % (prompt, inline(plan.doc.title), esc(source_href(plan)), esc(shown), plan.short_sha)
+        '<p class="review-line" data-review="%s">Review: %s</p>'
+        % (prompt, inline(plan.doc.title), esc(source_href(plan)), esc(shown), plan.short_sha,
+           kind, esc(review.label))
     )
 
 

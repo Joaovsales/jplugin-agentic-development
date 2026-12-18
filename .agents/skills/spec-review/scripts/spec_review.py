@@ -3,6 +3,7 @@
     python3 spec_review.py begin    <spec>
     python3 spec_review.py findings <spec> --outcome <json>
     python3 spec_review.py record   <spec> --outcome <json>
+    python3 spec_review.py waive    <spec> --words "<the owner's words>"
 
 * **begin** numbers the run, mints its review nonce and builder canary, and
   stores all three under the git common directory of the working directory,
@@ -13,7 +14,13 @@
   prints one line per finding.
 * **record** checks the same, then every answer against § Decisions, and only
   then writes `<feature>.review.md` beside the spec and the spec's `> Review:`
-  line. Any refusal writes nothing.
+  line, both stamped `spec <hash>`: the review hash of the spec as it reads it
+  (`plan_model.review_sha256`). Any refusal writes nothing.
+* **waive** turns a review that did not run into the owner's waiver, only when
+  its `RV<run>` row is settled on B and the owner's words are given: it
+  rewrites the line as `waived — <words> · not run — …` and appends the same
+  to the record's `> Run:` line (specs/spec-review-trigger.md D18). No
+  unattended route calls it.
 
 The script reads § Decisions through the visual-plan parser, as `slice.py`
 does, and never writes it: the skill writes the `RV` rows, and `record` refuses
@@ -42,7 +49,8 @@ for _scripts in (os.path.join(_SKILLS, "quality-gate", "scripts"), os.path.join(
         sys.path.insert(0, _scripts)
 
 from plan_md import SpecError, parse_document, plain  # noqa: E402  (path set up above)
-from plan_model import find, read_plan  # noqa: E402
+import plan_model  # noqa: E402
+from plan_model import REVIEW_LINE, find, read_plan, review_sha256, review_status  # noqa: E402
 from review_evidence import EvidenceError, mint_nonce, review_findings, verify_review  # noqa: E402
 
 LENSES = ("comprehension", "zoom-out", "readiness", "design")
@@ -50,7 +58,7 @@ ANSWERS = ("applied", "declined", "open")
 PARAPHRASES = ("What this proposes", "How the existing system works, per this spec")
 RV_ID = re.compile(r"^RV(\d+)(?:-(\d+))?$")
 RUN_LINE = re.compile(r"^>\s*Run:\s*(\d+)\b", re.MULTILINE)
-REVIEW_LINE = re.compile(r"^>\s*Review:")
+CHOOSES_B = re.compile(r"^B\b")
 
 
 class Refused(Exception):
@@ -136,7 +144,9 @@ def _load_state(spec: str) -> Dict:
         return json.load(handle)
 
 
-def _write_atomic(path: str, text: str) -> None:
+def write_atomic(path: str, text: str) -> None:
+    """Replace `path` with `text` through a temp file and a rename, so an interrupted write
+    leaves the old file intact. `slice.py review-trigger` writes its skip line through it."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
@@ -279,23 +289,21 @@ def _record_text(spec: str, run: int, header: str, findings: Optional[List[Dict]
     return "\n".join(lines) + "\n"
 
 
-def _with_review_line(text: str, line: str) -> str:
-    """The spec with `line` as the last line of the blockquote under its title."""
+def with_review_line(text: str, line: str) -> str:
+    """The spec with `line` as the last line of the blockquote under its title,
+    replacing any earlier `> Review:` line there.
+
+    The one writer of that line: `record` writes the run line through it, and
+    `slice.py review-trigger` its skip line (specs/spec-review-trigger.md D11).
+    Raises Refused when the spec has no `# ` title.
+    """
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.replace("\r\n", "\n").split("\n")
-    start = 0
-    if lines and lines[0].strip() == "---":
-        start = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
-    title = next((i for i in range(start, len(lines)) if lines[i].startswith("# ")), None)
-    if title is None:
+    quote = plan_model.title_quote(lines)
+    if quote is None:
         raise Refused("spec-review refused: the spec has no '# ' title line to put the Review line under")
-    first = title + 1
-    while first < len(lines) and not lines[first].strip():
-        first += 1
-    if first < len(lines) and lines[first].startswith(">"):
-        end = first
-        while end < len(lines) and lines[end].startswith(">"):
-            end += 1
+    title, first, end = quote
+    if end > first:
         quote = [q for q in lines[first:end] if not REVIEW_LINE.match(q)] + [line]
         lines[first:end] = quote
     else:
@@ -308,7 +316,7 @@ def cmd_begin(args: argparse.Namespace) -> None:
     run = _next_run(args.spec)
     pair = mint_nonce()
     state = {"run": run, "spec": os.path.abspath(args.spec), **pair}
-    _write_atomic(_state_path(args.spec), json.dumps(state, indent=2, sort_keys=True) + "\n")
+    write_atomic(_state_path(args.spec), json.dumps(state, indent=2, sort_keys=True) + "\n")
     print(f"run: {run}")
     print(f"review-nonce: {pair['review_nonce']}")
     print(f"builder-canary: {pair['builder_canary']}")
@@ -332,6 +340,9 @@ def cmd_record(args: argparse.Namespace) -> None:
     outcome = _load_outcome(args.outcome)
     decisions = _decisions(args.spec)
     record_name = os.path.basename(record_path(args.spec))
+    # The review vouches for the text it settled: the spec as record reads it,
+    # after the author's answers (specs/spec-review-trigger.md D16).
+    stamp = f"spec {review_sha256(_read(args.spec))}"
 
     if "not_run" in outcome:
         reason = outcome["not_run"]
@@ -343,7 +354,7 @@ def cmd_record(args: argparse.Namespace) -> None:
         _check_this_run_rows(run, decisions, None)
         _check_no_stale_rows(run, decisions)
         summary = f"run {run} · not run — {reason}"
-        record = _record_text(args.spec, run, f"not run — {reason}", None, {}, "")
+        record = _record_text(args.spec, run, f"not run — {reason} · {stamp}", None, {}, "")
         open_ids = [f"RV{run}"]
     else:
         findings, output, entry = _verified_review(outcome["review"], state)
@@ -353,17 +364,65 @@ def cmd_record(args: argparse.Namespace) -> None:
         counts = {name: sum(1 for a in given.values() if a["answer"] == name) for name in ANSWERS}
         summary = (f"run {run} · {_plural(len(findings), 'finding')} — {counts['applied']} applied, "
                    f"{counts['declined']} declined, {counts['open']} open")
-        header = f"{entry['agent'].strip()} · dispatch {entry['dispatch_id'].strip()}"
+        header = f"{entry['agent'].strip()} · dispatch {entry['dispatch_id'].strip()} · {stamp}"
         record = _record_text(args.spec, run, header, findings, given, output)
         open_ids = [f"RV{run}-{f['number']}" for f in findings if given[f["number"]]["answer"] == "open"]
 
-    spec_text = _with_review_line(_read(args.spec), f"> Review: {summary} · {record_name}")
-    _write_atomic(record_path(args.spec), record)
-    _write_atomic(os.path.abspath(args.spec), spec_text)
+    spec_text = with_review_line(_read(args.spec), f"> Review: {summary} · {stamp} · {record_name}")
+    write_atomic(record_path(args.spec), record)
+    write_atomic(os.path.abspath(args.spec), spec_text)
     print(f"✓ Review record written: {record_path(args.spec)}")
     print(f"Review: {summary}")
     if open_ids:
         print(f"open: {', '.join(open_ids)}")
+
+
+def _require_waivable_row(spec: str, run: int) -> None:
+    """Refuse unless `RV<run>` is settled and its chosen cell picks B (D18)."""
+    try:
+        decisions = {d.id: d for d in read_plan(spec).decisions}
+    except SpecError as error:
+        raise Refused(f"spec-review refused: {spec}:{error.line}: {error.reason}")
+    row = decisions.get(f"RV{run}")
+    if row is None:
+        raise Refused(f"spec-review refused: § Decisions holds no row RV{run} for run {run}")
+    if row.status != "settled":
+        raise Refused(f"spec-review refused: RV{run} is open — settle it on B (build without a review) first")
+    if not CHOOSES_B.match(plain(row.chosen).strip()):
+        raise Refused(f"spec-review refused: RV{run} is settled but does not choose B — "
+                      f"replace its {row.chosen_label or 'Decision'} cell with B")
+
+
+def cmd_waive(args: argparse.Namespace) -> None:
+    _require_spec(args.spec)
+    words = " ".join((args.words or "").split())
+    if not words:
+        raise Refused("spec-review refused: --words: the owner's words are required — a waiver is typed by the owner")
+    if "·" in words:
+        raise Refused("spec-review refused: --words: '·' separates the Review line's fields — leave it out")
+    text = _read(args.spec)
+    status = review_status(text)
+    if status.kind != "not_run":
+        raise Refused(f"spec-review refused: the spec's Review line is not a review that did not run "
+                      f"({status.label}) — only a `not run` review is waived")
+    _require_waivable_row(args.spec, status.run)
+    record = record_path(args.spec)
+    if not os.path.isfile(record):
+        raise Refused(f"spec-review refused: the review record {os.path.basename(record)} is missing")
+    run_line = re.compile(rf"^(>\s*Run:\s*{status.run}\b.*?)(\r?)$", re.MULTILINE)
+    record_text = _read(record)
+    if not run_line.search(record_text):
+        raise Refused(f"spec-review refused: {os.path.basename(record)} holds no `> Run: {status.run}` line")
+    waiver = f"waived — {words}"
+    # A retry after a failed spec write replaces the earlier waiver instead of appending a second one.
+    record_text = run_line.sub(
+        lambda m: f"{re.sub(r' · waived — .*$', '', m.group(1))} · {waiver}{m.group(2)}", record_text, count=1)
+    stamp = status.reviewed_hash or status.current_hash
+    line = f"> Review: run {status.run} · {waiver} · not run — {status.reason} · spec {stamp} · {os.path.basename(record)}"
+    spec_text = with_review_line(text, line)
+    write_atomic(record, record_text)
+    write_atomic(os.path.abspath(args.spec), spec_text)
+    print(f"Review: run {status.run} · {waiver} · not run — {status.reason}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -377,6 +436,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         command.add_argument("spec")
         command.add_argument("--outcome", required=True)
         command.set_defaults(func=func)
+    waive = sub.add_parser("waive")
+    waive.add_argument("spec")
+    waive.add_argument("--words", required=True)
+    waive.set_defaults(func=cmd_waive)
     args = parser.parse_args(argv)
     try:
         args.func(args)

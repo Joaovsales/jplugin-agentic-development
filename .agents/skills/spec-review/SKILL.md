@@ -27,6 +27,13 @@ What reaches the readiness gate is a MUST-FIX the author did not apply, a findin
 the author puts to the user, or a review that did not run — each as an `open`
 § Decisions row, which `/slice` reads as `not ready: <ids>`.
 
+**When it runs.** One review costs a Ceiling-tier dispatch, so the planners —
+`/plan` Step 3.5 and `/system-design-planning` Step 5 — call this skill only
+when `slice.py review-trigger` prints `review: required`
+(specs/spec-review-trigger.md); otherwise the spec carries a
+`> Review: skipped — <reason>` line. A user may run it on any spec at any time:
+`record` writes its `> Review: run <n>` line over a skipped one.
+
 **Input:** one argument, the path to a spec that has a § Decisions table. Callers
 pass no lens list and no pass count.
 
@@ -188,6 +195,14 @@ dispatch a sub-agent, or when `finding-model.md` is missing beside this skill. E
 `record` with the outcome `{"not_run": "<reason>"}` after writing an `RV<run>` row. A review with no verified report
 is never recorded as zero findings.
 
+A `not run` review never satisfies the gate: where a review is required, `slice.py readiness` prints
+`not ready: RV<run>, review missing` until `/spec-review` runs again and its `record` replaces the line. Option B of
+the `RV<run>` row is the owner's waiver, and only the owner gives it. Settle the row on B (its chosen cell reads `B`
+or `B) build without a review`), then run `spec_review.py waive <spec> --words "<the owner's words>"` with the words
+the owner typed in chat. `waive` refuses unless the line is `not run`, the row is settled on B and the words are
+given; it rewrites the line as `waived — <words> · not run — …`. A waiver lets an attended build go ahead and never
+an unattended one, and no unattended run settles the row on B or calls `waive`.
+
 ### Gate rows
 
 Write each row in the table's own shape, with no `|` in any cell you fill. In an architecture-format table the ID
@@ -212,6 +227,7 @@ whether a review counts or which answer is legal:
 python3 <this skill>/scripts/spec_review.py begin    <spec>
 python3 <this skill>/scripts/spec_review.py findings <spec> --outcome <json>
 python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
+python3 <this skill>/scripts/spec_review.py waive    <spec> --words "<the owner's words>"
 ```
 
 - **`begin`** prints `run: <n>`, `review-nonce: <32 hex>` and `builder-canary: <32 hex>`, and stores all three under
@@ -225,6 +241,8 @@ python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
 - **`record`** checks the same, then every answer against § Decisions, and writes nothing unless all of it holds.
   Then it writes the record beside the spec, then the spec's `> Review:` line, and prints its closing lines. The
   same outcome writes the same bytes.
+- **`waive`** writes the owner's waiver of a review that did not run (§ *A review that did not run*), on the
+  spec's line and the record's `> Run:` line.
 
 ## Review record
 
@@ -232,7 +250,7 @@ python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
 
 ```text
 # Review record: specs/<feature>.md
-> Run: <n> · general-purpose · dispatch <id>
+> Run: <n> · general-purpose · dispatch <id> · spec <hash>
 
 ## Answers
 
@@ -249,14 +267,22 @@ python3 <this skill>/scripts/spec_review.py record   <spec> --outcome <json>
 ~~~
 ```
 
-A review that did not run writes `> Run: <n> · not run — <reason>` and neither section. The Lens, Severity,
-Confidence, Class and Owner cells are read from the report, never from the outcome: the author answers a finding and
-never re-grades it. The spec's `> Review:` line is the last line of the blockquote under its title:
+A review that did not run writes `> Run: <n> · not run — <reason> · spec <hash>` and neither section; `waive`
+appends `· waived — <words>`. The Lens, Severity, Confidence, Class and Owner cells are read from the report, never
+from the outcome: the author answers a finding and never re-grades it. The spec's `> Review:` line is the last line
+of the blockquote under its title:
 
 ```text
-> Review: run <n> · <k> findings — <a> applied, <d> declined, <o> open · <feature>.review.md
-> Review: run <n> · not run — <reason> · <feature>.review.md
+> Review: run <n> · <k> findings — <a> applied, <d> declined, <o> open · spec <hash> · <feature>.review.md
+> Review: run <n> · not run — <reason> · spec <hash> · <feature>.review.md
+> Review: run <n> · waived — <words> · not run — <reason> · spec <hash> · <feature>.review.md
 ```
+
+`spec <hash>` is the review hash of the spec as `record` reads it, after the author's answers: the first 12
+characters of `plan_model.spec_sha256` over the spec without this line, the whole § Build Order and the `RV` rows,
+so the `/slice` re-run and a settled `RV` row never make the review stale (`plan_model.review_sha256`). When the
+spec changes afterwards the line stays, read as a review of an earlier version: `slice.py review-trigger` and the
+plan page name both hashes, an attended run goes on, and an unattended run refuses it as `review stale`.
 
 A second run is a full fresh review of the spec as it now stands. Its record replaces the earlier one; `RV` rows a
 person settled stay.
