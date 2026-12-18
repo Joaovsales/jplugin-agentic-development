@@ -6,8 +6,8 @@
 # Each branch does what the skills do to the task files: `/slice` writes
 # tasks/plans/<feature>.md, `/build` links its feature row through
 # `/task-registry upsert`, adds a deferral with `upsert --plan`, closes the slice
-# with a handover, and `/wrap-up-session` writes its summary to
-# tasks/sessions/<date>-<branch-slug>-<start sha>.md. `git merge-tree` is
+# with a handover, and `/wrap-up-session` records the run in
+# tasks/runs/<branch-slug>-<base sha>.json. `git merge-tree` is
 # GitHub's mergeability answer when no merge driver is configured, so the test
 # also asserts that no `.gitattributes` `merge=` attribute matches these paths.
 . "$(dirname "$0")/lib.sh"
@@ -19,11 +19,11 @@ SLICE="$(under_test .agents/skills/slice/scripts)/slice.py"
 
 M="$(fixture_repo)"
 git -C "$M" symbolic-ref HEAD refs/heads/master
-mkdir -p "$M/docs" "$M/specs" "$M/tasks/plans" "$M/tasks/sessions"
+mkdir -p "$M/docs" "$M/specs" "$M/tasks/plans" "$M/tasks/runs"
 printf '# Tracking\n\n```ini\n[tracker]\nprovider = local\n```\n' > "$M/docs/task-tracking.md"
 printf '# Tasks\n\n- [ ] A row that belongs to no plan <!-- task-id: loose.row -->\n' > "$M/tasks/todo.md"
 : > "$M/tasks/plans/.gitkeep"
-: > "$M/tasks/sessions/.gitkeep"
+: > "$M/tasks/runs/.gitkeep"
 git -C "$M" add -A && git -C "$M" commit -qm base
 
 # branch_slug <branch> — lowercased, every run outside [a-z0-9] one `-` (the spec's Inputs).
@@ -52,10 +52,9 @@ full_cycle() {
   sed -i 's/^- \[ \] only — the slice$/- [x] only — the slice\n> Handover: landed the slice./' "$M/$plan"
   git -C "$M" add -A && git -C "$M" commit -qm "build $feature"
 
-  # /wrap-up-session: the summary in its own session file.
-  printf '## Session Summary — [2026-12-11] [%s..%s]\n- Completed: %s\n' \
-    "$start" "$(git -C "$M" rev-parse --short=7 HEAD)" "$feature" \
-    > "$M/tasks/sessions/2026-12-11-$(branch_slug "$branch")-$start.md"
+  # /wrap-up-session: the run record, one file per run.
+  printf '{"run_id": "%s-%s", "feature": "%s"}\n' "$(branch_slug "$branch")" "$start" "$feature" \
+    > "$M/tasks/runs/$(branch_slug "$branch")-$start.json"
   git -C "$M" add -A && git -C "$M" commit -qm "wrap up $feature"
   git -C "$M" checkout -q master
 }
@@ -78,12 +77,12 @@ git -C "$M" merge -q --no-edit feat/alpha
 run git -C "$M" merge-tree --write-tree master feat/beta
 assert_exit 0 "merge-tree: beta onto master-with-alpha is clean"
 git -C "$M" merge -q --no-edit feat/beta
-assert_eq "2" "$(ls "$M/tasks/sessions" | grep -c '\.md$')" "merge: both session files survive"
+assert_eq "2" "$(ls "$M/tasks/runs" | grep -c '\.json$')" "merge: both run records survive"
 run "$PY" "$SLICE" link --plans "$M/tasks/plans"
 assert_exit 0 "merge: the merged plan directory reads clean"
 
 printf '\n--- no merge driver hides a conflict GitHub would see ---\n'
-for path in tasks/todo.md tasks/plans/x.md tasks/sessions/x.md; do
+for path in tasks/todo.md tasks/plans/x.md tasks/runs/x.json; do
   attr="$(git -C "$REPO" check-attr merge -- "$path")"
   assert_eq "$path: merge: unspecified" "$attr" "gitattributes: no merge= attribute matches $path"
 done
