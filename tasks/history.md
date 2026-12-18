@@ -1460,6 +1460,26 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: `/tidy`'s `## Steps` sub-headings lose their step numbers (`### Preconditions`, `### The checks`); the routine contract, the tidy routine prompt and the tidy lane cite `/tidy` § *The checks*, and `tests/test-doc-conventions.sh` anchors on the bare heading. `specs/diagram-skill.md` AC13's citation now resolves.
 - Learnings captured: none (safe-moves 1 already states the rule).
 
+### [2026-12-14] — Session recap spec: local SQLite instead of Notion
+- Key changes: `specs/session-recap.md` keeps the history in one local SQLite file outside any repository, written only by `session_recap.py` (`collect`, `label`, `report`), with a markdown recap per week beside it. The Notion connector, its parent-page argument and its partial-write rules are gone, and rows outlive transcript retention. Re-sliced into five slices. Reviewed by one critic pass and two quality-gate passes, with every finding applied; receipt GO.
+- Learnings captured: [A scheduled job covers every period since its last run](solutions/patterns/a-scheduled-job-covers-every-period-since-its-last-run.md).
+
+### [2026-12-15] — Session recap spec: cloud project sessions
+- Key changes: `specs/session-recap.md` now reads cloud project sessions, because sessions cannot be listed across projects. A weekly scheduled task in each project reads that project's sessions through the project's own tools: a light read of every session, plus a deep read of the ten costliest. `session_recap.py` (`window`, `ingest`, `deep`, `publish`) appends one snapshot of cumulative values per project and run to a private git data repository, and re-renders every weekly recap from all the snapshots. SQLite, `--week`, `--harness` and suite-run counts are gone. Re-sliced into five slices. One critic pass and one quality-gate pass, with every finding applied; receipt GO.
+- Learnings captured: [A scheduled job covers every period since its last run](solutions/patterns/a-scheduled-job-covers-every-period-since-its-last-run.md) (rewritten).
+
+### [2026-12-15] — Session recap spec: every surface
+- Key changes: by the owner's choice, `specs/session-recap.md` covers laptop, standalone cloud and project sessions through three kinds of source writing one snapshot shape: a task per project, a laptop job reading transcripts (new `local` subcommand over `read_transcript.py` and `token_cost.py`, counted in full, cost estimated), and a personal cloud task over the account's session list (Q3: unverified outside projects). A session two sources hold counts once; window cost compares lines of the same cost basis across sources. Six slices. One delta quality-gate pass, every finding applied; receipt GO.
+- Learnings captured: none.
+
+### [2026-12-17] — Session recap spec: reader model, run cost and weekly analysis
+- Key changes: `specs/session-recap.md` pins every reader to Scout tier (`haiku`) passed explicitly (D16), and makes each run record its own cost at publish time so the recap reports what it costs. A new weekly analysis run (D17) on the strongest model reads the week's recap, the three before it and the harness (skills, learning-store frontmatter, `evals/core/`), and writes at most three recommendations, each with a target file, sessions and an eval, through a new `analysis` subcommand into the private data repository; it files nothing. Seven slices. Two delta quality-gate passes, every finding applied; receipt GO.
+- Learnings captured: none.
+
+### [2026-12-18] — Session recap spec: weekly wrap-up check on merged pull requests
+- Key changes: with the pre-push wrap-up gate retired, `specs/session-recap.md` adds a `prs` subcommand (D18) that the weekly analysis run calls first: it lists the pull requests merged into the harness in the week from the GitHub API, flags each without a `Quality receipt:` line, counts those with a run record on the default branch, and the recap says per pull request whether `wrap-up-session` ran in a session naming it. `local` lines now carry the pull request URLs of their transcript. A `prs` failure is noted and the analysis goes on. Eight slices (new slice 6, PR check). One delta quality-gate pass, every finding applied; receipt GO.
+- Learnings captured: none.
+
 ### [2026-12-14] — Remove prompt scaffolding (#567)
 - Key changes: No skill or reference states a tool-call budget; `/yolo` and `/auto-push` keep every gate as a plain rule and lose their all-caps law blocks, excuse tables and red-flag lists; compression-layer read rules are pasted only when a layer is present and the 400-line Read rule is gone; the managed block's Quality Gate names the per-criterion test instead of a coverage percentage; `/receive-review` states how to respond instead of listing banned phrases; issue numbers and incident stories leave six rule texts; the unattended pre-push refusal no longer names `--no-verify`. The core plugin-eval suite showed no score drop.
 - Learnings captured: none.
