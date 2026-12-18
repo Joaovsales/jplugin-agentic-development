@@ -3,7 +3,7 @@
 Every run that ships, build or not, leaves one record,
 `tasks/runs/<run-id>.json`, written only through
 `<this skill>/../build/scripts/run_ledger.py` (contract: `specs/run-ledger.md`).
-The records are committed with the run's other `tasks/` files. No record holds
+`/wrap-up-session` commits the record it writes in its own commit and pushes it, so the record merges with the PR. No record holds
 a total: `run_ledger.py stats` derives first-pass rate, attempts per merged PR
 and cost and tokens per merged PR from the files each time it runs.
 
