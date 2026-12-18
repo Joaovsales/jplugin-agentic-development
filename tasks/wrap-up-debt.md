@@ -51,3 +51,7 @@ every session to file them:
 
 Do not file issues for them.
 -->
+
+## claude/spec-review-trigger-80d2fc 1247c0c9..fcfa5e6c
+- Recorded: 2026-12-14
+- Uncovered commits: 5

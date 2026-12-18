@@ -109,7 +109,7 @@ assert_file_contains PI_SETUP.md "single source of concrete model IDs" \
 # by naming a different one, which is how `model: opus` and `model: haiku`
 # mutations stayed green here.
 for tree in .agents; do
-  for skill in quality-gate software-design-expert-review wrap-up-session build plan sweep; do
+  for skill in quality-gate software-design-expert-review wrap-up-session build plan sweep spec-review; do
     assert_file_not_matches "$tree/skills/$skill/SKILL.md" 'model: .?(sonnet|opus|haiku)' \
       "ModelTier: $tree $skill pins no Ceiling role to an alias"
   done
@@ -166,7 +166,7 @@ done
 # among them: since #188 it dispatches no reviewer at all, so it has no
 # dispatch site left to carry the floor.
 for tree in .agents; do
-  for skill in build plan quality-gate system-design-planning; do
+  for skill in build plan quality-gate spec-review; do
     assert_prose_contains "$tree/skills/$skill/SKILL.md" "planner floor" \
       "ModelTier: $tree $skill states the planner floor at its dispatch"
   done
