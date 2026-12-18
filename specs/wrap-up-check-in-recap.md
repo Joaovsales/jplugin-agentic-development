@@ -37,6 +37,7 @@ result for, through `gh`.
 | D3 | `stats --github` reads merge state from GitHub; `decide` stays as a manual override. | Nobody ran `decide` after a merge, so most records had no result and the per-merged-PR totals stayed unknown. |
 | D4 | A routine's step list lives in the PR body only. | It was written to both; the PR body is the copy a reviewer reads. |
 | D5 | Existing `tasks/sessions/` files stay; `/sync`'s old-layout migration still writes there. | They are history, and the migration only moves legacy content. |
+| D6 | Wrap-up commits and pushes the run record right after writing it. | It was written after the PR push and left uncommitted, so only about half of merged PRs carried one and "no record" could not serve as a flag. |
 
 Owner decision 2026-12-18 ("Recap checks ledger and receipt").
 
@@ -46,3 +47,4 @@ Owner decision 2026-12-18 ("Recap checks ledger and receipt").
 2. `/wrap-up-session` names no session file, and the routine contract names the PR body as the step list's one home.
 3. `run_ledger.py stats --github` counts a PR GitHub reports merged as merged and one closed unmerged as closed, keeps an open PR open, and refuses with the PR number when GitHub cannot report it; without `--github` it makes no network call.
 4. The weekly recap's check is specified in `specs/session-recap.md` (owned by the recap work).
+5. `/wrap-up-session` commits the run record it writes and pushes it, so the record merges with the PR.

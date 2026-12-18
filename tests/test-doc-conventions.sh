@@ -1304,6 +1304,8 @@ WRAP_SKILL=.agents/skills/wrap-up-session/SKILL.md
 BASE_DERIVATION='--base "$(git merge-base <base-branch> HEAD)"'
 assert_file_contains "$WRAP_SKILL" 'run_ledger.py record --branch' \
   "run ledger: /wrap-up-session records the run"
+assert_file_contains "$WRAP_SKILL" 'Commit the record alone (`chore(tasks): record the run`) and push it' \
+  "wrap-up-check-in-recap AC5: /wrap-up-session commits and pushes the run record so it merges with the PR"
 for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' 'stats --github'; do
   assert_file_contains "$WRAP_SKILL" "$token" "run ledger: /wrap-up-session contains '$token'"
 done
