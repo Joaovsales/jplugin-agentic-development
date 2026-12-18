@@ -224,7 +224,7 @@ for f in .claude/skills/tidy/SKILL.md; do
     "tidy: $f inventory no longer reads a banner skills list"
   assert_file_matches "$f" '^\| `graph` \| `command -v graphify`' \
     "tidy: $f graph check reads graphify and the graph file"
-  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` \|' \
+  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/checkpoint.md` \|' \
     "tidy: $f registers reads the task registers"
   assert_contains "$flat_tidy" "skipped with a note" \
     "tidy: $f skips a missing surface instead of reporting it"
@@ -1297,15 +1297,14 @@ done
 # ledger. /wrap-up-session -- the one step every lane runs -- records the run too,
 # adding the --pr the build could not know, and both call sites take the base
 # from one stated derivation: derived twice, it mints a second run id for the
-# same work and doubles every count. Totals staying unknown until #457's
-# merge-time decide is the fact the docs must keep saying, not one they may
-# paper over.
+# same work and doubles every count. The merge itself is read from GitHub by
+# `stats --github`, so no step after the merge has to record it.
 RD_REF=.agents/skills/build/references/run-ledger.md
 WRAP_SKILL=.agents/skills/wrap-up-session/SKILL.md
 BASE_DERIVATION='--base "$(git merge-base <base-branch> HEAD)"'
 assert_file_contains "$WRAP_SKILL" 'run_ledger.py record --branch' \
   "run ledger: /wrap-up-session records the run"
-for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' '#457'; do
+for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' 'stats --github'; do
   assert_file_contains "$WRAP_SKILL" "$token" "run ledger: /wrap-up-session contains '$token'"
 done
 assert_eq "1" "$(grep -c '^## The base' "$RD_REF" | tr -d ' ')" \
@@ -1318,7 +1317,7 @@ assert_file_contains .agents/skills/build/references/candidates.md "$BASE_DERIVA
   "run ledger: candidates.py rank writes into the same run, from the same base"
 assert_false "run ledger: the reference no longer describes the base as an unnamed '<base sha>'" \
   -- grep -qF -- '--base <build base sha>' "$RD_REF" .agents/skills/build/references/candidates.md
-for token in 'no slices is valid' '#457'; do
+for token in 'no slices is valid' 'stats --github'; do
   assert_file_contains "$RD_REF" "$token" "run ledger: the reference contains '$token'"
 done
 assert_contains "$(section_body "$RD_REF" '## `/wrap-up-session` —' '^## ')" 'A run with an empty `slices` list is valid' \
@@ -1821,15 +1820,11 @@ assert_contains "$MERGE_SECTION" "gh_pr.py mergeable <n>" \
 for token in "gh_pr.py checks <n> --watch --required" "run_in_background" \
              "gh_pr.py checks <n> --watch" "30 minutes" "2-minute registration window" \
              "gh run view <run-id> --log-failed" "/debug" "re-enters \`/wrap-up-session\` § *Quality receipt*" "§ *Full suite*" \
-             "2 total" "closure repair"; do
+             "2 total"; do
   assert_contains "$CI_SECTION" "$token" "closure CI: CI Watch and Repair names '$token'"
 done
 assert_contains "$flat_ca" "triggers on \`pull_request\`" \
   "closure CI: ci: none requires no pull_request-triggered workflow too"
-assert_contains "$flat_ca" "closure repair <n>\` line to the session's file in \`tasks/sessions/\` in that same commit" \
-  "closure CI: every repair commit adds a closure-repair Session Summary line"
-assert_contains "$flat_ca" "introduces_summary" \
-  "closure CI: the repair-commit line is named against the pre-push hook's check"
 
 # --- closure conflicts: merge, never rebase, never force ---------------------
 # specs/quality-receipt-closure.md AC11.
@@ -1872,8 +1867,6 @@ done
 for token in "Closure: [complete / partial" "closure engine failed"; do
   assert_contains "$DONE_SECTION" "$token" "closure record: the Done section names '$token'"
 done
-assert_contains "$flat_ca" "closure repair" \
-  "closure record: closure repair commits stay named in the wrap-up flow"
 
 # --- closure loop table: the three pointers now name real sections ----------
 LOOP_TABLE="$(section_body "$CA_FILE" "## Action map")"

@@ -24,16 +24,14 @@ CONTRACT=".agents/skills/wrap-up-session/references/routines.md"
 for tree in .agents; do
   skill="$tree/skills/wrap-up-session/SKILL.md"
 
-  # --- sink 1: the session file, tasks/sessions/<date>-<branch-slug>-<a>.md ---
+  # --- the step list's one home: the PR body -------------------------------
   step2="$(awk '/^### Task register/{f=1;next} f&&/^##/{exit} f' "$skill")"
   # The rule itself lives in the contract's wrap-up section; the skill points at it.
   rows="$(awk '/^### Step-ledger rows/{f=1;next} f&&/^##/{exit} f' "$CONTRACT")"
   assert_contains "$step2" "Step-ledger rows" \
     "AC9: $tree § Task register points at the contract's step-ledger rule"
-  assert_contains "$rows" "step list" \
-    "AC9: $tree Step 2 writes the routine's step list into the session file"
-  assert_contains "$rows" "tasks/sessions/" \
-    "AC9: $tree the step-ledger rows name the session file's location"
+  assert_contains "$rows" "step list into the PR body" \
+    "AC9: $tree Step 2 writes the routine's step list into the PR body"
   assert_contains "$rows" "skip:" \
     "AC9: $tree Step 2 retains a skipped row carrying its reason"
 
@@ -68,8 +66,8 @@ assert_file_matches "$CONTRACT" '^## Step ledger' \
   "AC9: the contract has a Step ledger section the skill can cite"
 assert_prose_contains "$CONTRACT" "keeps its row" \
   "AC9: the contract states a step that could not run keeps its row"
-assert_prose_contains "$CONTRACT" 'the session file and into the PR body' \
-  "AC9: the contract names both sinks together, so neither can be dropped alone"
+assert_prose_contains "$CONTRACT" 'that list into the PR body, always' \
+  "AC9: the contract names the PR body as the step list's home"
 
 # --- the two artifacts agree on the marker -----------------------------------
 # One literal token, so a routine emits it and a reviewer greps it. Two spellings

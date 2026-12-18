@@ -533,8 +533,8 @@ is nothing to flag.
 
 ### Step 6.5.1 — Old Task-File Layout Check
 
-The synced skills keep each plan in `tasks/plans/<feature>.md` and each session
-summary in `tasks/sessions/`. A `tasks/todo.md` that still holds `## Plan:` blocks
+The synced skills keep each plan in `tasks/plans/<feature>.md`, and the
+migration moves old session summaries to `tasks/sessions/`. A `tasks/todo.md` that still holds `## Plan:` blocks
 or `## Session Summary` headings is the old layout. Detect it and print the one
 command; never run it, as Step 6.5 never migrates the learning store for the user:
 

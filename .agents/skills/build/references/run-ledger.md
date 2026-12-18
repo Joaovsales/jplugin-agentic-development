@@ -32,7 +32,6 @@ or nothing for a session that never reached a ledger write.
 | `/build` § Phase 6 | a build run, once every slice has closed | the build's own facts: `--slice` repeats, `--model`, `--spec`, `--session` |
 | `/wrap-up-session` § *The Pull Request* | every session that reaches Ship, once the branch is pushed — the one step all fourteen lanes run | the same run again, adding `--pr` and `--session`; the only record a lane that never ran `/build` gets |
 | `/receive-review` | a reviewer asks for changes on an open PR | the parent `changes_requested`, then a rework run with `--parent` |
-| the merge or the close | whoever merges or closes the PR | `decide --result merged` or `--result closed`: the human result |
 
 The two recording callers write the **same** run through the same idempotent
 `record`. The run id follows from the branch and the base (§ *The base*), so the
@@ -134,23 +133,20 @@ and keeps it; `stats` does not read it. The write takes the same per-run
 lock as `record` and `decide` and refuses a malformed stored record; a
 `candidates` field that is not an object is malformed. The schema stays `run-ledger/1`.
 
-## The merge or close — the human result
+## The merge or close — read from GitHub
 
-Whoever merges or closes the PR — the owner, or the job that performs the
-merge, next to its `task-registry closes` call — records the decision on the
-branch's latest run. Automating this step is #457 and is not part of the
-recording change above; until it lands, a run reaches its totals only when this
-`decide` runs (§ *A record is not a rate*):
+Nobody records the merge. `stats --github` asks GitHub, through `gh`, for the
+state of every PR whose runs carry no final result: a merged PR counts as
+`merged`, one closed without merging as `closed`, and an open one stays
+`open`. A PR it cannot read stops `stats` with the PR number and gh's reason,
+because counting it open would hide the failure. Without `--github`, `stats`
+reads only the records and makes no network call.
 
-```bash
-run="$(python3 <this skill>/../build/scripts/run_ledger.py last --branch <branch>)"
-python3 <this skill>/../build/scripts/run_ledger.py decide --run-id "$run" --result merged   # or --result closed
-```
-
-`merged` and `closed` are final: `decide` refuses to change them, since
-a final human decision is never overwritten — and `record` has no option
-that sets a human result at all, so a later run cannot either. Deciding the same
-result twice is a no-op.
+`decide --result merged` or `--result closed` still records a result by hand,
+and a recorded result wins over GitHub's. `merged` and `closed` are final:
+`decide` refuses to change them, since
+a final human decision is never overwritten, and `record` has no option that
+sets a human result. Deciding the same result twice is a no-op.
 
 Both writers hold the same per-run OS lock across read, validation and atomic
 replacement: `flock` on Unix, a one-byte `msvcrt` lock on Windows. A writer
@@ -160,8 +156,8 @@ the ignored `.lock` files stay in place so waiters keep using the same file.
 
 ## A record is not a rate
 
-Recording makes the run exist; it does not make a total known. With one record
-and **no** `decide`, `stats` prints:
+Recording makes the run exist; it does not make a total known. With one record,
+**no** `decide` and no `--github`, `stats` prints:
 
 ```
 run-ledger: runs=1 prs=1 merged=0 closed=0 open=1
@@ -169,16 +165,15 @@ run-ledger: first_pass_rate=unknown — no decided PRs
 run-ledger: attempts_per_merged_pr=unknown — no merged PRs
 ```
 
-After `decide --result merged` the same ledger prints
-`first_pass_rate=1/1 (100%)` and `attempts_per_merged_pr=1.00`. So the first line
-counts the run and shows the PR as `open` while every rate stays `unknown` until
-the merge-time `decide` exists (#457). Recording the run is what makes that
-number possible later; it never invents one now.
+Once the PR merges, `stats --github` (or a `decide --result merged`) prints
+`first_pass_rate=1/1 (100%)` and `attempts_per_merged_pr=1.00` for the same
+ledger. Recording the run is what makes that number possible later; it never
+invents one now.
 
 ## Reading the ledger
 
 ```bash
-python3 <this skill>/../build/scripts/run_ledger.py stats
+python3 <this skill>/../build/scripts/run_ledger.py stats --github
 ```
 
 A PR is a chain of runs linked by `parent_run_id`. First pass is a PR merged

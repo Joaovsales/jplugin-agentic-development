@@ -7,12 +7,14 @@
                          [--session ID] [--ledger DIR]
     run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
     run_ledger.py last   --branch B [--ledger DIR]
-    run_ledger.py stats  [--ledger DIR]
+    run_ledger.py stats  [--github] [--ledger DIR]
 
 Each run is `<ledger>/<run-id>.json` (default ledger `tasks/runs`). The default
 run id is `<branch slug>-<base SHA[:12]>`, so recording the same run again
 lands on the same file. `record` has no option that sets the human result:
-only `decide` does, and `merged` and `closed` are final.
+only `decide` does, and `merged` and `closed` are final. Nobody has to run
+`decide` after a merge: `stats --github` reads each undecided PR's state from
+GitHub through `gh` instead.
 
 `--session ID` adds the session to the record's `sessions`, with the tokens its
 Claude Code transcript (and its sub-agents') billed per model and class, read
@@ -35,6 +37,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -153,7 +156,9 @@ def build_parser() -> argparse.ArgumentParser:
     last = sub.add_parser("last", allow_abbrev=False, help="print the newest run id on a branch")
     last.add_argument("--branch", required=True)
 
-    sub.add_parser("stats", allow_abbrev=False, help="print the derived totals")
+    stats = sub.add_parser("stats", allow_abbrev=False, help="print the derived totals")
+    stats.add_argument("--github", action="store_true",
+                       help="read the merged or closed state of undecided PRs from GitHub through gh")
     for p in sub.choices.values():
         p.add_argument("--ledger", type=Path, default=Path(DEFAULT_LEDGER))
     return parser
@@ -413,6 +418,27 @@ def _outcome(chain: List[Dict[str, object]]) -> str:
     return "merged" if "merged" in results else "closed" if "closed" in results else "open"
 
 
+def _chain_pr(chain: List[Dict[str, object]]) -> Optional[int]:
+    """The PR of a chain's newest run that names one."""
+    prs = [r["pr"] for r in chain if r.get("pr")]
+    return prs[-1] if prs else None
+
+
+def _github_outcome(pr: int) -> str:
+    """`merged`, `closed` or `open`, as GitHub reports the PR in the current repository."""
+    try:
+        done = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{pr}",
+                               "--jq", '(.merged_at != null | tostring) + " " + .state'],
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Refused(f"stats --github: could not read PR #{pr}: {exc}")
+    merged, _, state = done.stdout.strip().partition(" ")
+    if done.returncode != 0 or merged not in ("true", "false") or not state:
+        reason = (done.stderr.strip().splitlines() or [done.stdout.strip() or "no output"])[-1]
+        raise Refused(f"stats --github: could not read PR #{pr}: {reason}")
+    return "merged" if merged == "true" else "closed" if state == "closed" else "open"
+
+
 def _chain_usage(chain: List[Dict[str, object]]) -> Optional[Dict[str, Dict[str, int]]]:
     """Billed tokens per model and class across a PR's runs, each session once; None when
     a run has no session or a session's tokens are unknown."""
@@ -448,10 +474,14 @@ def _usage_stats(merged: List[List[Dict[str, object]]]) -> Tuple[str, str]:
 def cmd_stats(args: argparse.Namespace) -> int:
     records = load_ledger(args.ledger)
     chains = _chains(records)
-    merged = [c for c in chains if _outcome(c) == "merged"]
-    closed = [c for c in chains if _outcome(c) == "closed"]
+    outcomes = [_outcome(c) for c in chains]
+    if args.github:
+        outcomes = [_github_outcome(_chain_pr(c)) if o == "open" and _chain_pr(c) else o
+                    for c, o in zip(chains, outcomes)]
+    merged = [c for c, o in zip(chains, outcomes) if o == "merged"]
+    closed = [c for c, o in zip(chains, outcomes) if o == "closed"]
     decided = len(merged) + len(closed)
-    first = sum(1 for c in merged if len(c) == 1 and c[0].get("decisions") == ["merged"])
+    first = sum(1 for c in merged if len(c) == 1 and "changes_requested" not in c[0].get("decisions", []))
     rate = f"{first}/{decided} ({round(100 * first / decided)}%)" if decided else "unknown — no decided PRs"
     attempts = (f"{sum(len(c) for c in merged) / len(merged):.2f}" if merged
                 else "unknown — no merged PRs")
