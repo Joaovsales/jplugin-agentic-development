@@ -533,15 +533,9 @@ def _select(registry: Registry, routine):
     a configuration mistake, and it exits 2 rather than looking like an empty day.
     """
     config = registry.config
-    if not routine:
-        return "task-registry: `select` requires --routine <name>", 2
-    if routine in registry_config.PRODUCER_ROUTINES:
-        return _producer_refusal(routine, "select"), 2
-    if routine not in config.routine_selectors:
-        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
-        return (
-            f"task-registry: unknown routine {routine!r} — configured routines: {known}"
-        ), 2
+    refusal = _routine_refusal(config, routine, "select")
+    if refusal:
+        return refusal, 2
 
     # The routine contract states three preconditions and calls them asserted "once
     # at routine start". `select` IS routine start -- it is the only one of these
@@ -702,15 +696,9 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool, claimant: 
     """Take the issue's lease where the tracker has leases, write the claim label,
     then best-effort repair GitHub's native status."""
     config = registry.config
-    if not routine:
-        return "task-registry: `claim` requires --routine <name>", 2
-    if routine in registry_config.PRODUCER_ROUTINES:
-        return _producer_refusal(routine, "claim"), 2
-    if routine not in config.routine_selectors:
-        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
-        return (
-            f"task-registry: unknown routine {routine!r} — configured routines: {known}"
-        ), 2
+    refusal = _routine_refusal(config, routine, "claim")
+    if refusal:
+        return refusal, 2
     if not task_ref:
         return "task-registry: `claim` requires the issue this routine is claiming", 2
 
@@ -895,12 +883,20 @@ def _claim_run_url(registry: Registry) -> Optional[str]:
     return f"https://github.com/{repository.casefold()}/actions/runs/{run_id}"
 
 
-def _producer_refusal(routine: str, command: str) -> str:
-    """A producer is not unknown — it is the wrong direction.
+def _routine_refusal(config, routine, command: str) -> Optional[str]:
+    """Why `command` cannot run for `routine` (exit 2), or None when it is a configured consumer.
 
-    Saying "unknown routine" would send the operator to add a selector for it,
-    which load-time validation then refuses. Name the real mistake instead.
+    A producer is not unknown — it is the wrong direction. Saying "unknown
+    routine" would send the operator to add a selector for it, which load-time
+    validation then refuses. Name the real mistake instead.
     """
+    if not routine:
+        return f"task-registry: `{command}` requires --routine <name>"
+    if routine not in registry_config.PRODUCER_ROUTINES:
+        if routine in config.routine_selectors:
+            return None
+        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
+        return f"task-registry: unknown routine {routine!r} — configured routines: {known}"
     return (
         f"task-registry: {routine!r} is a producer routine — it files issues, it does "
         f"not select them. `{command}` takes a consumer routine; run "
