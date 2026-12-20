@@ -101,10 +101,9 @@ Invoke `/build` for `specs/wrap-up-pr-check.md`.
 Plan: `## Plan: Check every PR for wrap-up in CI` in `tasks/plans/wrap-up-pr-check.md`, 1 slice, ready set <1>.
 Files: .github/workflows/wrap-up-check.yml, .agents/skills/wrap-up-session/scripts/pr_wrapup_check.py, .agents/skills/wrap-up-session/scripts/batch.py, .agents/skills/wrap-up-session/SKILL.md, AGENTS.md, tests/test-wrap-up-pr-check.sh.
 Instructions:
-1. Build only after #584 is merged; rebase this branch on master first.
-2. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
-3. Follow § Decisions; D3 is open until the owner answers it. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
-4. Close the slice with a `> Handover:` line, then run `/quality-gate` and `/wrap-up-session`.
+1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
+2. Follow § Decisions; D3 is open until the owner answers it. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+3. Close the slice with a `> Handover:` line, then run `/quality-gate` and `/wrap-up-session`.
 Constraints: no GitHub API call and `contents: read` only; the body never reaches the shell unquoted; `Docs only:` globs come from the base commit.
 ```
 

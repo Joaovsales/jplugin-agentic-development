@@ -1,6 +1,5 @@
 ## Plan: Check every PR for wrap-up in CI
 > Spec: specs/wrap-up-pr-check.md
-> Depends on #584 (wrap-up commits the run record). Build after it merges.
 - [ ] Check every PR for wrap-up in CI <!-- task-id: plan.specs-wrap-up-pr-check-md -->
 
 ### Slice 1/1 — Wrap-up PR check
