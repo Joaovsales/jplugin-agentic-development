@@ -253,8 +253,8 @@ EOF
 # --- the ledger rule itself --------------------------------------------------
 assert_prose_contains "$CANON" "skip: <reason>" \
   "Contract: a step that could not run is retained with skip: <reason>"
-assert_prose_contains "$CANON" "into the session file" \
-  "Contract: the executed step list is written to the session file"
+assert_prose_contains "$CANON" "step list into the PR body" \
+  "Contract: the executed step list is written to the PR body"
 
 # --- concurrency claim -------------------------------------------------------
 assert_prose_contains "$CANON" "in-progress" \

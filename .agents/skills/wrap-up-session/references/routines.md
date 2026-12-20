@@ -234,12 +234,8 @@ it cannot read counts as in flight.
 ## Step ledger
 
 Each routine below names an ordered, **mandatory** step list. The routine writes
-that list into the session file and into the PR body — both, always — and a step
-that could not run **keeps its row** carrying `skip: <reason>`.
-
-Two sinks rather than one, because each is blind where the other sees. The index
-is what a running session reads; the PR body is what a reviewer reads, and the
-omission that caused #93 is invisible in exactly the second one.
+that list into the PR body, always, and a step that could not run **keeps its
+row** carrying `skip: <reason>`.
 
 Silent omission is the one thing that is never allowed. Pipeline #93 shipped
 green with `/quality-gate` and the pre-push reviewers never having run — *not by
@@ -248,7 +244,7 @@ backstop at all for an **absent gate**, because an absent gate leaves no trace i
 the diff a human reads. A materialized row does.
 
 Steps marked **non-skippable** may still fail to run, but they may never be
-dropped: their row reaches the session file and the PR body either executed or
+dropped: their row reaches the PR body either executed or
 carrying its reason.
 
 ### The shared spine
@@ -460,16 +456,12 @@ keep their existing contracts.
 
 ### Step-ledger rows
 
-Write the routine's executed step list into the session file,
-`tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md` (`/wrap-up-session` § *Task register*),
-under its `## Session Summary` heading, one row per mandatory step. A step that could not run **keeps its row**, carrying
-`skip: <reason>` — retained, never deleted. Silent omission is the one thing
-that is never allowed here, because a deleted row reads as a routine that never
-had that gate, and an absent gate leaves no trace in the diff a reviewer reads.
-Each routine's list is in § *Step ledger* above.
-
-The same step list goes in the PR body — every mandatory step, and every
-skipped one retained with `skip: <reason>`.
+Write the routine's executed step list into the PR body, one row per mandatory
+step. A step that could not run **keeps its row**, carrying `skip: <reason>` —
+retained, never deleted. Silent omission is the one thing that is never allowed
+here, because a deleted row reads as a routine that never had that gate, and an
+absent gate leaves no trace in the diff a reviewer reads. Each routine's list is
+in § *Step ledger* above.
 
 ### What the branch tells you
 
@@ -601,7 +593,7 @@ What that changes is stated where it applies: `/wrap-up-session` § *Quality rec
 | Issue already carries the claim label | Skipped as in-flight while its lease holds; `reclaimable` once the lease lapsed with no open PR. |
 | GitHub unreachable over REST (`gh api user` fails) | Asserted **once at routine start**, loudly. Every routine depends on the registry; degrading per-routine gave two different answers to one missing capability. |
 | No candidate found | Exit silently and successfully. A routine with nothing to do is not a failure. |
-| A mandatory step could not run | Its row stays in the session file and the PR body with `skip: <reason>`. |
+| A mandatory step could not run | Its row stays in the PR body with `skip: <reason>`. |
 | `janitor` with no `verify-<app>` skill | Stops at doctor, loud non-zero, names `/create-verification-skill`. No branch, no PR. |
 | Producer branch already exists today | Loud non-zero, no second branch. |
 | Producer sweep verified nothing | Record written with `Filed: none`, PR opened, title suffixed `— clean`. |

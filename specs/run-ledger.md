@@ -10,6 +10,8 @@ implementation_paths:
 
 # Spec: Run ledger — one durable record per build run
 
+> **Amended** by `specs/wrap-up-check-in-recap.md` (2026-12-18): nobody records the merge; `stats --github` reads it from GitHub, and `decide` stays as a manual override.
+
 > Origin: #442 · Designed 2026-11-18 · Review status: **unattended improve-lane run, critic lens run inline** (no sub-agent tool in this worker: 0 MUST-FIX, 3 SHOULD-FIX applied, 1 declined as D7)
 > Visual: specs/run-ledger.plan.html
 
