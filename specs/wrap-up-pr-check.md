@@ -113,7 +113,7 @@ Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 3. Close the slice with a `> Handover:` line, then run `/quality-gate` and `/wrap-up-session`.
-Constraints: no GitHub API call and `contents: read` only; the body never reaches the shell unquoted; `Docs only:` globs come from the base commit.
+Constraints: no GitHub API call and `contents: read` only; the body never reaches the shell unquoted; `Docs only:` globs and the diff come from the merge base.
 ```
 
 ## Acceptance Criteria
