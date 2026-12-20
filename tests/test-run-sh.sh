@@ -9,8 +9,9 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BOX="$(fixture_dir)"
 # run_box [VAR=value]... <command>... — run a fixture suite with the library's CI
 # knobs (REQUIRE_ALL, REQUIRE_BROWSER) unset; CI exports them, and a run that
-# wants one sets it back through a leading VAR=value.
-run_box() { env -u REQUIRE_ALL -u REQUIRE_BROWSER "$@"; }
+# wants one sets it back through a leading VAR=value. TEST_IN_DOCKER=0 keeps a
+# Windows host with Docker up from handing the box to the container.
+run_box() { env -u REQUIRE_ALL -u REQUIRE_BROWSER TEST_IN_DOCKER=0 "$@"; }
 
 # A miniature repo: the real runner and library plus three one-line test files.
 mkdir -p "$BOX/tests"
@@ -85,6 +86,28 @@ rm -f "$BOX/tests/test-silent.sh"
 
 ENV_OUT="$(run_box TEST_JOBS=2 bash "$BOX/tests/run.sh" </dev/null 2>&1)"
 assert_contains "$ENV_OUT" "(jobs=2)" "TEST_JOBS: the environment sets the job count"
+CPUS="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)"
+DEFAULT_OUT="$(run_box env -u TEST_JOBS bash "$BOX/tests/run.sh" </dev/null 2>&1)"
+assert_contains "$DEFAULT_OUT" "(jobs=$CPUS)" "default: one job per CPU when nothing sets the count"
+
+# --- Docker hand-off: Windows with a daemon, or TEST_IN_DOCKER=1 -------------
+# tests/docker.sh is a stub that shows what it was handed; uname and docker are
+# stubs too, so the Windows branch runs on any host.
+mkdir -p "$BOX/winbin"
+printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$BOX/winbin/uname"
+printf '#!/bin/sh\n[ "$1" = info ] && exit "${DOCKER_INFO_EXIT:-0}"\nexit 9\n' > "$BOX/winbin/docker"
+chmod +x "$BOX/winbin/uname" "$BOX/winbin/docker"
+printf '%s\n' 'printf "docker.sh got: %s\n" "$*"' > "$BOX/tests/docker.sh"
+HANDOFF="$(run_box TEST_IN_DOCKER= PATH="$BOX/winbin:$PATH" bash "$BOX/tests/run.sh" --jobs 2 tests/test-alpha.sh </dev/null 2>&1)"
+assert_eq "docker.sh got: --jobs 2 tests/test-alpha.sh" "$HANDOFF" \
+  "docker: on Windows with a daemon, the run and its arguments go to tests/docker.sh"
+NATIVE="$(run_box TEST_IN_DOCKER= DOCKER_INFO_EXIT=1 PATH="$BOX/winbin:$PATH" bash "$BOX/tests/run.sh" tests/test-alpha.sh </dev/null 2>&1)"
+assert_contains "$NATIVE" "RESULT: all 1 test files passed" "docker: on Windows with no daemon, the run stays native"
+NATIVE="$(run_box TEST_IN_DOCKER=0 PATH="$BOX/winbin:$PATH" bash "$BOX/tests/run.sh" tests/test-alpha.sh </dev/null 2>&1)"
+assert_contains "$NATIVE" "RESULT: all 1 test files passed" "docker: TEST_IN_DOCKER=0 keeps a Windows run native"
+FORCED="$(run_box TEST_IN_DOCKER=1 bash "$BOX/tests/run.sh" tests/test-alpha.sh </dev/null 2>&1)"
+assert_eq "docker.sh got: tests/test-alpha.sh" "$FORCED" "docker: TEST_IN_DOCKER=1 hands any host's run to tests/docker.sh"
+rm -f "$BOX/tests/docker.sh"
 
 rm -f "$BOX/tests/test-beta.sh"
 GREEN="$(run_box bash "$BOX/tests/run.sh" --jobs 2 </dev/null 2>&1)"; GSTATUS=$?

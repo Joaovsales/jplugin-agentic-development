@@ -144,7 +144,7 @@ Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 
 | Result | Action |
 |--------|--------|
-| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body |
+| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and from gate round 3 (`/quality-gate` § *Rounds*) list the receipt's unresolved findings under `Known limits` |
 | `receipt: stale record-only base <sha> (tasks/** only)` | Follow `references/closure-actions.md` § *Record-only closure*. The closure loop checks the PR target merge-base before running the full suite. |
 | `receipt: stale verdict HOLD` | The gate already reviewed this tree and left a HOLD — see *Approving a HOLD*. Never re-run the gate for it |
 | `receipt: stale diff-changed parent <fp> delta <path> ...` | Invoke `/quality-gate --scope <delta paths> --parent <fp>` **once** |
@@ -180,13 +180,13 @@ exact command the solo `/build` baseline ran. A cached green result prints
 **Wait for the background test task.** Launch full, affected, and targeted
 test commands through `cached-suite.sh` as a background task
 (`run_in_background` on Claude Code) and wait for its completion notification.
-The wrapper waits for a suite slot and reports when it starts. While it runs,
+The wrapper waits for the running suite and reports when it starts. While it runs,
 do only work that leaves the working tree alone, such as drafting the PR body
 in a scratch file. Never wait in a foreground `sleep` or agent-side poll loop.
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
 already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout or the manual recovery
+failure to fix, and never count it as a fix attempt. Report the timeout
 the wrapper printed. If tests fail, fix the root cause and re-run. Still failing
 after 2 fix attempts: report, do not push, and end through § *Terminal PR assertion*.
 

@@ -21,7 +21,7 @@ outcome() { run "$PY" "$SCRIPT" "$@"; }
 
 begin_case "a real cached-suite refusal at the checkpoint"
 # AC 6 at the interface the build actually uses: slice_outcome.py running the real
-# wrapper, in a disposable repository, with a real abandoned claim on disk.
+# wrapper, in a disposable repository, with the lock held by a live process.
 WRAPPER="$(under_test .agents/skills/build/scripts/cached-suite.sh)"
 REPO="$(fixture_repo)"
 printf 'one\n' > "$REPO/file.txt"
@@ -30,9 +30,9 @@ git -C "$REPO" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -
 # The claim path comes from the same query the wrapper uses, so a temporary-directory
 # alias or another spelling from Git cannot make the fixtures disagree with it.
 CLAIM="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/cached-suite/lock"
-DEAD="$(bash -c 'printf %s $$')"   # a pid that has already exited, not a guessed one
+sleep 300 & HOLDER=$!   # a live holder, so the wrapper waits and then refuses
 mkdir -p "$CLAIM"
-printf '%s 2026-01-01T00:00:00Z\n' "$DEAD" > "$CLAIM/owner"
+printf '%s 2026-01-01T00:00:00Z\n' "$HOLDER" > "$CLAIM/owner"
 cp -p "$CLAIM/owner" "$BOX/owner.before"
 OWNER_INODE_BEFORE="$(ls -i "$CLAIM/owner" | awk '{print $1}')"
 MARKER="$BOX/command-ran"
@@ -42,26 +42,26 @@ rm -f "$MARKER"
 # from the repository whose claim this case is about.
 run_repo() {  # run_repo <args...> — slice_outcome.py, from inside the fixture repo
   status=0
-  output="$( ( cd "$REPO" && "$PY" "$SCRIPT" "$@" </dev/null ) 2>&1 )" || status=$?
+  output="$( ( cd "$REPO" && CACHED_SUITE_MAX_WAIT_SECONDS=0 "$PY" "$SCRIPT" "$@" </dev/null ) 2>&1 )" || status=$?
 }
 run_repo --agent true -- bash "$WRAPPER" -- bash -c "printf 'ran\\n' > '$MARKER'"
-assert_exit 3 "abandoned claim: the checkpoint exits 3, so the slice stays open"
+assert_exit 3 "held lock: the checkpoint exits 3, so the slice stays open"
 assert_contains "$output" "verification_result=Unknown slice_result=Unknown NOT_VERIFIED" \
-  "abandoned claim: the checkpoint reports NOT_VERIFIED, never a failed verification"
+  "held lock: the checkpoint reports NOT_VERIFIED, never a failed verification"
 assert_contains "$output" "not checked: verification — cached-suite: a suite is already running" \
-  "abandoned claim: the reason is the wrapper's own refusal line"
-assert_contains "$output" "rm -rf " "abandoned claim: the operator's recovery steps pass through to the caller"
-assert_file_absent "$MARKER" "abandoned claim: the wrapped command did not run"
-assert_file_exists "$CLAIM/owner" "abandoned claim: the claim is still there afterwards"
-assert_true "abandoned claim: the checkpoint's refusal left the owner record byte-for-byte unchanged" -- \
+  "held lock: the reason is the wrapper's own refusal line"
+assert_file_absent "$MARKER" "held lock: the wrapped command did not run"
+assert_file_exists "$CLAIM/owner" "held lock: the lock is still there afterwards"
+assert_true "held lock: the checkpoint's refusal left the owner record byte-for-byte unchanged" -- \
   cmp -s "$BOX/owner.before" "$CLAIM/owner"
 assert_eq "$OWNER_INODE_BEFORE" "$(ls -i "$CLAIM/owner" | awk '{print $1}')" \
-  "abandoned claim: the checkpoint did not replace the record (same file)"
+  "held lock: the checkpoint did not replace the record (same file)"
+kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 
 # A failed acquisition with no claim on disk, through the checkpoint: it must be a
 # refusal (no verification result), never a failed verification. The failure is a
-# real one — a `mkdir` stub that fails for this one path only — and the abandoned
-# claim above is cleared first, so nothing is on the path.
+# real one — a `mkdir` stub that fails for this one path only — and the held
+# lock above is cleared first, so nothing is on the path.
 rm -rf "$CLAIM"
 STUBDIR="$BOX/mkdir-stub"
 mkdir -p "$STUBDIR"
@@ -79,7 +79,7 @@ run_repo --agent true -- env PATH="$STUBDIR:$PATH" bash "$WRAPPER" -- bash -c "p
 assert_exit 3 "absent claim: the checkpoint exits 3, so the slice stays open"
 assert_contains "$output" "verification_result=Unknown slice_result=Unknown NOT_VERIFIED" \
   "absent claim: NOT_VERIFIED, never a failed verification"
-assert_contains "$output" "the claim was gone before it could be inspected" \
+assert_contains "$output" "the lock was gone before it could be inspected" \
   "absent claim: the reason carries the honest detail"
 assert_not_contains "$output" "rm -rf" \
   "absent claim: no cleanup command reaches the caller for a path that is not there"

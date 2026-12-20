@@ -87,7 +87,7 @@ Before entering the loop:
 
 1. **Branch safety**: Confirm we are not on `main`, `master`, or `develop`. If we are, stop and ask user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If uncommitted changes exist that aren't from this session, stop and ask user how to handle them.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — yolo mode cannot loop on a broken baseline. Wait for the build's background test task to start and finish. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 4. **Idea capture**: Write the user's idea verbatim to `tasks/yolo-idea.md` (overwrite any previous). This is the source-of-truth prompt that survives context resets.
 5. **Initialize log**: Create `tasks/yolo-log.md` if missing, with this header:
    ```markdown
@@ -148,9 +148,10 @@ Invoke the `/plan` skill on the current work item, with the following overrides:
 
 | `/plan` step | Yolo override |
 |---|---|
-| Step 1 — Interview | **Do not interview the user.** Synthesize a spec from the idea (or backlog item) and any context in `tasks/project-context.md`. If genuinely ambiguous: pick the most conservative interpretation. Every gap becomes an `assumed` row in § Decisions stating why; an `open` row is answered the same conservative way and recorded there too, instead of being left for a human. |
+| Step 1 — Interview | **Do not interview the user.** Synthesize a spec from the idea (or backlog item) and any context in `tasks/project-context.md`. If genuinely ambiguous: pick the most conservative interpretation. Every gap becomes an `assumed` row in § Decisions stating why; an `open` row is answered the same conservative way and recorded there too, instead of being left for a human. This override never answers a row whose ID begins `RV`: `/spec-review` wrote it for the user. |
 | Step 2 — Write spec | Run normally. Spec file must be written to `specs/<feature-name>.md`. |
-| Step 3 — Slice the spec | Run normally. `/slice` writes § Build Order and the plan block to `tasks/plans/<feature>.md`. |
+| Step 3 — Slice the spec | Run as `/slice specs/<feature>.md --unattended`. `/slice` writes § Build Order and the plan block to `tasks/plans/<feature>.md`, and its readiness gate requires the review. |
+| Step 3.5 — Review the spec | Run `slice.py review-trigger --spec specs/<feature>.md --unattended`: an unattended run is always reviewed, so it prints `review: required`, or `review: done` on a resumed spec that already records a review. On `required`, `/spec-review` dispatches its reviewer and asks nothing; on `done`, nothing is dispatched. If `/slice` then prints `not ready: <ids>`, do not cross it (`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*): write `## HALT — not ready: <ids>` to `tasks/yolo-log.md` with each open row's finding and stop the loop. |
 | Step 4 — Present | Run normally — it asks nothing anyway. |
 | Step 5 — Divergence check | Run normally. If divergence found, log it to `tasks/yolo-log.md` and proceed — do not prompt the user. |
 | Step 6 — Hand over | Prints no prompt; Phase B invokes `/build` in place instead of waiting for a fresh session to pick up the build prompt. |
@@ -220,6 +221,7 @@ HALT (escalate to user) when:
 - **Unrecoverable pre-flight**: dirty tree, red baseline, protected branch.
 - **Push permanently rejected**: branch protection, permission denied (network errors retry per `/wrap-up-session`).
 - **No single plan to resume**: `slice.py active` exits 2. Report its stderr, which names the tied plans or the refusal, and stop.
+- **Spec not ready**: `/slice` prints `not ready: <ids>` after `/spec-review` (Phase A, Step 3.5). Write `## HALT — not ready: <ids>` to `tasks/yolo-log.md` with each open row's finding and stop: only the user settles a row whose ID begins `RV`.
 
 When halting, write a final entry to `tasks/yolo-log.md` titled `## HALT — <reason>` with diagnostic context. Do not silently exit.
 

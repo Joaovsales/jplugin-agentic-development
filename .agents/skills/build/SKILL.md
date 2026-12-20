@@ -109,17 +109,15 @@ progress and drift further before finding out. Merge `main` in frequently.
 **Wait for the background test task.** Launch full, affected, and targeted
 test commands through `cached-suite.sh -- <command>` as a background task
 (`run_in_background` on Claude Code) and wait for its completion notification.
-The wrapper waits for a suite slot and reports when it starts; extra slots on
-Linux require measured memory headroom for the command. The wrapper defaults
-to two slots on Linux and one elsewhere. Set `CACHED_SUITE_SLOTS` consistently
-across the clone, `CACHED_SUITE_MARGIN_KIB` to change the 2 GiB safety margin,
-or `CACHED_SUITE_MAX_WAIT_SECONDS` to change the three-hour wait. While the task runs,
+The wrapper runs one suite at a time per clone: it waits for the running suite
+and reports when it starts. `CACHED_SUITE_MAX_WAIT_SECONDS` changes the
+three-hour wait. While the task runs,
 do only work that leaves the working tree alone. Never wait in a foreground
 `sleep` or agent-side poll loop.
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
 already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout or the manual recovery
+failure to fix, and never count it as a fix attempt. Report the timeout
 the wrapper printed.
 
 ### Pre-Flight: Link the Feature Issue

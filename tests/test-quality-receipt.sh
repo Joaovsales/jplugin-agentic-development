@@ -151,6 +151,7 @@ mint_nonce() {
   NONCE="$(printf '%s\n' "$out" | awk '/^review-nonce: /{print $2}')"
   CANARY="$(printf '%s\n' "$out" | awk '/^builder-canary: /{print $2}')"
   NONCE_REPO="$1"
+  NONCE_ROUND="$(printf '%s\n' "$out" | awk '/^round: /{print $2}')"
 }
 
 # patch_outcome <in> <out> <python statements over o (the outcome) and r (its review)>
@@ -215,6 +216,18 @@ BRANCH_SAN="$(git -C "$REPO2" rev-parse --abbrev-ref HEAD | tr '/' '-')"
 assert_file_exists "$STORE2/branch-$BRANCH_SAN.json" "write: stores the branch pointer"
 assert_file_contains "$STORE2/branch-$BRANCH_SAN.json" "\"fingerprint\": \"$FP2\"" "write: pointer names this fingerprint"
 assert_contains "$OUT" "base $(fp_field 1 "$FP_OUT")" "write: identifies the resolved base of the reviewed diff"
+assert_contains "$OUT" "round: 1" "write: the branch's first receipt is round 1"
+assert_file_contains "$STORE2/branch-$BRANCH_SAN.json" '"round": 1' "write: the pointer records the round"
+
+# set_round <store> <branch> <n>: the pointer as if <n> gate rounds had run on the branch.
+set_round() {
+  "$TEST_PYTHON" - "$1/branch-$2.json" "$3" <<'PY'
+import json, sys
+pointer = json.load(open(sys.argv[1]))
+pointer["round"] = int(sys.argv[2])
+json.dump(pointer, open(sys.argv[1], "w"))
+PY
+}
 
 # --- review evidence: a dispatched review is accepted only with verifiable evidence
 # (specs/single-fresh-reviewer.md AC1, AC3, AC6)
@@ -338,9 +351,24 @@ OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-redtests.json")"
 assert_contains "$OUT" "verdict STOP" "write: tests.exit != 0 forces STOP"
 
 # --- >3 unresolved SHOULD-FIX forces HOLD ----------------------------------
+set_round "$STORE2" "$BRANCH_SAN" 1
 make_outcome "$BOX/outcome-hold4.json" "$TREE2" no 4 GO 0 '"full"' ""
 OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-hold4.json")"
 assert_contains "$OUT" "verdict HOLD" "write: more than 3 unresolved SHOULD-FIX forces HOLD"
+assert_contains "$OUT" "round: 2" "write: the next receipt on the branch is the next round"
+mint_nonce "$REPO2"
+assert_eq "3" "$NONCE_ROUND" "nonce: names the round this gate run will record"
+make_outcome "$BOX/outcome-hold4.json" "$TREE2" no 4 GO 0 '"full"' ""
+make_outcome "$BOX/outcome-mustfix.json" "$TREE2" yes 0 GO 0 '"full"' ""
+
+# --- round 3: SHOULD-FIX are known limits, a MUST-FIX still stops ------------
+OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-hold4.json")"
+assert_contains "$OUT" "round: 3" "write: the third receipt on the branch is round 3"
+assert_contains "$OUT" "verdict GO" "write: from round 3, SHOULD-FIX findings no longer derive HOLD"
+assert_file_contains "$STORE2/$FP2.json" '"severity": "SHOULD-FIX"' "write: the round-3 SHOULD-FIX findings stay recorded"
+OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-mustfix.json")"
+assert_contains "$OUT" "verdict STOP" "write: from round 3, a MUST-FIX still forces STOP"
+set_round "$STORE2" "$BRANCH_SAN" 1
 
 # --- exactly 3 SHOULD-FIX stays GO -----------------------------------------
 make_outcome "$BOX/outcome-should3.json" "$TREE2" no 3 GO 0 '"full"' ""
@@ -403,9 +431,15 @@ printf 'second delta\n' > "$REPO2B/feature.txt"
 git -C "$REPO2B" add -A
 git -C "$REPO2B" -c commit.gpgsign=false commit -q -m "second delta"
 TREE2B3="$(fp_field 2 "$(receipt_in "$REPO2B" fingerprint --base main)")"
+set_round "$STORE2B" "$(git -C "$REPO2B" rev-parse --abbrev-ref HEAD | tr '/' '-')" 1
 make_outcome "$BOX/outcome-delta-carry2.json" "$TREE2B3" no 2 GO 0 '["feature.txt"]' ""
 OUT="$(receipt_in "$REPO2B" write --outcome "$BOX/outcome-delta-carry2.json" --parent "$FP2B2")"
 assert_contains "$OUT" "verdict HOLD" "write: SHOULD-FIX carried through a GO link back to the approved HOLD force HOLD"
+# From round 3 the carry stops counting too: the same delta as round 4 is GO.
+set_round "$STORE2B" "$(git -C "$REPO2B" rev-parse --abbrev-ref HEAD | tr '/' '-')" 3
+OUT="$(receipt_in "$REPO2B" write --outcome "$BOX/outcome-delta-carry2.json" --parent "$FP2B2")"
+assert_contains "$OUT" "round: 4" "write: a delta after round 3 is round 4"
+assert_contains "$OUT" "verdict GO" "write: from round 3, SHOULD-FIX carried up the chain no longer derive HOLD"
 
 # --- an inline review in the parent chain stays disclosed on a delta receipt --
 # The delta reviews only its own paths, so the parent's inline review still
@@ -650,5 +684,63 @@ printf '{"verdict": "HOLD"}\n' > "$BOX/escape.json"
 assert_refused 2 "receipt: not a fingerprint" "approve: a non-hex fingerprint exits 2 and names the refused fingerprint" -- \
   receipt_in "$REPO6" approve --fingerprint "../../../escape" --by mallory
 assert_file_not_matches "$BOX/escape.json" "mallory" "approve: never writes outside the receipt store"
+
+# ===========================================================================
+printf '\n--- review contract: a lens set other than the gate'"'"'s (specs/spec-review.md AC1) ---\n'
+# ===========================================================================
+
+# contract_check <lens set, comma-separated> <review text file> — runs
+# review_evidence's contract and findings parser against that lens set and
+# prints `ok` plus one line per finding, or `refused: <message>` with exit 2.
+contract_check() {
+  "$PY" -B - "$(dirname "$RECEIPT")" "$1" "$2" <<'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import review_evidence as rv
+lenses = tuple(sys.argv[2].split(","))
+with open(sys.argv[3], encoding="utf-8") as handle:
+    text = handle.read()
+try:
+    found = rv.review_findings(text, lenses)
+except rv.EvidenceError as error:
+    print(f"refused: {error}")
+    sys.exit(2)
+print("ok")
+for finding in found:
+    print(finding["number"], finding["severity"], finding["confidence"],
+          finding["autofix_class"], finding["owner"], finding["lens"])
+PYEOF
+}
+
+SPEC_FINDING='[MUST-FIX | confidence: 100 | autofix_class: manual | owner: human] specs/x.md:12 — the path does not exist'
+SPEC_LENSES="comprehension,zoom-out,readiness,design"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: 1 finding\n\n1. %s (lens: readiness)\n  failure: x\n2. [NITPICK | confidence: 50 | autofix_class: advisory | owner: agent] specs/x.md:3 — wording (lens: design)\n' "$SPEC_FINDING" > "$BOX/four-ok.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-ok.txt"
+assert_exit 0 "contract: a four-lens review that keeps the contract is accepted for the four-lens set"
+assert_contains "$output" "1 MUST-FIX 100 manual human readiness" "review_findings: reports finding 1's number, four axes and lens"
+assert_contains "$output" "2 NITPICK 50 advisory agent design" "review_findings: reports finding 2's number, four axes and lens"
+
+run contract_check "structure,deslop,security,design,tests" "$BOX/four-ok.txt"
+assert_exit 2 "contract: the same four-lens review is refused against the gate's five lenses"
+
+printf 'comprehension: none\nzoom-out: none\ndesign: 1 finding\n\n1. %s (lens: design)\n' "$SPEC_FINDING" > "$BOX/four-missing.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-missing.txt"
+assert_exit 2 "contract: a four-lens review with a missing lens line is refused"
+assert_contains "$output" "missing lens line: readiness" "contract: the refusal names the missing four-set lens"
+
+printf 'comprehension: none\nzoom-out: 2 findings\nreadiness: none\ndesign: none\n\n1. %s (lens: zoom-out)\n' "$SPEC_FINDING" > "$BOX/four-miscount.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-miscount.txt"
+assert_exit 2 "contract: a four-lens review whose count disagrees is refused"
+assert_contains "$output" "zoom-out: the lens line says 2, but 1 findings name it" "contract: the miscount refusal names the four-set lens and both counts"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: none\n\n1. %s\n' "$SPEC_FINDING" > "$BOX/four-untagged.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-untagged.txt"
+assert_exit 2 "contract: a four-lens finding with no lens tag is refused"
+assert_contains "$output" "finding 1 names no lens" "contract: the untagged refusal names the finding"
+
+printf 'comprehension: none\nzoom-out: none\nreadiness: 1 finding\ndesign: none\n\n1. %s (lens: structure)\n' "$SPEC_FINDING" > "$BOX/four-foreign.txt"
+run contract_check "$SPEC_LENSES" "$BOX/four-foreign.txt"
+assert_exit 2 "contract: a finding tagged with a lens outside the set is refused as untagged"
 
 finish

@@ -16,7 +16,10 @@ mechanical questions a human should never have to hold in their head:
   * **check** — after a slice closes, did its diff actually stay inside the
     surface it declared? Exit 1 on surface drift.
   * **readiness** — may a build prompt be printed at all? Not while a decision
-    is `open` or an open question blocks a slice (specs/readable-visual-plans.md).
+    is `open` or an open question blocks a slice (specs/readable-visual-plans.md),
+    nor while a required `/spec-review` has not run (specs/spec-review-trigger.md).
+  * **review-trigger** — does the spec need a `/spec-review`? A skip is written
+    into the spec as its `> Review: skipped` line (specs/spec-review-trigger.md).
 
 The glob matcher (`match_path`, `patterns_intersect`, `pattern_covered_by`) and
 the `implementation_paths` frontmatter reader live in `registry/globs.py`,
@@ -370,22 +373,244 @@ def _use_visual_plan_parser() -> None:
 
 
 def cmd_readiness(args: argparse.Namespace) -> int:
-    """Exit 0 silently when a build prompt may be printed, 1 with `not ready: <ids>`, 2 when unreadable."""
+    """Exit 0 silently when a build prompt may be printed, 1 with `not ready: <ids>`, 2 when unreadable.
+
+    The ids are the open decisions and blocking questions, then `review missing`
+    or `review stale` when the spec requires a `/spec-review` that its
+    `> Review:` line does not satisfy (`review_refusal`, specs/spec-review-trigger.md).
+    """
     _use_visual_plan_parser()
     from plan_md import SpecError  # noqa: E402  (path set up above)
     from plan_model import not_ready_ids, read_plan  # noqa: E402
 
     try:
         ids = not_ready_ids(read_plan(args.spec))
+        refusal = review_refusal(review_status(args.spec), review_criteria(args.spec, args.unattended), args.unattended)
+        if refusal:
+            ids.append(refusal)
     except SpecError as exc:
         print(f"slice: {args.spec}:{exc.line}: {exc.reason}", file=sys.stderr)
         return 2
-    except OSError as exc:
+    except (SpecPathError, SliceError, OSError) as exc:
         print(f"slice: {exc}", file=sys.stderr)
         return 2
     if ids:
         print("not ready: " + ", ".join(ids))
         return 1
+    return 0
+
+
+# ----------------------------------------------------- review requirement
+# specs/spec-review-trigger.md: whether a spec needs a `/spec-review`, read from
+# the spec, its § Build Order and the tree. `review-trigger` decides and, on a
+# skip, records the skip; `readiness` refuses a required review that never ran.
+
+SYSTEM_DESIGN_RE = re.compile(r"^##\s+System design\s*$", re.MULTILINE)
+CONTRACT_SECTIONS = ("Data models", "Component contracts", "Interfaces")
+REVIEW_SKIP_REASON = "one slice, one component, no contract change, attended run"
+# § Components: under a container a path's component is the next directory segment.
+COMPONENT_CONTAINERS = (".agents/skills", ".claude/skills", "skills", "packages", "apps", "services", "src")
+NO_COMPONENT_ROOTS = ("tests", "test", "specs", "tasks", "docs")
+_GLOB_CHARS_RE = re.compile(r"[*?\[{]")
+# § Shared scripts: the cross-skill import idiom, `os.path.join(<dir>, "..", "..", "<x>", "scripts")`.
+_CROSS_SKILL_IMPORT_RE = re.compile(
+    r"""(["'])\.\.\1\s*,\s*(["'])\.\.\2\s*,\s*(["'])(?P<skill>[^"'/]+)\3\s*,\s*(["'])scripts\5"""
+)
+
+# `spec-review` owns where the `> Review:` line goes (D11); its writer is imported, never copied.
+_SPEC_REVIEW_SCRIPTS = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "spec-review", "scripts")
+)
+
+
+def _expand_segment(tree: str, base: Sequence[str], segment: str, tail: Sequence[str]) -> set:
+    """The directory names under `base` that `segment` matches and whose `tail` matches something in `tree`.
+
+    With no tail the segment may name a file directly inside `base`; that
+    file's component is `base` itself, returned as its joined path.
+    """
+    names = set()
+    for found in glob.glob(os.path.join(tree, *base, segment)):
+        if os.path.isdir(found):
+            if not tail or glob.glob(os.path.join(found, *tail), recursive=True):
+                names.add(os.path.basename(found))
+        elif not tail and base:
+            names.add("/".join(base))
+    return names
+
+
+def path_components(pattern: str, tree: str = ".") -> set:
+    """The components a Surface path or glob belongs to, by the rule of § *Components*; empty for none.
+
+    A glob counts by its literal prefix; one that stops before the component
+    segment counts one component per directory it matches in `tree`.
+    """
+    parts = pattern.strip("/").split("/")
+    is_dir = pattern.endswith("/") or os.path.isdir(os.path.join(tree, *parts))
+    if parts[0] in NO_COMPONENT_ROOTS:
+        return set()
+    if len(parts) == 1:
+        return {parts[0]} if is_dir and not _GLOB_CHARS_RE.search(parts[0]) else set()
+    base: List[str] = []
+    for container in COMPONENT_CONTAINERS:
+        prefix = container.split("/")
+        if parts[: len(prefix)] == prefix and len(parts) > len(prefix):
+            base = prefix
+            break
+    segment, tail = parts[len(base)], parts[len(base) + 1:]
+    if _GLOB_CHARS_RE.search(segment):
+        return _expand_segment(tree, base, segment, tail) - set(NO_COMPONENT_ROOTS if not base else ())
+    if base and not tail and not is_dir:
+        return {"/".join(base)}  # a file directly inside a container belongs to the container
+    return {segment}
+
+
+def _cross_skill_importers(tree: str) -> Dict[str, set]:
+    """{skill: the other skills whose scripts import its `scripts/` through the idiom}, read from the tree as checked out."""
+    importers: Dict[str, set] = {}
+    skills_root = os.path.join(tree, ".agents", "skills")
+    for path in glob.glob(os.path.join(skills_root, "*", "scripts", "**", "*.py"), recursive=True):
+        importer = os.path.relpath(path, skills_root).replace(os.sep, "/").split("/", 1)[0]
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        for match in _CROSS_SKILL_IMPORT_RE.finditer(text):
+            if match.group("skill") != importer:
+                importers.setdefault(match.group("skill"), set()).add(importer)
+    return importers
+
+
+def _shared_script_labels(surface: Sequence[str], tree: str) -> List[str]:
+    """`contract change: <path> imported by <skills>` for each Surface path or glob that reaches a skill's
+    `scripts/` another skill imports: `.agents/skills/x/**` reaches them as surely as a literal script path."""
+    importers = _cross_skill_importers(tree)
+    labels = []
+    for pattern in surface:
+        reached = set().union(*(
+            by for skill, by in importers.items()
+            if patterns_intersect(pattern + "**" if pattern.endswith("/") else pattern, f".agents/skills/{skill}/scripts/**")
+        ))
+        if reached:
+            labels.append(f"contract change: {pattern} imported by {', '.join(sorted(reached))}")
+    return labels
+
+
+def review_criteria(spec_path: str, unattended: bool, tree: str = ".") -> List[str]:
+    """The label of every criterion of § *The requirement* that holds, in table order; empty when none does.
+
+    `tree` is the checkout the component globs and the shared-script scan read.
+    Raises SliceError, SpecPathError or OSError when the spec, its § Build Order
+    or its frontmatter cannot be read, exactly as `validate` would.
+    """
+    prose = _without_fences(read_text(spec_path))
+    slices = resolve_slices(spec_path, os.path.splitext(os.path.basename(spec_path))[0])
+    surface = list(dict.fromkeys(pattern for number in sorted(slices) for pattern in slices[number].surface))
+    components = sorted(set().union(*(path_components(pattern, tree) for pattern in surface)))
+    criteria = []
+    if SYSTEM_DESIGN_RE.search(prose):
+        criteria.append("from /system-design-planning")
+    if unattended:
+        criteria.append("unattended run")
+    if len(slices) >= 2:
+        criteria.append(f"{len(slices)} slices")
+    if len(components) > 1:
+        criteria.append(f"surfaces span {len(components)} components: {', '.join(components)}")
+    criteria += [
+        f"contract change: § {section}"
+        for section in CONTRACT_SECTIONS
+        if (_section_body(prose, f"## {section}") or "").strip()
+    ]
+    return criteria + _shared_script_labels(surface, tree)
+
+
+def _spec_review():
+    """The spec-review script module, which owns where the `> Review:` line lives (D11)."""
+    sys.dont_write_bytecode = True  # importing spec_review must leave no __pycache__ in its skill
+    if _SPEC_REVIEW_SCRIPTS not in sys.path:
+        sys.path.insert(0, _SPEC_REVIEW_SCRIPTS)
+    import spec_review  # noqa: E402  (path set up above)
+
+    return spec_review
+
+
+def review_status(spec_path: str):
+    """The spec's `plan_model.ReviewStatus`: plan_model is the one reader of the
+    `> Review:` line's grammar (D19), so this module holds none of it."""
+    _use_visual_plan_parser()
+    from plan_model import review_status as read_status  # noqa: E402  (path set up above)
+
+    return read_status(read_text(spec_path))
+
+
+def review_refusal(status, criteria: List[str], unattended: bool) -> Optional[str]:
+    """The id `readiness` appends for the review, or None when no review is
+    required or the line satisfies it (D8, D17).
+
+    A review that ran satisfies an attended run whatever version it read; an
+    unattended run takes only a review of this version, else `review stale`.
+    The owner's waiver satisfies an attended run only (D18). A skip line, a
+    `not run` line, no line, and a waiver on an unattended run are `review missing`.
+    """
+    if not criteria:
+        return None
+    if status.kind == "reviewed":
+        return "review stale" if status.stale and unattended else None
+    if status.kind == "waived" and not unattended:
+        return None
+    return "review missing"
+
+
+def _earlier_version(status) -> str:
+    """`reviewed <old>, spec now <new>` for a review of an earlier version."""
+    old = f"reviewed {status.reviewed_hash}" if status.reviewed_hash else "reviewed version not recorded"
+    return f"{old}, spec now {status.current_hash}"
+
+
+def _write_skip_line(spec_path: str) -> None:
+    """Write `> Review: skipped — <reason>` under the spec's title, in the spec's own line endings."""
+    spec_review = _spec_review()
+    with open(spec_path, encoding="utf-8", newline="") as handle:
+        text = handle.read()
+    try:
+        updated = spec_review.with_review_line(text, f"> Review: skipped — {REVIEW_SKIP_REASON}")
+    except spec_review.Refused as exc:
+        raise SliceError(f"{spec_path}: {exc}")
+    if updated != text:
+        spec_review.write_atomic(os.path.abspath(spec_path), updated)
+
+
+def cmd_review_trigger(args: argparse.Namespace) -> int:
+    """Print `review: required|skipped|done|waived — …`; exit 1 when a review is required, 0 otherwise, 2 when unreadable."""
+    try:
+        criteria = review_criteria(args.spec, args.unattended)
+        status = review_status(args.spec)
+        if status.kind in ("none", "skipped") and not criteria:
+            _write_skip_line(args.spec)
+    except (SpecPathError, SliceError, OSError) as exc:
+        print(f"slice: {exc}", file=sys.stderr)
+        return 2
+    if status.kind == "reviewed":
+        if not status.stale:
+            print(f"review: done — run {status.run} at {status.current_hash}")
+            return 0
+        if review_refusal(status, criteria, args.unattended) is None:
+            print(f"review: done — run {status.run}, of an earlier version: {_earlier_version(status)}")
+            return 0
+        criteria = criteria + [f"run {status.run} reviewed an earlier version: {_earlier_version(status)}"]
+    elif status.kind == "waived" and not args.unattended:
+        earlier = f"; waived for an earlier version: {_earlier_version(status)}" if status.stale else ""
+        print(f"review: waived — run {status.run} did not run; owner waiver: {status.words}{earlier}")
+        return 0
+    elif status.kind == "waived":
+        criteria = criteria + [f"run {status.run} did not run (a waiver does not count unattended)"]
+    elif status.kind == "not_run":
+        if not criteria:
+            print(f"review: skipped — {REVIEW_SKIP_REASON} (run {status.run} did not run)")
+            return 0
+        criteria = criteria + [f"run {status.run} did not run"]
+    if criteria:
+        print("review: required — " + ", ".join(criteria))
+        return 1
+    print(f"review: skipped — {REVIEW_SKIP_REASON}")
     return 0
 
 
@@ -1048,6 +1273,12 @@ def build_parser() -> argparse.ArgumentParser:
     readiness_parser = sub.add_parser(
         "readiness", help="Refuse a build prompt while a decision is open or a question blocks a slice.")
     readiness_parser.add_argument("--spec", required=True, help="path to the spec")
+    readiness_parser.add_argument("--unattended", action="store_true", help="the run is unattended: a review is required")
+
+    trigger_parser = sub.add_parser(
+        "review-trigger", help="Decide whether the spec needs a /spec-review; on a skip, write its `> Review: skipped` line.")
+    trigger_parser.add_argument("--spec", required=True, help="path to the spec")
+    trigger_parser.add_argument("--unattended", action="store_true", help="the run is unattended: a review is required")
 
     check_parser = sub.add_parser("check", help="Check a closed slice's diff against its declared surface.")
     check_parser.add_argument("--spec", required=True, help="path to the spec")
@@ -1066,6 +1297,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return cmd_ready(args)
     if args.command == "readiness":
         return cmd_readiness(args)
+    if args.command == "review-trigger":
+        return cmd_review_trigger(args)
     if args.command == "link":
         return cmd_link(args)
     if args.command == "active":

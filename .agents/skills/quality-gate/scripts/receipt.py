@@ -16,7 +16,8 @@ Five subcommands:
     valid for the current tree and policy?
   * **approve** — record a human's approval of a HOLD receipt.
   * **nonce** — mint this branch's review nonce and builder canary, the pair
-    `review_evidence.py` checks a reviewer's transcript against.
+    `review_evidence.py` checks a reviewer's transcript against, and print the
+    gate round this run will record (`round: <n>`, LIMITS_ROUND).
 
 The tree hash mirrors `.agents/skills/build/scripts/cached-suite.sh`'s
 `working_tree_hash`: a temporary index, `git add -A` with `core.safecrlf=false`,
@@ -85,6 +86,10 @@ CONFIDENCES = (50, 75, 100)
 AUTOFIX_CLASSES = ("gated_auto", "manual", "advisory")
 OWNERS = ("agent", "human", "release")
 VERDICTS = ("GO", "HOLD", "STOP")
+#: From this gate round on a branch, only a MUST-FIX still blocks: SHOULD-FIX
+#: findings stay recorded but are the PR's known limits, not a HOLD. Without a
+#: stopping point every round found two or three new SHOULD-FIX items.
+LIMITS_ROUND = 3
 
 
 class ReceiptError(Exception):
@@ -332,13 +337,25 @@ def chain_should_fix_carry(parent_fingerprint: Optional[str]) -> int:
     return total
 
 
-def derive_verdict(outcome: Dict, parent: Optional[str]) -> str:
+def gate_round() -> int:
+    """The round the next `write` on this branch records: 1, then one more per receipt."""
+    pointer = load_pointer()
+    if pointer is None:
+        return 1
+    recorded = pointer.get("round")
+    return (recorded if isinstance(recorded, int) and recorded > 0 else 1) + 1
+
+
+def derive_verdict(outcome: Dict, parent: Optional[str], round_number: int = 1) -> str:
     """STOP on a MUST-FIX or red tests; HOLD on more than three SHOULD-FIX (summed
-    up the chain) or on an inline review, which only the owner's approval clears."""
+    up the chain) or on an inline review, which only the owner's approval clears.
+    From LIMITS_ROUND on, no SHOULD-FIX counts, this round's or the chain's."""
     unresolved = outcome.get("unresolved", [])
-    should_fix = _should_fix_count(unresolved)
-    if parent:
-        should_fix += chain_should_fix_carry(parent)
+    should_fix = 0
+    if round_number < LIMITS_ROUND:
+        should_fix = _should_fix_count(unresolved)
+        if parent:
+            should_fix += chain_should_fix_carry(parent)
 
     if _has_must_fix(unresolved) or outcome["tests"]["exit"] != 0:
         return "STOP"
@@ -400,7 +417,8 @@ def current_head() -> str:
     return _git("rev-parse", "HEAD") if has_head else ""
 
 
-def build_receipt(outcome: Dict, measured: Tuple[str, str, str], parent: Optional[str]) -> Dict:
+def build_receipt(outcome: Dict, measured: Tuple[str, str, str], parent: Optional[str],
+                  round_number: int = 1) -> Dict:
     base, tree, fingerprint = measured
     return {
         "schema": SCHEMA,
@@ -414,7 +432,8 @@ def build_receipt(outcome: Dict, measured: Tuple[str, str, str], parent: Optiona
         "review": outcome["review"],
         "tests": outcome["tests"],
         "unresolved": outcome.get("unresolved", []),
-        "verdict": derive_verdict(outcome, parent),
+        "round": round_number,
+        "verdict": derive_verdict(outcome, parent, round_number),
         "hold_approved_by": None,
         "written_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -432,10 +451,12 @@ def cmd_write(args: argparse.Namespace) -> None:
     except EvidenceError as exc:
         raise ReceiptError(f"invalid outcome — {exc}")
     validate_parent(outcome["scope"], args.parent)
-    receipt = build_receipt(outcome, measured, args.parent)
+    round_number = gate_round()
+    receipt = build_receipt(outcome, measured, args.parent, round_number)
     _atomic_write(receipt_path(fingerprint), receipt)
-    _atomic_write(pointer_path(), {"fingerprint": fingerprint, "tree": tree, "base": base})
+    _atomic_write(pointer_path(), {"fingerprint": fingerprint, "tree": tree, "base": base, "round": round_number})
     print(f"receipt: written {fingerprint[:8]} verdict {receipt['verdict']} policy {receipt['policy']} base {base}")
+    print(f"round: {round_number}")
     print_inline_reviews(receipt)
 
 
@@ -550,6 +571,7 @@ def cmd_nonce(args: argparse.Namespace) -> None:
     _atomic_write(nonce_path(), pair)
     print(f"review-nonce: {pair['review_nonce']}")
     print(f"builder-canary: {pair['builder_canary']}")
+    print(f"round: {gate_round()}")
 
 
 # --------------------------------------------------------------------------

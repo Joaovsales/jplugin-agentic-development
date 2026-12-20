@@ -1,0 +1,77 @@
+{
+  "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
+  "branch": "claude/elephant-goldfish-jplugin-3d12b8",
+  "cost_usd": "unknown",
+  "decisions": [],
+  "human_result": null,
+  "models": {
+    "builder": "claude-opus-5-5",
+    "planner": "claude-opus-5-5",
+    "reviewer": "claude-opus-5-5"
+  },
+  "parent_run_id": null,
+  "pr": 558,
+  "recorded_at": "2026-12-11T21:14:44Z",
+  "run_id": "claude-elephant-goldfish-jplugin-3d12b8-ae1df5779e8e",
+  "schema": "run-ledger/1",
+  "slices": [
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "1",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "2",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "3",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "4",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "5",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "6",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "7",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    }
+  ],
+  "spec": "specs/spec-review.md",
+  "tokens": "unknown"
+}

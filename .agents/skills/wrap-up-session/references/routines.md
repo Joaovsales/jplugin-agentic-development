@@ -286,11 +286,21 @@ handover one of three ways:
   writes it as the block's `> Issue:` line, so `slice.py link` prints
   `issue <ref>` and the pre-flight files nothing.
   The same override covers `/system-design-planning`'s hand-over. It is one of the named
-  exceptions to the fresh-session rule (`AGENTS.md` step 3).
+  exceptions to the fresh-session rule (`AGENTS.md` step 3). The planner's
+  review step runs `slice.py review-trigger --spec specs/<feature>.md --unattended`
+  and its slice step `/slice specs/<feature>.md --unattended`, so the spec is
+  always reviewed before the in-place build (specs/spec-review-trigger.md D3).
 - **An interactive lane run with no owning skill** — the handover is honoured:
   the build prompt stays the session's last message, the `go` skill appends
   ` — handed over: build prompt` to each lane line after the planner step, and
   its reply precedes the prompt. The build session runs those steps.
+
+**No caller crosses a `not ready:` line.** When `/slice` prints
+`not ready: <ids>` in place of the build prompt — a `/spec-review` row left
+`open`, or a review that did not run — every way above stops there: an
+attended run puts the rows to the user, and an unattended one builds nothing
+and reports the line. An override never answers a row whose ID begins `RV`;
+only the user settles one, on option A or B.
 
 An in-place build runs in a context the planning already fills, which is the
 case `/build` § *Who implements a slice* delegates for: its slices usually go to

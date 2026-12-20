@@ -1120,6 +1120,115 @@ assert_file_matches "$SDP_SKILL" '^Invoke `/grilling' \
 assert_file_matches "$SDP_SKILL" '^Invoke `/slice' \
   "design-planning: Step 3.5 invokes /slice"
 
+# --- /spec-review wiring (specs/spec-review.md AC9, AC10) -------------------
+# Both planners run `slice.py review-trigger` after /slice and review through
+# /spec-review only when it prints `required` (specs/spec-review-trigger.md
+# AC9), re-run /slice so the readiness gate sees the rows the review left, and
+# state the same three rules. No existing step is renumbered: /plan's review is
+# Step 3.5, /system-design-planning's stays Step 5.
+PLAN_35="$(awk '/^### 3\.5\. /{p=1} /^### 4\. Present/{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
+for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+  assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
+done
+assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
+for step in "### 3.5. Slice the Spec" "### 4. Self-review" "### 6. Render (MUST persist)" "### 7. Review Loop" "### 9. Hand off"; do
+  assert_file_contains "$SDP_SKILL" "$step" "spec-review: /system-design-planning keeps its step number — $step"
+done
+for pair in "PLAN_35:/plan Step 3.5:Step 3" "SDP_5:/system-design-planning Step 5:Step 3.5"; do
+  var="${pair%%:*}"; rest="${pair#*:}"; label="${rest%%:*}"; slice_step="${rest#*:}"
+  body="${!var}"
+  assert_contains "$body" "Invoke \`/spec-review specs/" "spec-review: $label invokes /spec-review"
+  assert_contains "$body" "then re-run $slice_step" "spec-review: $label re-runs $slice_step after the review"
+  assert_contains "$body" "**A refusal ends the step.**" "spec-review: $label states that a refusal ends the step"
+  assert_contains "$body" "print no build prompt" "spec-review: $label prints no build prompt on a refusal"
+  assert_contains "$body" "**Not ready is shown, not hidden.**" "spec-review: $label says what an attended not ready: shows"
+  assert_contains "$body" "prints that line in place of the build prompt" "spec-review: $label prints not ready: in place of the build prompt"
+  assert_contains "$body" "**A settled \`RV\` row is a change request.**" "spec-review: $label treats a settled RV row as a change request"
+  assert_contains "$body" "read it from the record's report" "spec-review: $label reads the edit from the record"
+  assert_contains "$body" "A change request large enough to doubt the review is a reason to run \`/spec-review\` again" \
+    "spec-review: $label names a large change request as a reason to review again"
+  # specs/spec-review-trigger.md AC9: the trigger decides, the review runs only on `required`.
+  assert_contains "$body" "slice.py review-trigger --spec specs/" "review-trigger (AC9): $label runs the trigger"
+  assert_contains "$body" "\`review: required — <criteria>\`" "review-trigger (AC9): $label reviews on required"
+  assert_contains "$body" "\`review: skipped — <reason>\`" "review-trigger (AC9): $label names the skip"
+  assert_contains "$body" "\`review: done — run <n>\`" "review-trigger (AC9): $label names a done review"
+  assert_contains "$body" "only on \`required\`" "review-trigger (AC9): $label invokes /spec-review only on required"
+  assert_precedes "$body" "slice.py review-trigger --spec specs/" "Invoke \`/spec-review specs/" "review-trigger (AC9): $label runs the trigger before the review"
+  assert_not_contains "$body" "for every spec" "review-trigger (AC9): $label no longer reviews every spec"
+done
+assert_contains "$SDP_5" "This skill dispatches no reviewer itself" "spec-review: /system-design-planning dispatches no reviewer itself"
+# The hand-over step itself carries the not ready: branch, so a planner that
+# reads only that step never prints a build prompt the gate refused.
+PLAN_6="$(awk '/^### 6\. Hand Over/{p=1;next} /^#{2,3} /{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_7="$(awk '/^### 7\. Review Loop/{p=1;next} /^#{2,3} /{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+for pair in "plan Step 6:$PLAN_6" "system-design-planning Step 7:$SDP_7"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "**Not ready.**" "spec-review: /$label carries the not ready: branch"
+  assert_contains "$body" "including one an earlier \`/slice\` run" "spec-review: /$label prints no stale build prompt"
+  assert_precedes "$body" "**Not ready.**" "Spec and plan are ready to be built" "spec-review: /$label checks not ready: before the ready message"
+done
+assert_contains "$SDP_5" "\`Review status:\` field of the \`> Origin:\` line keeps recording the human review" \
+  "spec-review: the Origin line's Review status stays the human review"
+assert_not_contains "$SDP_5" "review-dispatch-contract.md" "spec-review: /system-design-planning Step 5 no longer builds a dispatch prompt"
+SDP_ROUTING="$(awk '/^## Model Routing/{p=1} /^## The Process/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+SDP_INTEGRATION="$(awk '/^## Integration/{p=1} /^## Key Principles/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$SDP_ROUTING" "/spec-review" "spec-review: /system-design-planning § Model Routing names the skill"
+assert_contains "$SDP_INTEGRATION" "/spec-review" "spec-review: /system-design-planning § Integration names the skill"
+SR_OVERVIEW="$(awk '/^## Overview/{p=1;next} /^## /{p=0} p' ".agents/skills/spec-review/SKILL.md" | tr -s '[:space:]' ' ')"
+assert_contains "$SR_OVERVIEW" "only when \`slice.py review-trigger\` prints \`review: required\`" "review-trigger: /spec-review says the planners call it only on required"
+assert_contains "$SR_OVERVIEW" "A user may run it on any spec at any time" "review-trigger: /spec-review says a user may always run it"
+# specs/spec-review-trigger.md AC11 (D14): the living spec's D5 names the narrowing; its D7 keeps #558's wording.
+assert_file_contains "specs/spec-review.md" "| D5 | When the review runs | A) both planners, the same lenses, B) \`/system-design-planning\` only, C) standalone only | A, narrowed by specs/spec-review-trigger.md: both planners call \`slice.py review-trigger\` |" \
+  "review-trigger (AC11): specs/spec-review.md D5 names the spec that narrows when the review runs"
+assert_file_contains "specs/spec-review.md" "| D7 | What blocks the build prompt | A) a finding the author left \`open\`" "review-trigger (AC11): specs/spec-review.md D7 keeps its wording"
+
+# --- spec-review: unattended callers (AC12) ---
+# No caller crosses a `not ready:` line: routines.md states the rule, and each
+# skill that overrides /plan names it beside its override. /yolo's Step 1
+# override answers open rows itself, so it states it never answers an RV row.
+ROUTINES_MD=".agents/skills/wrap-up-session/references/routines.md"
+CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' "$ROUTINES_MD" | tr -s '[:space:]' ' ')"
+assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: routines.md § Crossing the plan handover states the not ready: rule"
+assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: routines.md says no override answers an RV row"
+assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: routines.md says an unattended run builds nothing on not ready:"
+YOLO_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/yolo/SKILL.md" | tr -s '[:space:]' ' ')"
+AUTOPUSH_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/auto-push/SKILL.md" | tr -s '[:space:]' ' ')"
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "not ready:" "spec-review: /$label names the not ready: line beside its /plan override"
+  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at the routines.md rule"
+done
+assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
+assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
+assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
+# specs/spec-review-trigger.md AC18 (D8, D16, D18): a not-run review never
+# satisfies the gate, option B is the owner's waiver through `waive`, and the
+# Review line carries `spec <hash>`.
+SR_DOC=.agents/skills/spec-review/SKILL.md
+for doc in "$SR_DOC" specs/spec-review.md; do
+  assert_file_contains "$doc" "never satisfies the gate" "review line (AC18): $doc says a not-run review never satisfies the gate"
+  assert_file_contains "$doc" "· waived — <words> · not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the waived line"
+  assert_file_contains "$doc" "open · spec <hash> ·" "review line (AC18): $doc gives the run line with spec <hash>"
+  assert_file_contains "$doc" "not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the not-run line with spec <hash>"
+done
+assert_file_contains "$SR_DOC" 'spec_review.py waive <spec> --words "<the owner'"'"'s words>"' "review line (AC18): /spec-review names the waive command"
+assert_file_contains "$SR_DOC" "row is the owner's waiver, and only the owner gives it" "review line (AC18): /spec-review says option B is the owner's waiver"
+assert_file_contains "$SR_DOC" "no unattended run settles the row on B or calls \`waive\`" "review line (AC18): /spec-review keeps the waiver off unattended runs"
+assert_file_contains specs/spec-review.md "B) build without a review — the owner's waiver, through \`waive\`" "review line (AC18): the living spec's RV<run> row names the waiver"
+assert_file_contains .agents/skills/slice/SKILL.md "review stale" "review line (AC18): /slice names review stale"
+# specs/spec-review-trigger.md AC10 (D3): every unattended route passes the flag
+# to the trigger and to /slice, so an unattended spec is always reviewed.
+# /make-it-simpler runs no planner since master #581, so it has no row here.
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "routines.md lane runs:$CROSSING"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "slice.py review-trigger --spec specs/<feature>.md --unattended" "review-trigger (AC10): $label passes --unattended to the trigger"
+  assert_contains "$body" "\`/slice specs/<feature>.md --unattended\`" "review-trigger (AC10): $label passes --unattended to /slice"
+done
+
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example
 # specs/upsert-depends-on.md, so these target the actual invocation and
@@ -1616,11 +1725,7 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
-for skill in build wrap-up-session auto-push yolo verify-evidence; do
-  assert_contains "$(flatten ".agents/skills/$skill/SKILL.md")" "suite slot" \
-    "suite admission: /$skill waits for a slot"
-done
-for token in "waits for a suite slot" "background task's completion" "refusal means no test ran"; do
+for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
 
