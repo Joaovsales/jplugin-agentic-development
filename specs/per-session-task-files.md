@@ -60,6 +60,8 @@ implementation_paths:
 
 # Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md
 
+> **Partly superseded** by `specs/wrap-up-check-in-recap.md` (2026-12-18): `/wrap-up-session` no longer writes session files and the pre-push hook no longer reads them.
+
 ## Behavior
 
 Each feature's plan block and each session's summary live in their own file.

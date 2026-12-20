@@ -24,9 +24,7 @@ python3 <this skill>/../wrap-up-session/scripts/spec-reconcile.py discover \
 **`<base-branch>` must resolve to a remote-tracking ref.** It is the authority for
 "already on the target branch"; a local branch is a cache nothing keeps fresh, and the
 candidate set grows by however far it lags, pulling in candidates that belong to earlier
-sessions. `git fetch` before resolving. The same
-fallback order is implemented by `resolve_base()` in `<this skill>/../../git-hooks/pre-push`, which
-feeds the coverage range and the debt ledger — keep the two in step. Full account:
+sessions. `git fetch` before resolving. Full account:
 `tasks/solutions/bugs/a-stale-local-base-branch-inflates-every-range-the-harness-derives.md`.
 
 When discovery selects something surprising, `changeset` prints the same snapshot

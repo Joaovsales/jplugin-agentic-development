@@ -1,5 +1,7 @@
 # Spec: Wrap-Up Push Gate + `/tdd` Fold-and-Retire
 
+> **Workstream A superseded** by `specs/wrap-up-check-in-recap.md` (2026-12-18): the push gate and its debt ledger are gone; the weekly recap flags PRs that skipped wrap-up.
+
 Two workstreams, one spec, because they share a root cause: workflow doctrine
 that lives only in prose is unenforceable, and duplicated prose drifts. **A**
 makes wrap-up mechanically checkable at the one point every code-producing
