@@ -157,9 +157,9 @@ trees never see each other's work in progress and drift further before finding o
    | `user-facing` | Auth flows, form submissions, navigation, UI state, anything a user sees or clicks |
    When an AC mixes types, classify by the highest tier (`user-facing` > `integration` > `logic`).
 
-**Wait for the background test task.** Launch full, affected, and targeted test commands through `cached-suite.sh --
-<command>` as a background task (`run_in_background` on Claude Code) and wait for its completion notification. The
-wrapper runs one suite at a time per clone: it waits for the running suite and reports when it starts.
+**Wait for the background test task.** Launch full, affected, and targeted test commands through
+`cached-suite.sh -- <command>` as a background task (`run_in_background` on Claude Code) and wait for its completion
+notification. The wrapper runs one suite at a time per clone: it waits for the running suite and reports when it starts.
 `CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait. While the task runs, do only work that leaves the working
 tree alone. Never wait in a foreground `sleep` or agent-side poll loop.
 
@@ -184,10 +184,10 @@ one upsert, of the `<id>` the line printed, never one re-derived from the spec;
 python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spec specs/<feature>.md --title "<feature>" --apply --approve
 ```
 
-`--approve` is passed when the build prompt authorized the build; `/yolo` and an unattended lane run (`<this
-skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*) omit `--approve`, so the write lands
-like every other unattended write on a project that requires approval. A result of `local-pending` prints `feature
-issue pending: <reason>`; a failure prints `feature issue not filed: <reason>`; the build continues on both.
+`--approve` is passed when the build prompt authorized the build; `/yolo` and an unattended lane run
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*) omit `--approve`, so the
+write lands like every other unattended write on a project that requires approval. A result of `local-pending` prints
+`feature issue pending: <reason>`; a failure prints `feature issue not filed: <reason>`; the build continues on both.
 
 A `## Plan:` block with no `### Slice` headings is one **implicit slice**
 whose surface is the spec's `implementation_paths` frontmatter, so every
@@ -393,10 +393,10 @@ hatch fired, leave the header `[ ]`, write `unfinished: <AC ids>` in the handove
 **forbidden state** — Phase 6 checks every `[x]` header for its handover and reports a miss as a build failure.
 
 The slice boundary is the checkpoint, in this order: run `slice_outcome.py` (the affected-test command against the
-base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log `✓ slice <n> — <one-line
-summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the shared flush (`bash <this
-skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context compaction or `/refresh` loses at
-most one slice of work. Then call `slice.py ready` again and start the next batch immediately, with no user prompt.
+base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log
+`✓ slice <n> — <one-line summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the
+shared flush (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context
+compaction or `/refresh` loses at most one slice of work. Then call `slice.py ready` again and start the next batch immediately, with no user prompt.
 
 **Slice status**: a new block's header carries no task id; its status lives in
 the one feature issue (pre-flight links it, `/wrap-up-session` closes it).
