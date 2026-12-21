@@ -802,6 +802,12 @@ assert_refused 2 "does not report o/public as private" "the private check reads 
   env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
 S="$(new_store)"
 pending_run "$S" proj-a project
+git -C "$S" config remote.origin.url "gh:o/public"
+git -C "$S" config url.git@github.com:.insteadOf "gh:"
+assert_refused 2 "does not report o/public as private" "the private check reads an origin alias as git resolves it" -- \
+  env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+S="$(new_store)"
+pending_run "$S" proj-a project
 git -C "$S" config remote.origin.pushurl "https://github.com/only-one-segment"
 assert_refused 2 "cannot read a GitHub repository" "a github.com URL it cannot read is refused, not passed" -- \
   env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0

@@ -1125,8 +1125,12 @@ def private_check(data: str) -> None:
 
     The request sends no credentials of its own; a network proxy may add some,
     so a 200 counts only with `private: true`, and a 404 passes."""
-    urls = git(data, "config", "--get-regexp", r"^remote\.origin\.(url|pushurl)$", check=False).stdout.split()[1::2]
-    for url in sorted(set(urls)):
+    urls = set(git(data, "config", "--get-regexp", r"^remote\.origin\.(url|pushurl)$", check=False).stdout.split()[1::2])
+    # The URLs git will use once `insteadOf` / `pushInsteadOf` rewrote them: an alias
+    # such as `gh:o/r` names no host until it is resolved.
+    for flags in (["--all"], ["--all", "--push"]):
+        urls.update(git(data, "remote", "get-url", *flags, "origin", check=False).stdout.split())
+    for url in sorted(urls):
         match = _GITHUB_ORIGIN.match(url)
         if match:
             _check_github_private(*match.groups())
