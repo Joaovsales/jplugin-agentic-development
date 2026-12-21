@@ -247,4 +247,98 @@ assert_file_not_matches "$D/.pending/proj-a/light.jsonl" "zzzzzzzzzz" "a key cro
 assert_eq "True" "$(lget "$D/.pending/proj-a/light.jsonl" s-long 'len(d["request"]) <= 200')" "a stored request is at most 200 characters"
 end_case
 
+# ===========================================================================
+# page <file> <spec>... — one synthetic event page shaped like the event-log
+# tool's result: {"ccr": {"data": [...], "has_more", "first_id", "last_id"}}.
+# Each spec is <created_at>|<tool name>|<input json>; a spec of
+# <created_at>|user|<text> is a user event.
+page() {
+  "$TEST_PYTHON" - "$@" <<'PY'
+import json, sys
+path, specs = sys.argv[1], sys.argv[2:]
+data = []
+for n, spec in enumerate(specs):
+    at, name, payload = spec.split("|", 2)
+    if name == "user":
+        data.append({"created_at": at, "user": {"uuid": f"u{n}", "internal_anthropic_catchall": {
+            "message": {"role": "user", "content": [{"type": "text", "text": payload}]}}}})
+        continue
+    data.append({"created_at": at, "assistant": {"uuid": f"a{n}", "internal_anthropic_catchall": {
+        "message": {"role": "assistant", "model": "claude-haiku-5-5", "content": [
+            {"type": "tool_use", "id": f"toolu_{path[-8:]}_{n}", "name": name, "input": json.loads(payload)}]},
+        "parent_tool_use_id": None, "timestamp": at}}})
+page = {"ccr": {"data": data, "has_more": False, "first_id": "a0", "last_id": f"a{len(specs) - 1}"}}
+with open(path, "w") as fh:
+    json.dump(page, fh)
+PY
+}
+
+begin_case "AC4 deep"
+D="$(new_store)"
+sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
+IN="$(fixture_dir)/lines.jsonl"
+for s in s-debug s-plan s-build s-brain s-qg s-none s-repl s-secret; do light "$s"; done > "$IN"
+sr ingest --data "$D" --source proj-a --in "$IN" >/dev/null
+PG="$(fixture_dir)"
+IN_W="2026-12-10T12:00:00Z"; BEFORE="2026-12-07T02:59:59Z"; AFTER="2026-12-14T03:00:00Z"
+page "$PG/debug-1.json" \
+  "$BEFORE|Skill|{\"skill\": \"plan\"}" \
+  "$IN_W|Skill|{\"skill\": \"jplugin:debug\"}" \
+  "2026-12-10T12:01:00Z|Bash|{\"command\": \"ls\"}" \
+  "2026-12-10T12:02:00Z|Agent|{\"subagent_type\": \"Explore\", \"prompt\": \"x\"}" \
+  "2026-12-10T12:03:00Z|Agent|{\"prompt\": \"y\"}" \
+  "$AFTER|Bash|{\"command\": \"late\"}"
+page "$PG/debug-2.json" \
+  "2026-12-11T00:00:00Z|Skill|{\"skill\": \"quality-gate\"}" \
+  "2026-12-11T00:01:00Z|Skill|{\"skill\": \"jplugin:debug\"}" \
+  "2026-12-11T00:02:00Z|user|hello"
+run sr deep --data "$D" --source proj-a --session s-debug "$PG/debug-1.json" "$PG/debug-2.json"
+assert_exit 0 "deep counts a session's pages"
+DF="$D/.pending/proj-a/deep-s-debug.json"
+assert_eq "debug quality-gate" "$(jget "$DF" '" ".join(d["skills"])')" "skills lose their prefix, in first-use order, in the window only"
+assert_eq "Explore=1 general-purpose=1" "$(jget "$DF" '" ".join(f"{k}={v}" for k,v in d["subagents_by_type"].items())')" \
+  "sub-agent types are counted, an untyped Agent as general-purpose"
+assert_eq "Agent=2 Bash=1 Skill=3" "$(jget "$DF" '" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())')" \
+  "tool calls are counted by name, only at or after from and before to"
+assert_eq "direct-skill fix" "$(jget "$DF" 'd["route_source"]+" "+str(d["lane_actual"])')" "a first skill of debug routes direct-skill to fix"
+
+page "$PG/plan.json" "$IN_W|Skill|{\"skill\": \"plan\"}"
+sr deep --data "$D" --source proj-a --session s-plan "$PG/plan.json" >/dev/null
+assert_eq "ambiguous improve,plan,refactor" "$(jget "$D/.pending/proj-a/deep-s-plan.json" 'd["route_source"]+" "+",".join(d["lane_candidates"])')" \
+  "plan is ambiguous between the lanes whose chain starts with /plan"
+page "$PG/build.json" "$IN_W|Skill|{\"skill\": \"build\"}"
+sr deep --data "$D" --source proj-a --session s-build "$PG/build.json" >/dev/null
+assert_eq "ambiguous babysit,improve,perf,refactor" "$(jget "$D/.pending/proj-a/deep-s-build.json" 'd["route_source"]+" "+",".join(d["lane_candidates"])')" \
+  "build is ambiguous between the lanes whose chain holds /build"
+page "$PG/brain.json" "$IN_W|Skill|{\"skill\": \"brainstorm\"}"
+sr deep --data "$D" --source proj-a --session s-brain "$PG/brain.json" >/dev/null
+assert_eq "unrouted" "$(jget "$D/.pending/proj-a/deep-s-brain.json" 'd["route_source"]')" "brainstorm is unrouted"
+page "$PG/qg.json" "$IN_W|Skill|{\"skill\": \"quality-gate\"}"
+sr deep --data "$D" --source proj-a --session s-qg "$PG/qg.json" >/dev/null
+assert_eq "unrouted" "$(jget "$D/.pending/proj-a/deep-s-qg.json" 'd["route_source"]')" "quality-gate is unrouted"
+page "$PG/none.json" "$BEFORE|Skill|{\"skill\": \"debug\"}" "$IN_W|Bash|{\"command\": \"ls\"}"
+sr deep --data "$D" --source proj-a --session s-none "$PG/none.json" >/dev/null
+assert_eq "none" "$(jget "$D/.pending/proj-a/deep-s-none.json" 'd["route_source"]')" "no skill in the window routes none"
+
+page "$PG/repl-1.json" "$IN_W|Skill|{\"skill\": \"plan\"}"
+page "$PG/repl-2.json" "$IN_W|Skill|{\"skill\": \"jplugin:debug\"}"
+sr deep --data "$D" --source proj-a --session s-repl "$PG/repl-1.json" >/dev/null
+sr deep --data "$D" --source proj-a --session s-repl "$PG/repl-2.json" >/dev/null
+assert_eq "debug" "$(jget "$D/.pending/proj-a/deep-s-repl.json" '" ".join(d["skills"])')" "a second deep for a session replaces the first"
+
+page "$PG/secret.json" "$IN_W|Skill|{\"skill\": \"ghp_$(printf 'q%.0s' $(seq 30))\"}"
+sr deep --data "$D" --source proj-a --session s-secret "$PG/secret.json" >/dev/null
+assert_file_not_matches "$D/.pending/proj-a/deep-s-secret.json" "qqqqqqqqqqqqqqqqqqqq" "a token in a skill name of an event page is scrubbed"
+
+assert_refused 2 "has no light line" "deep for a session with no light line exits 2" -- \
+  sr deep --data "$D" --source proj-a --session s-missing "$PG/plan.json"
+printf 'not a page' > "$PG/broken.json"
+assert_refused 2 "cannot parse event page" "deep over a page it cannot parse exits 2" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/broken.json"
+"$TEST_PYTHON" -c 'import json,sys; json.dump([{"type": "text", "text": open(sys.argv[1]).read()}], open(sys.argv[2], "w"))' \
+  "$PG/plan.json" "$PG/wrapped.json"
+run sr deep --data "$D" --source proj-a --session s-plan "$PG/wrapped.json"
+assert_exit 0 "a page the harness saved as content blocks is read"
+end_case
+
 finish

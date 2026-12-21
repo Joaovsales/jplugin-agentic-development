@@ -677,6 +677,114 @@ def deep_candidates(data: str, run: dict, lines: Mapping[str, dict]) -> List[str
     return [sid for _, sid in costs[:DEEP_CANDIDATES]]
 
 
+# --- deep ---------------------------------------------------------------------
+
+AGENT_TOOLS = ("Agent", "Task")
+DEFAULT_SUBAGENT = "general-purpose"
+
+
+@dataclass
+class Counts:
+    """Skills in first-use order, sub-agent types and tool calls, all within the window."""
+
+    skills: List[str] = field(default_factory=list)
+    subagents_by_type: Dict[str, int] = field(default_factory=dict)
+    tool_calls: Dict[str, int] = field(default_factory=dict)
+
+    def skill(self, raw: str) -> None:
+        name = scrub(skill_name(raw))
+        if name and name not in self.skills:
+            self.skills.append(name)
+
+    def tool_use(self, name: str, tool_input: Mapping[str, object]) -> None:
+        name = scrub(name)
+        self.tool_calls[name] = self.tool_calls.get(name, 0) + 1
+        if name == "Skill" and isinstance(tool_input.get("skill"), str):
+            self.skill(tool_input["skill"])
+        if name in AGENT_TOOLS:
+            kind = tool_input.get("subagent_type")
+            kind = scrub(kind) if isinstance(kind, str) and kind.strip() else DEFAULT_SUBAGENT
+            self.subagents_by_type[kind] = self.subagents_by_type.get(kind, 0) + 1
+
+    def fields(self, go_lane: Optional[str] = None) -> dict:
+        return {"skills": list(self.skills), "subagents_by_type": dict(sorted(self.subagents_by_type.items())),
+                "tool_calls": dict(sorted(self.tool_calls.items())), **route(self.skills, go_lane)}
+
+
+def page_events(path: str) -> List[dict]:
+    """The events of one page the event-log tool returned, as the harness saved it.
+
+    The page is `{"ccr": {"data": [...]}}` (or `{"data": [...]}`); a result saved
+    as content blocks, `[{"type": "text", "text": "<page>"}]`, is unwrapped first."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise Refusal(f"cannot parse event page {path}: {exc}")
+    if isinstance(value, list) and value and all(isinstance(b, dict) and b.get("type") == "text" for b in value):
+        try:
+            value = json.loads("".join(b.get("text", "") for b in value))
+        except ValueError as exc:
+            raise Refusal(f"cannot parse event page {path}: its text is not JSON ({exc})")
+    if isinstance(value, dict) and isinstance(value.get("ccr"), dict):
+        value = value["ccr"]
+    events = value.get("data") if isinstance(value, dict) else None
+    if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
+        raise Refusal(f"cannot parse event page {path}: no list of events under data")
+    return events
+
+
+def event_message(event: Mapping[str, object]) -> Optional[dict]:
+    """The API message an assistant event carries, or None for any other event."""
+    body = event.get("assistant")
+    if not isinstance(body, dict):
+        return None
+    for holder in (body, body.get("internal_anthropic_catchall")):
+        if isinstance(holder, dict) and isinstance(holder.get("message"), dict):
+            return holder["message"]
+    return None
+
+
+def count_events(pages: Sequence[str], start: dt.datetime, end: dt.datetime) -> Counts:
+    """Tool uses of assistant events at or after `start` and before `end`, each counted once."""
+    events = []
+    for path in pages:
+        for event in page_events(path):
+            message = event_message(event)
+            if message is None:
+                continue
+            at = parse_instant(event.get("created_at"))
+            if at is None:
+                raise Refusal(f"cannot parse event page {path}: an assistant event has no created_at")
+            if start <= at < end:
+                events.append((at, message))
+    events.sort(key=lambda e: e[0])
+    counts, seen = Counts(), set()
+    for _, message in events:
+        content = message.get("content")
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict) or block.get("type") != "tool_use" or block.get("id") in seen:
+                continue
+            seen.add(block.get("id"))
+            tool_input = block.get("input") if isinstance(block.get("input"), dict) else {}
+            counts.tool_use(str(block.get("name")), tool_input)
+    return counts
+
+
+def cmd_deep(args: argparse.Namespace) -> dict:
+    source = check_source(args.source)
+    checkout(args.data)
+    pending = Pending(args.data, source)
+    run = pending.run()
+    if args.session not in pending.light():
+        raise Refusal(f"session {args.session} has no light line: ingest it first")
+    start, end, _ = window_of(run)
+    fields = count_events(args.pages, start, end).fields()
+    write_json(pending.deep_path(args.session), {"session_id": args.session, **fields})
+    return {"session": args.session, "skills": len(fields["skills"]),
+            "tool_calls": sum(fields["tool_calls"].values()), "route_source": fields["route_source"]}
+
+
 # --- the command line ---------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:
@@ -695,6 +803,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--source", required=True)
     s.add_argument("--in", dest="input", required=True)
     s.set_defaults(func=cmd_ingest)
+
+    s = sub.add_parser("deep")
+    s.add_argument("--data", required=True)
+    s.add_argument("--source", required=True)
+    s.add_argument("--session", required=True)
+    s.add_argument("pages", nargs="+", metavar="PAGE")
+    s.set_defaults(func=cmd_deep)
     return p
 
 
