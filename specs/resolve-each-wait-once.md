@@ -130,6 +130,8 @@ inside `/build`).
   does not exist.
 - **Runner killed with no outcome.** A record whose runner process is gone and
   holds no outcome resolves to `not-run` on the next read.
+- **Old records.** `start` removes resolved records older than seven days, so
+  the store does not only grow.
 - **Exit 2 from the command.** It is `failed`: for most commands (pytest, grep)
   exit 2 is a real failure, and a `cached-suite.sh` setup failure is a defect
   to fix, not a phantom.
