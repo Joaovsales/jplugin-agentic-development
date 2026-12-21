@@ -750,7 +750,7 @@ def page_events(path: str) -> List[dict]:
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         raise Refusal(f"cannot parse event page {path}: {exc}")
     try:
         value = json.loads(unwrap_envelope(text))

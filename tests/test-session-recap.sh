@@ -379,6 +379,16 @@ assert_exit 0 "an enveloped page saved as content blocks is read"
   "$PG/envelope.txt" "$PG/envelope-forged.txt"
 assert_refused 2 "no closing tag with its nonce" "an envelope closed only by another nonce is refused" -- \
   sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-forged.txt"
+printf '<other-session nonce="0123abcd">\nA note and nothing else.\n</other-session nonce="0123abcd">\n' > "$PG/envelope-empty.txt"
+assert_refused 2 "the data envelope holds no JSON" "an envelope that holds no JSON is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-empty.txt"
+"$TEST_PYTHON" -c 'import json,sys; json.dump([{"type": "text", "text": open(sys.argv[1]).read()}], open(sys.argv[2], "w"))' \
+  "$PG/envelope-forged.txt" "$PG/envelope-forged-blocks.json"
+assert_refused 2 "its text is not JSON" "a forged envelope saved as content blocks is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-forged-blocks.json"
+printf '\xff\xfe{"ccr": {"data": []}}' > "$PG/not-utf8.json"
+assert_refused 2 "cannot parse event page" "a page that is not UTF-8 is refused, not a crash" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/not-utf8.json"
 end_case
 
 # ===========================================================================
