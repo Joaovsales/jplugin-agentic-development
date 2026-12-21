@@ -131,7 +131,7 @@ exists.
   the fix, and the `fix` lane and routine prompt still say so. That test is the
   evidence that the fix addresses the reported symptom.
 - **The `AGENTS.md` size budget.** `tests/test-instruction-budget.sh` holds
-  `AGENTS.md` to 16 KiB and the file is 156 bytes under it. The declared checks
+  `AGENTS.md` to 16 KiB and the file is 118 bytes under it. The declared checks
   are documented as one clause added to the sentence in workflow step 4 that
   documents `Full suite:` and `Affected tests:`. The bytes come from the same
   step: its description of what `cached-suite.sh` does internally (reuse of a
