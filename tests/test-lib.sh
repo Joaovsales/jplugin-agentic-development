@@ -392,12 +392,13 @@ assert_invariant "no PATH exported by a test file" \
 assert_invariant "no covers header (under_test declares the artefact)" \
   '# cove''rs: scripts/x.sh' '# cover[s]:' "${TEST_FILES[@]}"
 
-# Initialising a repository belongs to the library's fixture_repo. The four files
+# Initialising a repository belongs to the library's fixture_repo. The five files
 # below are tests OF git behaviour, so each keeps the repository it creates itself:
 GIT_SUBJECT_TESTS=(
   test-codex-install.sh      # the installer scaffolds a project from a checkout
   test-install-sh.sh         # the scaffold fixtures whose paths contain spaces
   test-publish-evidence.sh   # a bare remote the evidence is published to
+  test-session-recap.sh      # a bare data remote the recap pushes to, races included
   test-session-stop.sh       # a bare remote the unpushed-commit warning reads
 )
 GIT_INIT='(git|GIT")( -C [^ ]+)? ini[t]'

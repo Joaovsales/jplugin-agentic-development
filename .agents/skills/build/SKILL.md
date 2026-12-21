@@ -6,9 +6,8 @@ argument-hint: ""
 
 # /build — Autonomous Build Orchestrator
 
-Execute the full plan from `tasks/plans/<feature>.md` autonomously. A slice closes on evidence:
-every acceptance criterion has a passing test and the declared checks exit 0.
-Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
+Execute the full plan from `tasks/plans/<feature>.md` autonomously, from `/plan` (design) to `/wrap-up-session` (close).
+A slice closes on evidence: every acceptance criterion has a passing test and the declared checks exit 0.
 
 ## Model Routing
 
@@ -20,17 +19,70 @@ tier with the brief `<this skill>/references/delegated-slice.md`.
 Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
 stronger one only when the cheaper one has shown it cannot.
 
-**When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
-either escalate one tier — the same work on a model stronger than the one that failed,
-`ceiling (builder floor)` on Claude Code because Builder and Reviewer both resolve to `sonnet` there
-(`<this skill>/../../references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
-instead of escalating when the failure points at the spec or the design rather than the model,
-when the escalated attempt also failed twice, or when no stronger model exists: a fix this
-session made itself already ran on the session model, which the floor resolves to above
-Builder tier. After two failed attempts, the next one never runs on the model that failed them, whether the
-session made them in place or a dispatch made them. An escalated dispatch's brief starts with the `fix failed twice:` line it answers.
-Run `/refresh` before escalating, so the next attempt starts from a durable record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
-§ *Codex: escalated fix (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
+## When the evidence stops changing
+
+Judge a failing fix by what its proof showed, never by how often it failed. An attempt that teaches something is
+progress however often it fails; an attempt that teaches nothing earns one change of strategy, then a blocker.
+
+**An attempt** is one hypothesis, the change made to test it, and the smallest direct proof that exercises it: the
+failing test, the reproduction, or the command that shows the behaviour. Running a suite or waiting for a reviewer, CI
+or a background job is a wait, not an attempt, and a wait that times out says nothing about the hypothesis.
+
+**Progress is new evidence.** An attempt makes progress when its proof shows something the earlier ones did not: the
+hypothesis is disproved, the failure changes or moves later, or another criterion goes green. A fix that turns one
+criterion green and breaks another moved the failure, so it is progress too. Progress earns no acceptance: a criterion
+is met only when its own direct proof passes.
+
+**A stall is an attempt that adds nothing**: its proof shows the same failure at the same place as the attempt before,
+or it restates a hypothesis a `Tried` line already ruled out. A verifier that returns GO from reading the source,
+while no new behaviour was shown, is a stall too: it adds no evidence and no acceptance.
+
+**A failed attempt leaves one line on disk**, under its slice heading in the plan file, so the next attempt, a resumed
+session and the eventual blocker read what was ruled out instead of re-deriving it (a passing attempt needs none: the
+Handover records it):
+
+```
+> Tried: <hypothesis> | change <what changed> | proof <command> | showed <what the proof showed> | owner <product|verifier|environment|external>
+```
+
+**On the first stall, change the strategy once**, and name what will be different. The new strategy follows the
+evidence:
+
+- in place: a hypothesis in another component, or a narrower proof;
+- a fresh context: `/refresh`, then the next attempt from the durable record;
+- a stronger builder: the escalated fix, `ceiling (builder floor)` on Claude Code because Builder and Reviewer both
+  resolve to `sonnet` there (`<this skill>/../../references/model-routing.md` § *Floors*); the harness mechanics are
+  `references/harness-dispatch.md` § *Codex: escalated fix (Model Routing)* and
+  § *Pi + OpenRouter routing (Model Routing)*;
+- a fresh-context diagnosis: one dispatch at the same `ceiling (builder floor)` with `references/delegated-slice.md` and
+  the `diagnose` work type, given the `Tried` lines and the failing proof, returning a root cause and the next
+  hypothesis without editing.
+
+A reset that dispatches (the last two) never runs on the model that stalled, and its brief starts with the `stalled:`
+line it answers. When the floor resolves to the stalled model (a session that stalled above Builder tier), the reset
+is one of the first two. A record of the reset is a `Tried` line whose hypothesis reads `reset: <what changed>`.
+**Review never stands in for proof**: a source review at the reset can redirect the work, but a required test or
+runtime proof is still required, and a GO from a reviewer that read the code meets no criterion.
+
+When the evidence points at the spec or the design rather than the fix (each fix exposes new coupling, needs a large
+refactor, or moves the symptom elsewhere), ask the user instead of resetting; unattended, that question becomes the
+blocker line. A stall after the reset ends the work with this line, under the slice heading as § *A blocked exit ends
+the slice* places it:
+
+```
+> Blocked: <blocker> (owner <product|verifier|environment|external>) | tried: <the Tried lines, by hypothesis> | needs: <the next decision> — <who decides>
+```
+
+**Each failure has an owner**, and the owner decides the next move:
+
+- `product`: the code under change fails its criterion. Fix the product.
+- `verifier`: the test, fixture or check is wrong or cannot reach the behaviour, including a proof that passes and
+  fails on the same tree. Repair the proof without weakening what it asserts; a verifier repair earns no acceptance,
+  since it showed no new product behaviour.
+- `environment`: a missing service, credential, runtime or an unsupported host. Report it as a blocker with the
+  exact command and evidence.
+- `external`: a provider, a third party or a promise someone outside the session owns. Report it as a blocker naming
+  that owner.
 
 ## Step 0.5 — Isolation
 
@@ -55,17 +107,14 @@ skill instructing it is what authorises that tool. Otherwise:
 <this skill>/scripts/bootstrap-worktree.sh <branch>
 ```
 
-Do not use a bare `git worktree add`. A fresh worktree has no `node_modules` and
-no `.env*`, and a suite that gates on an env file will **skip** those tests and
-report green. The script symlinks and copies both, and warns when it cannot.
+Do not use a bare `git worktree add`. A fresh worktree has no `node_modules` and no `.env*`, and a suite that gates on
+an env file will **skip** those tests and report green. The script symlinks and copies both, and warns when it cannot.
 Count the tests, not the exit code.
 
-**What a worktree does and does not buy you.** It prevents *interference* — one
-agent's `checkout` rewriting files under another's running session. It does
-nothing for *merge conflicts*, which come from two branches editing the same
-lines and are identical however many directories were involved. It can even make
-them larger, since agents in separate trees never see each other's work in
-progress and drift further before finding out. Merge `main` in frequently.
+**What a worktree does and does not buy you.** It prevents *interference* — one agent's `checkout` rewriting files
+under another's running session. It does nothing for *merge conflicts*, which come from two branches editing the same
+lines and are identical however many directories were involved. It can even make them larger, since agents in separate
+trees never see each other's work in progress and drift further before finding out. Merge `main` in frequently.
 
 ## Pre-Flight Checks
 
@@ -107,19 +156,15 @@ progress and drift further before finding out. Merge `main` in frequently.
    | `user-facing` | Auth flows, form submissions, navigation, UI state, anything a user sees or clicks |
    When an AC mixes types, classify by the highest tier (`user-facing` > `integration` > `logic`).
 
-**Wait for the background test task.** Launch full, affected, and targeted
-test commands through `cached-suite.sh -- <command>` as a background task
-(`run_in_background` on Claude Code) and wait for its completion notification.
-The wrapper runs one suite at a time per clone: it waits for the running suite
-and reports when it starts. `CACHED_SUITE_MAX_WAIT_SECONDS` changes the
-three-hour wait. While the task runs,
-do only work that leaves the working tree alone. Never wait in a foreground
-`sleep` or agent-side poll loop.
+**Wait for the background test task.** Launch full, affected, and targeted test commands through
+`cached-suite.sh -- <command>` as a background task (`run_in_background` on Claude Code) and wait for its completion
+notification. The wrapper runs one suite at a time per clone: it waits for the running suite and reports when it starts.
+`CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait. While the task runs, do only work that leaves the working
+tree alone. Never wait in a foreground `sleep` or agent-side poll loop.
 
-**A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout
-the wrapper printed.
+**A refusal is not a test result.** Exit 3 with `cached-suite: a suite is already running` on stderr means nothing ran:
+never treat it as a failure to fix: it is a wait, not an attempt (§ *When the evidence stops changing*). Report the
+timeout the wrapper printed.
 
 ### Pre-Flight: Link the Feature Issue
 
@@ -137,17 +182,13 @@ one upsert, of the `<id>` the line printed, never one re-derived from the spec;
 python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spec specs/<feature>.md --title "<feature>" --apply --approve
 ```
 
-`--approve` is passed when the build prompt authorized the build; `/yolo` and
-an unattended lane run
-(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
-handover*) omit `--approve`, so the write lands like every other unattended
-write on a project that requires approval. A result of `local-pending` prints
-`feature issue pending: <reason>`; a failure prints
-`feature issue not filed: <reason>`; the build continues on both.
+`--approve` is passed when the build prompt authorized the build; `/yolo` and an unattended lane run
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*) omit `--approve`, so the
+write lands like every other unattended write on a project that requires approval. A result of `local-pending` prints
+`feature issue pending: <reason>`; a failure prints `feature issue not filed: <reason>`; the build continues on both.
 
-A `## Plan:` block with no `### Slice` headings is one **implicit slice**
-whose surface is the spec's `implementation_paths` frontmatter, so every
-plan written before this spec still builds.
+A `## Plan:` block with no `### Slice` headings is one **implicit slice** whose surface is the spec's
+`implementation_paths` frontmatter, so every plan written before this spec still builds.
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
@@ -169,15 +210,13 @@ Get the ready set instead of guessing independence from prose:
 python3 <this skill>/../slice/scripts/slice.py ready --plan tasks/plans/<feature>.md --spec <spec>
 ```
 
-This prints each ready slice with its surface and every intersecting pair; a
-slice carrying `> Blocked:` prints as `blocked: <n> <name>` and every slice its
-`Blocked by` chain reaches as `waits: <n> <name> on blocked <m>` — neither is
-dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiting slices stay `[ ]` and incomplete.
-Phases 1.5–5 run over closed slices only; with none, skip their completed-work checks and proceed to Phase 6's blocked report.
-Disjoint ready slices dispatch in parallel; an intersecting pair with no
-blocker between them is a plan defect — serialized in table order and
-reported, never guessed. Re-run `ready` after every slice closes to pick up
-the next batch.
+This prints each ready slice with its surface and every intersecting pair; a slice carrying `> Blocked:` prints as
+`blocked: <n> <name>` and every slice its `Blocked by` chain reaches as `waits: <n> <name> on blocked <m>` — neither
+is dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiting slices stay `[ ]` and incomplete.
+Phases 1.5–5 run over closed slices only; with none, skip their completed-work checks and proceed to Phase 6's blocked
+report. Disjoint ready slices dispatch in parallel; an intersecting pair with no blocker between them is a plan defect
+— serialized in table order and reported, never guessed. Re-run `ready` after every slice closes to pick up the next
+batch.
 
 **If 2+ ready slices are disjoint**:
 1. Dispatch one sub-agent per slice, passing
@@ -230,7 +269,8 @@ an in-flight slice that survives a crash, and `references/run-ledger.md` (*Count
 `git diff --quiet <gate base> <new snapshot> -- . ':(exclude)tasks/'`, where the new snapshot is
 a fresh `gate-integrity.py --snapshot` (`tasks/` holds this very line, so it always differs), plus
 `git status --short` and the worktree its line names. No source change and no leftover worktree
-mean nothing landed: start attempt `<k+1>` with a changed strategy (resilience Rule 3). Anything
+mean nothing landed: read the slice's `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them
+names (resilience Rule 3); `Dispatched` lines record dispatches, not attempts. Anything
 else means work landed: read it, run Slice Close's checks on it and finish from there instead of
 redoing it. Before a push, PR or comment, re-read GitHub for one this run already made, and
 before an issue upsert or claim, `/task-registry show <task-id>` (resilience Rule 6).
@@ -249,8 +289,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
   lists, copied from the spec
 - The relevant spec section from `specs/`
 - Paths to related source files
-- Instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
-- The slice's `Test first` cell from § Build Order (`—` or absent: none are marked)
+- The slice's `Test first` cell from § Build Order (`—` or absent: none marked) and the instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
 - The slice's Surface from § Build Order, with the rule: edit only inside
   it; a file you must touch outside it is reported as
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
@@ -286,47 +325,40 @@ dispatch nothing more for it — no Step 3 attempt, no escalation — leave the 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
 
 Before Slice Close, read the slice's diff against its acceptance criteria in the spec. The check passes when every
-criterion is addressed by the change and names the test that exercises it; each gap, a criterion with no test
-included, is fixed (or sent back to the implementing agent when the slice was delegated) and the check repeated.
-Slice Close's affected-test run then shows those tests pass; the `/quality-gate` tests lens is the independent check
-that no criterion went untested.
+criterion is addressed by the change and names the test that exercises it; each gap, a criterion with no test included,
+is fixed (or sent back to the implementing agent when the slice was delegated) and the check repeated. Slice Close's
+affected-test run shows those tests pass; the `/quality-gate` tests lens checks independently.
 
 ### Step 3 — Fix Failures
 
 If a criterion fails, fix it with the full failure context — here, or through a Builder-tier dispatch with the `debug`
-work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it,
-and a dispatch that returns `fix failed twice:` under `## Not finished` has reached that bound.
-The affected-test command runs once, at Slice Close. A slice blocked by a
-previous failure is noted and skipped for the next unblocked one. Then go to
-Slice Close, the only place a header is marked `[x]`.
+work type when the slice was delegated — until the slice's criteria are green; § *When the evidence stops changing* bounds it.
+A dispatch that returns `stalled:` under `## Not finished` stopped at its first stall: write its `Tried` lines and
+own the one reset.
+The affected-test command runs once, at Slice Close. A slice blocked by a previous failure is noted and skipped for the
+next unblocked one. Then go to Slice Close, the only place a header is marked `[x]`.
 
 ### Slice Close
 
-Slice Close fires when the slice's work returns with every acceptance criterion of
-the slice exercised by a passing test, and each `Test first` criterion run through `/tdd`:
+Slice Close fires when the slice's work returns with every acceptance criterion of the slice exercised by a passing
+test, and each `Test first` criterion run through `/tdd`:
 
 ```bash
 python3 <this skill>/../slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>
 ```
 
-This matches `git diff --name-only <base>..HEAD` against the slice's
-declared surface and prints `undeclared: <paths>` and `untouched: <globs>`,
-exiting 0 only when both are empty. Informational — nothing stops on a
-non-empty report; fold the result into the handover below and the Phase 4.5
-batch; exit 2 is bad input.
+This matches `git diff --name-only <base>..HEAD` against the slice's declared surface and prints `undeclared: <paths>`
+and `untouched: <globs>`, exiting 0 only when both are empty. Informational — nothing stops on a non-empty report;
+fold the result into the handover below and the Phase 4.5 batch; exit 2 is bad input.
 
-**Declared checks.** Next run each `Lint: <command>` and `Typecheck: <command>` line below
-the `AGENTS.md` end marker, directly rather than through `cached-suite.sh`: they take seconds
-and hold no suite slot. A check that exits non-zero sends the slice back to Step 3 with the
-tool's own output as the failure, and `slice_outcome.py` does not run until every check exits 0.
-Fix a lint or type error directly; it needs no regression test first. A parallel batch runs the
-checks once, centrally, where its affected tests run. A project that declares neither line gets
-no static check: never search for a linter or guess a command, because a check runs only with a
-command a human chose. `slice_result=True` therefore means the checks passed too, and the
-handover gains no line for them.
-
-Then record the slice's three outcomes — the script
-runs the affected-test command itself, once, centrally:
+**Declared checks.** Next run each `Lint: <command>` and `Typecheck: <command>` line below the `AGENTS.md` end marker,
+directly rather than through `cached-suite.sh`: they take seconds and hold no suite slot. A check that exits non-zero
+sends the slice back to Step 3 with the tool's own output as the failure, and `slice_outcome.py` does not run until
+every check exits 0; fix a lint or type error directly, with no regression test first. A parallel batch runs them once,
+centrally, with its affected tests. A project that declares neither line gets no static check: never search for a linter
+or guess a command, because a check runs only with a command a human chose. `slice_result=True` therefore means the
+checks passed too, and the handover gains no line for them. Then record the slice's three outcomes — the script runs the
+affected-test command itself, once, centrally:
 
 ```bash
 python3 <this skill>/scripts/slice_outcome.py --agent <true|false|unknown> \
@@ -355,42 +387,34 @@ Write a `> Handover:` blockquote under the slice heading, after its rows and abo
 > Open: one open question (optional)
 ```
 
-The first three lines are required; the blockquote is the unit every reader
-consumes — the delegation prompt and `/wrap-up-session` § Handovers carry
-the whole blockquote, never the `> Handover:` line alone. Write it for a
-one-slice plan too: it is what an interrupted build's next session reads.
+The first three lines are required; the blockquote is the unit every reader consumes — the delegation prompt and
+`/wrap-up-session` § Handovers carry the whole blockquote, never the `> Handover:` line alone. Write it for a one-slice
+plan too: it is what an interrupted build's next session reads.
 
-**Unfinished slice**: when the slice's work ends with criteria under `## Not finished`
-or a delegated slice's escape hatch fired, leave the header `[ ]`, write
-`unfinished: <AC ids>` in the handover, and leave the slice in the next
-`ready` set. Never renumber and never open a remainder slice. A header
-marked `[x]` with no `> Handover:` is the **forbidden state** — Phase 6 checks
-every `[x]` header for its handover and reports a miss as a build failure.
+**Unfinished slice**: when the slice's work ends with criteria under `## Not finished` or a delegated slice's escape
+hatch fired, leave the header `[ ]`, write `unfinished: <AC ids>` in the handover, and leave the slice in the next
+`ready` set. Never renumber and never open a remainder slice. A header marked `[x]` with no `> Handover:` is the
+**forbidden state** — Phase 6 checks every `[x]` header for its handover and reports a miss as a build failure.
 
-The slice boundary is the checkpoint, in this order: run the declared checks, then `slice_outcome.py`
-(the affected-test command against the base SHA, once, centrally); write the
-handover; on exit 0 only, mark the header `[x]`; log `✓ slice <n> — <one-line summary>`.
-**Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the
-shared flush (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no
-commit — so a context compaction or `/refresh` loses at most one slice of
-work. Then call
-`slice.py ready` again and start the next batch immediately, with no user prompt.
+The slice boundary is the checkpoint, in this order: run the declared checks, then `slice_outcome.py` (the affected-test
+command against the base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log `✓ slice
+<n> — <one-line summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the shared flush
+(`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context compaction or
+`/refresh` loses at most one slice of work. Then call `slice.py ready` again and start the next batch immediately, with
+no user prompt.
 
-**Slice status**: a new block's header carries no task id; its status lives in
-the one feature issue (pre-flight links it, `/wrap-up-session` closes it).
-Never call `gh` or a tracker API directly; any status write goes through
-`/task-registry`, gated like every other external write — dry-run unless
-`--apply` and the project's approval setting allow it.
+**Slice status**: a new block's header carries no task id; its status lives in the one feature issue (pre-flight links
+it, `/wrap-up-session` closes it). Never call `gh` or a tracker API directly; any status write goes through
+`/task-registry`, gated like every other external write — dry-run unless `--apply` and the project's approval setting
+allow it.
 
 ### Legacy block
 
-A block `slice.py link` classifies as `legacy` is defined in
-`<this skill>/../slice/references/plan-block.md` § *Legacy block*. Its `TDD:`
-rows run through `/tdd` and, when unfinished, go under `## Not finished`; each
-row is marked `[x]` as it passes; Slice Close fires when
-its last `TDD:` row passes, and an unfinished slice writes `unfinished: <rows>`;
-the forbidden state also covers a header `[x]` with a `[ ]` child row, and
-Phase 6 counts nested rows.
+A block `slice.py link` classifies as `legacy` is defined in `<this skill>/../slice/references/plan-block.md` §
+*Legacy block*. Its `TDD:` rows run through `/tdd` and, when unfinished, go under `## Not finished`; each row is
+marked `[x]` as it passes; Slice Close fires when its last `TDD:` row passes, and an unfinished slice writes
+`unfinished: <rows>`; the forbidden state also covers a header `[x]` with a `[ ]` child row, and Phase 6 counts nested
+rows.
 
 ## Phase 1.5 — Changed Verification Map
 
@@ -423,14 +447,12 @@ When the ready set is exhausted, validate the work in closed slices:
    This run is not a "tests pass" claim under `/verify-evidence`, which wants
    the full suite; that claim is made after Step 6's run, never from here.
 2. Confirm all tests pass and no errors
-3. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
+3. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
-A failing assertion is a regression and stays in this repair loop. If the test
-cannot start because of a practical obstacle (missing service, credential,
-runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
-branch, return the exact command and evidence to `/debug`'s canonical owner as
-`verification-blocked` with `reproduction-state=reproduced`; do not treat the
-environment as broken product code.
+A failing assertion is a regression and stays in this repair loop. If the test cannot start because of a practical
+obstacle (missing service, credential, runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
+branch, return the exact command and evidence to `/debug`'s canonical owner as `verification-blocked` with
+`reproduction-state=reproduced`; do not treat the environment as broken product code.
 
 ## Phase 3 — Quality Gate
 
@@ -560,7 +582,7 @@ Next: /wrap-up-session
 A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`<this skill>/../../references/subagent-resilience.md`
 § *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
 
-- **Implementation or test failure**: § *When a fix fails twice*.
+- **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
 

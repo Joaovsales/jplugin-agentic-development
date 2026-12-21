@@ -204,13 +204,16 @@ ledger decide --ledger "$L" --run-id U1 --result merged
 ledger record --ledger "$L" --branch v --base bbbbbbbbbbbb --run-id V1 --session S2
 ledger decide --ledger "$L" --run-id V1 --result merged
 ledger stats --ledger "$L"
-assert_contains "$output" "cost_per_merged_pr=unknown — tokens missing on 1 of 2 merged PRs" "an unknown session makes the cost unknown with a count"
-assert_contains "$output" "tokens_per_merged_pr=unknown — tokens missing on 1 of 2 merged PRs" "and the tokens too"
-assert_not_contains "$output" "cost_per_merged_pr=0" "unknown is never shown as zero"
+assert_contains "$output" "cost_per_merged_pr=1.92 (estimate" "a PR with an unknown session drops out of the cost: the mean is over the known PR only"
+assert_contains "$output" "; over 1 of 2 merged PRs)" "and the cost names the PRs it covers"
+assert_contains "$output" "tokens_per_merged_pr=input:10000 " "the tokens average over the known PR only, not over every merged PR"
+assert_contains "$output" "(over 1 of 2 merged PRs)" "and name the PRs they cover"
+assert_not_contains "$output" "cost_per_merged_pr=0" "an unknown PR is never counted as zero"
 ledger record --ledger "$L" --branch u --base aaaaaaaaaaaa --run-id U1 --session S1
 "$PY" -c 'import json,sys; r=json.load(open(sys.argv[1])); r["sessions"]=[e for e in r["sessions"] if e["id"]!="NOTRANSCRIPT"]; json.dump(r,open(sys.argv[1],"w"))' "$L/U1.json"
 ledger stats --ledger "$L"
 assert_contains "$output" "cost_per_merged_pr=1.44 (estimate" "once every session is known the cost is the mean of the PRs"
+assert_not_contains "$output" "over " "and names no partial coverage"
 
 L="$BOX/legacy"
 mkdir -p "$L"
@@ -218,6 +221,7 @@ printf '{"schema":"run-ledger/1","run_id":"OLD","branch":"o","base_sha":"aaaaaaa
 ledger stats --ledger "$L"
 assert_exit 0 "a record written before sessions existed still reads"
 assert_contains "$output" "cost_per_merged_pr=unknown — tokens missing on 1 of 1 merged PRs" "and counts as tokens missing"
+assert_contains "$output" "tokens_per_merged_pr=unknown — tokens missing on 1 of 1 merged PRs" "with no known PR the tokens stay unknown too"
 
 L="$BOX/unpriced"
 ledger record --ledger "$L" --branch f --base aaaaaaaaaaaa --run-id F1 --session S3

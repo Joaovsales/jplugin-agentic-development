@@ -103,7 +103,9 @@ Retry helps **transient** faults: rate limits, network blips, provider errors. I
 three attempts cost 3× for the same outcome.
 
 Before retrying, ask: *what will be different this time?* If the answer is "nothing", change the
-approach instead — narrower scope, different tools, split into two agents.
+approach instead — narrower scope, different tools, split into two agents. For a failing fix,
+`<jplugin root>/skills/build/SKILL.md` § *When the evidence stops changing* is the rule: a stall
+earns one reset, then a blocker.
 
 ### Rule 4 — Monitor **progress**, not activity
 

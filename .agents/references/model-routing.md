@@ -98,15 +98,17 @@ planner tier.** It is the gate of last resort (`adversarial-review.md`: the
 would silently drop it beneath planner tier on a Builder- or Scout-tier session —
 downgrading the one review whose job is catching what the others missed.
 
-**An escalated fix — `ceiling (builder floor)`.** When a fix fails twice
-(`/build` § *When a fix fails twice*), the work moves one tier up, and on Claude
+**An escalated fix — `ceiling (builder floor)`.** When a fix stalls and the
+reset moves the work to a stronger builder (`/build` § *When the evidence stops
+changing*), the work moves one tier up, and on Claude
 Code there is no alias one tier up: **Reviewer and Builder both resolve to
 `sonnet`**. When a Builder-tier agent made the failed attempt, the floor makes the
 escalated one strictly stronger on every session — planner alias on a
 Builder-or-weaker session, inherited model above that — without capping an
-Opus-or-stronger session at a fixed alias. When the session itself made the
-failed attempt above Builder tier, the floor resolves to that same model, so
-`/build` asks the user instead. Pi escalates with a per-run `model` (see `PI_SETUP.md`).
+Opus-or-stronger session at a fixed alias. When the session itself stalled
+above Builder tier, the floor resolves to that same model, so `/build` resets
+in place or through `/refresh` instead. The fresh-context diagnosis reset runs
+at the same floor. Pi escalates with a per-run `model` (see `PI_SETUP.md`).
 
 ## Agents
 
@@ -176,7 +178,7 @@ configuration that shadows a managed role before relying on its tier.
   only downward, per its floor above.
 - **Pi**: never pass per-call model params for routine routing;
   `subagents.agentOverrides` resolves them. The one exception is the per-run
-  `model` that `<jplugin root>/skills/build/SKILL.md` § *When a fix fails twice*
+  `model` that `<jplugin root>/skills/build/SKILL.md` § *When the evidence stops changing*
   passes to run an escalated fix one tier up; the mechanics are
   `<jplugin root>/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter
   routing (Model Routing)*. Ceiling-tier agents

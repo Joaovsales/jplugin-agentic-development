@@ -229,8 +229,10 @@ there. A judged field that is missing is stored as null.
 A session's **window cost** is its `cost_usd` minus its `cost_usd` on the
 newest earlier line for the same session id with the same `cost_basis`, in any
 source's snapshot, or all of it when there is none. A line is earlier when its
-snapshot's `to` is earlier; lines whose snapshots share a `to` are never earlier
-than each other. When a week holds several lines for a session, or the newest
+snapshot's `to` is earlier and its `week` is an earlier week; lines whose
+snapshots share a `to` are never earlier than each other, and neither are two
+lines of the same week, so a source that catches up late re-reports a week
+another source already published instead of following it (D19). When a week holds several lines for a session, or the newest
 earlier `to` holds several, the one with the greatest `cost_usd` counts; tokens
 likewise. An
 `unpriced` line has no window cost and is counted apart. Deep counts already cover the window alone.
@@ -387,6 +389,7 @@ Constraints: The recap and the analysis file no issues and write nothing to this
 | D16 | Reader model | A) Scout tier (`haiku`) for every reader, passed explicitly; B) inherit the run's model | A | A is wrong if the first recaps' labels are poor; then raise the light reader to Reviewer tier (`sonnet`), twenty times the price per batch at the Haiku 5.5 and Sonnet 5.5 rates in `token_cost.py` | settled |
 | D17 | Analysis | A) one weekly run on the strongest model over recaps and the harness, at most three recommendations, each with an eval; B) none, the operator reads the recaps; C) the strongest model labels sessions too | A | A is wrong if its recommendations repeat what the recap already shows; then drop it. C costs about forty times more per session for labels a Scout reader gives | settled |
 | D18 | Where the wrap-up check runs | A) a CI job on every pull request (`specs/wrap-up-pr-check.md`); B) a weekly `prs` step in the recap listing merged pull requests without a run record or a `Quality receipt:` line | A | A is wrong if pull requests merge while that job is red and nobody looks; then the recap could count them. B finds a skipped wrap-up a week after the merge, which A catches before it | settled |
+| D19 | A late line for a week another source already published | A) a line of the same week is never earlier, so both count as that week's; B) any line with an earlier `to` is earlier | A | B is right only if no source ever catches up across a week another source covered; it shows such a session at $0 for that week | settled |
 
 ## Open questions
 

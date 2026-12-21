@@ -2,9 +2,7 @@
 implementation_paths:
   - AGENTS.md
   - README.md
-  - PI_SETUP.md
   - project-template/docs/conventions.md
-  - mods/session-viz/hooks/dispatch.tsx
   - .agents/references/model-routing.md
   - .agents/skills/quality-gate/references/lens-structure.md
   - .agents/skills/quality-gate/references/lens-design.md
@@ -15,13 +13,7 @@ implementation_paths:
   - .agents/skills/prd/SKILL.md
   - .agents/skills/plan/SKILL.md
   - .agents/skills/build/SKILL.md
-  - .agents/skills/build/references/harness-dispatch.md
-  - .agents/skills/build/references/delegated-slice.md
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/skills/debug/SKILL.md
-  - .agents/skills/refresh/SKILL.md
-  - .agents/skills/yolo/SKILL.md
-  - .agents/skills/auto-push/SKILL.md
   - tests/test-standards-single-home.sh
   - tests/test-doc-conventions.sh
   - tests/test-model-tiers.sh
@@ -126,28 +118,22 @@ and `/build` no longer describe the project context as holding conventions.
 
 ### Model routing
 
-`/build` today opens with a `Model Routing` section and closes with a `Claude
-Code Enhancements` section. Both are removed, and their content goes to these
-homes:
+`/build` opens with a `Model Routing` section and closes with a `Claude Code
+Enhancements` section. Both are removed, and their content goes to these homes:
 
-| Content in `/build` today | Home after this change |
+| Content in `/build` | Home after this change |
 |---|---|
+| The pointer to `model-routing.md` § *Tiers* and § *Agents*, and "a delegated slice runs at Builder tier with the brief `references/delegated-slice.md`" | deleted from `/build`; Step 1 of Phase 1 and `model-routing.md` § *Agents* already state it |
 | "Tiers are a cost policy: run each job on the cheapest tier that does it well…" | `model-routing.md` § *Tiers* |
-| The **When a fix fails twice** paragraph, whole: stop repeating the fix, state what was tried, escalate one tier or ask the user, the three cases where asking replaces escalating, the rule that a third attempt never runs on the model that failed twice, the `fix failed twice:` line an escalated brief starts with, and `/refresh` before escalating | a new `model-routing.md` § *When a fix fails twice* |
 | Ceiling-tier dispatches take no `model`; the adversarial review's planner floor | deleted from `/build`; `model-routing.md` § *Ceiling* and § *Floors* already state it |
 | "Disjoint slices dispatch in parallel: multiple Agent tool calls in one message" | one sentence in `/build` § *Parallel Dispatch Assessment* |
 | The pointer to `references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch* | one sentence in `/build` § *Parallel Dispatch Assessment* |
 
-`model-routing.md` § *Floors* keeps the definition of `ceiling (builder floor)`
-and cites the new section in its own file, so the rule is stated once.
-
-Every citation of `/build` § *When a fix fails twice* becomes a citation of
-`model-routing.md` § *When a fix fails twice*: in `model-routing.md` itself,
-`/debug` (whose own section of that name keeps its name), `/refresh`, `/yolo`,
-`/auto-push`, `harness-dispatch.md`, `PI_SETUP.md`, and the comment in
-`mods/session-viz/hooks/dispatch.tsx`. `/build` Step 3 and the delegated-slice
-brief keep their sentences that apply the rule, and cite it there too. The
-headings in `harness-dispatch.md` keep their names.
+`/build` § *When the evidence stops changing* is not routing and stays where it
+is, unedited. It says what a build does when a fix stops teaching anything, a
+stronger model is one of its four resets, and `model-routing.md`, `/debug`,
+`/refresh` and `mods/session-viz` cite it under that name. No citation of it
+changes.
 
 ## Inputs
 
@@ -181,11 +167,12 @@ headings in `harness-dispatch.md` keep their names.
 | 4 | Is the conventions file created empty or on first use? | Shipped as an empty template in `project-template/` | user | Joao wants the file present so there is an obvious place to write |
 | 5 | Does the template carry per-stack headings? | No. It shows the entry format in a comment and leaves headings to the project | assumed | A Python or TypeScript heading in a project that uses neither is noise |
 | 6 | Does this repository get its own `docs/conventions.md`? | No | assumed | The scaffold adds the file when wanted |
-| 7 | Does model routing stay in `/build`? | No. It moves to `references/model-routing.md`, including the failed-twice rule | user | That file is already the one routing table, and `/debug` needs the same rule |
+| 7 | Does model routing stay in `/build`? | No. Its cost-policy sentence moves to `references/model-routing.md`, and the rest is already stated there | user | That file is already the one routing table |
 | 8 | Are the routing sections of `/plan` and other skills trimmed here? | No | assumed | The request was about `/build`; the others are a follow-up |
 | 9 | Do path-scoped `.claude/rules/` files get support? | No | assumed | They work only on Claude Code; a project can add them without Jplugin's help |
 | 10 | Which lens tags a broken convention? | `structure` | assumed | The reviewer's output contract allows five tags, and a convention is a rule about how code is written |
 | 11 | Does the reviewer suggest moving a lintable convention into the linter? | No | assumed | The file is outside the diff, and a fresh reviewer would repeat the suggestion on every run |
+| 12 | Does `/build` § *When the evidence stops changing* move with the routing? | No. It stays in `/build`, unedited | assumed | It replaced the failed-twice rule after this spec was first written. It is a rule about evidence, a stronger model is one of four resets, and four files cite it in `/build` |
 | RV1-4 | How does `docs/conventions.md` relate to the learning store's `convention` track (`tasks/solutions/conventions/`), which `/learn` already writes? | B) keep `docs/conventions.md` as written and state the boundary. The template's text on what belongs in the file ends with one sentence: the file holds the standing one-line rules the reviewer enforces, and the account behind a lesson stays in the learning store (`tasks/solutions/`). The reviewer does not read the learning store, `/learn` does not write `docs/conventions.md`, and the `convention` track is unchanged | user | Joao chose the template on 2026-12-21; review run 1, finding 4 |
 
 ## Acceptance Criteria
@@ -195,36 +182,33 @@ headings in `harness-dispatch.md` keep their names.
 - AC3: `project-template/docs/conventions.md` exists, states what belongs in it, shows the entry format inside an HTML comment, and has no `- ` list item outside a comment.
 - AC4: The managed block names `docs/conventions.md` in one line, and `reviewer.md` tells the reviewer to read it when it has entries, to report a broken entry under `(lens: structure)`, to let an entry override a lens item, and to say nothing when the file is missing or has no entries.
 - AC5: `[CONVENTIONS]` appears in no skill, and `/plan` and `/build` no longer describe `tasks/project-context.md` as holding conventions.
-- AC6: `/build` has no `Model Routing` and no `Claude Code Enhancements` section and keeps the one-message dispatch sentence and the Pi and Codex pointer under *Parallel Dispatch Assessment*; `model-routing.md` has a § *When a fix fails twice* that holds the whole rule and § *Tiers* holds the cost-policy sentence; no file cites `/build` for that rule.
+- AC6: `/build` has no `Model Routing` and no `Claude Code Enhancements` section and keeps the one-message dispatch sentence and the Pi and Codex pointer under *Parallel Dispatch Assessment*; `model-routing.md` § *Tiers* holds the cost-policy sentence; and `/build` § *When the evidence stops changing* is unchanged.
 
 ## Implementation Paths
 
 - `AGENTS.md` — the managed block: the Design standards entry and the conventions line.
 - `README.md` — its one-line description of the managed block, and the scaffold section.
-- `PI_SETUP.md` — its citation of the failed-twice rule.
 - `project-template/docs/conventions.md` — the empty template.
-- `mods/session-viz/hooks/dispatch.tsx` — the comment that cites the failed-twice rule.
-- `.agents/references/model-routing.md` — gains § *When a fix fails twice* and the cost-policy sentence.
+- `.agents/references/model-routing.md` — gains the cost-policy sentence.
 - `.agents/skills/quality-gate/references/lens-structure.md`, `lens-design.md` — the added rules.
 - `.agents/skills/quality-gate/references/reviewer.md` — the conventions rule.
 - `.agents/skills/tdd/SKILL.md` — the refactor step's citation.
 - `.agents/skills/task-registry/scripts/registry/providers/base.py`, `providers/__init__.py` — one comment each.
 - `.agents/skills/prd/SKILL.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/wrap-up-session/SKILL.md` — the retired `[CONVENTIONS]` section.
-- `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/harness-dispatch.md`, `.agents/skills/build/references/delegated-slice.md` — routing text and citations.
-- `.agents/skills/debug/SKILL.md`, `.agents/skills/refresh/SKILL.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — citations of the failed-twice rule.
+- `.agents/skills/build/SKILL.md` — the two sections that leave, and the `[CONVENTIONS]` mentions.
 - `tests/test-standards-single-home.sh` — the new assertions for AC1 to AC6.
 - `tests/test-doc-conventions.sh`, `tests/test-model-tiers.sh` — existing assertions that pin the wording this spec moves.
 
 ## Build Order
 
-Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: 13 files, because every citation of the failed-twice rule moves with the rule; slices 1 to 3 pair prose with the tests that pin it and touch more than two systems; slice 1 has 9 files because each rule's old and new home change together.
+Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slices 1 to 3 pair prose with the tests that pin it and touch more than two systems; slice 1 has 9 files because each rule's old and new home change together.
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
 | 1 | Design standards in the lenses | the managed block has one Design standards entry, every rule it stated is in a lens file, and `/tdd` and the provider comments cite the lenses | `AGENTS.md`, `README.md`, `.agents/skills/quality-gate/references/lens-structure.md`, `.agents/skills/quality-gate/references/lens-design.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/task-registry/scripts/registry/providers/base.py`, `.agents/skills/task-registry/scripts/registry/providers/__init__.py`, `tests/test-standards-single-home.sh`, `tests/test-doc-conventions.sh` | — | 1, 2 | `bash tests/test-standards-single-home.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh && bash tests/test-citations.sh` | 9 files · 7 systems · 2 ACs |
 | 2 | Conventions file | `project-template/docs/conventions.md` ships empty, the managed block names `docs/conventions.md`, and the reviewer brief reads it | `project-template/docs/conventions.md`, `AGENTS.md`, `README.md`, `.agents/skills/quality-gate/references/reviewer.md`, `tests/test-standards-single-home.sh`, `tests/test-doc-conventions.sh` | 1 | 3, 4 | `bash tests/test-standards-single-home.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh` | 6 files · 6 systems · 2 ACs |
 | 3 | Retire the conventions section | no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions | `.agents/skills/prd/SKILL.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/build/SKILL.md`, `.agents/skills/wrap-up-session/SKILL.md`, `tests/test-standards-single-home.sh`, `tests/test-doc-conventions.sh` | 2 | 5 | `bash tests/test-standards-single-home.sh && bash tests/test-doc-conventions.sh` | 6 files · 6 systems · 1 AC |
-| 4 | Routing out of build | `/build` has no routing section, `model-routing.md` holds the failed-twice rule and the cost-policy sentence, and every citation points there | `.agents/skills/build/SKILL.md`, `.agents/references/model-routing.md`, `.agents/skills/build/references/harness-dispatch.md`, `.agents/skills/build/references/delegated-slice.md`, `.agents/skills/debug/SKILL.md`, `.agents/skills/refresh/SKILL.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `PI_SETUP.md`, `mods/session-viz/hooks/dispatch.tsx`, `tests/test-standards-single-home.sh`, `tests/test-model-tiers.sh`, `tests/test-doc-conventions.sh` | 3 | 6 | `bash tests/test-standards-single-home.sh && bash tests/test-model-tiers.sh && bash tests/test-doc-conventions.sh && bash tests/test-citations.sh` | 13 files · 10 systems · 1 AC |
+| 4 | Routing out of build | `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment* | `.agents/skills/build/SKILL.md`, `.agents/references/model-routing.md`, `tests/test-standards-single-home.sh`, `tests/test-model-tiers.sh`, `tests/test-doc-conventions.sh` | 3 | 6 | `bash tests/test-standards-single-home.sh && bash tests/test-model-tiers.sh && bash tests/test-doc-conventions.sh && bash tests/test-citations.sh` | 5 files · 3 systems · 1 AC |
 
 
 Build prompt:
@@ -232,7 +216,7 @@ Build prompt:
 ```
 Invoke `/build` for `specs/standards-single-home.md`.
 Plan: `## Plan: standards-single-home` in `tasks/plans/standards-single-home.md`, 4 slices, ready set 1.
-Files: AGENTS.md, README.md, PI_SETUP.md, project-template/docs/conventions.md, mods/session-viz/hooks/dispatch.tsx, .agents/references/model-routing.md, .agents/skills/quality-gate/references/lens-structure.md, .agents/skills/quality-gate/references/lens-design.md, .agents/skills/quality-gate/references/reviewer.md, .agents/skills/tdd/SKILL.md, .agents/skills/task-registry/scripts/registry/providers/base.py, .agents/skills/task-registry/scripts/registry/providers/__init__.py, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/harness-dispatch.md, .agents/skills/build/references/delegated-slice.md, .agents/skills/wrap-up-session/SKILL.md, .agents/skills/debug/SKILL.md, .agents/skills/refresh/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, tests/test-standards-single-home.sh, tests/test-doc-conventions.sh, tests/test-model-tiers.sh.
+Files: AGENTS.md, README.md, project-template/docs/conventions.md, .agents/references/model-routing.md, .agents/skills/quality-gate/references/lens-structure.md, .agents/skills/quality-gate/references/lens-design.md, .agents/skills/quality-gate/references/reviewer.md, .agents/skills/tdd/SKILL.md, .agents/skills/task-registry/scripts/registry/providers/base.py, .agents/skills/task-registry/scripts/registry/providers/__init__.py, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/wrap-up-session/SKILL.md, tests/test-standards-single-home.sh, tests/test-doc-conventions.sh, tests/test-model-tiers.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
@@ -242,7 +226,7 @@ Constraints:
 - No rule is dropped: the Behavior table names the home of every rule that leaves `AGENTS.md`.
 - The conventions template has no entry and no per-stack heading (decisions 4, 5).
 - The conventions template states the boundary with the learning store in one sentence, and `/learn` and the `convention` track are not changed (decision RV1-4).
-- The failed-twice paragraph moves whole, and the `fix failed twice:` marker text is unchanged, because `mods/session-viz` matches on it.
+- `/build` § *When the evidence stops changing* is not edited and no citation of it changes (decision 12).
 - Routing sections of skills other than `/build` are left alone (decision 8).
 - An assertion that pins moved wording is rewritten to pin its new home; none is loosened to pass.
 ```

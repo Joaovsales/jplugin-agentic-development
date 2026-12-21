@@ -33,9 +33,11 @@ outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. 
 code you touch (`AGENTS.md` § *Changing Code*): improve it as you go, and list every change
 you made beyond the brief in your report.
 
-When a fix fails twice, stop repeating it and return: list the criterion under
-`## Not finished` as `fix failed twice: <what you tried> | <why it failed>`. The dispatcher
-decides whether to escalate. Return
+Judge each failing attempt by what its proof showed (`/build` § *When the evidence stops
+changing*). At your first stall, an attempt whose proof shows nothing the one before did not,
+stop and return: list the criterion under `## Not finished` as
+`stalled: <Tried lines> | owner <product|verifier|environment|external>`, one `Tried` line per
+failed attempt in that section's format. The dispatcher writes them and owns the one reset. Return
 `[BLOCKED] <reason> | tried: <what you tried> | needs: <what would unblock it>` only when
 the slice cannot be done as specified, such as a contradictory criterion or a missing
 dependency or credential. A deliberate blocker (a file marked not to be touched, access

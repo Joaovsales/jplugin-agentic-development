@@ -331,7 +331,7 @@ A tree-changing return to `receipt` (from `merge`, `repair` or `deploy`) resets 
 | `approve` | `approve: approved` (`receipt.py approve` exited 0) | `receipt` (`check-receipt`), which confirms the approval |
 | `approve` | `approve: declined` (a no, or any unattended run) | → end(`review HOLD`) |
 | `suite` | `suite: green` | `push` (`commit-push`) |
-| `suite` | `suite: red` (after `/wrap-up-session` § *Full suite*'s own 2 fix attempts) | → end(`tests`) |
+| `suite` | `suite: red` (a stall after `/wrap-up-session` § *Full suite*'s one reset, per `/build` § *When the evidence stops changing*) | → end(`tests`) |
 | `suite` | `suite: blocked` (another session's suite holds the lock) | → end(`suite lock held`) |
 | `push` | `push: ok` | `pr` (`pr-sync`) |
 | `push` | `push: non-ff`, conflict rounds left | `merge` (`merge-base ref=origin/<branch>`) |
