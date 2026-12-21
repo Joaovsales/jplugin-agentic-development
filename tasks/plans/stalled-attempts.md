@@ -23,4 +23,12 @@
 > Surface: none; gate integrity: 2 ASSERTION_DELETED findings, each an old pin replaced by a new one (exit 0)
 
 ### Slice 3/3 — Callers follow the rename
-- [ ] Callers follow the rename — every caller, the mod and the docs cite the new section and the `stalled:` marker
+- [x] Callers follow the rename — every caller, the mod and the docs cite the new section and the `stalled:` marker
+
+> Dispatched: attempt 1 · gate base b2dbe44586579c9146b9048b81ff6970b80f735a · 2026-12-21T15:00Z · returned 2026-12-21T15:20Z
+
+> Handover: landed 0a6f3cb..0a6f3cb — harness-dispatch, model-routing (escalated-fix paragraph and Pi exception), subagent-resilience Rule 3, `/refresh` (description and backstop note), `/yolo`, `/auto-push` (Phase B and stop-and-report), PI_SETUP.md, README.md (Internal calls and the `/refresh` row) cite § *When the evidence stops changing*; `/yolo` and `/auto-push` fail the iteration with the `> Blocked:` line and push nothing for it; the session-viz mod's `ESCALATION_MARKER` is `stalled:` and its test fixtures use it; session-viz-mod.md D11 names it; model-tier-ceiling-gaps.md § 5 gains a note that #588 supersedes the count.
+> Do not re-derive: `bun test` cannot run here (`claude-code/testing` is not installed); `offTier` was probed with a stubbed `claude-code` import and gives the test's expected results. verify-evidence's `**Auth fails twice**` is let through the sweep (a sign-in rule, outside the surface). wrap-up-session still says `after 2 fix attempts` (outside this spec).
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: 3 ASSERTION_DELETED findings, each an old pin replaced by a new one (exit 0)
+> [AMBIGUITY] AC7 says no file under `.agents/` says "fails twice", but verify-evidence's "Auth fails twice: STOP" is a sign-in rule outside the spec's paths | options: A) rewrite verify-evidence (outside the Surface) B) leave it and let the sweep except that one line | picked: B | reason: it is not a failing-fix count, and the slice edits only its Surface.
