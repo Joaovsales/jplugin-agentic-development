@@ -13,12 +13,19 @@
 > Surface: undeclared: tasks/plans/session-recap.md, .agents/skills/session-recap/SKILL.md, README.md — the skill directory fails test-agents' frontmatter check without a SKILL.md, so its frontmatter and the README row moved up from slice 7
 
 ### Slice 2/7 — Deep counts
-- [ ] Deep counts — deep: event counting in the window and the route
+- [x] Deep counts — deep: event counting in the window and the route
 
-> Dispatched: attempt 1 · gate base 1deecd1b967a61e988b8b258639e45a199f8781c · 2026-12-21T14:33Z
+> Dispatched: attempt 1 · gate base 1deecd1b967a61e988b8b258639e45a199f8781c · 2026-12-21T14:33Z · returned 2026-12-21T14:45Z
+
+> Handover: landed 750f7cd..a4944a3 — `deep` reads saved event pages (`page_events`, `event_message`, `count_events`) into `deep-<session>.json` with skills, sub-agent types, tool calls and the route
+> Do not re-derive: the page shape is `{"ccr": {"data": [event...]}}`, an assistant event's message sits at `assistant.internal_anthropic_catchall.message` and its time is `created_at`; a page saved as `[{"type": "text", "text": ...}]` is unwrapped; `Counts` is the one tally (`skill()`, `tool_use()`, `fields(go_lane)`) for `local` to reuse
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping), SKILL.md and README.md carried from slice 1
 
 ### Slice 3/7 — Local reader
 - [ ] Local reader — local: transcripts to full lines and packets, the [ROUTE] line, estimated cost, and ingest setting labels on them; read_transcript.py returning prompts, assistant text and slash commands
+
+> Dispatched: attempt 1 · gate base d8ddcacc64da30810be6db9ddf292fc7eeb5ddb2 · 2026-12-21T14:46Z
 
 ### Slice 4/7 — Recap
 - [ ] Recap — the renderer over every snapshot: window cost, sources, coverage and code spans

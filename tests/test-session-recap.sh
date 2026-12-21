@@ -341,4 +341,114 @@ run sr deep --data "$D" --source proj-a --session s-plan "$PG/wrapped.json"
 assert_exit 0 "a page the harness saved as content blocks is read"
 end_case
 
+# ===========================================================================
+# transcript <root> <project> <session> <records json> — a synthetic Claude Code
+# transcript in the shape read_transcript.py pins: one record per line, each
+# carrying cwd, gitBranch, sessionId, type, timestamp and message. The records
+# argument is a JSON list of [type, timestamp, payload]: for `user` the payload
+# is the message content, for `assistant` it is [model, content blocks].
+transcript() {
+  "$TEST_PYTHON" - "$@" <<'PY'
+import json, os, sys
+root, project, session, records = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
+os.makedirs(os.path.join(root, project), exist_ok=True)
+with open(os.path.join(root, project, session + ".jsonl"), "w") as fh:
+    for n, (kind, at, payload) in enumerate(records):
+        rec = {"parentUuid": None, "cwd": "/home/alice/projects/demo", "sessionId": session, "version": "2.1.306",
+               "gitBranch": "feature-x", "userType": "external", "isSidechain": False, "type": kind,
+               "uuid": f"{session}-{n}", "timestamp": at}
+        if kind == "user":
+            rec["message"] = {"role": "user", "content": payload}
+        else:
+            model, content = payload
+            rec["message"] = {"id": f"msg_{session}_{n}", "role": "assistant", "model": model, "content": content,
+                              "usage": {"input_tokens": 100, "cache_creation_input_tokens": 1000,
+                                        "cache_read_input_tokens": 10000, "output_tokens": 50}}
+        fh.write(json.dumps(rec) + "\n")
+PY
+}
+
+begin_case "AC10 local"
+D="$(new_store)"
+sr window --data "$D" --source laptop --kind local --tz "$TZ_NAME" >/dev/null
+ROOT="$(fixture_dir)"
+GHP="ghp_$(printf 'k%.0s' $(seq 30))"
+BIG="$("$TEST_PYTHON" -c 'print("y" * 20000)')"
+transcript "$ROOT" proj-demo s-go "$("$TEST_PYTHON" - "$GHP" "$BIG" <<'PY'
+import json, sys
+ghp, big = sys.argv[1], sys.argv[2]
+h = "claude-haiku-5-5"
+print(json.dumps([
+    ["user", "2026-12-07T02:00:00.000Z", "an old prompt before the window"],
+    ["assistant", "2026-12-07T02:01:00.000Z", [h, [{"type": "tool_use", "id": "t0", "name": "Bash", "input": {"command": "early"}}]]],
+    ["user", "2026-12-09T10:00:00.000Z", f"/go fix the export, token {ghp}, see /home/alice/notes"],
+    ["assistant", "2026-12-09T10:00:05.000Z", [h, [{"type": "text", "text": "[ROUTE] lane=fix | chain=/debug -> /quality-gate"}]]],
+    ["assistant", "2026-12-09T10:01:00.000Z", [h, [{"type": "tool_use", "id": "t1", "name": "Skill", "input": {"skill": "jplugin:debug"}}]]],
+    ["assistant", "2026-12-09T10:02:00.000Z", [h, [{"type": "tool_use", "id": "t2", "name": "Agent", "input": {"subagent_type": "Explore", "prompt": "look"}}]]],
+    ["user", "2026-12-09T10:03:00.000Z", [{"type": "tool_result", "tool_use_id": "t2", "content": "done"}]],
+    ["user", "2026-12-09T11:00:00.000Z", big],
+]))
+PY
+)"
+transcript "$ROOT" proj-demo s-build "$("$TEST_PYTHON" - <<'PY'
+import json
+print(json.dumps([
+    ["user", "2026-12-10T10:00:00.000Z", "<command-message>build</command-message>\n<command-name>/jplugin:build</command-name>\n<command-args></command-args>"],
+    ["assistant", "2026-12-10T10:01:00.000Z", ["claude-unpriced-9", [{"type": "tool_use", "id": "t1", "name": "Skill", "input": {"skill": "quality-gate"}}]]],
+]))
+PY
+)"
+transcript "$ROOT" proj-demo s-old '[["user", "2026-11-20T10:00:00.000Z", "long ago"], ["assistant", "2026-11-20T10:01:00.000Z", ["claude-haiku-5-5", [{"type": "text", "text": "ok"}]]]]'
+transcript "$ROOT" proj-demo s-after '[["user", "2026-12-14T04:00:00.000Z", "the run itself"]]'
+run sr local --data "$D" --source laptop --root "$ROOT"
+assert_exit 0 "local reads a transcript root"
+assert_eq "2" "$(jline "$output" 'd["sessions"]')" "local keeps only the sessions active in the window"
+P="$D/.pending/laptop/light.jsonl"
+assert_eq "ABSENT ABSENT" "$(lget "$P" s-old '1') $(lget "$P" s-after '1')" "sessions outside the window, the run's own included, are left out"
+assert_eq "estimate" "$(lget "$P" s-go 'd["cost_basis"]')" "a priced session's cost is an estimate"
+EXPECTED_COST="$("$TEST_PYTHON" -c 'print(round(4*(100*0.10 + 1000*0.125 + 10000*0.01 + 50*0.50)/1e6, 6))')"
+assert_eq "$EXPECTED_COST" "$(lget "$P" s-go 'd["cost_usd"]')" "the estimate comes from token_cost.py over the session's tokens"
+assert_eq "400 200 40000 4000" "$(lget "$P" s-go '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "tokens are cumulative over the session"
+assert_eq "debug" "$(lget "$P" s-go '" ".join(d["skills"])')" "skills are counted in the window only, prefix removed"
+assert_eq "Explore=1" "$(lget "$P" s-go '" ".join(f"{k}={v}" for k,v in d["subagents_by_type"].items())')" "sub-agent types are counted"
+assert_eq "Agent=1 Skill=1" "$(lget "$P" s-go '" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())')" "tool calls are counted in the window"
+assert_eq "demo feature-x" "$(lget "$P" s-go 'd["repo"]+" "+d["branch"]')" "repo is the base name of the working directory"
+assert_eq "go fix" "$(lget "$P" s-go 'd["route_source"]+" "+d["lane_actual"]')" "a [ROUTE] line gives the route go with its lane"
+assert_eq "build quality-gate" "$(lget "$P" s-build '" ".join(d["skills"])')" "a typed /jplugin:build counts as the skill build"
+assert_eq "ambiguous" "$(lget "$P" s-build 'd["route_source"]')" "without a [ROUTE] line the route follows § Route source"
+assert_eq "None unpriced" "$(lget "$P" s-build 'str(d["cost_usd"])+" "+d["cost_basis"]')" "a model with no price leaves the session unpriced"
+PK="$D/.pending/laptop/packets/s-go.md"
+assert_file_exists "$PK" "local writes a packet per session"
+assert_file_contains "$PK" "fix the export" "a packet holds the session's prompts in the window"
+assert_file_not_matches "$PK" "an old prompt" "a packet leaves out prompts before the window"
+assert_file_not_matches "$PK" "kkkkkkkkkkkkkkkkkkkk" "a packet's prompts are scrubbed of tokens"
+assert_file_not_matches "$PK" "/home/alice" "a packet's prompts are scrubbed of home paths"
+assert_eq "True" "$([ "$(wc -c < "$PK")" -le 8192 ] && echo True || echo False)" "a packet is at most 8 KB"
+
+IN="$(fixture_dir)/labels.jsonl"
+{
+  printf '%s\n' '{"session_id": "s-go", "request": "Fix the export", "goal_category": "fix", "lane_inferred": "fix", "outcome": "done", "corrections": 1, "friction": ["tool-errors"], "cost_usd": 999, "skills": ["forged"]}'
+  printf '%s\n' '{"session_id": "s-unknown", "request": "x", "goal_category": "fix"}'
+} > "$IN"
+run sr ingest --data "$D" --source laptop --in "$IN"
+assert_exit 0 "ingest takes label lines for a local source"
+assert_eq "fix done 1" "$(lget "$P" s-go 'd["goal_category"]+" "+d["outcome"]+" "+str(d["corrections"])')" "ingest sets the judged fields on local's line"
+assert_eq "debug $EXPECTED_COST" "$(lget "$P" s-go '" ".join(d["skills"])+" "+str(d["cost_usd"])')" "a label line's other keys are dropped"
+assert_contains "$(jline "$output" '" ".join(d["refused"])')" "s-unknown: no line from" "an id local did not write is refused"
+assert_eq "" "$(jline "$output" '" ".join(d["deep_candidates"])')" "a local source has no deep candidates"
+
+BAD="$(fixture_dir)"
+mkdir -p "$BAD/proj"
+printf '%s\n' '{"type": "assistant", "timestamp": "2026-12-09T10:00:00Z", "message": {"id": "m1", "role": "assistant", "content": [{"type": "tool_use", "id": "r1", "name": "Read", "input": {}}]}}' \
+  '{"type": "user", "timestamp": "2026-12-09T10:00:01Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "r1", "content": "text"}]}, "toolUseResult": {"type": "text", "file": {"content": "x", "numLines": 1, "startLine": 1, "totalLines": 1}}}' \
+  > "$BAD/proj/s-drift.jsonl"
+assert_refused 2 "s-drift.jsonl" "a transcript read_transcript.py cannot read exits 2 naming the file" -- \
+  sr local --data "$D" --source laptop --root "$BAD"
+D2="$(new_store)"
+sr window --data "$D2" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
+assert_refused 2 "reads only a local one" "local refuses a project source's window" -- \
+  sr local --data "$D2" --source proj-a --root "$ROOT"
+end_case
+
 finish

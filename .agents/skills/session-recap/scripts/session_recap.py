@@ -43,6 +43,8 @@ SKILLS_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__fil
 sys.path.insert(0, os.path.join(SKILLS_DIR, "task-registry", "scripts"))
 sys.path.insert(0, os.path.join(SKILLS_DIR, "eval", "scripts"))
 
+import read_transcript  # noqa: E402
+import token_cost  # noqa: E402
 from registry.lanes import catalogue  # noqa: E402
 from registry.redaction import MASK, Redactor  # noqa: E402
 
@@ -785,6 +787,122 @@ def cmd_deep(args: argparse.Namespace) -> dict:
             "tool_calls": sum(fields["tool_calls"].values()), "route_source": fields["route_source"]}
 
 
+# --- local --------------------------------------------------------------------
+
+ROUTE_LINE = re.compile(r"\[ROUTE\] lane=([a-z][a-z-]*)")
+TITLE_MAX = 80
+
+
+def transcripts(root: str) -> List["read_transcript.Session"]:
+    try:
+        return read_transcript.iter_sessions(root)
+    except read_transcript.TranscriptError as exc:
+        raise Refusal(str(exc))
+
+
+def parse_files(session: "read_transcript.Session") -> List["read_transcript.Transcript"]:
+    """The main loop and each sub-agent file, parsed; a file the reader cannot read names itself."""
+    try:
+        return [read_transcript.parse_transcript(session.path, is_subagent=False),
+                *(read_transcript.parse_transcript(p, is_subagent=True) for p in session.subagent_paths)]
+    except read_transcript.TranscriptError as exc:
+        raise Refusal(str(exc))
+
+
+def estimated_cost(files: Sequence["read_transcript.Transcript"]) -> Tuple[Optional[float], Dict[str, Dict[str, int]]]:
+    """(USD or None when a model has no price, usage per model) over a session's files."""
+    usage = read_transcript.merge_usage(t.usage_by_model for t in files)
+    usd, _ = token_cost.estimate(usage)
+    return (round(usd, 6) if usd is not None else None), usage
+
+
+def _in(window: Tuple[dt.datetime, dt.datetime], ts: Optional[str]) -> bool:
+    at = parse_instant(ts)
+    return at is not None and window[0] <= at < window[1]
+
+
+def local_line(session: "read_transcript.Session", files: Sequence["read_transcript.Transcript"],
+               run: dict) -> Tuple[dict, List[str]]:
+    """A full line for one local session and its prompts in the window."""
+    parent = files[0]
+    start, end, _ = window_of(run)
+    window = (start, end)
+    timeline: List[Tuple[str, int, str, object]] = []
+    for t in files:
+        timeline += [(u.timestamp, 1, "tool", u) for u in t.tool_uses if _in(window, u.timestamp)]
+    timeline += [(c.timestamp, 0, "command", c) for c in parent.slash_commands if _in(window, c.timestamp)]
+    counts = Counts()
+    for _, _, kind, item in sorted(timeline, key=lambda e: (parse_instant(e[0]), e[1])):
+        if kind == "command":
+            counts.skill(item.text)
+        else:
+            counts.tool_use(item.name, item.input)
+    go_lane = next((m.group(1) for u in parent.assistant_texts if _in(window, u.timestamp)
+                    for m in [ROUTE_LINE.search(u.text)] if m), None)
+    usd, usage = estimated_cost(files)
+    tokens = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+    for per_class in usage.values():
+        tokens["input"] += per_class["input"]
+        tokens["output"] += per_class["output"]
+        tokens["cache_read"] += per_class["cache_read"]
+        tokens["cache_write"] += per_class["cache_write_5m"] + per_class["cache_write_1h"]
+    by_output = sorted(parent.usage_by_model.items(), key=lambda kv: (-kv[1]["output"], kv[0]))
+    cwd = read_transcript.session_cwd(session.path)
+    first_prompt = next((scrub(p.text) for p in parent.prompts if p.text.strip()), "")
+    last_active = parse_instant(parent.last_timestamp)
+    line = {
+        "session_id": parent.session_id,
+        "thread_title": first_prompt[:TITLE_MAX] or parent.session_id,
+        "role": "session",
+        "repo": os.path.basename(cwd.replace("\\", "/").rstrip("/")) if cwd else None,
+        "branch": read_transcript.session_git_branch(session.path),
+        "model": by_output[0][0] if by_output else "unknown",
+        "started_at": utc_iso(parse_instant(parent.first_timestamp)),
+        "last_activity_at": utc_iso(last_active),
+        "cost_usd": usd,
+        "cost_basis": "estimate" if usd is not None else "unpriced",
+        "tokens": tokens,
+        **{name: None for name in LABEL_FIELDS},
+        **counts.fields(go_lane),
+    }
+    line = scrub_value(line)
+    line.update({"schema": SCHEMA, "kind": "session", "source": run["source"], "week": week_of(last_active, run)})
+    return line, [p.text for p in parent.prompts if _in(window, p.timestamp)]
+
+
+def packet(session_id: str, prompts: Sequence[str]) -> str:
+    """The session's scrubbed prompts in the window, cut to PACKET_MAX bytes."""
+    text = f"# Session {session_id}\n\n" + "".join(f"- {scrub(p)}\n" for p in prompts)
+    return text.encode("utf-8")[:PACKET_MAX].decode("utf-8", errors="ignore")
+
+
+def active(t: "read_transcript.Transcript", start: dt.datetime, end: dt.datetime) -> bool:
+    first, last = parse_instant(t.first_timestamp), parse_instant(t.last_timestamp)
+    return first is not None and last is not None and first < end and last >= start
+
+
+def cmd_local(args: argparse.Namespace) -> dict:
+    source = check_source(args.source)
+    checkout(args.data)
+    pending = Pending(args.data, source)
+    run = pending.run()
+    if run["source_kind"] != "local":
+        raise Refusal(f"source {source} is a {run['source_kind']} source: `local` reads only a local one")
+    start, end, _ = window_of(run)
+    lines = {}
+    os.makedirs(pending.path("packets"), exist_ok=True)
+    for session in transcripts(args.root):
+        files = parse_files(session)
+        if not active(files[0], start, end):
+            continue
+        line, prompts = local_line(session, files, run)
+        lines[line["session_id"]] = line
+        with open(pending.path(f"packets/{file_id(line['session_id'])}.md"), "w", encoding="utf-8") as fh:
+            fh.write(packet(line["session_id"], prompts))
+    pending.save_light(lines)
+    return {"sessions": len(lines), "packets": len(lines)}
+
+
 # --- the command line ---------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:
@@ -810,6 +928,12 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--session", required=True)
     s.add_argument("pages", nargs="+", metavar="PAGE")
     s.set_defaults(func=cmd_deep)
+
+    s = sub.add_parser("local")
+    s.add_argument("--data", required=True)
+    s.add_argument("--source", required=True)
+    s.add_argument("--root", required=True)
+    s.set_defaults(func=cmd_local)
     return p
 
 
