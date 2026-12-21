@@ -1530,3 +1530,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: carried #585 forward (one routine-name check for `select` and `claim`); dropped the removed wrap-up gate's leftovers from `tests/test-pre-push-gate.sh` (the fixture's `tasks/todo.md` and an unused `short()` helper, −4 net lines).
 - Not done: `tests/test-routine-selectors.sh` takes ~110 s on the host but ~290 s in the `TEST_IN_DOCKER=1` container, past the default 300 s file timeout at 4 jobs, so the container suite needs `TEST_FILE_TIMEOUT=600` until the file gets faster.
 - Learnings captured: none.
+### [2026-12-21] — build: weekly session recap (specs/session-recap.md)
+- Key changes: new `/session-recap` skill and `session_recap.py` (window, ingest, deep, local, publish, analysis) writing a private data repository; `read_transcript.py` returns prompts, assistant text and typed slash commands; spec § Snapshots and D19 say a window's cost subtracts only lines from earlier weeks.
+- Not done: no test covers scrubbing a home-directory `cwd` before it becomes `repo` (review nitpick, left open); the live tool shapes are untested by design (synthetic data only).
+- Learnings captured: [a STOP or unapproved HOLD parent makes a delta receipt stale](solutions/process/four-unresolved-should-fix-make-a-hold-and-a-delta-receipt-inherits-them.md) (confirmed again).
