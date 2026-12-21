@@ -212,4 +212,36 @@ for diff in invite-redeem order-summary billing-cutoff settings-merge; do
   assert_true "review fixture: the key cites at least one line of $diff.diff" -- [ "${cited[$diff.diff]:-0}" -ge 1 ]
 done
 
+# --- 5. read_transcript.py returns the conversation (specs/session-recap.md AC10)
+# A synthetic transcript: a prompt, a harness note, a tool result, a typed slash
+# command and an assistant turn with a [ROUTE] line. Copies no real content.
+TX_DIR="$(fixture_dir)"
+cat > "$TX_DIR/s-talk.jsonl" <<'JSONL'
+{"type": "user", "timestamp": "2026-12-09T10:00:00Z", "cwd": "/work/demo", "gitBranch": "feature-x", "message": {"role": "user", "content": "fix the export button"}}
+{"type": "user", "timestamp": "2026-12-09T10:00:01Z", "isMeta": true, "message": {"role": "user", "content": "<local-command-caveat>harness note</local-command-caveat>"}}
+{"type": "assistant", "timestamp": "2026-12-09T10:00:02Z", "message": {"id": "m1", "role": "assistant", "model": "claude-haiku-5-5", "content": [{"type": "text", "text": "[ROUTE] lane=fix | chain=/debug"}, {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}], "usage": {"input_tokens": 1, "output_tokens": 1}}}
+{"type": "user", "timestamp": "2026-12-09T10:00:03Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.txt"}]}}
+{"type": "user", "timestamp": "2026-12-09T10:00:04Z", "message": {"role": "user", "content": [{"type": "text", "text": "<command-name>/plugin:build</command-name>\n<command-args></command-args>"}]}}
+JSONL
+TX_OUT="$("$TEST_PYTHON" - "$REPO/.agents/skills/eval/scripts" "$TX_DIR/s-talk.jsonl" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import read_transcript as rt
+t = rt.parse_transcript(sys.argv[2])
+print("|".join(u.text for u in t.prompts))
+print("|".join(f"{u.timestamp} {u.text}" for u in t.assistant_texts))
+print("|".join(f"{u.timestamp} {u.text}" for u in t.slash_commands))
+print(rt.session_git_branch(sys.argv[2]), rt.session_cwd(sys.argv[2]))
+PY
+)"
+assert_eq "fix the export button|<command-name>/plugin:build</command-name> <command-args></command-args>" \
+  "$(printf '%s\n' "$TX_OUT" | sed -n 1,2p | tr '\n' ' ' | sed 's/ $//')" \
+  "read_transcript: prompts are the user's text messages, harness notes and tool results left out"
+assert_eq "2026-12-09T10:00:02Z [ROUTE] lane=fix | chain=/debug" "$(printf '%s\n' "$TX_OUT" | sed -n 3p)" \
+  "read_transcript: assistant text blocks come back with their timestamp"
+assert_eq "2026-12-09T10:00:04Z /plugin:build" "$(printf '%s\n' "$TX_OUT" | sed -n 4p)" \
+  "read_transcript: a typed slash command is its <command-name>, with its timestamp"
+assert_eq "feature-x /work/demo" "$(printf '%s\n' "$TX_OUT" | sed -n 5p)" \
+  "read_transcript: a session's branch and working directory come from its first records"
+
 finish

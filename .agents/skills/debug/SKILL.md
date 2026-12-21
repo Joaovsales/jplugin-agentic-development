@@ -173,13 +173,15 @@ replacing step satisfies. `/debug` then runs the rows through `/tdd` itself
 each row when its test passes; `/build` is not involved. A legacy block's `TDD`
 rows run the same way (`<this skill>/../slice/references/plan-block.md` § *Legacy block*).
 
-### When a fix fails twice
+### When the evidence stops changing
 
-Stop repeating it (`/build` § *When a fix fails twice*): state what
-was tried and why it failed, then escalate one tier or ask the user. Ask rather than escalate
-when the failures point at the design — each fix exposes new coupling somewhere else, needs a
-large refactor, or creates new symptoms elsewhere: that is a question about the architecture
-for the user, not a harder bug.
+`/build` § *When the evidence stops changing* applies here as written: judge each failed fix by
+what its proof showed, change the strategy once at the first stall, and end a further stall
+with the `> Blocked:` line. Write each `> Tried:` line into the bug document's investigation
+narrative, where its dead ends already belong. Ask the user instead of resetting when the
+evidence points at the design — each fix exposes new coupling somewhere else, needs a large
+refactor, or creates new symptoms elsewhere: that is a question about the architecture for the
+user, not a harder bug.
 
 ## Phase 3 — Verify
 
@@ -189,7 +191,7 @@ Run the reproduction test, then the affected tests, through
 reproduction passes and the affected tests stay green. The full suite runs once, at
 `/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
 reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires the reproduction and the full suite for that claim). A regression goes back to Phase 2 under the
-same two-failure rule; when it stops there, report what was fixed, what still fails, and the
+same evidence rule; when it stops there, report what was fixed, what still fails, and the
 hypotheses for the rest.
 
 ## Phase 4 — Record & Learn
@@ -245,7 +247,7 @@ Ready for /wrap-up-session or continued work.
 ## Error Handling
 
 - **Cannot reproduce**: Ask user for more context. Do not proceed without reproduction. On a `routine/fix/` branch, invoke § *Canonical unattended escalation owner* — never a prompt, never a PR.
-- **Fix introduces new failures**: Revert and try an alternative approach, within § *When a fix fails twice*.
+- **Fix introduces new failures**: Revert and try an alternative approach, within § *When the evidence stops changing*.
 - **Multiple root causes**: Fix one at a time. Each gets its own bug document and verification.
 
 ## Key Principles

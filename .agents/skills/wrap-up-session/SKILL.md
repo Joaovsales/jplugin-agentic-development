@@ -181,10 +181,11 @@ exact command the solo `/build` baseline ran. A cached green result prints
 `cached-suite.sh` and wait for each one as
 `<this skill>/../../references/waiting.md` says: the host's notification
 first, then one blocking wait, then bounded backoff; only `passed` satisfies a
-gate, and a refusal is not a test result. The wrapper waits for the running
-suite and reports when it starts. If tests fail, fix the root cause and
-re-run. Still failing after 2 fix attempts: report, do not push, and end
-through § *Terminal PR assertion*.
+gate, and a refusal is not a test result: never count it as a fix attempt. The
+wrapper waits for the running suite and reports when it starts. If tests fail,
+fix the root cause and re-run, judging each fix by its evidence (`/build`
+§ *When the evidence stops changing*). Still failing with a stall after that
+rule's one reset: report, do not push, and end through § *Terminal PR assertion*.
 
 ## Ship
 
@@ -265,7 +266,7 @@ legitimate no-PR exits into a non-zero exit:
 | The local record could not be written | § *Spec reconciliation* |
 | A `blocked` maintainer outcome | § *Changed verification map* |
 | The quality receipt is not GO or approved HOLD | § *Quality receipt* |
-| Tests still failing after 2 fix attempts | § *Full suite* |
+| Tests still stalled after the evidence rule's one reset | § *Full suite* |
 | The push gate refused | § *Commit and push* |
 
 ### Report

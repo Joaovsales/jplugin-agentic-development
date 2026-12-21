@@ -109,7 +109,7 @@ for tree in .agents; do
   # --- AC11: an unattended run that produces no PR is never SILENT -----------
   # R4 as written ("every session ends in a PR") is false today and this does not
   # make it true: wrap-up has six documented no-PR exits — no changes, tests
-  # failing after 2 fix attempts, unresolved MUST-FIX, the push gate, an
+  # failing after the evidence rule's one reset, unresolved MUST-FIX, the push gate, an
   # unwritable local record, and a `blocked` maintainer outcome. Each is a
   # legitimate outcome and none is removed here.
   #

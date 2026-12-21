@@ -42,9 +42,9 @@ for f in .agents/skills/build/SKILL.md; do
   assert_file_contains "$f" "pre-compact.sh" "Task5: $f reuses the shared PreCompact flush"
 done
 
-# --- Task 7 (P3): an escalated fix runs /refresh first ---
+# --- Task 7 (P3): a fresh context is one strategy reset, rebuilt from the durable record ---
 for f in .agents/skills/build/SKILL.md; do
-  assert_prose_contains "$f" "Run \`/refresh\` before escalating" "Task7: $f runs /refresh before escalating a fix"
+  assert_prose_contains "$f" "a fresh context: \`/refresh\`, then the next attempt from the durable record" "Task7: $f resets into a fresh context through /refresh"
 done
 
 # --- Task 6 (P3): /refresh registered in the README table (the one skills catalog) ---
@@ -1749,6 +1749,11 @@ assert_contains "$(flatten "$BUILD_SKILL")" "<this skill>/scripts/job.py wait <i
   "wait rule: /build waits on a transferred job"
 assert_contains "$(flatten .agents/references/subagent-resilience.md)" "[WAITING] job <id>" \
   "wait rule: the detached-job park names the transfer line"
+# A refusal is never a failed fix: /build calls it a wait (§ When the evidence stops changing).
+assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
+  "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
+assert_contains "$(flatten "$WRAP_SKILL")" "never count it as a fix attempt" \
+  "suite admission: $WRAP_SKILL says a refusal is no fix attempt"
 for token in "waits while another suite runs" "<jplugin root>/references/waiting.md" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
@@ -2225,13 +2230,64 @@ for token in "You are the owner and long-term maintainer of this codebase" \
 done
 assert_contains "$CHANGING" "how an existing feature behaves" \
   "ownership: the summary names behaviour changes"
-for token in "## Your report" "without having seen your tool calls" "fix failed twice:"; do
+for token in "## Your report" "without having seen your tool calls" \
+             "stalled: <Tried lines> | owner <product|verifier|environment|external>" \
+             "At your first stall" "The dispatcher writes them and owns the one reset."; do
   assert_prose_contains .agents/skills/build/references/delegated-slice.md "$token" "delegated slice: the brief says '$token'"
 done
-assert_prose_contains .agents/skills/build/SKILL.md 'a dispatch that returns `fix failed twice:`' \
-  "escalation: /build routes a dispatch's fix-failed-twice return to the fail-twice rule"
-assert_prose_contains .agents/skills/build/SKILL.md "when no stronger model exists" \
-  "escalation: /build asks instead of re-running a fix on the model that failed"
+assert_file_not_matches .agents/skills/build/references/delegated-slice.md 'fails twice|failed twice' \
+  "delegated slice: the brief counts no failed attempts"
+assert_prose_contains .agents/skills/build/SKILL.md 'A dispatch that returns `stalled:` under `## Not finished` stopped at its first stall: write its `Tried` lines and own the one reset.' \
+  "escalation: /build routes a dispatch's stalled return to the one reset it owns"
+
+# --- stalled attempts (#588) -----------------------------------------------------
+# /build judges a failing fix by its evidence, never by a count: an attempt that
+# shows something new is progress, an attempt that shows nothing is a stall, one
+# reset follows the first stall, and a stall after it is a Blocked line.
+STALL="$(section_body .agents/skills/build/SKILL.md "## When the evidence stops changing" '^## ')"
+for needle in "**An attempt** is one hypothesis, the change made to test it, and the smallest direct proof that exercises it" \
+  "the hypothesis is disproved, the failure changes or moves later, or another criterion goes green" \
+  "a criterion is met only when its own direct proof passes" \
+  "its proof shows the same failure at the same place as the attempt before, or it restates a hypothesis a \`Tried\` line already ruled out" \
+  "A verifier that returns GO from reading the source, while no new behaviour was shown, is a stall too" \
+  "**On the first stall, change the strategy once**, and name what will be different." \
+  "When the evidence points at the spec or the design rather than the fix" \
+  "ask the user instead of resetting" \
+  "> Blocked: <blocker> (owner <product|verifier|environment|external>) | tried: <the Tried lines, by hypothesis> | needs: <the next decision> — <who decides>" \
+  "Running a suite or waiting for a reviewer, CI or a background job is a wait, not an attempt" \
+  "\`product\`: the code under change fails its criterion. Fix the product." \
+  "including a proof that passes and fails on the same tree" \
+  "a verifier repair earns no acceptance" \
+  "\`environment\`: a missing service, credential, runtime or an unsupported host. Report it as a blocker with the exact command and evidence." \
+  "\`external\`: a provider, a third party or a promise someone outside the session owns. Report it as a blocker naming that owner."; do
+  assert_contains "$STALL" "$needle" "stall: /build § When the evidence stops changing says '$needle'"
+done
+assert_not_contains "$STALL" "twice" "stall: the rule counts no failed attempts"
+assert_file_not_matches .agents/skills/build/SKILL.md 'retry budget|attempt budget|fails twice' \
+  "stall: /build states no retry count or attempt budget"
+assert_prose_contains .agents/skills/build/SKILL.md 'it is a wait, not an attempt (§ *When the evidence stops changing*)' \
+  "stall: a cached-suite refusal is a wait, not an attempt"
+# The Tried record (#547's plan file is the one record a crash leaves), the
+# resume read, the dispatched reset and review-is-not-proof.
+for needle in "**A failed attempt leaves one line on disk**, under its slice heading in the plan file" \
+  "> Tried: <hypothesis> | change <what changed> | proof <command> | showed <what the proof showed> | owner <product|verifier|environment|external>" \
+  "the \`diagnose\` work type, given the \`Tried\` lines and the failing proof, returning a root cause and the next hypothesis without editing" \
+  "A record of the reset is a \`Tried\` line whose hypothesis reads \`reset: <what changed>\`." \
+  "**Review never stands in for proof**: a source review at the reset can redirect the work, but a required test or runtime proof is still required"; do
+  assert_contains "$STALL" "$needle" "stall: /build § When the evidence stops changing says '$needle'"
+done
+assert_prose_contains .agents/skills/build/SKILL.md 'read the slice'"'"'s `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them names' \
+  "stall: a resumed slice reads its Tried lines before choosing a strategy"
+assert_prose_contains .agents/skills/build/SKILL.md '`Dispatched` lines record dispatches, not attempts.' \
+  "stall: Dispatched lines are not attempts"
+DEBUG_STALL="$(section_body .agents/skills/debug/SKILL.md "### When the evidence stops changing" '^##' | tr -s '[:space:]' ' ')"
+for needle in "\`/build\` § *When the evidence stops changing* applies here as written" \
+  "Write each \`> Tried:\` line into the bug document's investigation narrative" \
+  "Ask the user instead of resetting when the evidence points at the design"; do
+  assert_contains "$DEBUG_STALL" "$needle" "stall: /debug § When the evidence stops changing says '$needle'"
+done
+assert_file_not_matches .agents/skills/debug/SKILL.md 'fails twice|failed twice|two-failure' \
+  "stall: /debug counts no failed attempts"
 assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
   "reports: /build Phase 6 is written for a reader who did not watch"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \
@@ -2278,9 +2334,30 @@ assert_file_not_matches AGENTS.md '[0-9]+% (test )?coverage' "scaffolding: the m
 
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"
-  assert_prose_contains "$f" "because a fix failed twice and could not escalate" \
-    "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
+  assert_prose_contains "$f" 'If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*)' \
+    "escalation: $f turns /build's stall into a defined unattended outcome"
+  assert_prose_contains "$f" 'the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it' \
+    "escalation: $f fails the iteration with the blocker line and pushes nothing for it"
 done
+
+# --- stalled attempts (#588): callers follow the rename ---------------------------
+# The fail-twice rule is gone from every live surface (history in docs/audits/,
+# tasks/ and other specs is out of scope). verify-evidence's "Auth fails twice"
+# is a sign-in rule, not a failing fix, so it is the one line let through.
+stall_hits="$(grep -rnE 'fails twice|failed twice|fix failed twice:|[0-9]+ fix attempts' .agents mods PI_SETUP.md README.md 2>/dev/null \
+  | grep -vF '**Auth fails twice**' || true)"
+assert_eq "" "$stall_hits" "stall: no live surface says 'fails twice' or 'fix failed twice:'"
+for f in .agents/references/model-routing.md .agents/skills/build/references/harness-dispatch.md \
+         .agents/skills/refresh/SKILL.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md \
+         .agents/references/subagent-resilience.md .agents/skills/wrap-up-session/SKILL.md PI_SETUP.md README.md; do
+  assert_prose_contains "$f" "When the evidence stops changing" "stall: $f cites /build § When the evidence stops changing"
+done
+assert_prose_contains .agents/skills/auto-push/SKILL.md 'Build stalled after its one reset, or on the design → stop after Phase B, report the `> Blocked:` line' \
+  "stall: /auto-push's stop-and-report list names the stalled build"
+assert_prose_contains mods/session-viz/hooks/dispatch.tsx "const ESCALATION_MARKER = 'stalled:'" \
+  "stall: the session-viz mod recognises stalled: as the escalation marker"
+assert_prose_contains specs/session-viz-mod.md 'whose prompt starts with `stalled:`' \
+  "stall: the session-viz spec names stalled: as the escalation marker"
 
 assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to a Builder-tier agent with the `diagnose` work type' \
   "debug: a delegated Phase 1 investigates without fixing"
@@ -2377,8 +2454,8 @@ done
 DEBUG_INTAKE="$(section_body .agents/skills/debug/SKILL.md "### Issue intake: the fix block comes first" '^### ' | tr -s '[:space:]' ' ')"
 assert_contains "$DEBUG_INTAKE" "Prove-It: each row's test fails first, then the fix makes it pass" \
   "prove-it: each issue criterion's test is red before the fix"
-_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
-assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify|" "$_dbg_order" \
+_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When the evidence stops changing|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
+assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When the evidence stops changing|## Phase 3 — Verify|" "$_dbg_order" \
   "prove-it: the issue fix block sits inside Phase 2, before the fix is verified"
 DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
 assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
