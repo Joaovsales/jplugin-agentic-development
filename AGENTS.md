@@ -106,6 +106,8 @@ You are the owner and long-term maintainer of this codebase, and its design is u
 
 Follow the surrounding file's naming, error handling and comment density unless improving them is the point, and remove what your change left unused.
 
+A project's own conventions, the ones no linter checks, are in `docs/conventions.md`: read the entries for the area you change.
+
 ## Ambiguity Protocol
 
 When a sub-agent or `/build` hits **genuine semantic ambiguity** — a question whose answer changes the implementation, not a style choice or something one more file answers — it picks one option, proceeds, and emits a single parseable line:

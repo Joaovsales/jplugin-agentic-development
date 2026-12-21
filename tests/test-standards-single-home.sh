@@ -80,4 +80,31 @@ assert_sweep_empty "AC2: no skill or script cites AGENTS.md § SOLID, Clean Code
   -- grep -rlIE \
      'AGENTS\.md`? § \*?(SOLID|Clean Code|APOSD)' -- .agents
 
+# --- AC3: the conventions template ships empty --------------------------------
+CONV="$(under_test project-template/docs/conventions.md)"
+CONV_FLAT="$(flatten "$CONV")"
+assert_file_matches "$CONV" '^# ' "AC3: the template has a title"
+assert_contains "$CONV_FLAT" 'no tool can check' "AC3: the template says what belongs in it"
+assert_contains "$CONV_FLAT" 'belong in the linter and type-checker configuration' "AC3: the template says what does not"
+assert_contains "$CONV_FLAT" 'the account behind a lesson stays in the learning store (`tasks/solutions/`)' \
+  "AC3: the template states the boundary with the learning store"
+assert_contains "$CONV_FLAT" '<!-- One line per convention, under a heading that names the area: - <the rule, in one sentence> — <why, in one clause> -->' \
+  "AC3: the entry format sits inside an HTML comment"
+# An entry is a `- ` item outside an HTML comment; headings are left to the project.
+outside="$(awk '/<!--/{c=1} !c{print} /-->/{c=0}' "$CONV")"
+assert_not_contains "$outside" $'\n- ' "AC3: the template has no entry outside a comment"
+case "$outside" in "- "*) fail "AC3: the template's first line outside a comment is an entry" ;; esac
+assert_eq "$(printf '%s\n' "$outside" | grep -c '^##')" 0 "AC3: the template has no per-stack heading"
+
+# --- AC4: the managed block names the file; the reviewer reads it ------------
+n="$(printf '%s' "$BLOCK" | grep -o 'docs/conventions.md' | wc -l | tr -d ' ')"
+assert_eq "$n" 1 "AC4: the managed block names docs/conventions.md once"
+REV="$(flatten "$(under_test .agents/skills/quality-gate/references/reviewer.md)")"
+for token in 'When the project has `docs/conventions.md` with at least one entry' \
+             'Changed code that breaks an entry is a finding tagged `(lens: structure)`' \
+             'the entry wins and the lens item is not reported' \
+             'A missing file, or one with no entries, changes nothing and is not mentioned'; do
+  assert_contains "$REV" "$token" "AC4: reviewer.md says '$token'"
+done
+
 finish

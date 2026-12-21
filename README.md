@@ -140,10 +140,13 @@ tasks/solutions/         ← typed learning store (schema in its README.md)
 tasks/history.md         ← session narrative log
 tasks/concepts.md        ← concept glossary (swept once by /memory-maintain, then accreted)
 specs/                   ← feature specification directory
+docs/conventions.md      ← empty template for the project's own conventions, read by /quality-gate
 AGENTS.md               ← project instructions for every harness (/sync adds the shared block)
 CLAUDE.md               ← the single line @AGENTS.md (Claude Code's import)
 .gitignore, .gitattributes, .ignore
 ```
+
+An existing project picks up a file added to the template later, such as `docs/conventions.md`, by re-running `install.sh`, which refreshes the installed copy of `project-template/`, and then `git scaffold`, which adds only what is missing.
 
 The installer also sets `git config --global init.templateDir ~/.git-templates` so new repositories receive the pre-push hook.
 
