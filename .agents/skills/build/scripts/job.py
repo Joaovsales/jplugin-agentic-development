@@ -179,6 +179,14 @@ def stop(pid: int) -> None:
         pass
 
 
+def stop_child(d: Path) -> None:
+    """Stop the job's command, when the runner has started one."""
+    try:
+        stop(int((d / "child.pid").read_text()))
+    except (FileNotFoundError, ValueError):
+        pass  # not started yet: the runner checks the outcome before it waits
+
+
 def report(job_id: str, d: Path, result: dict) -> int:
     outcome = result["outcome"]
     log = d / "log"
@@ -205,8 +213,8 @@ def cmd_wait(args) -> int:
         if result is None and not alive(d / "runner.pid") and (d / "runner.pid").exists():
             # The runner died without recording: nothing it ran is evidence,
             # and its command, still running, must not keep a suite's lock.
-            if record(d, "not-run", late_note=False) and (d / "child.pid").exists():
-                stop(int((d / "child.pid").read_text()))
+            if record(d, "not-run", late_note=False):
+                stop_child(d)
             result = read_outcome(d)
         if result is not None:
             return report(args.id, d, result)
@@ -223,9 +231,7 @@ def cmd_cancel(args) -> int:
     if d is None:
         return 2
     if record(d, "cancelled", late_note=False):
-        child = d / "child.pid"
-        if child.exists():
-            stop(int(child.read_text()))
+        stop_child(d)
         print(f"job: {args.id} cancelled")
         return 0
     result = read_outcome(d) or {"outcome": "pending"}
