@@ -210,67 +210,15 @@ startup "$N"
 assert_contains "$output" "No learning store yet" \
   "M3: storeless repo gets the bootstrap line"
 
-# --- Maintenance counts both session heading formats found in history ------
-# assert_maintenance_notice <repo> <expected-count|''> <label>
-assert_maintenance_notice() {
-  local dir="$1" expected="$2" label="$3"
-  startup "$dir"
-  assert_exit 0 "$label: hook succeeds"
-  assert_contains "$output" "SESSION START" "$label: full banner runs"
-  if [ -n "$expected" ]; then
-    assert_contains "$output" "MEMORY MAINTENANCE DUE ($expected sessions)" "$label: reminder counts sessions"
-  else
-    assert_not_contains "$output" "MEMORY MAINTENANCE DUE" "$label: no reminder"
-  fi
-}
-
+# --- No maintenance nudge: /wrap-up-session runs /memory-maintain ----------
 H="$(fixture_repo)"
-HIST="$H/tasks/history.md"
 mkdir -p "$H/tasks/solutions/patterns"
 for d in 01 02 03 04 05; do
-  printf '### [2026-08-%s] — session %s\n- Key changes: x\n\n' "$d" "$d" >> "$HIST"
+  printf '### [2026-08-%s] — session %s\n- Key changes: x\n\n' "$d" "$d" >> "$H/tasks/history.md"
 done
-assert_maintenance_notice "$H" 5 "five canonical entries"
-printf '### [2026-08-06] — session 06\n- Key changes: x\n\n' >> "$HIST"
-assert_maintenance_notice "$H" '' "six canonical entries"
-
-for format in alternate mixed; do
-  : > "$HIST"
-  for d in 01 02 03 04 05; do
-    if [ "$format" = mixed ] && [ "$d" != 05 ]; then
-      printf '### [2026-08-%s] — session\n' "$d" >> "$HIST"
-    else
-      printf '## 2026-08-%s — session\n' "$d" >> "$HIST"
-    fi
-  done
-  assert_maintenance_notice "$H" 5 "five $format entries"
-done
-
-head -n 4 "$HIST" > "$H/four-sessions.md"
-cp "$H/four-sessions.md" "$HIST"
-assert_maintenance_notice "$H" '' "four sessions"
-for heading in \
-  '### Round 2 review (2026-08-05)' \
-  'A prose date: 2026-08-05' \
-  '#### [2026-08-05] — nested heading' \
-  '### [2026-08-05 — missing bracket' \
-  '### [2026-08-05]suffix — missing separator' \
-  '## 2026-08-05suffix — missing separator' \
-  '## 2026-8-05 — short month' \
-  '### [2026-08-5] — short day'; do
-  cp "$H/four-sessions.md" "$HIST"
-  printf '%s\n' "$heading" >> "$HIST"
-  assert_maintenance_notice "$H" '' "four sessions plus $heading"
-done
-
-: > "$HIST"
-assert_maintenance_notice "$H" '' "empty history"
-rm "$HIST"
-assert_maintenance_notice "$H" '' "missing history"
-for ((session=0; session<10; session++)); do
-  printf '## 2026-08-05 — session %s\n' "$session" >> "$HIST"
-done
-assert_maintenance_notice "$H" 10 "ten sessions on the same date"
+startup "$H"
+assert_exit 0 "maintenance: hook succeeds on five sessions"
+assert_not_contains "$output" "MEMORY MAINTENANCE" "maintenance: the banner carries no /memory-maintain nudge"
 
 # --- Double-invocation guard: key stable per session, distinct across them ---
 # The guard exists because the hook is registered twice per session. Its key has

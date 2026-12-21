@@ -220,10 +220,6 @@ class Task:
     def is_terminal(self) -> bool:
         return self.status in TERMINAL_STATUSES
 
-    @property
-    def is_linked(self) -> bool:
-        return self.external is not None
-
 
 def render_metadata_block(task: Task) -> str:
     """The identity block written into an external task body.

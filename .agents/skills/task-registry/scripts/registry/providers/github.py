@@ -444,6 +444,8 @@ class GitHubProvider(TrackerProvider):
         self._add_issue_labels(self._number(task.external), additions)
 
     claim_leases_supported = True
+    #: The REST issue listing lagged an issue filed seconds earlier (#561).
+    listing_settle_seconds = 3
 
     def claim_leases(self, task: Task, claim_label: str) -> List[Lease]:
         """The leases on an issue: its lease comments, else when the label went on.

@@ -26,6 +26,8 @@ implementation_paths:
   - tests/test-sweep-routines.sh
 ---
 
+> **Superseded** by `specs/weekly-simplify.md` (2026-12-15): the routine is weekly, reviews the week's merges and has no spec, plan or `signals.py`.
+
 # Spec: make-it-simpler
 
 > Origin: "prompt" (2026-09-29 grilling session, after #204) · Designed 2026-09-29 · Review status: **built** 2026-09-29 (#212–#220) — critic: 15 findings, 12 applied as edits, 3 answered by the operator (Q28–Q30), 0 declined

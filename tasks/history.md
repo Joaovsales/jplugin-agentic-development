@@ -1490,3 +1490,39 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ### [2026-12-14] — Remove the agent personas (#548, #375)
 - Key changes: `.agents/agents/` and `.claude/agents/` are gone. A dispatch is a general agent at a tier whose prompt names a brief: quality-gate's `reviewer.md`, `references/adversarial-review.md`, software-design-expert-review's `red-flags.md`, build's `delegated-slice.md`; `model-routing.md` § *Agents* lists the briefs and the agent each harness dispatches per tier. Codex renders tier roles from `config/agent-policy.toml` (`--adopt-legacy` removed); Pi dispatches the pi-subagents builtins; the persona prompt problems the audit found were not carried over. No eval first, by the owner's decision.
 - Learnings captured: [A drift guard that compares keys passes a disabled entry](solutions/patterns/a-drift-guard-that-compares-keys-passes-a-disabled-entry.md).
+
+### [2026-12-14] — The spec review runs only when the spec needs it (#573)
+- Key changes: `slice.py review-trigger` decides whether a spec needs `/spec-review`. A review is required for a system-design-planning heading, a contract section, more than one slice, more than one component or a shared-scripts surface, or an `--unattended` run. Otherwise it writes `> Review: skipped — <reason>` through `spec_review.py`'s public `with_review_line`. It reports `done` when a run line is under the title. `slice.py readiness` adds `review missing` when a required review never ran. `/plan` and `/system-design-planning` call the trigger instead of reviewing every spec, and `/yolo`, `/auto-push`, `/make-it-simpler` and the ownerless routine lane pass `--unattended`. The Review line is read only from the title blockquote, through `spec_review.review_line`, which shares its locator with the writer.
+- Learnings captured: [Session-start fresh-graph test flakes under parallel load](solutions/bugs/session-start-fresh-graph-test-flakes-under-parallel-load.md) (open). The reader/writer split the gate review caught is the pattern in [Metadata parser read a different span than the writer owned](solutions/bugs/metadata-parser-read-a-different-span-than-the-writer-owned.md).
+### [2026-12-15] — one weekly simplify routine; tidy routine retired
+
+- Key changes: `/make-it-simpler` rewritten around a static review prompt (shared code, dead code, leftovers, shortcuts, slow paths, always-loaded bulk) and a proof bar; `--weekly` reviews the week's merges and the tree's largest costs and ships one PR, carrying an open earlier PR forward. `signals.py`, `lens.md`, `safe-moves.md` and `test-make-it-simpler.sh` deleted; the simplify lane chain is `/make-it-simpler -> /quality-gate -> /wrap-up-session`. The tidy routine, lane and prompt deleted; `/tidy` stays a hand-run skill.
+- Why: the daily routine's text signals only found wording drift in its own docs (#559, #560, #563, #580), each wrapped in a spec and plan, and unmerged PRs were pruned and redone. Learning: `tasks/solutions/process/a-routine-that-finds-work-by-text-signals-ends-up-editing-its-own-docs.md`.
+
+### [2026-12-17] — A review that did not run never satisfies the gate (#578)
+- Key changes:
+  - `record` stamps `spec <hash>` on every `> Review:` line. The hash is `plan_model.review_sha256`: the spec without that line, § Build Order or the `RV` rows.
+  - `plan_model.review_status` is the line grammar's only reader.
+  - `slice.py` never treats a `not run` line as done. It refuses a review of an earlier version only when the run is unattended (`review stale`).
+  - `spec_review.py waive` writes the owner's waiver once `RV<run>` is settled on B. The waiver passes only when the run is attended, and when it covers an earlier version it is labelled as such.
+  - The plan page header shows the review status.
+  - specs/spec-review.md R9 is closed.
+- Learnings captured: none.
+### [2026-12-15] — Session-efficiency audit: faster suite, review rounds, lighter session start
+- Key changes: `tests/run.sh` runs one job per CPU by default and, on Windows with Docker answering, hands the run to `tests/docker.sh`. `cached-suite.sh` is one lock: a second run waits (up to 3 h, then exit 3), a dead holder is taken over, and ownership is the exclusive owner write. `receipt.py` counts gate rounds; from round 3 no SHOULD-FIX derives HOLD. `/memory-maintain` leaves session start for wrap-up; AGENTS.md says "wrap up" means `/wrap-up-session` and adds a docs-only light path. `task-registry select` re-reads an empty GitHub pool once. Sixteen closed todo rows ticked.
+- Learnings captured: none.
+### [2026-12-15] — simplify: /system-design-planning cites /plan for the spec-prose rule (#579)
+- Key changes: the "Write it to be read" rule keeps one home in `/plan` (label `**Write it to be read.**`, so it can be cited by name); `/system-design-planning` cites `/plan` § *Write it to be read* (334 → 331 lines). `tests/test-plan-render.sh` § editorial asserts the phrases in `/plan`, their absence from `/system-design-planning`, and the citation.
+- Learnings captured: [Search test pins by the rule's phrases](solutions/process/search-test-pins-by-the-rules-phrases-not-its-label.md), [A shallow routine clone gives /quality-gate a stale merge-base](solutions/tooling/a-shallow-routine-clone-gives-quality-gate-a-stale-merge-base.md).
+### [2026-12-15] — weekly simplify: week of 2026-12-15
+- Key changes: carried #580 forward (the "Write it to be read" rule's one home in `/plan`, #579); deleted four `/debug` reference files no SKILL.md links (−236 lines); dropped `Config.is_configured` and `Task.is_linked`, which nothing reads.
+- Not done: `tests/test-routine-selectors.sh` is the suite's slowest file (95 s of 407 s serial) because each of its ~1,850 `gh` mock calls starts bash plus Python (~45 ms); the open #582 already changes that mock and test, so it is left to that PR.
+- Learning captured: [A skill file no SKILL.md links ships and reaches no session](solutions/process/a-skill-file-no-skill-md-links-ships-and-reaches-no-session.md).
+### [2026-12-19] — simplify: one routine-name check for task-registry select and claim
+- Key changes: `_select` and `_claim` share `_routine_refusal`, which absorbs `_producer_refusal` (task-registry.py +18 −22, same messages and exit codes).
+- Not done: `tests/test-routine-selectors.sh` is still the slowest file (106–123 s); the 3 s `listing_settle_seconds` re-read is not the cause (103 s with it set to 0).
+- Learnings captured: none — the stale merge-base on a shallow clone is already [documented](solutions/tooling/a-shallow-routine-clone-gives-quality-gate-a-stale-merge-base.md).
+### [2026-12-21] — weekly simplify: week of 2026-12-21
+- Key changes: carried #585 forward (one routine-name check for `select` and `claim`); dropped the removed wrap-up gate's leftovers from `tests/test-pre-push-gate.sh` (the fixture's `tasks/todo.md` and an unused `short()` helper, −4 net lines).
+- Not done: `tests/test-routine-selectors.sh` takes ~110 s on the host but ~290 s in the `TEST_IN_DOCKER=1` container, past the default 300 s file timeout at 4 jobs, so the container suite needs `TEST_FILE_TIMEOUT=600` until the file gets faster.
+- Learnings captured: none.

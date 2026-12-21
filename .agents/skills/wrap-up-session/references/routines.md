@@ -38,11 +38,10 @@ PR because human review *is* the gate.
 | `plan` | `design-decision` | **draft** PR carrying a spec | `Refs #N` | active |
 | `fix` | `bug`, `tech-debt` | ready PR | `Closes #N` | active |
 | `improve` | `enhancement`, `documentation` | ready PR | `Closes #N` | active |
-| `simplify` | `simplify` | ready PR | `Closes #N` | active |
+| `simplify` | `simplify` | ready PR, one open at a time | `Closes #N` per fixed issue | active — weekly |
 | `build` | any kind, **and** a merged linked plan, **and** no open blockers | ready PR | `Closes #N` | **deferred — see below** |
 | `janitor` | — (producer; **files** `bug`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active |
 | `architect` | — (producer; **files** `task` + `tech-debt`, or `design-decision`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active |
-| `tidy` | — (producer; **files** `documentation`, or `task` + `tech-debt`; commits Tier 0 repairs) | ready PR carrying the session record and the Tier 0 repair commits | `Refs #N` per filed issue | active |
 | `workflow` | — (producer; **files** `bug`, `task` + `tech-debt`, or `design-decision`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active — manual first, scheduled only after a reviewed manual run |
 
 Every row is a **lane** — one file under `<this skill>/../task-registry/lanes/`
@@ -53,8 +52,8 @@ live one. The same files are what the interactive front door (the `go` skill)
 matches a goal against, so a labelled issue and a typed goal that name the same
 work run the same steps.
 
-`plan`, `fix`, `improve`, `simplify` and `build` are consumers. `janitor`, `architect`,
-`tidy` and `workflow` are producers — see *Producers* below. Consumers run on the **Builder** tier,
+`plan`, `fix`, `improve`, `simplify` and `build` are consumers. `janitor`, `architect`
+and `workflow` are producers — see *Producers* below. Consumers run on the **Builder** tier,
 producers on the **Planner** tier; cadence is the operator's call, typically
 daily for consumers and weekly for producers.
 
@@ -235,12 +234,8 @@ it cannot read counts as in flight.
 ## Step ledger
 
 Each routine below names an ordered, **mandatory** step list. The routine writes
-that list into the session file and into the PR body — both, always — and a step
-that could not run **keeps its row** carrying `skip: <reason>`.
-
-Two sinks rather than one, because each is blind where the other sees. The index
-is what a running session reads; the PR body is what a reviewer reads, and the
-omission that caused #93 is invisible in exactly the second one.
+that list into the PR body, always, and a step that could not run **keeps its
+row** carrying `skip: <reason>`.
 
 Silent omission is the one thing that is never allowed. Pipeline #93 shipped
 green with `/quality-gate` and the pre-push reviewers never having run — *not by
@@ -249,7 +244,7 @@ backstop at all for an **absent gate**, because an absent gate leaves no trace i
 the diff a human reads. A materialized row does.
 
 Steps marked **non-skippable** may still fail to run, but they may never be
-dropped: their row reaches the session file and the PR body either executed or
+dropped: their row reaches the PR body either executed or
 carrying its reason.
 
 ### The shared spine
@@ -281,9 +276,9 @@ does not already carry.
 prompt and never build. A lane that chains a planner into `/build` crosses that
 handover one of three ways:
 
-- **A skill that owns a Step 6 override** — `/auto-push`, `/yolo`,
-  `/make-it-simpler` — crosses on its own terms; none is restated here.
-  `simplify` crosses through `/make-it-simpler` § *Overrides*, in every mode.
+- **A skill that owns a Step 6 override** — `/auto-push`, `/yolo` — crosses
+  on its own terms; none is restated here. `simplify` never crosses: its chain
+  has no planner.
 - **An unattended lane run with no owning skill** — the ownerless lanes are
   `improve`, `refactor` and `babysit`; unattended is § *Unattended detection*.
   The run prints no build prompt and `/build` runs in place, in the same
@@ -291,11 +286,21 @@ handover one of three ways:
   writes it as the block's `> Issue:` line, so `slice.py link` prints
   `issue <ref>` and the pre-flight files nothing.
   The same override covers `/system-design-planning`'s hand-over. It is one of the named
-  exceptions to the fresh-session rule (`AGENTS.md` step 3).
+  exceptions to the fresh-session rule (`AGENTS.md` step 3). The planner's
+  review step runs `slice.py review-trigger --spec specs/<feature>.md --unattended`
+  and its slice step `/slice specs/<feature>.md --unattended`, so the spec is
+  always reviewed before the in-place build (specs/spec-review-trigger.md D3).
 - **An interactive lane run with no owning skill** — the handover is honoured:
   the build prompt stays the session's last message, the `go` skill appends
   ` — handed over: build prompt` to each lane line after the planner step, and
   its reply precedes the prompt. The build session runs those steps.
+
+**No caller crosses a `not ready:` line.** When `/slice` prints
+`not ready: <ids>` in place of the build prompt — a `/spec-review` row left
+`open`, or a review that did not run — every way above stops there: an
+attended run puts the rows to the user, and an unattended one builds nothing
+and reports the line. An override never answers a row whose ID begins `RV`;
+only the user settles one, on option A or B.
 
 An in-place build runs in a context the planning already fills, which is the
 case `/build` § *Who implements a slice* delegates for: its slices usually go to
@@ -339,19 +344,17 @@ improve` prints it. The rows are not restated here (specs/lane-catalogue.md).
 ### `simplify` — steps
 
 Selector: `simplify`. Terminal artifact: a ready PR whose body carries
-`Closes #N`, this step list, the before- and after-proof, `Behavior changes:`
-and `Simplified:`.
+`/make-it-simpler` § *PR body*, this step list, and `Closes #N` for every
+`simplify` issue it fixed.
 
 Step 4 is the lane file `simplify.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 simplify` prints it. The rows are not restated here (specs/lane-catalogue.md).
-Unlike the other consumers, the scheduled entry is `/make-it-simpler
---unattended`, and its **discovery precedes the spine**: it ranks, classifies
-and sizes candidates and files them through `task-registry upsert` before spine
-step 1 selects one, so the index rows that filing wrote are the routine
-branch's first commit. A day that files only decisions and selects nothing
-opens the docs-only record PR below instead; a day that files and selects
-nothing exits 0 silently, with no branch.
+Unlike the other consumers, the scheduled entry `/make-it-simpler --weekly`
+**replaces spine steps 1–3**: it reviews the week's merges, takes the
+`simplify` issue `select` names as one more candidate instead of claiming it,
+and carries last week's still-open PR forward into the new one. A week where nothing clears
+`/make-it-simpler` § *The bar* exits 0 silently, with no branch.
 
 ### `build` — steps (deferred, #98)
 
@@ -363,8 +366,7 @@ tracks.
 ## Producers
 
 Producers never edit product code. `janitor` may carry verification-map
-corrections its full pass proved, `tidy` carries its Tier 0 repairs to the
-harness surfaces (specs/tidy-skill.md), and every producer carries the session record
+corrections its full pass proved, and every producer carries the session record
 under `tasks/sweeps/`; nothing else reaches the diff. Its output is issues — one
 `task-registry upsert --apply` per verified finding, ID derived from the
 finding's file and title so a later run **updates** the same task rather than
@@ -387,7 +389,7 @@ Stated once, like the consumer spine, and for the same reason.
 |---|---|---|
 | 1 | `task-registry doctor` — records the destination policy the findings will take (local canonical, external issue, or publication pending). `janitor` additionally requires exactly one project-local `verify-<app>` skill: missing → loud non-zero naming `/create-verification-skill`, no branch, no PR | — |
 | 2 | Create the branch: `routine_branch.py format <name> <YYYYMMDD> sweep`. A branch that already exists is a second run the same day: loud non-zero, no second branch | — |
-| 3 | `/sweep --routine <name>` (`/tidy` for the `tidy` routine) — read the backlog, run the engine, verify, file, write the session record | **non-skippable** — the sweep is the routine's entire artifact |
+| 3 | `/sweep --routine <name>` — read the backlog, run the engine, verify, file, write the session record | **non-skippable** — the sweep is the routine's entire artifact |
 | 4 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
 
 A clean sweep still writes the record and still opens the PR: the record is the
@@ -414,27 +416,6 @@ artifact: as `janitor`.
 Step 3 is the lane file `architect.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
 routine's step list, its chain is derived from them, and `task-registry lanes
 architect` prints it. The rows are not restated here (specs/lane-catalogue.md).
-
-### `tidy` — steps
-
-Template repository only: `/tidy` lives in its `.claude/skills/`, not in the plugin.
-Lens: harness hygiene. Engine: every `/tidy` check — `suite`, `inventory`,
-`retired`, `installed`, `refs`, `worktrees`, `strays`, `graph`, `registers`,
-`shortcuts`, `tools` (the list is `/tidy` § *The checks*;
-specs/tidy-skill.md) — over the harness surfaces, never product code. Files
-documentation drift as `documentation` and structural drift as `task` +
-`tech-debt`, each carrying `discovered: tidy`. Unlike the other producers its
-diff carries more than the record: every Tier 0 repair — a stray deleted, a
-table row or banner line added, a moved reference repaired — is its own commit
-on the routine branch. Terminal artifact: a ready PR titled
-`chore(tidy): <YYYY-MM-DD>` whose body carries `Refs #N` per filed issue, the
-Tier 0 commits by check name, and this step list. No `verify-<app>` skill is
-required; step 1 is `task-registry doctor` alone, and in a fresh checkout the
-`installed` and `worktrees` checks report *skipped* with a note, never clean.
-
-Step 3 is the lane file `tidy.md` in `<this skill>/../task-registry/lanes/`: its numbered steps are this
-routine's step list, its chain is derived from them, and `task-registry lanes
-tidy` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ### `workflow` — steps
 
@@ -473,24 +454,14 @@ retained, loud no-PR result. This exception applies only to the fix
 routine's investigation path. Interactive wrap-up and deployment verification
 keep their existing contracts.
 
-The `simplify` routine's **scope stop** is the same kind of terminal: when
-`/make-it-simpler <ref>` finds the claimed task significant, over the cap, or
-no longer reproducing, it stops before any edit, non-zero, with the claim left
-in place. Open no PR, write no PR ledger, and do not run the terminal PR
-assertion; the one scope-stop line is the retained result.
-
 ### Step-ledger rows
 
-Write the routine's executed step list into the session file,
-`tasks/sessions/<YYYY-MM-DD>-<branch-slug>-<a>.md` (`/wrap-up-session` § *Task register*),
-under its `## Session Summary` heading, one row per mandatory step. A step that could not run **keeps its row**, carrying
-`skip: <reason>` — retained, never deleted. Silent omission is the one thing
-that is never allowed here, because a deleted row reads as a routine that never
-had that gate, and an absent gate leaves no trace in the diff a reviewer reads.
-Each routine's list is in § *Step ledger* above.
-
-The same step list goes in the PR body — every mandatory step, and every
-skipped one retained with `skip: <reason>`.
+Write the routine's executed step list into the PR body, one row per mandatory
+step. A step that could not run **keeps its row**, carrying `skip: <reason>` —
+retained, never deleted. Silent omission is the one thing that is never allowed
+here, because a deleted row reads as a routine that never had that gate, and an
+absent gate leaves no trace in the diff a reviewer reads. Each routine's list is
+in § *Step ledger* above.
 
 ### What the branch tells you
 
@@ -518,15 +489,15 @@ no `Closes #N` and no `--draft`.
 | `routine/janitor/<YYYYMMDD>-sweep` | none | `chore(sweep): janitor <YYYY-MM-DD>` (`— clean` suffix when nothing was filed) | step ledger, the record path `tasks/sweeps/<YYYY-MM-DD>-janitor.md`, and `Refs #N` for **every** issue in the record's *Filed* section — never `Closes` |
 | `routine/architect/<YYYYMMDD>-sweep` | none | `chore(sweep): architect <YYYY-MM-DD>`, same suffix rule | as `janitor`, with the record at `tasks/sweeps/<YYYY-MM-DD>-architect.md` |
 | `routine/workflow/<YYYYMMDD>-sweep` | none | `chore(sweep): workflow <YYYY-MM-DD>`, same suffix rule as `janitor` | as `janitor`, with the record at `tasks/sweeps/<YYYY-MM-DD>-workflow.md`, the sessions examined and left unexamined, and the cursor position |
-| `routine/tidy/<YYYYMMDD>-sweep` | none | `chore(tidy): <YYYY-MM-DD>` (`— clean` suffix only when nothing was filed **and** no Tier 0 repair was committed) | as `janitor`, with the record at `tasks/sweeps/<YYYY-MM-DD>-tidy.md` and the Tier 0 repair commits listed by check name |
-| `routine/simplify/<n>-<slug>` | none | conventional | `Closes #N`, the before- and after-proof, `Behavior changes:` and `Simplified:` |
-| `routine/simplify/<YYYYMMDD>-record` | none | `chore(simplify): record <YYYY-MM-DD>` | docs-only: the `tasks/todo.md` index rows, and `Refs #N` per filed issue — never `Closes` |
+| `routine/simplify/<YYYYMMDD>-sweep` | none | `refactor(simplify): week of <YYYY-MM-DD>` | `/make-it-simpler` § *PR body*, and `Closes #N` per fixed `simplify` issue |
 | any other `routine/<name>/<n>-<slug>` | none | conventional | `Closes #N` |
 | outside `routine/` | none | conventional | whatever the session warrants |
 
-A producer branch's number is a **run stamp** (`YYYYMMDD`), not an issue. It is
-never looked up as one, so the "issue is missing or closed" report below does
-not apply to it; the issues a producer PR references are the ones the session
+A producer branch's number is a **run stamp** (`YYYYMMDD`), not an issue, and so
+is the weekly `routine/simplify/<YYYYMMDD>-sweep` branch's. A stamp is never
+looked up as one, so the "issue is missing or closed" report below does not
+apply to it; the issues a simplify PR closes are the ones its body names, and
+the issues a producer PR references are the ones the session
 record's *Filed* section lists, read from that file. When the record says
 `Filed: none`, the body carries no `Refs` line and says so.
 
@@ -622,9 +593,8 @@ What that changes is stated where it applies: `/wrap-up-session` § *Quality rec
 | Issue already carries the claim label | Skipped as in-flight while its lease holds; `reclaimable` once the lease lapsed with no open PR. |
 | GitHub unreachable over REST (`gh api user` fails) | Asserted **once at routine start**, loudly. Every routine depends on the registry; degrading per-routine gave two different answers to one missing capability. |
 | No candidate found | Exit silently and successfully. A routine with nothing to do is not a failure. |
-| A mandatory step could not run | Its row stays in the session file and the PR body with `skip: <reason>`. |
+| A mandatory step could not run | Its row stays in the PR body with `skip: <reason>`. |
 | `janitor` with no `verify-<app>` skill | Stops at doctor, loud non-zero, names `/create-verification-skill`. No branch, no PR. |
 | Producer branch already exists today | Loud non-zero, no second branch. |
 | Producer sweep verified nothing | Record written with `Filed: none`, PR opened, title suffixed `— clean`. |
-| `tidy` repaired Tier 0 findings and filed nothing | Record written with `Filed: none`, PR opened **without** the `— clean` suffix — the diff is not empty. |
 | A producer's local write fails | STOP — findings must not be lost. Pending *publication* never stops a run; a failed *record* does. |

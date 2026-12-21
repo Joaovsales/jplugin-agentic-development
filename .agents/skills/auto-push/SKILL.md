@@ -51,7 +51,9 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
 
 ## The Rules
 
-The user makes one decision: they approve the plan. Everything after it runs without them.
+The user makes one decision: they approve the plan. Settling the open `/spec-review` rows a
+`not ready:` line names is part of that decision, made before the `y` (Phase A). Everything after it
+runs without them.
 
 - The only question is the approval at the plan step (Phase A). After the `y`, ask nothing more
   until the final report: details the plan did not cover go into its follow-ups, and the branch
@@ -84,7 +86,7 @@ Before starting:
 
 1. **Branch safety**: Run `git rev-parse --abbrev-ref HEAD`. Confirm we are not on `main`, `master`, or `develop`. If we are, stop and ask the user for a feature branch name.
 2. **Clean tree**: Run `git status --short`. If unrelated uncommitted changes exist, surface them and ask user how to handle before starting.
-3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to obtain a suite slot. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
+3. **Test baseline**: `/build`'s pre-flight runs it, after `/plan`, through `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>` with the `Full suite:` line below the `AGENTS.md` end marker; a red baseline stops there — auto-push will not commit on top of a broken baseline. Wait for the build's background test task to start and finish. Do not run a baseline here: `/plan` and this pre-flight write to the tree before `/build` starts, so a run now would hash a tree `/build` never sees and be paid twice.
 
 If any pre-flight check fails, stop. Do not proceed past unresolved guards.
 
@@ -99,10 +101,22 @@ printing the build prompt for a fresh session, `/plan` asks exactly:
 
 > "Does this spec and plan meet your requirements? Once you confirm with **'y'**, I'll build, wrap up and push in this session."
 
-Everything before Step 6 — the interview, the spec, the plan `/slice`
-writes — runs unmodified.
+Everything before Step 6 — the interview, the spec, the `/spec-review` run,
+the plan `/slice` writes — runs unmodified but for one flag: the build runs in
+this session, unattended after the `y`, so Step 3 runs
+`/slice specs/<feature>.md --unattended` and Step 3.5 runs
+`slice.py review-trigger --spec specs/<feature>.md --unattended`, and the spec
+is always reviewed (specs/spec-review-trigger.md D3).
 
-This is the **only** user prompt in the entire `/auto-push` flow.
+**No `y` crosses a `not ready:` line**
+(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
+handover*). When `/slice` prints `not ready: <ids>`, `/plan` asks no `y`: it
+shows each open row with its options, as its Step 4 does, and the user
+settles them first. `/slice` re-runs, and the `y` question is asked only once
+it prints no `not ready:` line.
+
+This is the **only** user prompt in the entire `/auto-push` flow; settling a `not ready:` line's
+rows happens inside it, before the `y`.
 
 **Approval handling**:
 

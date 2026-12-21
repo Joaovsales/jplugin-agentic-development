@@ -202,8 +202,8 @@ row that `Blocks` a slice become blockers, and an `open` decision or a blocking
 question keeps `/slice` from printing a build prompt. Omit a section rather
 than fill it with placeholders.
 
-**Write it to be read:** remove repetition, empty qualifiers and workflow
-narration — the spec states what the system does, not how the interview went —
+**Write it to be read.** The spec states what the system does, not how the
+interview went: remove repetition, empty qualifiers and workflow narration,
 and write connected sentences, not slash-packed shorthand: "an export over
 50000 rows is split into parts" over "export/split/50k".
 § Build Order is not written here — `/slice` writes it in Step 3.
@@ -222,6 +222,52 @@ Invoke `/slice specs/<feature-name>.md [--issue #N]`. Its Required output —
 the build prompt — is what this step prints; `<this skill>/../slice/SKILL.md`
 § *Required output* says what each line means. `/plan` does not size slices,
 write a plan block, render a page or print a build prompt itself.
+
+### 3.5. Review the Spec
+
+After Step 3's first `/slice`, ask whether this spec needs a review at all —
+one costs a Ceiling-tier dispatch, more than a small spec is worth:
+
+```bash
+python3 <this skill>/../slice/scripts/slice.py review-trigger --spec specs/<feature-name>.md
+```
+
+It reads the spec, its § Build Order and the tree (specs/spec-review-trigger.md)
+and prints one line. An unattended route passes `--unattended` here and to
+`/slice`; this step passes nothing.
+
+- **`review: required — <criteria>`** (exit 1): the criteria name why. Go on
+  below: the review runs only on `required`.
+- **`review: skipped — <reason>`** (exit 0): the script wrote
+  `> Review: skipped — <reason>` under the spec's title. Re-run Step 3 so the
+  page shows it, and go on to Step 4; nothing is dispatched.
+- **`review: done — run <n>`** (exit 0): the spec already records a review.
+  Nothing is written or dispatched; go on to Step 4.
+- Exit 2 names an unreadable spec: fix that line and re-run Step 3.
+
+Invoke `/spec-review specs/<feature-name>.md` on `required`, then re-run Step 3, so the
+reviewer reads § Build Order and `/slice` reads the rows the review left.
+`/spec-review` dispatches one reviewer that never saw this conversation,
+answers every finding in the spec and prints its closing lines. A MUST-FIX it
+did not apply, a finding it put to the user, or a review that did not run is an
+`open` § Decisions row whose ID begins `RV`, and Step 3's readiness gate then
+prints `not ready: <ids>` instead of a build prompt.
+
+- **A refusal ends the step.** When `/spec-review` ends in a refusal, relay it
+  as printed and stop there: print no build prompt.
+- **Not ready is shown, not hidden.** When the re-run of Step 3 prints
+  `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
+  prints that line in place of the build prompt (§ 6, *Not ready*). The user settles an `RV` row
+  by naming its option letter, A or B, as the row's options cell lists them.
+- **A settled `RV` row is a change request.** When the user settles an
+  `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
+  the record's report, `specs/<feature-name>.review.md` — and re-run Step 3.
+  Option B changes nothing in the spec's body.
+- **The review runs once per planning session.** A later change request re-runs
+  Step 3 only, unless the user types `/spec-review` again — which a user may do
+  on any spec, whatever the trigger printed. A change request large
+  enough to doubt the review is a reason to run `/spec-review` again: the
+  `> Review:` line states the run it recorded, not the text that changed after it.
 
 ### 4. Present
 
@@ -285,7 +331,13 @@ If no: note the divergence in the spec as a conscious decision and proceed.
 
 ### 6. Hand Over
 
-The session's last message is:
+**Not ready.** When the last run of Step 3 printed `not ready: <ids>`, the
+session's last message is that line, verbatim, after each open row with its
+options; no build prompt is printed, including one an earlier `/slice` run
+wrote. Once the user settles every row, Step 3 runs again and this step starts
+over.
+
+Otherwise the session's last message is:
 
 ```
 Spec and plan are ready to be built. Start a fresh session with this prompt:

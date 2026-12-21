@@ -1,7 +1,7 @@
 ---
 name: slice
 description: Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan file in tasks/plans/, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes.
-argument-hint: "<spec path> [--issue #N]"
+argument-hint: "<spec path> [--issue #N] [--unattended]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -24,7 +24,7 @@ started.
 The spec's § Acceptance Criteria, its `implementation_paths` frontmatter and
 § Decisions, and the current tree.
 
-## Propose: `/slice <spec> [--issue #N]`
+## Propose: `/slice <spec> [--issue #N] [--unattended]`
 
 ### 1. Validate before writing anything
 
@@ -102,20 +102,31 @@ Read the grammar before writing the block. The grammar is
 ### 5. Gate readiness and write the build prompt
 
 First the readiness gate — a build started while a decision is open just
-guesses it:
+guesses it. `/slice` forwards its own `--unattended` argument, which the
+unattended routes pass:
 
 ```bash
-python3 <this skill>/scripts/slice.py readiness --spec <spec>
+python3 <this skill>/scripts/slice.py readiness --spec specs/<feature>.md [--unattended]
 ```
 
 Silent and exit 0 when every § Decisions row is settled and no open question
 blocks a slice. Otherwise it prints `not ready: <ids>` — the open decisions,
-then the questions whose `Blocks` names a slice — and exits 1: `/slice` writes
-no prompt fence, still runs Step 6, then prints that line in place of the
-prompt and exits non-zero.
+then the questions whose `Blocks` names a slice, then `review missing` or
+`review stale` — and exits 1: `/slice` writes no prompt fence, still runs Step
+6, then prints that line in place of the prompt and exits non-zero. `review
+missing` means the spec requires a `/spec-review` (`slice.py review-trigger`
+names why, specs/spec-review-trigger.md) and its `> Review:` line is no review
+that ran: no line, a `skipped` line or a `not run` line. The owner's `waived`
+line satisfies it on an attended run only. `review stale` refuses, on an
+unattended run only, a review whose `spec <hash>` is not the spec's current
+review hash or that records none; an attended run passes it.
 A question whose `Blocks` is `none` never gates. Exit 2 names a malformed
 section as `<spec>:<line>: <reason>`. The visual plan page reads the spec the
-same way and shows the same ids as **Not ready** with copy disabled.
+same way and shows the same decision and question ids as **Not ready** with
+copy disabled. It never shows `review missing` or `review stale`, which it cannot compute without
+`--unattended`: when that is the only refusal the page carries no build prompt
+and no **Not ready** ids, and the `not ready: review missing` line `/slice`
+prints is the record — run `/spec-review`, then `/slice` again.
 
 The closing fenced block of § Build Order. Template must stay byte-for-byte
 identical to `<this skill>/references/build-prompt.md`.
@@ -151,7 +162,8 @@ python3 <this skill>/../visual-plan/scripts/plan_render.py specs/<feature>.md -o
 Required output: `✓ Visual written: /absolute/path/specs/<feature>.plan.html`
 
 It runs after the readiness gate, so the page carries the prompt fence Step 5
-wrote, or shows the same ids as **Not ready** when the gate refused. A refusal
+wrote, or shows the decision and question ids as **Not ready** when the gate
+refused on them (never `review missing`, Step 5). A refusal
 prints `<spec>:<line>: <reason>` and writes no page: fix that line in the spec
 and re-run `/slice`. Every re-run re-renders, so the page and its spec hash
 never trail the spec a change request edited. The page is committed beside

@@ -17,6 +17,7 @@ PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
 SLICE="$(under_test .agents/skills/slice/scripts)/slice.py"
 GLOBS_ROOT="$(under_test .agents/skills/task-registry/scripts)"
 RENDER_SCRIPTS="$(under_test .agents/skills/visual-plan/scripts)"
+SR_SCRIPTS="$(under_test .agents/skills/spec-review/scripts)"
 # Relative to $REPO (the cwd below): `ready`'s plan-block match compares the
 # `--spec` argument against the fixture's own `> Spec:` line, which is written
 # relative -- exactly as a real `## Plan:` block always is.
@@ -658,9 +659,13 @@ printf '\n--- readiness: an open decision or a blocking question refuses the bui
 # before printing a build prompt. The ids it names are the ones the visual
 # plan page shows as `Not ready:`, because both read the spec the same way.
 READY_TMP="$(fixture_dir)"
-readiness_spec() {  # <file> <D2 status> <Q1 Blocks>
+readiness_spec() {  # <file> <D2 status> <Q1 Blocks> [title blockquote] [extra decision row]
+  # Two slices over two components require a review (specs/spec-review-trigger.md),
+  # so the default fixture carries a run line: these checks are about decisions.
   cat > "$1" <<SPEC
 # Spec: Readiness fixture
+
+${4-> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · fixture.review.md}
 
 ## Decisions
 
@@ -668,6 +673,7 @@ readiness_spec() {  # <file> <D2 status> <Q1 Blocks>
 |---|---|---|---|---|---|
 | D1 | Format | CSV, JSON | CSV | A consumer needs nesting | settled |
 | D2 | Threshold | 50000, 100000 | 50000 | Rows grow | $2 |
+${5:-}
 
 ## Open questions
 
@@ -701,12 +707,379 @@ OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/broken.md" 2>&1)"; CODE=$?
 assert_eq "2" "$CODE" "readiness: a malformed Decisions table exits 2"
 assert_contains "$OUT" "broken.md:7: " "readiness: the failure names <spec>:<line>"
 assert_eq "" "$(find "$RENDER_SCRIPTS" -name __pycache__)" "readiness: importing the renderer's parser writes no bytecode"
+
+# A required review that never ran refuses the build prompt (AC4, D8, D9, D10).
+readiness_spec "$READY_TMP/no-review.md" open 2 ""
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/no-review.md" 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC4): a required review with no run line exits 1"
+assert_eq "not ready: D2, Q1, review missing" "$OUT" "readiness (AC4): review missing follows the open ids"
+readiness_spec "$READY_TMP/skipped.md" settled none "> Review: skipped — one slice, one component, no contract change, attended run"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/skipped.md" 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC4): a skip line never satisfies a required review"
+assert_eq "not ready: review missing" "$OUT" "readiness (AC4): review missing alone"
+readiness_spec "$READY_TMP/not-run.md" settled none "> Review: run 2 · not run — no dispatch · fixture.review.md" "| RV2 | Review did not run | rerun | rerun | — | open |"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/not-run.md" 2>&1)"; CODE=$?
+assert_eq "not ready: RV2, review missing" "$OUT" "readiness (AC4): a not-run line is no review — its RV row and review missing both refuse"
+printf -- '---\nimplementation_paths:\n  - src/a/x.py\n---\n\n# Spec: One\n\n> Origin: test\n\n## Decisions\n\n| # | Question | Decision | Source | Why |\n|---|---|---|---|---|\n| D1 | Format | CSV | user | fixed |\n' > "$READY_TMP/one.md"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/one.md" 2>&1)"; CODE=$?
+assert_eq "0" "$CODE" "readiness (D10): a spec that needs no review passes with no Review line at all"
+OUT="$("$PY" "$SLICE" readiness --spec "$READY_TMP/one.md" --unattended 2>&1)"; CODE=$?
+assert_eq "1" "$CODE" "readiness (AC5): --unattended requires the review"
+assert_eq "not ready: review missing" "$OUT" "readiness (AC5): an unattended run names review missing"
 SLICE_DOC="$REPO/.agents/skills/slice/SKILL.md"
 assert_file_contains "$SLICE_DOC" "slice.py readiness --spec" "readiness: /slice runs the readiness check before the build prompt"
 assert_file_contains "$SLICE_DOC" "not ready: <ids>" "readiness: /slice documents the not-ready output"
+assert_file_contains "$SLICE_DOC" "slice.py readiness --spec specs/<feature>.md [--unattended]" "readiness (AC5): /slice forwards its --unattended to readiness"
+assert_file_contains "$SLICE_DOC" "review missing" "readiness (AC4): /slice names the review-missing refusal"
 assert_file_contains "$REPO/.agents/skills/slice/references/build-prompt.md" "slice.py readiness" "readiness: the build-prompt reference names the gate"
 assert_file_not_matches "$SLICE_DOC" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired open-row [AMBIGUITY] rule is gone (D26)"
 assert_file_not_matches "$REPO/.agents/skills/slice/references/build-prompt.md" 'An `open` row is an `\[AMBIGUITY\]` line' "readiness: the retired rule is gone from the reference too"
+
+printf '\n--- review-trigger: which specs need a /spec-review (specs/spec-review-trigger.md) ---\n'
+# The trigger reads the spec, its § Build Order and the tree; a spec that meets
+# no criterion carries a visible skip line, one that does is reviewed.
+TRIG="$(fixture_dir)"
+trigger_spec() {  # <file> <implementation_paths, one per line> [extra body]
+  {
+    printf -- '---\nimplementation_paths:\n'
+    printf '%s\n' "$2" | sed 's/^/  - /'
+    printf -- '---\n\n# Spec: Trigger fixture\n\n> Origin: test\n\n## Behavior\n\nIt works.\n'
+    [ -n "${3:-}" ] && printf '\n%s\n' "$3"
+    printf '\n## Decisions\n\n| # | Question | Decision | Source | Why |\n|---|---|---|---|---|\n| D1 | Format | CSV | user | fixed |\n'
+  } > "$1"
+}
+SKIP_REASON="one slice, one component, no contract change, attended run"
+
+trigger_spec "$TRIG/plain.md" "src/a/x.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/plain.md"
+assert_exit 0 "review-trigger (AC2): a spec that meets no criterion exits 0"
+assert_eq "review: skipped — $SKIP_REASON" "$output" "review-trigger (AC2): prints the skip reason"
+assert_eq "> Review: skipped — $SKIP_REASON" "$(grep -A1 '^> Origin: test' "$TRIG/plain.md" | tail -1)" \
+  "review-trigger (AC2): the skip line is the last line of the title blockquote"
+cp "$TRIG/plain.md" "$TRIG/plain-once.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/plain.md"
+assert_exit 0 "review-trigger (AC2): a second run exits 0"
+assert_files_identical "$TRIG/plain-once.md" "$TRIG/plain.md" "review-trigger (AC2): a second run leaves the file byte-identical"
+
+trigger_spec "$TRIG/crlf.md" "src/a/x.py"
+"$PY" -c 'import sys; p=sys.argv[1]; t=open(p,newline="").read(); open(p,"w",newline="").write(t.replace("\n","\r\n"))' "$TRIG/crlf.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/crlf.md"
+assert_exit 0 "review-trigger: a CRLF spec is skipped too"
+assert_eq "0" "$(grep -vc $'\r$' "$TRIG/crlf.md")" "review-trigger: the skip line keeps the spec's own CRLF line endings"
+
+printf -- '---\nimplementation_paths:\n  - src/a/x.py\n---\n\n# Spec: No quote\n\n## Behavior\n\nIt works.\n' > "$TRIG/noquote.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/noquote.md"
+assert_exit 0 "review-trigger: a spec with no title blockquote is skipped"
+assert_eq "> Review: skipped — $SKIP_REASON" "$(sed -n '8p' "$TRIG/noquote.md")" "review-trigger: the skip line is inserted under the title"
+
+trigger_spec "$TRIG/done.md" "src/a/x.py" "## Interfaces
+
+- one"
+# rhash <spec> — the spec's review hash (plan_model.review_sha256, specs/spec-review-trigger.md D16).
+rhash() { ( cd "$RENDER_SCRIPTS" && "$PY" -B -c 'import sys, plan_model
+print(plan_model.review_sha256(open(sys.argv[1], encoding="utf-8").read()))' "$1" ) | tr -d '\r'; }
+# add_review_line <spec> <line> — the line as the last line of the title blockquote.
+add_review_line() {
+  "$PY" -c 'import sys
+p, line = sys.argv[1:3]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("> Origin: test\n", "> Origin: test\n" + line + "\n", 1))' "$1" "$2"
+}
+DONE_H="$(rhash "$TRIG/done.md")"
+add_review_line "$TRIG/done.md" "> Review: run 3 · 0 findings — 0 applied, 0 declined, 0 open · spec $DONE_H · done.review.md"
+cp "$TRIG/done.md" "$TRIG/done-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/done.md" --unattended
+assert_exit 0 "review-trigger (AC3): a reviewed spec exits 0 whatever the criteria say"
+assert_eq "review: done — run 3 at $DONE_H" "$output" "review-trigger (AC3): names the run and the hash it reviewed"
+assert_files_identical "$TRIG/done-before.md" "$TRIG/done.md" "review-trigger (AC3): a reviewed spec is not written"
+
+trigger_spec "$TRIG/body-quote.md" "src/a/x.py" "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · x.review.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/body-quote.md" --unattended
+assert_eq "review: required — unattended run" "$output" "review-trigger: a Review line quoted in the body is no run — only the title blockquote's counts"
+trigger_spec "$TRIG/unattended.md" "src/a/x.py"
+cp "$TRIG/unattended.md" "$TRIG/unattended-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/unattended.md" --unattended
+assert_exit 1 "review-trigger (AC5): --unattended requires a review for a spec that otherwise skips"
+assert_eq "review: required — unattended run" "$output" "review-trigger (AC5): names the unattended criterion"
+assert_files_identical "$TRIG/unattended-before.md" "$TRIG/unattended.md" "review-trigger: a required review writes nothing"
+
+trigger_spec "$TRIG/sysdesign.md" "src/a/x.py" "## System design
+
+A box."
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/sysdesign.md"
+assert_exit 1 "review-trigger (AC8): a ## System design heading requires a review"
+assert_eq "review: required — from /system-design-planning" "$output" "review-trigger (AC8): names the planner criterion"
+for section in "Interfaces" "Data models" "Component contracts"; do
+  trigger_spec "$TRIG/contract.md" "src/a/x.py" "## $section
+
+- a thing"
+  run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/contract.md"
+  assert_exit 1 "review-trigger (AC8): a non-empty ## $section requires a review"
+  assert_eq "review: required — contract change: § $section" "$output" "review-trigger (AC8): names § $section"
+done
+trigger_spec "$TRIG/empty-section.md" "src/a/x.py" "## Interfaces
+
+"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/empty-section.md"
+assert_exit 0 "review-trigger (AC8): an empty ## Interfaces section is no contract change"
+trigger_spec "$TRIG/fenced.md" "src/a/x.py" '```markdown
+## Interfaces
+
+- an example
+```'
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/fenced.md"
+assert_exit 0 "review-trigger (AC8): a fenced ## Interfaces example is no section"
+
+trigger_spec "$TRIG/two.md" "src/a/**" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |
+| 2 | Two | y | \`src/a/y.py\` | 1 | 2 | \`make\` | 1 file |"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/two.md" --unattended
+assert_exit 1 "review-trigger (AC1): two slices require a review"
+assert_eq "review: required — unattended run, 2 slices" "$output" "review-trigger (AC1): names every criterion that holds, in table order"
+
+trigger_spec "$TRIG/skipped-grows.md" "src/a/x.py"
+"$PY" -B "$SLICE" review-trigger --spec "$TRIG/skipped-grows.md" >/dev/null
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/skipped-grows.md" --unattended
+assert_exit 1 "review-trigger: a skip line never stands for a review once a criterion holds"
+assert_eq "review: required — unattended run" "$output" "review-trigger: a skipped spec that now meets a criterion is required"
+
+trigger_spec "$TRIG/ragged.md" "src/a/x.py" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One |"
+cp "$TRIG/ragged.md" "$TRIG/ragged-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/ragged.md"
+assert_exit 2 "review-trigger: a malformed Build Order exits 2"
+assert_contains "$output" "ragged.md: Build Order row has 2 cells, header has 8" "review-trigger: names the malformed table as validate does"
+assert_files_identical "$TRIG/ragged-before.md" "$TRIG/ragged.md" "review-trigger: a malformed spec is not written"
+printf '# Spec: no frontmatter\n' > "$TRIG/nofm.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nofm.md"
+assert_exit 2 "review-trigger: a spec with no frontmatter and no Build Order exits 2"
+assert_contains "$output" "no frontmatter block found" "review-trigger: names the missing frontmatter"
+assert_eq "" "$(find "$(dirname "$SR_SCRIPTS")" -name __pycache__)" "review-trigger: importing spec_review writes no bytecode"
+
+printf '\n--- review status in the gate: not run, stale, fresh (specs/spec-review-trigger.md AC4, AC14, AC15) ---\n'
+# AC14: a not-run line is never done. With a criterion holding the trigger
+# requires a review; with none it keeps the line and skips.
+trigger_spec "$TRIG/nr-req.md" "src/a/x.py"
+add_review_line "$TRIG/nr-req.md" "> Review: run 2 · not run — no dispatch · spec $(rhash "$TRIG/nr-req.md") · nr-req.review.md"
+cp "$TRIG/nr-req.md" "$TRIG/nr-req-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nr-req.md" --unattended
+assert_exit 1 "review-trigger (AC14): a not-run line with a criterion holding exits 1"
+assert_eq "review: required — unattended run, run 2 did not run" "$output" "review-trigger (AC14): names the criteria, then the run that did not run"
+assert_files_identical "$TRIG/nr-req-before.md" "$TRIG/nr-req.md" "review-trigger (AC14): a required review writes nothing over the not-run line"
+trigger_spec "$TRIG/nr-skip.md" "src/a/x.py"
+add_review_line "$TRIG/nr-skip.md" "> Review: run 2 · not run — no dispatch · spec $(rhash "$TRIG/nr-skip.md") · nr-skip.review.md"
+cp "$TRIG/nr-skip.md" "$TRIG/nr-skip-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/nr-skip.md"
+assert_exit 0 "review-trigger (AC14): a not-run line on a spec that needs no review exits 0"
+assert_eq "review: skipped — $SKIP_REASON (run 2 did not run)" "$output" "review-trigger (AC14): skips, naming the run that did not run"
+assert_files_identical "$TRIG/nr-skip-before.md" "$TRIG/nr-skip.md" "review-trigger (AC14): keeps the not-run line byte for byte and writes no skip line"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t + "| RV2 | Spec review run 2 did not run: no dispatch | A) run it again, B) build without a review | open | the review is not run |\n")' "$TRIG/nr-skip.md"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/nr-skip.md"
+assert_exit 1 "readiness (§ Edge Cases): the open RV row of a not-run review still blocks a spec that needs no review"
+assert_eq "not ready: RV2" "$output" "readiness (§ Edge Cases): names the RV row and no review missing"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("A) run it again, B) build without a review | open |", "A | user |"))' "$TRIG/nr-skip.md"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/nr-skip.md"
+assert_exit 0 "readiness (§ Edge Cases): once the RV row is settled a spec that needs no review is ready"
+
+# AC15: a review of an earlier version is labelled attended and refused unattended.
+trigger_spec "$TRIG/stale.md" "src/a/x.py" "## Interfaces
+
+- one"
+STALE_H="$(rhash "$TRIG/stale.md")"
+add_review_line "$TRIG/stale.md" "> Review: run 1 · 2 findings — 2 applied, 0 declined, 0 open · spec 0123456789ab · stale.review.md"
+cp "$TRIG/stale.md" "$TRIG/stale-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/stale.md"
+assert_exit 0 "review-trigger (AC15): a review of an earlier version exits 0 attended"
+assert_eq "review: done — run 1, of an earlier version: reviewed 0123456789ab, spec now $STALE_H" "$output" \
+  "review-trigger (AC15): names both hashes"
+assert_files_identical "$TRIG/stale-before.md" "$TRIG/stale.md" "review-trigger (AC15): writes nothing"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/stale.md"
+assert_exit 0 "readiness (AC15): an attended run passes on a review of an earlier version"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/stale.md" --unattended
+assert_exit 1 "review-trigger (AC15): an unattended run refuses a review of an earlier version"
+assert_eq "review: required — unattended run, contract change: § Interfaces, run 1 reviewed an earlier version: reviewed 0123456789ab, spec now $STALE_H" \
+  "$output" "review-trigger (AC15): the unattended refusal names both hashes"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/stale.md" --unattended
+assert_exit 1 "readiness (AC15): --unattended refuses a review of an earlier version"
+assert_eq "not ready: review stale" "$output" "readiness (AC15): names review stale"
+
+# AC16: a waived line passes attended and never unattended.
+trigger_spec "$TRIG/waived.md" "src/a/x.py" "## Interfaces
+
+- one"
+WV_H="$(rhash "$TRIG/waived.md")"
+add_review_line "$TRIG/waived.md" "> Review: run 2 · waived — ship it · not run — no dispatch · spec $WV_H · waived.review.md"
+cp "$TRIG/waived.md" "$TRIG/waived-before.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md"
+assert_exit 0 "review-trigger (AC16): a waived line passes attended"
+assert_eq "review: waived — run 2 did not run; owner waiver: ship it" "$output" "review-trigger (AC16): names the run and the owner's words"
+assert_files_identical "$TRIG/waived-before.md" "$TRIG/waived.md" "review-trigger (AC16): writes nothing"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/waived.md"
+assert_exit 0 "readiness (AC16): a waiver satisfies an attended run"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md" --unattended
+assert_exit 1 "review-trigger (AC16): an unattended run takes no waiver"
+assert_eq "review: required — unattended run, contract change: § Interfaces, run 2 did not run (a waiver does not count unattended)" \
+  "$output" "review-trigger (AC16): the unattended refusal names the waiver"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/waived.md" --unattended
+assert_eq "not ready: review missing" "$output" "readiness (AC16): an unattended run names review missing for a waiver"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.replace("It works.", "It works, changed after the waiver."))' "$TRIG/waived.md"
+WV_NOW="$(rhash "$TRIG/waived.md")"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/waived.md"
+assert_exit 0 "review-trigger (D9): a waiver of an earlier version still passes attended"
+assert_eq "review: waived — run 2 did not run; owner waiver: ship it; waived for an earlier version: reviewed $WV_H, spec now $WV_NOW" \
+  "$output" "review-trigger (D9): a waiver of an earlier version names both hashes"
+
+# A line recorded before the hash existed counts as a review of an unrecorded version.
+trigger_spec "$TRIG/legacy.md" "src/a/x.py" "## Interfaces
+
+- one"
+LEGACY_H="$(rhash "$TRIG/legacy.md")"
+add_review_line "$TRIG/legacy.md" "> Review: run 1 · 0 findings — 0 applied, 0 declined, 0 open · legacy.review.md"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/legacy.md"
+assert_exit 0 "review-trigger: a line with no hash passes attended"
+assert_eq "review: done — run 1, of an earlier version: reviewed version not recorded, spec now $LEGACY_H" "$output" \
+  "review-trigger: a line with no hash reads reviewed version not recorded"
+run "$PY" -B "$SLICE" readiness --spec "$TRIG/legacy.md" --unattended
+assert_eq "not ready: review stale" "$output" "readiness: an unattended run refuses a line with no hash as review stale"
+
+# AC15, end to end: record a review that ran, then rewrite § Build Order and its
+# fence as /slice does and settle the RV row — the review stays fresh.
+SRX="$(fixture_repo)"
+printf 'x\n' > "$SRX/seed.txt"
+git -C "$SRX" add -A && git -C "$SRX" commit -q -m init
+mkdir -p "$SRX/specs"
+trigger_spec "$SRX/specs/e.md" "src/a/x.py" "## Interfaces
+
+- one
+
+## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |"
+SRX_BEGIN="$(cd "$SRX" && "$PY" -B "$SR_SCRIPTS/spec_review.py" begin specs/e.md)"
+# The skill writes the finding's open row after begin, as /spec-review does.
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(t.rstrip("\n") + "\n| RV1-1 | reword it | A) reword, B) keep | open | — |\n")' "$SRX/specs/e.md"
+SRX_NONCE="$(printf '%s\n' "$SRX_BEGIN" | awk '/^review-nonce: /{print $2}' | tr -d '\r')"
+{
+  printf 'review-nonce: %s\n' "$SRX_NONCE"
+  printf 'What this proposes: a fixture.\nHow the existing system works, per this spec: one file.\n'
+  printf 'comprehension: none\nzoom-out: none\nreadiness: none\ndesign: 1 finding\n\n'
+  printf '1. [NITPICK | confidence: 50 | autofix_class: advisory | owner: agent] specs/e.md:1 — wording (lens: design)\n  failure: a reader pauses\n'
+} > "$SRX/output.md"
+"$PY" -c 'import json, sys
+d, nonce = sys.argv[1:3]
+with open(d + "/transcript.jsonl", "w") as fh:
+    fh.write(json.dumps({"type": "user", "message": {"content": "Review this spec. review-nonce: " + nonce}}) + "\n")
+    fh.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": open(d + "/output.md", encoding="utf-8").read()}]}}) + "\n")
+json.dump({"review": {"dispatch": "dispatched", "passes": [{"agent": "general-purpose", "dispatch_id": "agent-1",
+           "transcript": d + "/transcript.jsonl", "output": d + "/output.md"}]},
+           "answers": [{"finding": 1, "answer": "open"}]}, open(d + "/outcome.json", "w"))' "$SRX" "$SRX_NONCE"
+# An applied finding edits the spec before record runs.
+sed -i 's/^It works\.$/It works, as the finding asked./' "$SRX/specs/e.md"
+run bash -c "cd '$SRX' && '$PY' -B '$SR_SCRIPTS/spec_review.py' record specs/e.md --outcome '$SRX/outcome.json'"
+assert_exit 0 "review status (AC15): record writes the run line"
+SRX_H="$(rhash "$SRX/specs/e.md")"
+"$PY" -c 'import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+t = t.replace("| 1 | One | x |", "| 1 | One, resliced | x |")
+t = t.replace("\n## Decisions\n", "\nBuild prompt:\n\n```\nInvoke `/build` for `specs/e.md`.\n```\n\n## Decisions\n")
+t = t.replace("| RV1-1 | reword it | A) reword, B) keep | open |", "| RV1-1 | reword it | A | user |")
+open(p, "w", encoding="utf-8").write(t)' "$SRX/specs/e.md"
+assert_file_contains "$SRX/specs/e.md" "| 1 | One, resliced | x |" "review status (AC15): § Build Order was rewritten"
+assert_file_contains "$SRX/specs/e.md" "| RV1-1 | reword it | A | user |" "review status (AC15): the RV row was settled"
+run "$PY" -B "$SLICE" review-trigger --spec "$SRX/specs/e.md" --unattended
+assert_exit 0 "review status (AC15): the re-sliced spec's review is still done"
+assert_eq "review: done — run 1 at $SRX_H" "$output" "review status (AC15): done at the hash record took"
+run "$PY" -B "$SLICE" readiness --spec "$SRX/specs/e.md" --unattended
+assert_exit 0 "review status (AC15): readiness --unattended passes after the re-slice and the settled row"
+assert_eq "" "$output" "review status (AC15): readiness names no review id"
+assert_file_not_matches "$SLICE" 'REVIEW_RUN_RE' "review status (D19): slice.py holds no Review line grammar of its own"
+
+printf '\n--- review-trigger: components and shared scripts (specs/spec-review-trigger.md § Components, § Shared scripts) ---\n'
+# Run from the empty fixture directory: in this repository other skills import
+# slice's scripts, which would add a contract criterion to the component checks.
+trigger_spec "$TRIG/one-comp.md" ".agents/skills/slice/**
+tests/test-slice.sh"
+run bash -c "cd '$TRIG' && '$PY' -B '$SLICE' review-trigger --spec one-comp.md"
+assert_exit 0 "components (AC6): a skill and the test that covers it are one component"
+trigger_spec "$TRIG/two-comp.md" ".agents/skills/slice/**
+.agents/skills/plan/SKILL.md"
+run bash -c "cd '$TRIG' && '$PY' -B '$SLICE' review-trigger --spec two-comp.md"
+assert_exit 1 "components (AC6): two skills are two components"
+assert_eq "review: required — surfaces span 2 components: plan, slice" "$output" "components (AC6): names the count and the components"
+trigger_spec "$TRIG/root-files.md" "README.md
+specs/x.md
+tasks/todo.md
+docs/a.md
+test/b.sh
+hooks/a.sh
+hooks/b.sh"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/root-files.md"
+assert_exit 0 "components: root files and tests/specs/tasks/docs paths belong to no component"
+trigger_spec "$TRIG/container.md" "src/main.py
+src/a/x.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/container.md"
+assert_eq "review: required — surfaces span 2 components: a, src" "$output" "components: a file directly in a container belongs to the container"
+trigger_spec "$TRIG/slices.md" "src/**" "## Build Order
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | One | x | \`src/a/x.py\` | — | 1 | \`make\` | 1 file |
+| 2 | Two | y | \`src/b/y.py\`, \`tests/b.sh\` | 1 | 2 | \`make\` | 1 file |"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/slices.md"
+assert_eq "review: required — 2 slices, surfaces span 2 components: a, b" "$output" "components: every Surface cell of § Build Order is read"
+
+# A fixture tree: skill `a` imports `b` through the cross-skill idiom, `b`
+# imports only itself, `c` has no SKILL.md.
+TREE="$(fixture_dir)"
+mkdir -p "$TREE/.agents/skills/a/scripts" "$TREE/.agents/skills/b/scripts" "$TREE/.agents/skills/c/scripts"
+: > "$TREE/.agents/skills/a/SKILL.md"; : > "$TREE/.agents/skills/b/SKILL.md"
+printf 'import os\nB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "b", "scripts")\n' > "$TREE/.agents/skills/a/scripts/a.py"
+printf 'import os\nSELF = os.path.join(os.path.dirname(__file__), "..", "..", "b", "scripts")\nC = os.path.join(HERE, "..", "c", "scripts")\n' > "$TREE/.agents/skills/b/scripts/b.py"
+printf 'x = 1\n' > "$TREE/.agents/skills/c/scripts/c.py"
+trigger_spec "$TREE/glob.md" ".agents/skills/*/SKILL.md"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec glob.md"
+assert_eq "review: required — surfaces span 2 components: a, b" "$output" "components: a glob before the component segment counts each skill directory it matches"
+trigger_spec "$TREE/shared.md" ".agents/skills/b/scripts/b.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec shared.md"
+assert_exit 1 "shared scripts (AC7): a Surface script another skill imports requires a review"
+assert_eq "review: required — contract change: .agents/skills/b/scripts/b.py imported by a" "$output" "shared scripts (AC7): names the path and its importer, never the skill itself"
+trigger_spec "$TREE/unshared.md" ".agents/skills/a/scripts/a.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec unshared.md"
+assert_exit 0 "shared scripts (AC7): a script no other skill imports is no contract change"
+trigger_spec "$TREE/odd-idiom.md" ".agents/skills/c/scripts/c.py"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec odd-idiom.md"
+assert_exit 0 "shared scripts: only the os.path.join(<dir>, \"..\", \"..\", <x>, \"scripts\") idiom counts"
+trigger_spec "$TRIG/registry.md" ".agents/skills/task-registry/scripts/registry/globs.py"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/registry.md"
+assert_exit 1 "shared scripts (AC7): task-registry's scripts, which slice.py imports, require a review"
+assert_contains "$output" "contract change: .agents/skills/task-registry/scripts/registry/globs.py imported by " "shared scripts (AC7): names the shared path"
+assert_true "shared scripts (AC7): slice is among the importers" grep -qE 'imported by (.*, )?slice(,|$)' <<<"$output"
+trigger_spec "$TREE/shared-glob.md" ".agents/skills/b/**"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec shared-glob.md"
+assert_eq "review: required — contract change: .agents/skills/b/** imported by a" "$output" "shared scripts (AC7): a skill-wide glob reaches the shared scripts too"
+trigger_spec "$TREE/dir-form.md" ".agents/skills/b/
+.agents/skills/b/SKILL.md"
+run bash -c "cd '$TREE' && '$PY' -B '$SLICE' review-trigger --spec dir-form.md"
+assert_eq "review: required — contract change: .agents/skills/b/ imported by a" "$output" "components: a directory-form path is its skill, not a file of the container"
+trigger_spec "$TRIG/root-dir.md" "hooks/
+hooks/a.sh"
+run "$PY" -B "$SLICE" review-trigger --spec "$TRIG/root-dir.md"
+assert_exit 0 "components: a top-level directory and a file under it are one component"
 
 printf '\n--- primitives: the skill-script tests keep no private harness (specs/test-suite-aposd.md AC 13) ---\n'
 # The fourteen skill-script files say what they check and let tests/lib.sh own
@@ -719,7 +1092,7 @@ printf '\n--- primitives: the skill-script tests keep no private harness (specs/
 # strings for the same reason.
 SKILL_SCRIPT_FILES=(
   tests/test-slice.sh tests/test-plan-render.sh tests/test-agent-policy.sh
-  tests/test-make-it-simpler.sh tests/test-visual-render.sh tests/test-html-presentation.sh
+  tests/test-visual-render.sh tests/test-html-presentation.sh
   tests/test-e2e-evidence.sh tests/test-eval-skill.sh tests/test-diagram-skill.sh
   tests/test-design-stack-brief.sh tests/test-design-stack-catalog.sh
   tests/test-design-stack-evidence.sh tests/test-design-stack-install.sh

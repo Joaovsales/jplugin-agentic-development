@@ -196,8 +196,7 @@ for f in .claude/skills/tidy/SKILL.md; do
                "## Allowlist" "CLAUDE.local.md — " "installed:" "graphify — " \
                "'.claude/skills/*/SKILL.md'" "headRefOid" "--untracked-files=no" \
                "is-shallow-repository" "detached" \
-               "unshipped, provenance unknown" "routine/tidy/<YYYYMMDD>-sweep" \
-               "routine-prompts/tidy.md"; do
+               "unshipped, provenance unknown"; do
     assert_file_contains "$f" "$token" "tidy: $f contains '$token'"
   done
   flat_tidy="$(flatten "$f")"
@@ -207,11 +206,6 @@ for f in .claude/skills/tidy/SKILL.md; do
     assert_file_matches "$f" "^\| \`$check\` \|" \
       "tidy: $f defines the \`$check\` check as a table row"
   done
-  # #202: the routine contract, the lane and the routine prompt restate the
-  # check list; they said "eight" and left out `graph` while the skill ran
-  # nine, then missed `shortcuts` and `tools` too. The list is read from the
-  # skill's check table, so a new row fails every restatement that lacks it,
-  # and the restatements carry no count word to go stale.
   tidy_checks="$(awk '/^### The checks$/ { p = 1; next }
     p && /^## / { exit }
     p' "$f" | tr -d '\r' | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')"
@@ -224,23 +218,13 @@ for f in .claude/skills/tidy/SKILL.md; do
     "tidy: the description points at the check table (non-vacuity)"
   assert_false "tidy: the description gives no check count that can drift from the table" -- \
     bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) checks"' _ "$tidy_description"
-  for doc in .agents/skills/wrap-up-session/references/routines.md \
-             .agents/skills/task-registry/lanes/tidy.md \
-             .agents/skills/wrap-up-session/references/routine-prompts/tidy.md; do
-    flat_doc="$(flatten "$doc")"
-    assert_false "tidy: $doc gives no check count that can drift from the table" -- \
-      bash -c 'printf "%s" "$1" | grep -qiE "(eight|nine|ten|eleven|twelve) (\`/tidy\` )?checks"' _ "$flat_doc"
-    for check in $tidy_checks; do
-      assert_contains "$flat_doc" "\`$check\`" "tidy: $doc lists the \`$check\` check"
-    done
-  done
   # The banner lists no skills since specs/single-instruction-file.md slice 3, so
   # it is not an inventory surface any more.
   assert_file_not_matches "$f" 'SKILLS AVAILABLE' \
     "tidy: $f inventory no longer reads a banner skills list"
   assert_file_matches "$f" '^\| `graph` \| `command -v graphify`' \
     "tidy: $f graph check reads graphify and the graph file"
-  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` \|' \
+  assert_file_matches "$f" '^\| `registers` \| `tasks/todo.md`, `tasks/checkpoint.md` \|' \
     "tidy: $f registers reads the task registers"
   assert_contains "$flat_tidy" "skipped with a note" \
     "tidy: $f skips a missing surface instead of reporting it"
@@ -296,7 +280,7 @@ done
 # surface.
 # /tidy is this repository's own skill (.claude/skills/), so it has no table
 # row; the README names it beside the table instead.
-assert_file_contains "README.md" '`/tidy` (the weekly harness-hygiene routine)' \
+assert_file_contains "README.md" '`/tidy` (the harness-hygiene sweep, run by hand)' \
   "tidy: README names it beside the skills table"
 
 # --- Banned construct: load-time shell pre-resolution in skill bodies ---
@@ -1064,17 +1048,6 @@ assert_file_contains "$AUTO_PUSH_SKILL" "--approve" \
 assert_file_contains "$AUTO_PUSH_SKILL" "fresh session" \
   "pipelines: auto-push names the fresh-session rule it is excepted from"
 
-# specs/make-it-simpler.md AC11: the third named exception owns its overrides
-# the way /yolo Phase A does, and AGENTS.md names it beside the other two.
-SIMPLER_SKILL=.agents/skills/make-it-simpler/SKILL.md
-assert_file_contains "$SIMPLER_SKILL" '| `/plan` Step 1 — Interview |' \
-  "pipelines: make-it-simpler overrides /plan Step 1"
-assert_file_matches "$SIMPLER_SKILL" '^\| `/plan` Step 6 — Hand over \| no build prompt is printed; `/build` runs in place' \
-  "pipelines: make-it-simpler's Step 6 row prints no prompt and builds in place"
-assert_file_matches "$SIMPLER_SKILL" '^\| `/build` pre-flight — feature issue \| files nothing.*slice headers are not claimed' \
-  "filing-callers: make-it-simpler's /build pre-flight row files nothing and claims no header"
-assert_file_not_matches "$SIMPLER_SKILL" '--file' \
-  "filing-callers: make-it-simpler names no /slice --file"
 assert_file_not_matches .agents/skills/task-registry/SKILL.md '--file' \
   "filing-callers: task-registry/SKILL.md names no /slice --file"
 ROUTINES_REF=.agents/skills/wrap-up-session/references/routines.md
@@ -1098,12 +1071,10 @@ assert_eq "" "$fc_left" "filing-callers: no /slice --file under .agents (other t
 # excluded files record the removal itself (aposd-first-build D16; plan-slices-and-handover's decision row).
 fc_specs="$(grep -rn -e 'slice.*--file' specs --exclude='aposd-first-build.*' --exclude=plan-slices-and-handover.md || true)"
 assert_eq "" "$fc_specs" "filing-callers: no build prompt under specs/ names the removed /slice --file"
-assert_prose_contains "$SIMPLER_SKILL" "the third named exception to the fresh-session rule" \
-  "pipelines: make-it-simpler names the fresh-session rule it is excepted from"
-assert_prose_contains AGENTS.md 'four named exceptions' \
-  "pipelines: AGENTS.md's named-exceptions sentence names /make-it-simpler"
-# specs/lane-plan-handover.md AC5: step 3 names all four exceptions and cites the section.
-for token in '`/auto-push`' '`/yolo`' '`/make-it-simpler`' "unattended lane run" "Crossing the plan handover"; do
+assert_prose_contains AGENTS.md 'three named exceptions' \
+  "pipelines: AGENTS.md's named-exceptions sentence counts three"
+# specs/lane-plan-handover.md AC5: step 3 names all three exceptions and cites the section.
+for token in '`/auto-push`' '`/yolo`' "unattended lane run" "Crossing the plan handover"; do
   assert_prose_contains AGENTS.md "$token" \
     "pipelines: AGENTS.md step 3 names $token among the named exceptions"
 done
@@ -1148,6 +1119,115 @@ assert_file_matches "$SDP_SKILL" '^Invoke `/grilling' \
 # Step 3.5 carries the /slice invocation, same column-0 convention.
 assert_file_matches "$SDP_SKILL" '^Invoke `/slice' \
   "design-planning: Step 3.5 invokes /slice"
+
+# --- /spec-review wiring (specs/spec-review.md AC9, AC10) -------------------
+# Both planners run `slice.py review-trigger` after /slice and review through
+# /spec-review only when it prints `required` (specs/spec-review-trigger.md
+# AC9), re-run /slice so the readiness gate sees the rows the review left, and
+# state the same three rules. No existing step is renumbered: /plan's review is
+# Step 3.5, /system-design-planning's stays Step 5.
+PLAN_35="$(awk '/^### 3\.5\. /{p=1} /^### 4\. Present/{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
+assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
+for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+  assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
+done
+assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
+for step in "### 3.5. Slice the Spec" "### 4. Self-review" "### 6. Render (MUST persist)" "### 7. Review Loop" "### 9. Hand off"; do
+  assert_file_contains "$SDP_SKILL" "$step" "spec-review: /system-design-planning keeps its step number — $step"
+done
+for pair in "PLAN_35:/plan Step 3.5:Step 3" "SDP_5:/system-design-planning Step 5:Step 3.5"; do
+  var="${pair%%:*}"; rest="${pair#*:}"; label="${rest%%:*}"; slice_step="${rest#*:}"
+  body="${!var}"
+  assert_contains "$body" "Invoke \`/spec-review specs/" "spec-review: $label invokes /spec-review"
+  assert_contains "$body" "then re-run $slice_step" "spec-review: $label re-runs $slice_step after the review"
+  assert_contains "$body" "**A refusal ends the step.**" "spec-review: $label states that a refusal ends the step"
+  assert_contains "$body" "print no build prompt" "spec-review: $label prints no build prompt on a refusal"
+  assert_contains "$body" "**Not ready is shown, not hidden.**" "spec-review: $label says what an attended not ready: shows"
+  assert_contains "$body" "prints that line in place of the build prompt" "spec-review: $label prints not ready: in place of the build prompt"
+  assert_contains "$body" "**A settled \`RV\` row is a change request.**" "spec-review: $label treats a settled RV row as a change request"
+  assert_contains "$body" "read it from the record's report" "spec-review: $label reads the edit from the record"
+  assert_contains "$body" "A change request large enough to doubt the review is a reason to run \`/spec-review\` again" \
+    "spec-review: $label names a large change request as a reason to review again"
+  # specs/spec-review-trigger.md AC9: the trigger decides, the review runs only on `required`.
+  assert_contains "$body" "slice.py review-trigger --spec specs/" "review-trigger (AC9): $label runs the trigger"
+  assert_contains "$body" "\`review: required — <criteria>\`" "review-trigger (AC9): $label reviews on required"
+  assert_contains "$body" "\`review: skipped — <reason>\`" "review-trigger (AC9): $label names the skip"
+  assert_contains "$body" "\`review: done — run <n>\`" "review-trigger (AC9): $label names a done review"
+  assert_contains "$body" "only on \`required\`" "review-trigger (AC9): $label invokes /spec-review only on required"
+  assert_precedes "$body" "slice.py review-trigger --spec specs/" "Invoke \`/spec-review specs/" "review-trigger (AC9): $label runs the trigger before the review"
+  assert_not_contains "$body" "for every spec" "review-trigger (AC9): $label no longer reviews every spec"
+done
+assert_contains "$SDP_5" "This skill dispatches no reviewer itself" "spec-review: /system-design-planning dispatches no reviewer itself"
+# The hand-over step itself carries the not ready: branch, so a planner that
+# reads only that step never prints a build prompt the gate refused.
+PLAN_6="$(awk '/^### 6\. Hand Over/{p=1;next} /^#{2,3} /{p=0} p' "$PLAN_SKILL" | tr -s '[:space:]' ' ')"
+SDP_7="$(awk '/^### 7\. Review Loop/{p=1;next} /^#{2,3} /{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+for pair in "plan Step 6:$PLAN_6" "system-design-planning Step 7:$SDP_7"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "**Not ready.**" "spec-review: /$label carries the not ready: branch"
+  assert_contains "$body" "including one an earlier \`/slice\` run" "spec-review: /$label prints no stale build prompt"
+  assert_precedes "$body" "**Not ready.**" "Spec and plan are ready to be built" "spec-review: /$label checks not ready: before the ready message"
+done
+assert_contains "$SDP_5" "\`Review status:\` field of the \`> Origin:\` line keeps recording the human review" \
+  "spec-review: the Origin line's Review status stays the human review"
+assert_not_contains "$SDP_5" "review-dispatch-contract.md" "spec-review: /system-design-planning Step 5 no longer builds a dispatch prompt"
+SDP_ROUTING="$(awk '/^## Model Routing/{p=1} /^## The Process/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+SDP_INTEGRATION="$(awk '/^## Integration/{p=1} /^## Key Principles/{p=0} p' "$SDP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$SDP_ROUTING" "/spec-review" "spec-review: /system-design-planning § Model Routing names the skill"
+assert_contains "$SDP_INTEGRATION" "/spec-review" "spec-review: /system-design-planning § Integration names the skill"
+SR_OVERVIEW="$(awk '/^## Overview/{p=1;next} /^## /{p=0} p' ".agents/skills/spec-review/SKILL.md" | tr -s '[:space:]' ' ')"
+assert_contains "$SR_OVERVIEW" "only when \`slice.py review-trigger\` prints \`review: required\`" "review-trigger: /spec-review says the planners call it only on required"
+assert_contains "$SR_OVERVIEW" "A user may run it on any spec at any time" "review-trigger: /spec-review says a user may always run it"
+# specs/spec-review-trigger.md AC11 (D14): the living spec's D5 names the narrowing; its D7 keeps #558's wording.
+assert_file_contains "specs/spec-review.md" "| D5 | When the review runs | A) both planners, the same lenses, B) \`/system-design-planning\` only, C) standalone only | A, narrowed by specs/spec-review-trigger.md: both planners call \`slice.py review-trigger\` |" \
+  "review-trigger (AC11): specs/spec-review.md D5 names the spec that narrows when the review runs"
+assert_file_contains "specs/spec-review.md" "| D7 | What blocks the build prompt | A) a finding the author left \`open\`" "review-trigger (AC11): specs/spec-review.md D7 keeps its wording"
+
+# --- spec-review: unattended callers (AC12) ---
+# No caller crosses a `not ready:` line: routines.md states the rule, and each
+# skill that overrides /plan names it beside its override. /yolo's Step 1
+# override answers open rows itself, so it states it never answers an RV row.
+ROUTINES_MD=".agents/skills/wrap-up-session/references/routines.md"
+CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' "$ROUTINES_MD" | tr -s '[:space:]' ' ')"
+assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: routines.md § Crossing the plan handover states the not ready: rule"
+assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: routines.md says no override answers an RV row"
+assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: routines.md says an unattended run builds nothing on not ready:"
+YOLO_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/yolo/SKILL.md" | tr -s '[:space:]' ' ')"
+AUTOPUSH_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/auto-push/SKILL.md" | tr -s '[:space:]' ' ')"
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "not ready:" "spec-review: /$label names the not ready: line beside its /plan override"
+  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at the routines.md rule"
+done
+assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
+assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
+assert_contains "$AUTOPUSH_A" "**No \`y\` crosses a \`not ready:\` line**" "spec-review: /auto-push asks no y on not ready:"
+# specs/spec-review-trigger.md AC18 (D8, D16, D18): a not-run review never
+# satisfies the gate, option B is the owner's waiver through `waive`, and the
+# Review line carries `spec <hash>`.
+SR_DOC=.agents/skills/spec-review/SKILL.md
+for doc in "$SR_DOC" specs/spec-review.md; do
+  assert_file_contains "$doc" "never satisfies the gate" "review line (AC18): $doc says a not-run review never satisfies the gate"
+  assert_file_contains "$doc" "· waived — <words> · not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the waived line"
+  assert_file_contains "$doc" "open · spec <hash> ·" "review line (AC18): $doc gives the run line with spec <hash>"
+  assert_file_contains "$doc" "not run — <reason> · spec <hash> ·" "review line (AC18): $doc gives the not-run line with spec <hash>"
+done
+assert_file_contains "$SR_DOC" 'spec_review.py waive <spec> --words "<the owner'"'"'s words>"' "review line (AC18): /spec-review names the waive command"
+assert_file_contains "$SR_DOC" "row is the owner's waiver, and only the owner gives it" "review line (AC18): /spec-review says option B is the owner's waiver"
+assert_file_contains "$SR_DOC" "no unattended run settles the row on B or calls \`waive\`" "review line (AC18): /spec-review keeps the waiver off unattended runs"
+assert_file_contains specs/spec-review.md "B) build without a review — the owner's waiver, through \`waive\`" "review line (AC18): the living spec's RV<run> row names the waiver"
+assert_file_contains .agents/skills/slice/SKILL.md "review stale" "review line (AC18): /slice names review stale"
+# specs/spec-review-trigger.md AC10 (D3): every unattended route passes the flag
+# to the trigger and to /slice, so an unattended spec is always reviewed.
+# /make-it-simpler runs no planner since master #581, so it has no row here.
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "routines.md lane runs:$CROSSING"; do
+  label="${pair%%:*}"; body="${pair#*:}"
+  assert_contains "$body" "slice.py review-trigger --spec specs/<feature>.md --unattended" "review-trigger (AC10): $label passes --unattended to the trigger"
+  assert_contains "$body" "\`/slice specs/<feature>.md --unattended\`" "review-trigger (AC10): $label passes --unattended to /slice"
+done
 
 # Negative pins: the retired filing ceremony must not reappear. A bare
 # "upsert" pin would false-flag the pre-existing worked example
@@ -1326,15 +1406,16 @@ done
 # ledger. /wrap-up-session -- the one step every lane runs -- records the run too,
 # adding the --pr the build could not know, and both call sites take the base
 # from one stated derivation: derived twice, it mints a second run id for the
-# same work and doubles every count. Totals staying unknown until #457's
-# merge-time decide is the fact the docs must keep saying, not one they may
-# paper over.
+# same work and doubles every count. The merge itself is read from GitHub by
+# `stats --github`, so no step after the merge has to record it.
 RD_REF=.agents/skills/build/references/run-ledger.md
 WRAP_SKILL=.agents/skills/wrap-up-session/SKILL.md
 BASE_DERIVATION='--base "$(git merge-base <base-branch> HEAD)"'
 assert_file_contains "$WRAP_SKILL" 'run_ledger.py record --branch' \
   "run ledger: /wrap-up-session records the run"
-for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' '#457'; do
+assert_file_contains "$WRAP_SKILL" 'commit the record alone (`chore(tasks): record the run`) and push it' \
+  "wrap-up-check-in-recap AC5: /wrap-up-session commits and pushes the run record so it merges with the PR"
+for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' 'stats --github'; do
   assert_file_contains "$WRAP_SKILL" "$token" "run ledger: /wrap-up-session contains '$token'"
 done
 assert_eq "1" "$(grep -c '^## The base' "$RD_REF" | tr -d ' ')" \
@@ -1347,7 +1428,7 @@ assert_file_contains .agents/skills/build/references/candidates.md "$BASE_DERIVA
   "run ledger: candidates.py rank writes into the same run, from the same base"
 assert_false "run ledger: the reference no longer describes the base as an unnamed '<base sha>'" \
   -- grep -qF -- '--base <build base sha>' "$RD_REF" .agents/skills/build/references/candidates.md
-for token in 'no slices is valid' '#457'; do
+for token in 'no slices is valid' 'stats --github'; do
   assert_file_contains "$RD_REF" "$token" "run ledger: the reference contains '$token'"
 done
 assert_contains "$(section_body "$RD_REF" '## `/wrap-up-session` —' '^## ')" 'A run with an empty `slices` list is valid' \
@@ -1644,11 +1725,7 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
-for skill in build wrap-up-session auto-push yolo verify-evidence; do
-  assert_contains "$(flatten ".agents/skills/$skill/SKILL.md")" "suite slot" \
-    "suite admission: /$skill waits for a slot"
-done
-for token in "waits for a suite slot" "background task's completion" "refusal means no test ran"; do
+for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
 
@@ -1850,15 +1927,11 @@ assert_contains "$MERGE_SECTION" "gh_pr.py mergeable <n>" \
 for token in "gh_pr.py checks <n> --watch --required" "run_in_background" \
              "gh_pr.py checks <n> --watch" "30 minutes" "2-minute registration window" \
              "gh run view <run-id> --log-failed" "/debug" "re-enters \`/wrap-up-session\` § *Quality receipt*" "§ *Full suite*" \
-             "2 total" "closure repair"; do
+             "2 total"; do
   assert_contains "$CI_SECTION" "$token" "closure CI: CI Watch and Repair names '$token'"
 done
 assert_contains "$flat_ca" "triggers on \`pull_request\`" \
   "closure CI: ci: none requires no pull_request-triggered workflow too"
-assert_contains "$flat_ca" "closure repair <n>\` line to the session's file in \`tasks/sessions/\` in that same commit" \
-  "closure CI: every repair commit adds a closure-repair Session Summary line"
-assert_contains "$flat_ca" "introduces_summary" \
-  "closure CI: the repair-commit line is named against the pre-push hook's check"
 
 # --- closure conflicts: merge, never rebase, never force ---------------------
 # specs/quality-receipt-closure.md AC11.
@@ -1901,8 +1974,6 @@ done
 for token in "Closure: [complete / partial" "closure engine failed"; do
   assert_contains "$DONE_SECTION" "$token" "closure record: the Done section names '$token'"
 done
-assert_contains "$flat_ca" "closure repair" \
-  "closure record: closure repair commits stay named in the wrap-up flow"
 
 # --- closure loop table: the three pointers now name real sections ----------
 LOOP_TABLE="$(section_body "$CA_FILE" "## Action map")"
@@ -1939,7 +2010,7 @@ for lane in .agents/skills/task-registry/lanes/*.md; do
   assert_file_not_matches "$lane" 'wrap-up-session` — review passes' \
     "routine spine: $lane no longer says wrap-up runs review passes"
 done
-for lane in architect build fix improve janitor plan tidy workflow; do
+for lane in architect build fix improve janitor plan workflow; do
   assert_file_contains ".agents/skills/task-registry/lanes/$lane.md" \
     "\`/wrap-up-session\` — checks the quality receipt, tests" \
     "routine spine: lanes/$lane.md names the quality receipt check"
@@ -1970,7 +2041,7 @@ import re, subprocess
 from pathlib import Path
 
 files = subprocess.run(
-    ["git", "ls-files", "--", ".agents", ".claude/agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
+    ["git", "ls-files", "--", ".agents", ".claude/AGENTS.md", "README.md", "AGENTS.md"],
     capture_output=True, text=True, check=True).stdout.split()
 # A `/wrap-up-session` § citation names a SKILL.md section. A section of a
 # reference file is cited by its path, which tests/test-citations.sh resolves;

@@ -6,7 +6,6 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
 A=".agents/skills/memory-maintain/SKILL.md"
-history_pattern=$(sed -n "s/.*grep -Ec '\([^']*\)' tasks\/history\.md.*/\1/p" .agents/hooks/session-start.sh)
 
 for f in "$A"; do
   assert_file_contains "$f" "Light pass — every session" "P4: $f documents per-session light pass"
@@ -15,9 +14,6 @@ for f in "$A"; do
   assert_file_contains "$f" "tasks/solutions" "M3: $f sweeps the typed store"
   assert_file_contains "$f" "needs_review" "M3: $f resolves needs_review documents"
   assert_file_contains "$f" "Contradicted" "M3: $f handles contradicted documents"
-  # The duplicated command is executable contract, not a snapshot of its prose.
-  assert_file_contains "$f" "grep -Ec '$history_pattern' tasks/history.md" \
-    "$f: history heading pattern matches the real hook"
 done
 
 # --- Merge test: a pair scores on /learn Step 4's per-track dimensions -------

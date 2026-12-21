@@ -476,6 +476,23 @@ assert_eq "0" "$empty_code" \
   "select: no candidate exits 0 — a routine with nothing to do is not a failure"
 assert_contains "$empty_out" "none — fix has nothing to claim" \
   "select: an empty pool says so in words rather than printing nothing"
+assert_eq "2" "$(grep -c 'issues?state=all' "$F_EMPTY/gh.log")" \
+  "select: an empty GitHub pool is listed once more before it is reported empty"
+
+# The listing can lag an issue filed seconds earlier (#561): the re-read finds it.
+F_LAG="$(gh_project)"
+write_config "$F_LAG" <<'EOF'
+EOF
+write_labels "$F_LAG" bug enhancement design-decision simplify tech-debt documentation in-progress
+cat > "$F_LAG/ghdata/issues-after-read.json" <<'EOF'
+[{"number":7,"title":"Just filed","state":"open","html_url":"https://github.com/fixture-owner/fixture-repo/issues/7",
+  "labels":[{"name":"bug"}],"assignees":[],"created_at":"2026-08-01T00:00:00Z","updated_at":"2026-08-01T00:00:00Z","body":""}]
+EOF
+lag_out="$(run_select "$F_LAG" --routine fix)"; lag_code=$?
+assert_eq "0" "$lag_code" "select: a lagging listing still exits 0"
+assert_contains "$lag_out" "candidate:     7 — Just filed" \
+  "select: the re-read finds an issue the first listing had not caught up with"
+assert_eq "1" "$(grep -c 'candidate:' <<< "$lag_out")" "select: the re-read replaces the first report, not appends to it"
 
 # A routine nobody can branch for is a configuration error. `format_routine_branch`
 # refuses it at spine step 3 -- after the claim label is written -- so the refusal
@@ -520,8 +537,8 @@ print("in-contract:", all(name in CONTRACT_ROUTINES for name in PRODUCER_ROUTINE
 print("selectable:", ",".join(sorted(set(PRODUCER_ROUTINES) & set(DEFAULT_SELECTORS))) or "none")
 PY
 )"
-assert_contains "$producers" "producers: architect,janitor,tidy,workflow" \
-  "AC2: config.PRODUCER_ROUTINES names all four producers"
+assert_contains "$producers" "producers: architect,janitor,workflow" \
+  "AC2: config.PRODUCER_ROUTINES names all three producers"
 assert_contains "$producers" "in-contract: True" \
   "AC2: every producer is also a contract routine"
 assert_contains "$producers" "selectable: none" \
@@ -2060,12 +2077,9 @@ assert_contains "$bad_out" "nonesuch" "select: the refusal names the unknown rou
 # A producer is not unknown -- it is the wrong direction. The message must say so,
 # or an operator scheduling `select --routine janitor` reads "unknown" and adds a
 # selector for it, which the load-time refusal above then rejects.
-tidy_sel_out="$(run_select "$F_SEL" --routine tidy)"; tidy_sel_code=$?
-assert_eq "2" "$tidy_sel_code" "AC2: select --routine tidy exits 2 -- tidy files, it does not select"
-assert_contains "$tidy_sel_out" "producer" "AC2: the tidy refusal names 'producer'"
-tidy_sel_out="$(run_select "$F_SEL" --routine tidy)"; tidy_sel_code=$?
-assert_eq "2" "$tidy_sel_code" "AC2: select --routine tidy exits 2 -- tidy files, it does not select"
-assert_contains "$tidy_sel_out" "producer" "AC2: the tidy refusal names 'producer'"
+wf_sel_out="$(run_select "$F_SEL" --routine workflow)"; wf_sel_code=$?
+assert_eq "2" "$wf_sel_code" "AC2: select --routine workflow exits 2 -- workflow files, it does not select"
+assert_contains "$wf_sel_out" "producer" "AC2: the workflow refusal names 'producer'"
 prod_sel_out="$(run_select "$F_SEL" --routine janitor)"; prod_sel_code=$?
 assert_eq "2" "$prod_sel_code" "AC2: select --routine janitor exits 2"
 assert_contains "$prod_sel_out" "producer" "AC2: select's refusal names 'producer'"

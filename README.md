@@ -411,8 +411,8 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/html-presentation` | Render structured content as a polished, self-contained HTML report or slide deck. Use when the user or another skill needs a narrative published as HTML: 'make an html presentation', 'turn this into slides'. Not for diagrams (diagram) or plans (visual-plan). |  |
 | `/learn` | Extract durable learnings from the current session and persist them as typed documents in tasks/solutions/. |  |
 | `/maintain-verification-skill` | Reconcile a project verification skill after changed user behavior or run a full source-and-live feature audit. Use after user-facing changes or when auditing a verify-app feature map. |  |
-| `/make-it-simpler` | Ship one behavior-preserving simplification, sized to one review, as a pull request; --unattended is the daily simplify routine. Use when a skill, doc or script has grown bulky or one rule lives in several files: 'make it simpler', 'simplify this', 'one home per rule', 'trim'. Not for bug fixes or behavior changes. |  |
-| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked at every session start and wrap-up; self-gates on session count. |  |
+| `/make-it-simpler` | Review a body of work for missed simplifications and apply them: code worth sharing, dead code, leftovers from earlier attempts, shortcuts taken, slow tests, always-loaded bulk. --weekly is the scheduled simplify routine. Use for 'make it simpler', 'simplify this', 'clean this up', 'dead code', 'dedupe', 'trim'. Not for behavior changes. |  |
+| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked by /wrap-up-session; self-gates on session count. |  |
 | `/perf` | Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
 | `/prd` | Interview the user about a greenfield project, produce a structured PRD, ordered backlog, and agent context file. Use as the entry point for new projects. |  |
@@ -424,6 +424,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/slice` | Break a spec's acceptance criteria and implementation paths into session-sized slices — a Build Order table, a plan file in tasks/plans/, the rendered visual plan page and a build prompt — and the one dry-run that mints the feature row's id. Use after a spec carries § Decisions and § Acceptance Criteria, or to refresh the Build Order and plan block after the spec changes. |  |
 | `/software-design-expert-learn` | End-of-session design tutorial: walks the session's code through 'A Philosophy of Software Design' and renders the lesson as HTML. Use when the user wants to learn design from what was just written: 'teach me the design', 'explain the design trade-offs', 'design tutorial'. For a review use /quality-gate; for rationale use /why. |  |
 | `/software-design-expert-review` | Standalone APOSD design review of recently changed files: red-flag findings and a GO / HOLD / STOP verdict. Use for a design-only review outside /quality-gate, whose design lens holds the same catalogue. |  |
+| `/spec-review` | Review a spec with one reviewer that never saw the planning conversation, answer every finding, and turn what still blocks into open decisions. Use after a spec is written and sliced, or on any spec by path. |  |
 | `/start-qa` | Discover project config, restart app, and launch browser for manual QA testing. |  |
 | `/sweep` | Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit. |  |
 | `/sync` | Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files. |  |
@@ -440,7 +441,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/yolo` | Fully autonomous loop. User describes an idea; the agent runs /plan, /build, and /wrap-up-session in a Ralph-style loop until the backlog is empty or a circuit breaker trips. No user prompts between phases. |  |
 <!-- skills-table:end -->
 
-Two skills maintain this repository and do not ship in the plugin: `/tidy` (the weekly harness-hygiene routine) and `/verify-task-registry` live in its own `.claude/skills/`, so Claude Code loads them only in a checkout of this repository.
+Two skills maintain this repository and do not ship in the plugin: `/tidy` (the harness-hygiene sweep, run by hand) and `/verify-task-registry` live in its own `.claude/skills/`, so Claude Code loads them only in a checkout of this repository.
 
 ---
 

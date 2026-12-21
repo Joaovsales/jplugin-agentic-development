@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename, or from the weekly tidy routine; --report writes nothing."
+description: "Harness hygiene sweep for this template repository: checks the surfaces that duplicate by design (its check table), commits mechanical fixes one per commit, prints machine-side remedies and files larger drift. Run by hand after a retirement or rename; --report writes nothing."
 argument-hint: "[--report] [--check <name>[,<name>]]"
 disable-model-invocation: false
 harness: claude
@@ -38,16 +38,15 @@ an issue and fixes it. `/tidy` is deliberately
   with a derived ID, the dedupe set, a session record — so the `fix` and `improve`
   consumers pick the work up through their normal selectors.
 - Every tree edit still ends in a human-reviewed pull request. The skill commits
-  onto whatever branch it was given and **opens no pull request**; the host
-  routine's `/wrap-up-session` opens it. Review *is* the gate.
+  onto whatever branch it was given and **opens no pull request**; the operator's
+  `/wrap-up-session` opens it. Review *is* the gate.
 
-`tidy` is registered as a producer-shaped routine on the branch
-`routine/tidy/<YYYYMMDD>-sweep` (formatted by `routine_branch.py format tidy
-<YYYYMMDD> sweep`) in `.agents/skills/wrap-up-session/references/routines.md`
-§ *`tidy` — steps*; the scheduler prompt is
-`.agents/skills/wrap-up-session/references/routine-prompts/tidy.md` beside it. The host runs `task-registry doctor`, creates that branch, runs this
-skill, then `/wrap-up-session`. Cadence and the `TASK_REGISTRY_TRUSTED_CONFIG=1`
-environment are the scheduler's, not this file's.
+`/tidy` runs by hand, on the operator's machine: half its checks read that
+machine (`installed`, `worktrees`, `strays`, `graph`, `tools`) and have nothing
+to read in a fresh cloud checkout. It is no scheduled routine; the weekly
+`simplify` routine covers leftovers in the tree, and the suite's own tests
+(`tests/test-skills-table.sh`, `tests/test-citations.sh`, the retirement tests)
+catch the mechanical drift on the pull request that causes it.
 
 ## Modes
 
@@ -99,7 +98,7 @@ template or a mirror of it.
 | `worktrees` | `git worktree list --porcelain`, `git branch`, `gh pr list --state merged --limit 200 --json headRefName,headRefOid` | a worktree or local branch whose branch is **provably** merged — its name is in the forge's merged set **and** that PR's `headRefOid` is the local tip or reachable from it (`git merge-base --is-ancestor`); a name match with a different tip is *Unverified* (the name was reused). A merged set whose size equals the `--limit` is truncated: unmatched entries are *inconclusive*, not unmerged. Without forge access every worktree is report-only, because a squash-merge leaves no ancestry and is invisible to `git branch --merged` |
 | `strays` | `git status --porcelain --untracked-files=all --ignored`; a direct listing of `.claude/worktrees/` (its ignore rule is machine-local, written by the runtime into `.git/info/exclude`, so `status` may or may not show those files) | transient droppings only: `*.log`, `*.tmp`, `*.orig`, `*.rej`, `*.bak`, `*.swp`, `*.pyc`, `__pycache__`, `nul`, `hookout.txt`, `hookerr.txt`. Any other untracked file is WIP and is context, not a finding |
 | `graph` | `command -v graphify`; `graphify-out/graph.json` mtime against `git log -1 --format=%ct`; `git ls-files` for graphify's code extensions | a graph older than HEAD, or graphify installed with no graph in a tree that has code files — Tier 1, the `graphify` re-index command printed (the banner says the same at session start; this is the sweep that records it). No graphify on this machine, or no code files → **skipped** with the note; this shell-and-markdown template has no graph by design |
-| `registers` | `tasks/todo.md`, `tasks/sessions/`, `tasks/checkpoint.md` | a `## Plan:` block or `## Session Summary` heading still in `tasks/todo.md` (the old layout: the remedy is the migration command `/sync` Step 6.5.1 prints); a checkpoint whose header date is older than the newest `tasks/sessions/*.md` (its date prefix). A closed plan file in `tasks/plans/` is kept by design and never a finding. `tasks/solutions/` is **not** read — `/memory-maintain` owns it |
+| `registers` | `tasks/todo.md`, `tasks/checkpoint.md` | a `## Plan:` block or `## Session Summary` heading still in `tasks/todo.md` (the old layout: the remedy is the migration command `/sync` Step 6.5.1 prints); a checkpoint whose header date is older than the newest `tasks/history.md` entry. A closed plan file in `tasks/plans/` is kept by design and never a finding. `tasks/solutions/` is **not** read — `/memory-maintain` owns it |
 | `shortcuts` | the `TODO(shortcut):` ledger, run exactly as `/wrap-up-session` § *Shortcut ledger* defines its command and line format | a marker tagged `no-trigger` — a limit with no upgrade path. Tier 1: the report prints the marker's `file:line` and the remedy (add the trigger that would make the limit matter), never applied and never filed; markers with a trigger are listed as context, not findings |
 | `tools` | the commit checked out under `$ARCHIFY_HOME` (default `~/.local/share/jplugin/archify`; `git -C "$ARCHIFY_HOME" rev-parse HEAD`) against the `baseline` of the `archify` entry (`kind: installed`) in `.github/upstreams.json` — the pinned tool `/diagram` runs | a checked-out commit other than the baseline, or a directory that is not a git checkout — Tier 1, the re-install command printed (`rm -rf "$ARCHIFY_HOME" && <the install command install.sh step 6c and the /diagram resolver print>`), never applied: the tool lives on the operator's machine (Law 7). No install under `$ARCHIFY_HOME` → **inconclusive** with the note `archify not installed — bash install.sh, or the install command /diagram prints`; a registry without an `archify` entry → **skipped** with the note |
 
@@ -243,7 +242,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
 9. **One concern per commit.** Strays, a table row, a banner line, a reference:
    four findings, four commits, each message naming the check —
    `chore(tidy): <check> — <what>`.
-10. **Never on the default branch.** The host supplies the branch; the skill
+10. **Never on the default branch.** The operator supplies the branch; the skill
     verifies before its first commit that it is neither the default branch
     (resolved from `origin/HEAD`; `master`/`main` without a remote) nor a
     detached `HEAD`, and stops if it is either.
@@ -293,7 +292,7 @@ commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
 6. **Step ledger** — the rows from `tasks/todo.md`, ticked.
 
 A clean pass still writes the record (outside `--report`). The skill then stops: it **opens no pull
-request**; the host's `/wrap-up-session` does.
+request**; the operator's `/wrap-up-session` does.
 
 ## Allowlist
 

@@ -149,8 +149,8 @@ sync_check "$R"
 assert_eq "" "$output" "sync: a migrated project is reported nothing"
 assert_prose_contains "$TIDY_SKILL" 'A closed plan file in `tasks/plans/` is kept by design and never a finding' \
   "tidy: registers no longer looks for closed plan blocks"
-assert_prose_contains "$TIDY_SKILL" 'older than the newest `tasks/sessions/*.md`' \
-  "tidy: registers dates the checkpoint against the newest session file"
+assert_prose_contains "$TIDY_SKILL" 'older than the newest `tasks/history.md` entry' \
+  "tidy: registers dates the checkpoint against the newest history entry"
 
 printf '\n--- a branch cut before the migration: --from its own todo.md ---\n'
 B="$(fixture_repo)"

@@ -73,12 +73,12 @@ print("janitor-chain:", " -> ".join(c.lane("janitor").chain))
 print("none-chain:", " -> ".join(c.lane("none").chain))
 PY
 )"
-assert_contains "$views" "names: architect,babysit,build,fix,improve,investigate,janitor,none,perf,plan,refactor,simplify,tidy,workflow" \
-  "AC1: the catalogue carries the fourteen lanes, alphabetical"
-assert_contains "$views" "routines: architect,build,fix,improve,janitor,plan,simplify,tidy,workflow" \
-  "AC1: routines are the nine lanes with routine: set"
-assert_contains "$views" "producers: architect,janitor,tidy,workflow" \
-  "AC1: producers are the four routine: producer lanes"
+assert_contains "$views" "names: architect,babysit,build,fix,improve,investigate,janitor,none,perf,plan,refactor,simplify,workflow" \
+  "AC1: the catalogue carries the thirteen lanes, alphabetical"
+assert_contains "$views" "routines: architect,build,fix,improve,janitor,plan,simplify,workflow" \
+  "AC1: routines are the eight lanes with routine: set"
+assert_contains "$views" "producers: architect,janitor,workflow" \
+  "AC1: producers are the three routine: producer lanes"
 assert_contains "$views" "deferred: build" "AC1: build is the one deferred lane"
 assert_contains "$views" "#97" "AC1: build's deferral reason cites #97"
 assert_contains "$views" "#98" "AC1: build's deferral reason cites #98"
@@ -124,13 +124,13 @@ PY
 )"
 assert_contains "$lazy" "after-import: 0" \
   "AC1: importing registry.config reads no lane file"
-assert_contains "$lazy" "contract: architect,build,fix,improve,janitor,plan,simplify,tidy,workflow" \
+assert_contains "$lazy" "contract: architect,build,fix,improve,janitor,plan,simplify,workflow" \
   "AC1: CONTRACT_ROUTINES is the catalogue's routines view, one order everywhere"
-assert_contains "$lazy" "producers: architect,janitor,tidy,workflow" "AC1: PRODUCER_ROUTINES from the catalogue"
+assert_contains "$lazy" "producers: architect,janitor,workflow" "AC1: PRODUCER_ROUTINES from the catalogue"
 assert_contains "$lazy" "deferred: build" "AC1: DEFERRED_ROUTINES from the catalogue"
 assert_contains "$lazy" "selectors: fix=bug,tech-debt;improve=enhancement,documentation;plan=design-decision;simplify=simplify" \
   "AC1: DEFAULT_SELECTORS from the catalogue"
-assert_contains "$lazy" "skills: build=/build,/quality-gate,/wrap-up-session;fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/plan,/build,/quality-gate,/wrap-up-session" \
+assert_contains "$lazy" "skills: build=/build,/quality-gate,/wrap-up-session;fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/quality-gate,/wrap-up-session" \
   "AC1: DEFAULT_ROUTINE_SKILLS from the catalogue"
 assert_contains "$lazy" "after-access: 1" "AC1: the catalogue is read once, on first access"
 
@@ -274,7 +274,7 @@ PY
 # ============================================================================
 printf '\n-- files --\n'
 for tree in .agents; do
-  for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify tidy workflow; do
+  for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify workflow; do
     f="$tree/skills/task-registry/lanes/$lane.md"
     assert_file_exists "$f" "AC3: $f exists"
     [ -f "$f" ] || continue
@@ -298,8 +298,7 @@ skill_tokens() {
 for f in "$LANES_DIR"/*.md; do
   while IFS= read -r tok; do
     [ -n "$tok" ] || continue
-    # The tidy lane names /tidy, which lives in this repository's own
-    # .claude/skills/ rather than the plugin tree (#565).
+    # A repo-only skill lives in .claude/skills/ rather than the plugin tree (#565).
     skill_md=".agents/skills/${tok#/}/SKILL.md"
     [ -f "$skill_md" ] || skill_md=".claude/skills/${tok#/}/SKILL.md"
     assert_file_exists "$skill_md" \
@@ -349,7 +348,7 @@ assert_file_contains "$template" "lanes/" \
 printf '\n-- lanes command --\n'
 table="$(reg lanes --repo "$REPO" 2>&1)"; code=$?
 assert_eq "0" "$code" "AC4: lanes exits 0 on this repository"
-for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify tidy workflow; do
+for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify workflow; do
   assert_contains "$table" "$lane" "AC4: the table has a $lane row"
 done
 assert_contains "$table" "/debug -> /quality-gate -> /wrap-up-session" \
@@ -363,17 +362,13 @@ assert_contains "$one" "1. \`/debug <ref>\`" "AC4: lanes fix prints the numbered
 assert_contains "$one" "## Reply" "AC4: lanes fix prints the Reply section"
 assert_contains "$one" "chain:" "AC4: lanes fix prints the effective chain"
 
-# specs/make-it-simpler.md AC13 — the simplify consumer lane.
+# The simplify consumer lane: no planner, no build — the review is the work.
 one="$(reg lanes simplify --repo "$REPO" 2>&1)"; code=$?
-assert_eq "0" "$code" "make-it-simpler AC13: lanes simplify exits 0"
-assert_contains "$one" "/make-it-simpler -> /plan -> /build -> /quality-gate -> /wrap-up-session" \
-  "make-it-simpler AC13: simplify's chain"
-assert_contains "$one" "1. \`/make-it-simpler <ref>\`" "make-it-simpler AC13: step 1 takes <ref>"
-assert_contains "$one" "the PR body quotes the before-proof and the after-proof from the same commands, a \`Behavior changes:\` section (a list or \`none\`) and a \`Simplified:\` line" \
-  "make-it-simpler AC13: step 5 requires the proof, Behavior changes and Simplified in the PR body"
-assert_contains "$views" "selects simplify: simplify" "make-it-simpler AC13: simplify selects the simplify label"
-assert_contains "$views" "chain simplify: /make-it-simpler -> /plan -> /build -> /quality-gate -> /wrap-up-session" \
-  "make-it-simpler AC13: simplify is a consumer with a chain"
+assert_eq "0" "$code" "simplify: lanes simplify exits 0"
+assert_contains "$one" "/make-it-simpler -> /quality-gate -> /wrap-up-session" \
+  "simplify: the chain has no /plan or /build"
+assert_contains "$one" "1. \`/make-it-simpler <ref>\`" "simplify: step 1 takes <ref>"
+assert_contains "$views" "selects simplify: simplify" "simplify: the lane selects the simplify label"
 assert_not_contains "$one" "note:" "AC4: no note when the chain is not overridden"
 
 unknown="$(reg lanes nope --repo "$REPO" 2>&1)"; code=$?

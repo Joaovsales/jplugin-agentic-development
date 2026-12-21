@@ -25,6 +25,7 @@ import argparse
 import os
 import re
 import sys
+import time
 import traceback
 from datetime import datetime, timezone
 from typing import Optional
@@ -532,15 +533,9 @@ def _select(registry: Registry, routine):
     a configuration mistake, and it exits 2 rather than looking like an empty day.
     """
     config = registry.config
-    if not routine:
-        return "task-registry: `select` requires --routine <name>", 2
-    if routine in registry_config.PRODUCER_ROUTINES:
-        return _producer_refusal(routine, "select"), 2
-    if routine not in config.routine_selectors:
-        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
-        return (
-            f"task-registry: unknown routine {routine!r} — configured routines: {known}"
-        ), 2
+    refusal = _routine_refusal(config, routine, "select")
+    if refusal:
+        return refusal, 2
 
     # The routine contract states three preconditions and calls them asserted "once
     # at routine start". `select` IS routine start -- it is the only one of these
@@ -552,73 +547,16 @@ def _select(registry: Registry, routine):
         return verdict, code
 
     try:
-        tasks = registry.provider.list_tasks()
-    except (ProviderError, ProviderUnavailable) as exc:
-        return (
-            f"task-registry: refusing to select — {registry.provider.name} could not "
-            f"complete the issue listing ({exc}), so the candidate pool would be partial"
-        ), 1
-
-    if registry.provider.result_truncated:
-        return (
-            f"task-registry: refusing to select — {registry.provider.name} returned a "
-            "truncated read, so the candidate pool is partial and 'nothing to claim' "
-            "would be indistinguishable from 'there were more'"
-        ), 1
-
-    # A tracker with pull requests that cannot say which are open must refuse:
-    # an unanswered exclusion reads as a clean backlog.
-    exclusion = registry.provider.linked_pr_exclusion_available()
-    if exclusion is False:
-        return (
-            f"task-registry: refusing to select — {registry.provider.name} could not "
-            "report linked pull request state, so the in-flight exclusion cannot be "
-            "evaluated. Selecting anyway re-picks every issue already under review and "
-            "races on its branch."
-        ), 1
-
-    # The linked-PR read costs one tracker call per task, so it runs for the
-    # routine's own pool only -- after the kind and claim filters -- and the
-    # stranded backstop covers that same pool (another routine's stranded issue
-    # is named when that routine runs).
-    pool = routine_pool(tasks, config, routine, include_claimed=registry.provider.claim_leases_supported)
-    lines = [f"unclassified:  {len(unclassified(tasks, config))} open issue(s) carry no kind label"]
-    if exclusion:
-        try:
-            pool = with_linked_pr_state(pool, registry.provider.linked_pr_state)
-        except LinkedPrStateUnknown as exc:
-            reference = (
-                registry.provider.reference_label(exc.task.external) if exc.task.external else exc.task.id
-            )
-            return (
-                f"task-registry: refusing to select — {registry.provider.name} could not read "
-                f"the linked pull request state of {reference} this run, so the in-flight "
-                "exclusion cannot be evaluated for it. Selecting anyway could re-pick an issue "
-                "already under review."
-            ), 1
-        lines.append(f"checked:       {len(pool)} candidate(s) for linked pull requests")
-    if registry.provider.claim_leases_supported:
-        try:
-            pool, lapsed = _with_claim_holders(registry, pool)
-        except ProviderError as exc:
-            return (
-                f"task-registry: refusing to select — {registry.provider.name} could not read "
-                f"a claim lease this run ({exc}), so whether that issue is in flight is unknown"
-            ), 1
-        for task in lapsed:
-            lines.append(
-                f"reclaimable:   {registry.provider.reference_label(task.external)} — it carries "
-                f"{config.claim_label}, but no claim on it holds and no pull request for it is "
-                "open, so claiming it takes it over"
-            )
-    for task, pull in stranded(pool):
-        lines.append(
-            f"stranded:      {registry.provider.reference_label(task.external)} — {pull} merged "
-            f"and left it open; close it with `task-registry closes '{pull}' --apply --approve`"
-        )
-    selection = select_candidates(pool, tasks, registry.provider.resolve_reference)
-    lines += [_blocker_line(registry, blocker) for blocker in selection.blockers]
-    candidates = selection.candidates
+        lines, candidates = _select_pool(registry, routine)
+        if not candidates and registry.provider.listing_settle_seconds:
+            # A tracker's listing can lag a write by seconds: an issue `upsert`
+            # had just filed was missing from one `select` and present in the
+            # next (#561). One re-read after the settle time; a second miss is
+            # the ordinary empty answer.
+            time.sleep(registry.provider.listing_settle_seconds)
+            lines, candidates = _select_pool(registry, routine)
+    except _SelectRefusal as refusal:
+        return str(refusal), 1
     if not candidates:
         lines.append(f"candidate:     none — {routine} has nothing to claim")
         return "\n".join(lines), 0
@@ -634,6 +572,83 @@ def _select(registry: Registry, routine):
     )
     lines.append(f"remaining:     {len(candidates) - 1} other candidate(s) in this pool")
     return "\n".join(lines), 0
+
+
+class _SelectRefusal(Exception):
+    """`select` cannot vouch for its candidate pool this run: exit 1 with the message."""
+
+
+def _select_pool(registry: Registry, routine):
+    """One read of `routine`'s pool: the report lines and the ranked candidates."""
+    config = registry.config
+    try:
+        tasks = registry.provider.list_tasks()
+    except (ProviderError, ProviderUnavailable) as exc:
+        raise _SelectRefusal(
+            f"task-registry: refusing to select — {registry.provider.name} could not "
+            f"complete the issue listing ({exc}), so the candidate pool would be partial"
+        )
+
+    if registry.provider.result_truncated:
+        raise _SelectRefusal(
+            f"task-registry: refusing to select — {registry.provider.name} returned a "
+            "truncated read, so the candidate pool is partial and 'nothing to claim' "
+            "would be indistinguishable from 'there were more'"
+        )
+
+    # A tracker with pull requests that cannot say which are open must refuse:
+    # an unanswered exclusion reads as a clean backlog.
+    exclusion = registry.provider.linked_pr_exclusion_available()
+    if exclusion is False:
+        raise _SelectRefusal(
+            f"task-registry: refusing to select — {registry.provider.name} could not "
+            "report linked pull request state, so the in-flight exclusion cannot be "
+            "evaluated. Selecting anyway re-picks every issue already under review and "
+            "races on its branch."
+        )
+
+    # The linked-PR read costs one tracker call per task, so it runs for the
+    # routine's own pool only -- after the kind and claim filters -- and the
+    # stranded backstop covers that same pool (another routine's stranded issue
+    # is named when that routine runs).
+    pool = routine_pool(tasks, config, routine, include_claimed=registry.provider.claim_leases_supported)
+    lines = [f"unclassified:  {len(unclassified(tasks, config))} open issue(s) carry no kind label"]
+    if exclusion:
+        try:
+            pool = with_linked_pr_state(pool, registry.provider.linked_pr_state)
+        except LinkedPrStateUnknown as exc:
+            reference = (
+                registry.provider.reference_label(exc.task.external) if exc.task.external else exc.task.id
+            )
+            raise _SelectRefusal(
+                f"task-registry: refusing to select — {registry.provider.name} could not read "
+                f"the linked pull request state of {reference} this run, so the in-flight "
+                "exclusion cannot be evaluated for it. Selecting anyway could re-pick an issue "
+                "already under review."
+            )
+        lines.append(f"checked:       {len(pool)} candidate(s) for linked pull requests")
+    if registry.provider.claim_leases_supported:
+        try:
+            pool, lapsed = _with_claim_holders(registry, pool)
+        except ProviderError as exc:
+            raise _SelectRefusal(
+                f"task-registry: refusing to select — {registry.provider.name} could not read "
+                f"a claim lease this run ({exc}), so whether that issue is in flight is unknown"
+            )
+        for task in lapsed:
+            lines.append(
+                f"reclaimable:   {registry.provider.reference_label(task.external)} — it carries "
+                f"{config.claim_label}, but no claim on it holds and no pull request for it is "
+                "open, so claiming it takes it over"
+            )
+    for task, pull in stranded(pool):
+        lines.append(
+            f"stranded:      {registry.provider.reference_label(task.external)} — {pull} merged "
+            f"and left it open; close it with `task-registry closes '{pull}' --apply --approve`"
+        )
+    selection = select_candidates(pool, tasks, registry.provider.resolve_reference)
+    lines += [_blocker_line(registry, blocker) for blocker in selection.blockers]
+    return lines, selection.candidates
 
 
 def _with_claim_holders(registry: Registry, pool):
@@ -681,15 +696,9 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool, claimant: 
     """Take the issue's lease where the tracker has leases, write the claim label,
     then best-effort repair GitHub's native status."""
     config = registry.config
-    if not routine:
-        return "task-registry: `claim` requires --routine <name>", 2
-    if routine in registry_config.PRODUCER_ROUTINES:
-        return _producer_refusal(routine, "claim"), 2
-    if routine not in config.routine_selectors:
-        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
-        return (
-            f"task-registry: unknown routine {routine!r} — configured routines: {known}"
-        ), 2
+    refusal = _routine_refusal(config, routine, "claim")
+    if refusal:
+        return refusal, 2
     if not task_ref:
         return "task-registry: `claim` requires the issue this routine is claiming", 2
 
@@ -874,12 +883,20 @@ def _claim_run_url(registry: Registry) -> Optional[str]:
     return f"https://github.com/{repository.casefold()}/actions/runs/{run_id}"
 
 
-def _producer_refusal(routine: str, command: str) -> str:
-    """A producer is not unknown — it is the wrong direction.
+def _routine_refusal(config, routine, command: str) -> Optional[str]:
+    """Why `command` cannot run for `routine` (exit 2), or None when it is a configured consumer.
 
-    Saying "unknown routine" would send the operator to add a selector for it,
-    which load-time validation then refuses. Name the real mistake instead.
+    A producer is not unknown — it is the wrong direction. Saying "unknown
+    routine" would send the operator to add a selector for it, which load-time
+    validation then refuses. Name the real mistake instead.
     """
+    if not routine:
+        return f"task-registry: `{command}` requires --routine <name>"
+    if routine not in registry_config.PRODUCER_ROUTINES:
+        if routine in config.routine_selectors:
+            return None
+        known = ", ".join(sorted(config.routine_selectors)) or "none configured"
+        return f"task-registry: unknown routine {routine!r} — configured routines: {known}"
     return (
         f"task-registry: {routine!r} is a producer routine — it files issues, it does "
         f"not select them. `{command}` takes a consumer routine; run "
