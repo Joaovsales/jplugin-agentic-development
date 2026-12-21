@@ -203,8 +203,10 @@ def cmd_wait(args) -> int:
     while True:
         result = read_outcome(d)
         if result is None and not alive(d / "runner.pid") and (d / "runner.pid").exists():
-            # The runner died without recording: nothing it ran is evidence.
-            record(d, "not-run", late_note=False)
+            # The runner died without recording: nothing it ran is evidence,
+            # and its command, still running, must not keep a suite's lock.
+            if record(d, "not-run", late_note=False) and (d / "child.pid").exists():
+                stop(int((d / "child.pid").read_text()))
             result = read_outcome(d)
         if result is not None:
             return report(args.id, d, result)

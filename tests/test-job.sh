@@ -24,6 +24,13 @@ job() { (cd "$FIX" && "$PY" "$SCRIPT" "$@"); }
 host_wait() { printf 'x\n' >> "$WAITS"; run job wait "$@"; }
 waits() { [ -f "$WAITS" ] && wc -l < "$WAITS" | tr -d ' ' || printf '0'; }
 start() { job start "$@"; }
+# running <pid>: the process exists and is not a zombie nobody reaped (a
+# container whose PID 1 is no init keeps those).
+running() {
+  kill -0 "$1" 2>/dev/null || return 1
+  [ -r "/proc/$1/stat" ] || return 0
+  [ "$(sed 's/.*) //' "/proc/$1/stat" | cut -d' ' -f1)" != "Z" ]
+}
 
 begin_case "path 1: a notifying host makes no record"
 # The host's notification is the background task's own exit: it launches the
@@ -89,11 +96,12 @@ assert_eq "$FIRST" "$output" "another worktree of the repository reads the same 
 ID="$(start -- bash "$BOX/work.sh" 30 0)"
 sleep 0.5
 kill -9 "$(cat "$STORE/$ID/runner.pid")"
-kill -TERM -- "-$(cat "$STORE/$ID/child.pid")" 2>/dev/null
 sleep 0.2
 run job wait "$ID" --for 5
 assert_exit 3 "a runner that died before recording resolves to not-run"
 assert_contains "$output" "job: $ID not-run exit=-" "the dead runner's outcome line"
+sleep 0.5
+assert_false "resolving a dead runner stops its orphaned command" -- running "$(cat "$STORE/$ID/child.pid")"
 
 PLAIN="$(fixture_dir)"
 ID="$(cd "$PLAIN" && GIT_CEILING_DIRECTORIES="$PLAIN" "$PY" "$SCRIPT" start -- true)"
@@ -118,8 +126,10 @@ assert_contains "$output" "job: $ID cancelled" "cancel records cancelled"
 run job wait "$ID" --for 5
 assert_exit 4 "a cancelled job exits 4, never 0"
 sleep 0.5
-assert_false "cancel stopped the command" -- bash -c 'kill -0 "$1" 2>/dev/null' _ "$(cat "$STORE/$ID/child.pid")"
-assert_contains "$output" "job: $ID cancelled" "the late end of the killed command does not change the outcome"
+assert_false "cancel stopped the command" -- running "$(cat "$STORE/$ID/child.pid")"
+OUT="$(job wait "$ID" --for 0 2>"$BOX/err")"
+assert_contains "$OUT" "job: $ID cancelled" "the late end of the killed command does not change the outcome"
+assert_contains "$(cat "$BOX/err")" "late failed ignored" "the cancelled command's late end is noted on stderr"
 run job cancel "$ID"
 assert_contains "$output" "already cancelled" "a second cancel reports the recorded outcome"
 
@@ -128,7 +138,7 @@ run job wait "$ID" --for 10
 assert_exit 4 "a passed deadline exits 4"
 assert_contains "$output" "job: $ID timeout" "the deadline records timeout"
 sleep 0.5
-assert_false "the deadline stopped the command" -- bash -c 'kill -0 "$1" 2>/dev/null' _ "$(cat "$STORE/$ID/child.pid")"
+assert_false "the deadline stopped the command" -- running "$(cat "$STORE/$ID/child.pid")"
 sleep 0.5   # the killed command's own end lands after the outcome
 OUT="$(job wait "$ID" --for 0 2>"$BOX/err")"
 assert_contains "$OUT" "job: $ID timeout" "the outcome stays timeout on a later read"
