@@ -383,7 +383,7 @@ UNKNOWN_ROUTE = {"route_source": "unknown", "lane_actual": None, "lane_candidate
 
 
 def skill_name(raw: str) -> str:
-    """A skill without its plugin prefix or slash: `jplugin:debug` and `/debug` are `debug`."""
+    """A skill without its plugin prefix or slash: `<plugin>:debug` and `/debug` are `debug`."""
     return raw.strip().lstrip("/").split(":")[-1]
 
 
