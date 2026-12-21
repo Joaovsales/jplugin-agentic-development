@@ -1,0 +1,19 @@
+{
+  "base_sha": "ef5211ac01a20f4c2973c83825a72c55e40976c7",
+  "branch": "claude/project-thread-px7vc6",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 603,
+  "recorded_at": "2026-12-21T16:51:35Z",
+  "run_id": "claude-project-thread-px7vc6-ef5211ac01a2",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "cse_01WdhihBTzX8Z2yFmYJNGzBK"
+    }
+  ],
+  "slices": [],
+  "spec": "specs/run-ledger-private-usage.md"
+}

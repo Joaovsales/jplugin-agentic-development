@@ -1,7 +1,6 @@
 {
   "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
   "branch": "routine/simplify/453-priority-not-a-selector",
-  "cost_usd": "unknown",
   "decisions": [],
   "human_result": null,
   "models": {},
@@ -10,7 +9,7 @@
   "recorded_at": "2026-12-13T09:25:19Z",
   "run_id": "routine-simplify-453-priority-not-a-selector-ae1df5779e8e",
   "schema": "run-ledger/1",
+  "sessions": [],
   "slices": [],
-  "spec": null,
-  "tokens": "unknown"
+  "spec": null
 }

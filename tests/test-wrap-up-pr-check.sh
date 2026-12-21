@@ -19,6 +19,8 @@ git -C "$REPO" add -A && git -C "$REPO" commit -q -m base
 
 branch() { git -C "$REPO" checkout -q -f master && git -C "$REPO" clean -qfd && git -C "$REPO" checkout -q -B "$1"; }
 code_change() { printf '%s\n' "$1" >> "$REPO/.agents/skills/x/SKILL.md"; git -C "$REPO" commit -qam "code $1"; }
+# The fixture record is usage-free, as every record is since #594
+# (specs/run-ledger-private-usage.md AC3): the check reads only its branch.
 record() { # record <file stem> <branch>
   mkdir -p "$REPO/tasks/runs"
   printf '{"schema": "run-ledger/1", "branch": "%s"}\n' "$2" > "$REPO/tasks/runs/$1.json"
@@ -189,5 +191,9 @@ if begin_case "docs"; then
   assert_contains "$section" 'wrap-up-check' "skill: § The Pull Request names the check"
   assert_contains "$section" 'Wrap-up: skipped — <reason>' "skill: § The Pull Request names the skip line"
 fi
+
+begin_case "the check reads no usage"
+assert_eq "" "$(grep -n -E 'tokens|cost_usd' "$CHECK")" "pr_wrapup_check.py reads no token or cost field (#594 AC3)"
+end_case
 
 finish
