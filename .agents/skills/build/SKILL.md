@@ -157,14 +157,10 @@ trees never see each other's work in progress and drift further before finding o
    | `user-facing` | Auth flows, form submissions, navigation, UI state, anything a user sees or clicks |
    When an AC mixes types, classify by the highest tier (`user-facing` > `integration` > `logic`).
 
-**Wait once.** Launch full, affected, and targeted test commands through
-`cached-suite.sh -- <command>` and wait for each one as
-`<this skill>/../../references/waiting.md` says: the host's notification
-first, then one blocking wait, then bounded backoff; only `passed` satisfies a
-gate, and a refusal is not a test result: it is a wait, not an attempt
-(§ *When the evidence stops changing*). The wrapper runs one suite at a time
-per clone: it waits for the running suite and reports when it starts.
-`CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait.
+**Wait once.** Launch full, affected, and targeted test commands through `cached-suite.sh -- <command>` and wait for
+each one as `<this skill>/../../references/waiting.md` says; a refusal is not a test result: it is a wait, not an attempt
+(§ *When the evidence stops changing*). The wrapper runs one suite at a time per clone: it waits for the running suite
+and reports when it starts. `CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait.
 
 ### Pre-Flight: Link the Feature Issue
 
@@ -317,10 +313,6 @@ Do not pass the full project-context to every agent — extract only relevant se
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
-
-**A transfer line is a pending verification.** A dispatch that ends on `[WAITING] job <id> — <what it verifies>` has not
-returned (`<this skill>/../../references/waiting.md`): run `<this skill>/scripts/job.py wait <id>` and read its outcome as
-the work's test result before Step 2; anything but `passed` is a failing criterion, or for `not-run` a check not yet run.
 
 **A blocked exit ends the slice.** When the slice's work (this session's or a dispatch's) ends on a line that starts with `[BLOCKED]`, copy it under the
 slice heading as `> Blocked: <reason> | tried: <…> | needs: <…>`, the last line of its `> Handover:` blockquote; then

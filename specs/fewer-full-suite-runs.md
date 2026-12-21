@@ -80,8 +80,8 @@ a cached record instead of re-running.
 - **No poll loops.** The skills wait for each suite once, as
   `.agents/references/waiting.md` says (specs/resolve-each-wait-once.md): a
   background task's completion notification where the host gives one
-  (`run_in_background` on Claude Code), else one blocking wait, else bounded
-  backoff. While it runs they do only work that leaves the working tree
+  (`run_in_background` on Claude Code), else the host's blocking wait, never a
+  poll loop of their own. While it runs they do only work that leaves the working tree
   alone (reading the spec, drafting the PR body outside the repository), since
   the run's key was hashed when it started.
 - **Affected tests between checkpoints.** After each task, at each slice

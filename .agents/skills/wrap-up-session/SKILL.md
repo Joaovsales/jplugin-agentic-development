@@ -179,10 +179,9 @@ exact command the solo `/build` baseline ran. A cached green result prints
 
 **Wait once.** Launch full, affected, and targeted test commands through
 `cached-suite.sh` and wait for each one as
-`<this skill>/../../references/waiting.md` says: the host's notification
-first, then one blocking wait, then bounded backoff; only `passed` satisfies a
-gate, and a refusal is not a test result: never count it as a fix attempt. The
-wrapper waits for the running suite and reports when it starts. If tests fail,
+`<this skill>/../../references/waiting.md` says; a refusal is not a test
+result: never count it as a fix attempt. The wrapper waits for the running
+suite and reports when it starts. If tests fail,
 fix the root cause and re-run, judging each fix by its evidence (`/build`
 § *When the evidence stops changing*). Still failing with a stall after that
 rule's one reset: report, do not push, and end through § *Terminal PR assertion*.

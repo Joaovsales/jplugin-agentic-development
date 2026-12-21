@@ -1724,9 +1724,8 @@ for token in "run_in_background" "completion notification" \
              'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
              "A refusal is not a test result." "never count it as a fix attempt" \
              'already running` on stderr means nothing ran' \
-             "Notification." "Blocking wait." "Bounded backoff." "double the interval each time up to 60 s" \
-             "| \`passed\` | 0 |" "| \`not-run\` | 3 |" "| \`cancelled\`, \`timeout\` | 4 |" \
-             "[WAITING] job <id> — <what it verifies>"; do
+             "The host's notification." "the host's blocking wait" "Never a poll loop of your own." \
+             "A worker never ends its turn on a running job."; do
   assert_contains "$flat_waiting" "$token" "wait rule: waiting.md names '$token'"
 done
 for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
@@ -1743,12 +1742,6 @@ for cited in .agents/skills/debug/SKILL.md .agents/skills/verify-evidence/SKILL.
 done
 assert_not_contains "$(flatten .agents/skills/verify-evidence/SKILL.md)" "Poll intervals" \
   "wait rule: /verify-evidence carries no fixed poll interval"
-assert_contains "$(flatten "$BUILD_SKILL")" '`[WAITING] job <id> — <what it verifies>`' \
-  "wait rule: /build receives the worker's transfer line"
-assert_contains "$(flatten "$BUILD_SKILL")" "<this skill>/scripts/job.py wait <id>" \
-  "wait rule: /build waits on a transferred job"
-assert_contains "$(flatten .agents/references/subagent-resilience.md)" "[WAITING] job <id>" \
-  "wait rule: the detached-job park names the transfer line"
 # A refusal is never a failed fix: /build calls it a wait (§ When the evidence stops changing).
 assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
   "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"

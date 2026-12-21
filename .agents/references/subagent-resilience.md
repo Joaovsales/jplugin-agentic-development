@@ -197,11 +197,9 @@ indistinguishable from a hang. The job finishes; nobody reads it.
 
 What worked is structural, not exhortation: **the orchestrator owns long-running verification** —
 the full suite, a large download, anything slow — runs it itself, and hands the worker a decided
-verdict to act on. Whatever the worker still runs, it waits on in-turn, and it ends its turn only
-with an explicit result: an outcome, or the transfer line `[WAITING] job <id> — <what it verifies>`
-for a job it started with `job.py`, whose record the coordinator then waits on
-(`waiting.md` § *A worker that cannot wake itself*). This applies to any harness whose worker
-cannot self-wake.
+verdict to act on. Whatever the worker still runs, it runs synchronously in-turn or polls in-turn,
+and it ends its turn only with an explicit result. This applies to any harness whose worker cannot
+self-wake.
 
 ### The usage limit
 
@@ -290,7 +288,6 @@ Before dispatching any sub-agent:
 - [ ] Stall monitor armed for anything running unattended
 - [ ] Monitor watches progress (results landed, retries started), not file activity
 - [ ] Fallback path reports what was dropped instead of failing silently
-- [ ] Worker brief says how to end on a job it started: wait in-turn or return `[WAITING] job <id> — …` (`waiting.md`)
 - [ ] Worker brief contains no long-running job (full suite, model download, slow check): the orchestrator runs it and puts the decided verdict in the brief
 - [ ] Worker brief names `inline` for every phase it would otherwise dispatch, with its reason (`/quality-gate` Phase 1: the receipt then needs the owner's approval)
 - [ ] Stall triage decided before dispatch: no first turn → fresh dispatch; provider usage-limit stop → wait for the reset or change provider; neither is messaged or retried as-is

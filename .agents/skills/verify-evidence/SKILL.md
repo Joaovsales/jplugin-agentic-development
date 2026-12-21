@@ -75,8 +75,8 @@ For each applicable target:
 
 **C. Wait for build status** once, as `<this skill>/../../references/waiting.md` says:
 - `github-checks` path: a blocking wait — `<this skill>/../wrap-up-session/scripts/gh_pr.py checks <n> --watch`, or the commit's checks filtered by `check_contexts`; all must succeed
-- `cli` path: run `cli_status_command`, parse `state` or `status` field, on the reference's bounded backoff; the timeout is the runbook's
-- A transient error is retried inside that backoff and does not consume a fix iteration.
+- `cli` path: run `cli_status_command`, parse `state` or `status` field, at growing intervals until the runbook's timeout
+- A transient error is retried there and does not consume a fix iteration.
 
 **D. Fix loop** (max 3 iterations on failure):
 1. Fetch logs (via `log_fetch_command` or `details_url`)
