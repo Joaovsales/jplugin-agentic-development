@@ -451,4 +451,132 @@ assert_refused 2 "reads only a local one" "local refuses a project source's wind
   sr local --data "$D2" --source proj-a --root "$ROOT"
 end_case
 
+# ===========================================================================
+# render <snapshot dir> <out dir> — every recap the renderer makes of the
+# snapshot files under a directory (the module's render_recaps, which publish calls).
+render() {
+  "$TEST_PYTHON" - "$SKILL_DIR/scripts" "$1" "$2" <<'PY'
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import session_recap as sr
+snaps = []
+for dirpath, _, names in os.walk(sys.argv[2]):
+    for name in sorted(names):
+        path = os.path.join(dirpath, name)
+        snaps.append(sr.parse_snapshot(os.path.relpath(path, sys.argv[2]), open(path).read()))
+snaps.sort(key=lambda s: (s.to, s.source))
+for path, text in sr.render_recaps(snaps, {}, sr.zone("America/Sao_Paulo")).items():
+    os.makedirs(os.path.dirname(os.path.join(sys.argv[3], path)), exist_ok=True)
+    open(os.path.join(sys.argv[3], path), "w").write(text)
+PY
+}
+
+# snap <dir> <source> <kind> <from> <to> <run extras json> <session line json>... — one snapshot file.
+snap() {
+  "$TEST_PYTHON" - "$@" <<'PY'
+import json, os, sys
+d, source, kind, start, end, extras = sys.argv[1:7]
+run = {"schema": 1, "kind": "run", "source": source, "source_kind": kind, "from": start, "to": end,
+       "tz": "America/Sao_Paulo", "refused": 0, "invalid_labels": 0, "run_session_id": None,
+       "run_cost_usd": None, "run_cost_basis": None, **json.loads(extras)}
+base = {"schema": 1, "kind": "session", "source": source, "thread_title": "t", "role": "session", "repo": None,
+        "branch": None, "model": "m", "started_at": "2026-11-30T12:00:00Z", "last_activity_at": "2026-12-01T12:00:00Z",
+        "tokens": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}, "cost_basis": "list",
+        "request": None, "goal_category": "fix", "lane_inferred": None, "outcome": "done", "corrections": 0,
+        "friction": [], "depth": "light", "skills": None, "subagents_by_type": None, "tool_calls": None,
+        "route_source": "unknown", "lane_actual": None, "lane_candidates": None}
+path = os.path.join(d, "snapshots", source, end[:10] + ".jsonl")
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "w") as fh:
+    fh.write(json.dumps(run) + "\n")
+    for raw in sys.argv[7:]:
+        fh.write(json.dumps({**base, **json.loads(raw)}) + "\n")
+PY
+}
+
+begin_case "AC5 recap"
+SN="$(fixture_dir)"; OUT="$(fixture_dir)"
+A="2026-11-30"; B="2026-12-07"; C="2026-12-14"
+T0="2026-11-30T00:00:00-03:00"; T1="2026-12-07T00:00:00-03:00"; T2="2026-12-14T00:00:00-03:00"; T3="2026-12-21T00:00:00-03:00"
+snap "$SN" proj-a project "$T0" "$T1" '{"run_session_id": "R", "run_cost_usd": 1.0, "run_cost_basis": "list"}' \
+  "{\"session_id\": \"s-shared\", \"cost_usd\": 5, \"week\": \"$A\", \"request\": \"Shared work\", \"friction\": [\"slow-tests\", \"tool-errors\"]}" \
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 5, \"week\": \"$A\"}" \
+  "{\"session_id\": \"c-a\", \"role\": \"coordinator\", \"cost_usd\": 2, \"week\": \"$A\"}"
+snap "$SN" proj-b project "$T0" "$T1" '{}' \
+  "{\"session_id\": \"s-gap\", \"cost_usd\": 5, \"week\": \"$A\"}" \
+  "{\"session_id\": \"c-b\", \"role\": \"coordinator\", \"cost_usd\": 1, \"week\": \"$A\"}"
+snap "$SN" laptop local "$T0" "$T1" '{"run_session_id": "L1", "run_cost_usd": 0.2, "run_cost_basis": "estimate"}' \
+  "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
+  "{\"session_id\": \"s-unpriced\", \"cost_usd\": null, \"cost_basis\": \"unpriced\", \"week\": \"$A\"}"
+snap "$SN" proj-a project "$T1" "$T2" '{"run_session_id": "R", "run_cost_usd": 1.5, "run_cost_basis": "list"}' \
+  "{\"session_id\": \"s-shared\", \"cost_usd\": 8, \"week\": \"$B\", \"friction\": [\"slow-tests\"]}" \
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 7, \"week\": \"$B\", \"outcome\": \"partial\"}" \
+  "{\"session_id\": \"c-a\", \"role\": \"coordinator\", \"cost_usd\": 3, \"week\": \"$B\"}"
+snap "$SN" cloud-x cloud "$T1" "$T2" '{}' \
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 8, \"week\": \"$B\", \"depth\": \"deep\", \"outcome\": \"abandoned\", \"skills\": [\"plan\"], \"subagents_by_type\": {}, \"tool_calls\": {\"Skill\": 1}, \"route_source\": \"ambiguous\", \"lane_candidates\": [\"improve\", \"plan\"]}"
+snap "$SN" proj-b project "$T1" "$T3" '{"refused": 4, "invalid_labels": 2, "run_session_id": "P2", "run_cost_usd": 0.75, "run_cost_basis": "list"}' \
+  "{\"session_id\": \"s-gap\", \"cost_usd\": 8, \"week\": \"$C\"}"
+render "$SN" "$OUT"
+RA="$OUT/recaps/$A.md"; RB="$OUT/recaps/$B.md"; RC="$OUT/recaps/$C.md"
+assert_file_exists "$RA" "a recap is written for each week a session line names"
+assert_file_contains "$RA" '| `s-shared` | `proj-a` | $5.00 |' "the first week counts a session at its first cumulative cost"
+assert_file_contains "$RB" '| `s-shared` | `proj-a` | $3.00 |' "the second week counts the change since the previous snapshot"
+assert_file_contains "$RC" '| `s-gap` | `proj-b` | $3.00 |' "a session absent from a run counts against its newest earlier line"
+assert_file_contains "$RB" '| `s-dup` | `cloud-x` | $3.00 |' "a session two sources hold counts once, from the deep line, against its newest earlier line"
+assert_file_contains "$RB" '`abandoned`' "the deduplicated session takes its labels from the deep line"
+assert_file_not_matches "$RB" '`partial`' "the light line's labels are not counted too"
+assert_file_contains "$RB" '| all | 2 | $6.00 | 1 |' "totals count each session once with window cost and deep reads"
+assert_file_contains "$RB" '| kind `cloud` | 1 | $3.00 | 1 |' "totals per source kind"
+assert_file_contains "$RB" '| source `proj-a` | 1 | $3.00 | 0 |' "totals per source"
+assert_file_contains "$RA" 'Coordinators, outside the totals: 2 sessions, $3.00.' "coordinators' cost sits on its own line"
+assert_file_contains "$RA" '| all | 4 | $17.50 ($2.50 estimated) | 1 |' "an estimated cost is marked in the totals"
+assert_file_contains "$RA" 'Unpriced sessions, in no total: 1 (`s-unpriced`).' "an unpriced session is counted apart"
+assert_file_contains "$RA" '| `s-local` | `laptop` | $2.50 (estimated) |' "an estimated session cost is marked"
+assert_file_contains "$RA" 'Runs whose window ends this week: 3, $1.20 ($0.20 estimated); 1 reported no cost.' \
+  "the recap's own cost, its estimated part and the runs that reported none"
+assert_file_contains "$RB" 'Runs whose window ends this week: 2, $0.50; 1 reported no cost.' \
+  "a standing thread's second run counts only its own spend"
+assert_file_contains "$RC" 'Runs whose window ends this week: 1, $0.75; 0 reported no cost.' "a catch-up run's cost shows in its last week"
+assert_file_contains "$RC" '`proj-b` run ending 2026-12-21T00:00:00-03:00: 4 refused lines, 2 invalid labels' \
+  "a catch-up run's refused and invalid counts show in its last week"
+assert_file_not_matches "$RB" '4 refused lines' "a catch-up run's counts show only once"
+assert_file_contains "$RA" '- `slow-tests`: 1 — `s-shared`' "the most frequent friction values with their sessions"
+assert_file_contains "$RA" '- goal_category: `fix` 5' "goal categories are counted"
+assert_file_contains "$RA" '- outcome: `done` 5' "outcomes are counted"
+assert_file_contains "$RA" '- Skills, by sessions: `debug` 1' "deep skills are counted"
+assert_file_contains "$RA" '- Sub-agent types, by dispatches: `Explore` 2' "deep sub-agent types are counted"
+assert_file_contains "$RA" '`s-local` inferred `improve`, took `fix`' "a lane mismatch is listed"
+assert_file_contains "$RA" 'Sources: `laptop` (local), `proj-a` (project), `proj-b` (project).' "coverage names the sources that cover the week"
+assert_file_contains "$RB" '`proj-b` (project)' "a catch-up window covers every week it spans"
+assert_file_contains "$RA" "scheduled tasks start are not listed" "coverage carries the scheduled-task note"
+end_case
+
+begin_case "AC6 code spans"
+SN="$(fixture_dir)"; OUT="$(fixture_dir)"
+D="$(new_store)"
+sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
+IN="$(fixture_dir)/lines.jsonl"
+{
+  light s-link request='"see [click](https://evil.example) and ![img](https://evil.example/x.png)"' cost_usd=3
+  light s-ticks request='"run `` `rm` `` now | pipe"' cost_usd=2
+  light s-blank request='"first\n\n![img](https://evil.example/y.png)"' cost_usd=1
+} > "$IN"
+sr ingest --data "$D" --source proj-a --in "$IN" >/dev/null
+assert_eq "first ![img](https://evil.example/y.png)" "$(lget "$D/.pending/proj-a/light.jsonl" s-blank 'd["request"]')" \
+  "a request with a blank line is stored on one line"
+mkdir -p "$SN/snapshots/proj-a"
+{
+  printf '%s\n' '{"schema": 1, "kind": "run", "source": "proj-a", "source_kind": "project", "from": "2026-12-07T00:00:00-03:00", "to": "2026-12-14T00:00:00-03:00", "tz": "America/Sao_Paulo", "refused": 0, "invalid_labels": 0, "run_session_id": null, "run_cost_usd": null, "run_cost_basis": null}'
+  cat "$D/.pending/proj-a/light.jsonl"
+} > "$SN/snapshots/proj-a/2026-12-14.jsonl"
+render "$SN" "$OUT"
+R="$OUT/recaps/2026-12-07.md"
+assert_file_contains "$R" '`see [click](https://evil.example) and ![img](https://evil.example/x.png)`' "link and image syntax render inside a code span"
+assert_file_contains "$R" '```run `` `rm` `` now \| pipe```' "a request holding backticks renders in a span its own backticks cannot close"
+assert_file_contains "$R" '`first ![img](https://evil.example/y.png)`' "a blank line then an image renders inside one code span"
+# outside_spans <file> — the file with every inline code span removed.
+outside_spans() { "$TEST_PYTHON" -c 'import re,sys; print(re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", open(sys.argv[1]).read()))' "$1"; }
+assert_not_contains "$(outside_spans "$R")" "](https://evil" "no link or image syntax sits outside a code span"
+end_case
+
 finish

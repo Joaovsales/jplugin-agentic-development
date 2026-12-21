@@ -903,6 +903,210 @@ def cmd_local(args: argparse.Namespace) -> dict:
     return {"sessions": len(lines), "packets": len(lines)}
 
 
+# --- recaps -------------------------------------------------------------------
+
+SCHEDULED_NOTE = "Sessions that scheduled tasks start are not listed by any source, so no recap holds them."
+TOP_COSTLY = 10
+TOP_FRICTION = 3
+
+
+def code(value: object) -> str:
+    """An inline code span its own text cannot close, safe inside a table cell."""
+    if value is None or value == "":
+        return "—"
+    text = " ".join(str(value).split())
+    run = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    fence = "`" * (run + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}".replace("|", "\\|")
+
+
+def money(value: float) -> str:
+    return f"${value:,.2f}"
+
+
+@dataclass
+class Entry:
+    """One session in one week, counted once across sources (§ Recap)."""
+
+    session_id: str
+    label: Observation          # labels and deep counts come from this line
+    cost_line: Optional[Observation]
+    cost: Optional[float]       # window cost; None when unpriced
+
+    @property
+    def line(self) -> dict:
+        return self.label.line
+
+    @property
+    def coordinator(self) -> bool:
+        return self.line.get("role") == "coordinator"
+
+    @property
+    def estimated(self) -> bool:
+        return self.cost_line is not None and self.cost_line.basis == "estimate"
+
+    @property
+    def deep(self) -> bool:
+        return self.line.get("depth") == "deep"
+
+
+def week_entries(week: str, history: Mapping[str, List[Observation]]) -> List[Entry]:
+    entries = []
+    for sid in sorted(history):
+        lines = [o for o in history[sid] if o.line.get("week") == week]
+        if not lines:
+            continue
+        label = min(lines, key=lambda o: (o.line.get("depth") != "deep",
+                                          -(o.cost if o.cost is not None else -1.0), o.source))
+        priced = [o for o in lines if o.cost is not None]
+        cost_line = min(priced, key=lambda o: (-o.cost, o.source)) if priced else None
+        cost = window_cost(history[sid], cost_line) if cost_line else None
+        entries.append(Entry(sid, label, cost_line, cost))
+    return entries
+
+
+@dataclass
+class Tally:
+    sessions: int = 0
+    cost: float = 0.0
+    estimated: float = 0.0
+    deep: int = 0
+
+    def add(self, entry: Entry) -> None:
+        self.sessions += 1
+        self.cost += entry.cost
+        self.estimated += entry.cost if entry.estimated else 0.0
+        self.deep += entry.deep
+
+    def cells(self) -> List[str]:
+        est = f" ({money(self.estimated)} estimated)" if self.estimated else ""
+        return [str(self.sessions), money(self.cost) + est, str(self.deep)]
+
+
+def run_week(run: dict, tz: ZoneInfo) -> str:
+    """The week a run's window ends in: the week before its `to`."""
+    return monday_of(parse_instant(run["to"]) - WEEK, tz).isoformat()
+
+
+def run_costs(snapshots: Sequence[Snapshot]) -> Dict[str, Optional[Tuple[float, str]]]:
+    """Each run's own spend by snapshot path: its cost minus the source's previous
+    run line with the same run session, so a standing thread counts once."""
+    costs: Dict[str, Optional[Tuple[float, str]]] = {}
+    for snap in snapshots:
+        run = snap.run
+        if run.get("run_cost_usd") is None:
+            costs[snap.path] = None
+            continue
+        earlier = [s.run for s in snapshots if s.source == snap.source and s.to < snap.to
+                   and s.run.get("run_session_id") == run.get("run_session_id")
+                   and s.run.get("run_cost_usd") is not None and run.get("run_session_id") is not None]
+        before = max(earlier, key=lambda r: parse_instant(r["to"]))["run_cost_usd"] if earlier else 0.0
+        costs[snap.path] = (round(run["run_cost_usd"] - before, 6), run.get("run_cost_basis") or "list")
+    return costs
+
+
+def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str, List[Observation]],
+                 analysis: Optional[Mapping[str, str]], tz: ZoneInfo) -> str:
+    entries = week_entries(week, history)
+    kinds = {s.source: s.run.get("source_kind") for s in snapshots}
+    counted = [e for e in entries if not e.coordinator and e.cost is not None]
+    coordinators = [e for e in entries if e.coordinator]
+    unpriced = [e for e in entries if not e.coordinator and e.cost is None]
+    start = dt.date.fromisoformat(week)
+    out = [f"# Session recap — week of {week}", "",
+           f"Monday {week} 00:00 to Monday {(start + WEEK).isoformat()} 00:00, {tz.key}.", ""]
+
+    out += ["## Totals", "", "| Scope | Sessions | Window cost | Deep reads |", "|---|---|---|---|"]
+    scopes: Dict[str, Tally] = {"all": Tally()}
+    for e in counted:
+        for scope in ("all", f"kind {kinds.get(e.label.source)}", f"source {e.label.source}"):
+            scopes.setdefault(scope, Tally()).add(e)
+    for scope in sorted(scopes, key=lambda s: (s != "all", not s.startswith("kind"), s)):
+        name = scope if scope == "all" else f"{scope.split(' ', 1)[0]} {code(scope.split(' ', 1)[1])}"
+        out.append("| " + " | ".join([name, *scopes[scope].cells()]) + " |")
+    coord_cost = sum(e.cost or 0.0 for e in coordinators)
+    out += ["", f"Coordinators, outside the totals: {len(coordinators)} sessions, {money(coord_cost)}.",
+            f"Unpriced sessions, in no total: {len(unpriced)}"
+            + (" (" + ", ".join(code(e.session_id) for e in unpriced) + ")." if unpriced else "."), ""]
+
+    out += ["## Costliest sessions", "", "| Session | Source | Window cost | Request | Outcome | Friction |",
+            "|---|---|---|---|---|---|"]
+    for e in sorted(counted, key=lambda e: (-e.cost, e.session_id))[:TOP_COSTLY]:
+        est = " (estimated)" if e.estimated else ""
+        friction = ", ".join(code(f) for f in e.line.get("friction") or []) or "—"
+        out.append(f"| {code(e.session_id)} | {code(e.label.source)} | {money(e.cost)}{est} | "
+                   f"{code(e.line.get('request'))} | {code(e.line.get('outcome'))} | {friction} |")
+    out.append("")
+
+    labelled = [e for e in entries if not e.coordinator]
+    friction: Dict[str, List[str]] = {}
+    for e in labelled:
+        for value in e.line.get("friction") or []:
+            friction.setdefault(value, []).append(e.session_id)
+    out += ["## Top friction", ""]
+    top = sorted(friction.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:TOP_FRICTION]
+    out += [f"- {code(value)}: {len(sids)} — " + ", ".join(code(s) for s in sids) for value, sids in top] or ["- none"]
+    out.append("")
+
+    out += ["## Goals and outcomes", ""]
+    for name in ("goal_category", "outcome"):
+        tally: Dict[str, int] = {}
+        for e in labelled:
+            key = e.line.get(name) or "unlabelled"
+            tally[key] = tally.get(key, 0) + 1
+        out.append(f"- {name}: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(tally.items())) or "none"))
+    out.append("")
+
+    deep = [e for e in labelled if e.deep]
+    skills: Dict[str, int] = {}
+    agents: Dict[str, int] = {}
+    for e in deep:
+        for s in e.line.get("skills") or []:
+            skills[s] = skills.get(s, 0) + 1
+        for kind, n in (e.line.get("subagents_by_type") or {}).items():
+            agents[kind] = agents.get(kind, 0) + n
+    mismatches = [e for e in deep if e.line.get("lane_actual") is not None
+                  and e.line.get("lane_inferred") != e.line.get("lane_actual")]
+    out += ["## Deep reads", "", f"{len(deep)} sessions read deeply.", "",
+            "- Skills, by sessions: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(skills.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
+            "- Sub-agent types, by dispatches: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(agents.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
+            "- Lane inferred differs from lane taken: " + (", ".join(
+                f"{code(e.session_id)} inferred {code(e.line.get('lane_inferred'))}, took {code(e.line.get('lane_actual'))}"
+                for e in mismatches) or "none"), ""]
+
+    runs = [s for s in snapshots if run_week(s.run, tz) == week]
+    costs = run_costs(snapshots)
+    reported = [costs[s.path] for s in runs if costs[s.path] is not None]
+    total = sum(c for c, _ in reported)
+    estimated = sum(c for c, basis in reported if basis == "estimate")
+    out += ["## What the recap cost", "",
+            f"Runs whose window ends this week: {len(runs)}, {money(total)}"
+            + (f" ({money(estimated)} estimated)" if estimated else "")
+            + f"; {len(runs) - len(reported)} reported no cost."]
+    if analysis:
+        cost = analysis.get("run_cost_usd")
+        out.append(f"Analysis run: {money(float(cost)) if cost not in (None, '', 'null') else 'no cost reported'}.")
+    out.append("")
+
+    week_start = local_midnight(start, tz)
+    covering = sorted({(s.source, s.run.get("source_kind")) for s in snapshots if s.start <= week_start < s.to})
+    out += ["## Coverage", "",
+            "Sources: " + (", ".join(f"{code(src)} ({kind})" for src, kind in covering) or "none") + ".", ""]
+    for s in sorted(runs, key=lambda s: s.source):
+        out.append(f"- {code(s.source)} run ending {s.run['to']}: {s.run.get('refused', 0)} refused lines, "
+                   f"{s.run.get('invalid_labels', 0)} invalid labels")
+    out += ["", SCHEDULED_NOTE, ""]
+    return "\n".join(out)
+
+
+def render_recaps(snapshots: Sequence[Snapshot], analyses: Mapping[str, Mapping[str, str]], tz: ZoneInfo) -> Dict[str, str]:
+    """Every week any session line names, rendered from the snapshots alone."""
+    history = observations(snapshots)
+    weeks = sorted({o.line["week"] for obs in history.values() for o in obs if o.line.get("week")})
+    return {f"recaps/{w}.md": render_recap(w, snapshots, history, analyses.get(w), tz) for w in weeks}
+
+
 # --- the command line ---------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:

@@ -23,12 +23,19 @@
 > Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping), SKILL.md and README.md carried from slice 1
 
 ### Slice 3/7 — Local reader
-- [ ] Local reader — local: transcripts to full lines and packets, the [ROUTE] line, estimated cost, and ingest setting labels on them; read_transcript.py returning prompts, assistant text and slash commands
+- [x] Local reader — local: transcripts to full lines and packets, the [ROUTE] line, estimated cost, and ingest setting labels on them; read_transcript.py returning prompts, assistant text and slash commands
 
-> Dispatched: attempt 1 · gate base d8ddcacc64da30810be6db9ddf292fc7eeb5ddb2 · 2026-12-21T14:46Z
+> Dispatched: attempt 1 · gate base d8ddcacc64da30810be6db9ddf292fc7eeb5ddb2 · 2026-12-21T14:46Z · returned 2026-12-21T15:05Z
+
+> Handover: landed a4944a3..ceb357a — `local` writes full lines and packets from `read_transcript.iter_sessions`; `read_transcript.Transcript` gains `prompts`, `assistant_texts`, `slash_commands` (`Utterance`) and `session_git_branch`; `ingest` already sets label lines on local lines (slice 1)
+> Do not re-derive: `estimated_cost(files)` and `parse_files(session)` are the cost and parse helpers `publish --root` reuses; a local line carries `cost_basis` estimate or unpriced and its deep fields, so publish marks it deep; `thread_title` is the first prompt cut to 80 characters
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping), SKILL.md and README.md carried from slice 1
 
 ### Slice 4/7 — Recap
 - [ ] Recap — the renderer over every snapshot: window cost, sources, coverage and code spans
+
+> Dispatched: attempt 1 · gate base 21175a7ecdcd8e5027a61086f35d0f88851b2e60 · 2026-12-21T15:06Z
 
 ### Slice 5/7 — Publish
 - [ ] Publish — the private check, the snapshot file, the commit, the push and its retry
