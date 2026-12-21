@@ -204,8 +204,9 @@ ledger decide --ledger "$L" --run-id U1 --result merged
 ledger record --ledger "$L" --branch v --base bbbbbbbbbbbb --run-id V1 --session S2
 ledger decide --ledger "$L" --run-id V1 --result merged
 ledger stats --ledger "$L"
-assert_contains "$output" "; over 1 of 2 merged PRs)" "a PR with an unknown session drops out of the cost, which names the PRs it covers"
-assert_contains "$output" "tokens_per_merged_pr=input:" "the tokens report over the known PRs"
+assert_contains "$output" "cost_per_merged_pr=1.92 (estimate" "a PR with an unknown session drops out of the cost: the mean is over the known PR only"
+assert_contains "$output" "; over 1 of 2 merged PRs)" "and the cost names the PRs it covers"
+assert_contains "$output" "tokens_per_merged_pr=input:10000 " "the tokens average over the known PR only, not over every merged PR"
 assert_contains "$output" "(over 1 of 2 merged PRs)" "and name the PRs they cover"
 assert_not_contains "$output" "cost_per_merged_pr=0" "an unknown PR is never counted as zero"
 ledger record --ledger "$L" --branch u --base aaaaaaaaaaaa --run-id U1 --session S1

@@ -465,17 +465,17 @@ def _usage_stats(merged: List[List[Dict[str, object]]]) -> Tuple[str, str]:
     if not usages:
         why = f"unknown — tokens missing on {len(merged)} of {len(merged)} merged PRs"
         return why, why
-    over = "" if len(usages) == len(merged) else f"; over {len(usages)} of {len(merged)} merged PRs"
+    covered = "" if len(usages) == len(merged) else f"over {len(usages)} of {len(merged)} merged PRs"
     tokens = {cls: sum(c[cls] for u in usages for c in u.values()) / len(usages) for cls in rt.BILLING_CLASSES}
     tokens_line = " ".join(f"{cls}:{tokens[cls]:.0f}" for cls in rt.BILLING_CLASSES)
-    if over:
-        tokens_line += f" ({over[2:]})"
+    if covered:
+        tokens_line += f" ({covered})"
     costs = [token_cost.estimate(u) for u in usages]
     unpriced = sorted({m for _, models in costs for m in models})
     if unpriced:
         return f"unknown — no price for {', '.join(unpriced)}", tokens_line
     cost = sum(usd for usd, _ in costs) / len(usages)
-    return f"{cost:.2f} (estimate, prices of {token_cost.PRICES_AS_OF}{over})", tokens_line
+    return f"{cost:.2f} (estimate, prices of {token_cost.PRICES_AS_OF}{'; ' + covered if covered else ''})", tokens_line
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
