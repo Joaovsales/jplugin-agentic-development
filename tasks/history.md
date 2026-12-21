@@ -1502,3 +1502,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: `_select` and `_claim` share `_routine_refusal`, which absorbs `_producer_refusal` (task-registry.py +18 −22, same messages and exit codes).
 - Not done: `tests/test-routine-selectors.sh` is still the slowest file (106–123 s); the 3 s `listing_settle_seconds` re-read is not the cause (103 s with it set to 0).
 - Learnings captured: none — the stale merge-base on a shallow clone is already [documented](solutions/tooling/a-shallow-routine-clone-gives-quality-gate-a-stale-merge-base.md).
+### [2026-12-21] — weekly simplify: week of 2026-12-21
+- Key changes: carried #585 forward (one routine-name check for `select` and `claim`); dropped the removed wrap-up gate's leftovers from `tests/test-pre-push-gate.sh` (the fixture's `tasks/todo.md` and an unused `short()` helper, −4 net lines).
+- Not done: `tests/test-routine-selectors.sh` takes ~110 s on the host but ~290 s in the `TEST_IN_DOCKER=1` container, past the default 300 s file timeout at 4 jobs, so the container suite needs `TEST_FILE_TIMEOUT=600` until the file gets faster.
+- Learnings captured: none.
