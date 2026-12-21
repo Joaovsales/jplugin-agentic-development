@@ -309,7 +309,19 @@ This matches `git diff --name-only <base>..HEAD` against the slice's
 declared surface and prints `undeclared: <paths>` and `untouched: <globs>`,
 exiting 0 only when both are empty. Informational — nothing stops on a
 non-empty report; fold the result into the handover below and the Phase 4.5
-batch; exit 2 is bad input. Then record the slice's three outcomes — the script
+batch; exit 2 is bad input.
+
+**Declared checks.** Next run each `Lint: <command>` and `Typecheck: <command>` line below
+the `AGENTS.md` end marker, directly rather than through `cached-suite.sh`: they take seconds
+and hold no suite slot. A check that exits non-zero sends the slice back to Step 3 with the
+tool's own output as the failure, and `slice_outcome.py` does not run until every check exits 0.
+Fix a lint or type error directly; it needs no regression test first. A parallel batch runs the
+checks once, centrally, where its affected tests run. A project that declares neither line gets
+no static check: never search for a linter or guess a command, because a check runs only with a
+command a human chose. `slice_result=True` therefore means the checks passed too, and the
+handover gains no line for them.
+
+Then record the slice's three outcomes — the script
 runs the affected-test command itself, once, centrally:
 
 ```bash
@@ -351,7 +363,7 @@ or a delegated slice's escape hatch fired, leave the header `[ ]`, write
 marked `[x]` with no `> Handover:` is the **forbidden state** — Phase 6 checks
 every `[x]` header for its handover and reports a miss as a build failure.
 
-The slice boundary is the checkpoint, in this order: run `slice_outcome.py`
+The slice boundary is the checkpoint, in this order: run the declared checks, then `slice_outcome.py`
 (the affected-test command against the base SHA, once, centrally); write the
 handover; on exit 0 only, mark the header `[x]`; log `✓ slice <n> — <one-line summary>`.
 **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the
@@ -406,9 +418,8 @@ When the ready set is exhausted, validate the work in closed slices:
    build touched, in one run. The pre-push check is `/wrap-up-session` § *Full suite*.
    This run is not a "tests pass" claim under `/verify-evidence`, which wants
    the full suite; that claim is made after Step 6's run, never from here.
-2. Run linter / type checker if configured
-3. Confirm all tests pass and no errors
-4. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
+2. Confirm all tests pass and no errors
+3. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test
 cannot start because of a practical obstacle (missing service, credential,
@@ -420,7 +431,7 @@ environment as broken product code.
 ## Phase 3 — Quality Gate
 
 Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
-affected-test command so its fixes add no regression.
+affected-test command and the declared checks (§ *Slice Close*) so its fixes add no regression.
 
 ## Phase 4 — Spec Validation (Persistence Loop)
 

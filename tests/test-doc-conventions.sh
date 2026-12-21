@@ -1725,9 +1725,11 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
-for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
-  assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
-done
+# AGENTS.md names the wrapper and the wait; what the wrapper does inside (reuse,
+# waiting for another suite, exit 3) is /build's to state (specs/slice-close-checks.md
+# edge case 7), pinned in the loop above.
+assert_contains "$(flatten AGENTS.md)" "background task's completion" \
+  "suite admission: AGENTS.md names 'background task's completion'"
 
 # --- quality receipt (gate): /quality-gate owns the one review pass and mints its receipt
 # specs/quality-receipt-closure.md AC4. Security runs as phase 3 over the
