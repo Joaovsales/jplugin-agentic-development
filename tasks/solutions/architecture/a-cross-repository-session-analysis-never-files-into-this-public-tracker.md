@@ -16,7 +16,9 @@ with no person in the loop.
 The first draft of `/session-recap` (PR #549) did exactly that: it labeled
 every local session and filed up to three harness issues itself. A critic pass
 caught it. The settled design (specs/session-recap.md § Decisions D1) keeps
-the cross-repository view in a private Notion database and files nothing.
+the cross-repository view in a private store the operator owns (a Notion
+database at first, a local SQLite file on 2026-12-14, a private git data
+repository since 2026-12-15) and files nothing.
 Harness issues come only from the existing `workflow` producer, which reads
 this repository's sessions alone and states findings as anchors and counts,
 never excerpts (`.agents/skills/sweep/references/lens-workflow.md` § *Scope and
