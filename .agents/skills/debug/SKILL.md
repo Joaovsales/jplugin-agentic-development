@@ -184,8 +184,8 @@ for the user, not a harder bug.
 ## Phase 3 — Verify
 
 Run the reproduction test, then the affected tests, through
-`<this skill>/../build/scripts/cached-suite.sh -- <command>` as a background task, and wait for
-its completion notification (`AGENTS.md` § Workflow step 4). The fix is verified when the
+`<this skill>/../build/scripts/cached-suite.sh -- <command>`, and wait for each once
+(`<this skill>/../../references/waiting.md`). The fix is verified when the
 reproduction passes and the affected tests stay green. The full suite runs once, at
 `/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
 reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires the reproduction and the full suite for that claim). A regression goes back to Phase 2 under the

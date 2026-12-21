@@ -1716,16 +1716,40 @@ for token in "Full suite: <command>" "Affected tests: <command with {base}>"; do
 done
 
 # --- suite admission is shared by full and targeted runs --------------------
+# specs/resolve-each-wait-once.md AC4: the wait rule lives once, in
+# references/waiting.md, and every place that waits cites it.
+WAITING=.agents/references/waiting.md
+flat_waiting="$(flatten "$WAITING")"
+for token in "run_in_background" "completion notification" \
+             'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
+             "A refusal is not a test result." "never count it as a fix attempt" \
+             'already running` on stderr means nothing ran' \
+             "Notification." "Blocking wait." "Bounded backoff." "double the interval each time up to 60 s" \
+             "| \`passed\` | 0 |" "| \`not-run\` | 3 |" "| \`cancelled\`, \`timeout\` | 4 |" \
+             "[WAITING] job <id> — <what it verifies>"; do
+  assert_contains "$flat_waiting" "$token" "wait rule: waiting.md names '$token'"
+done
 for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   flat="$(flatten "$skill")"
-  for token in "cached-suite.sh" "targeted" "run_in_background" "completion notification" \
-               'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
-               "A refusal is not a test result." "never count it as a fix attempt" \
-               'already running` on stderr means nothing ran'; do
+  for token in "cached-suite.sh" "targeted" "<this skill>/../../references/waiting.md" \
+               "a refusal is not a test result"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
+  assert_not_contains "$flat" "agent-side poll loop" "wait rule: $skill keeps no copy of the wait rule"
 done
-for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
+for cited in .agents/skills/debug/SKILL.md .agents/skills/verify-evidence/SKILL.md \
+             .agents/skills/wrap-up-session/references/closure-actions.md; do
+  assert_contains "$(flatten "$cited")" "<this skill>/../../references/waiting.md" "wait rule: $cited cites waiting.md"
+done
+assert_not_contains "$(flatten .agents/skills/verify-evidence/SKILL.md)" "Poll intervals" \
+  "wait rule: /verify-evidence carries no fixed poll interval"
+assert_contains "$(flatten "$BUILD_SKILL")" '`[WAITING] job <id> — <what it verifies>`' \
+  "wait rule: /build receives the worker's transfer line"
+assert_contains "$(flatten "$BUILD_SKILL")" "<this skill>/scripts/job.py wait <id>" \
+  "wait rule: /build waits on a transferred job"
+assert_contains "$(flatten .agents/references/subagent-resilience.md)" "[WAITING] job <id>" \
+  "wait rule: the detached-job park names the transfer line"
+for token in "waits while another suite runs" "<jplugin root>/references/waiting.md" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
 

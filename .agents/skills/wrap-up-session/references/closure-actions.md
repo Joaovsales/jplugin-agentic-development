@@ -143,9 +143,9 @@ conflict. A branch that is merely behind its base is not a trigger
 
 ## CI watch and repair
 
-The `watch-ci` action: `gh_pr.py checks <n> --watch --required` as a background
-task (`run_in_background` on Claude Code — never a foreground `sleep` or poll
-loop; wait for its completion notification like `/wrap-up-session` § *Full suite*). When the base
+The `watch-ci` action: `gh_pr.py checks <n> --watch --required`, waited on once
+as `<this skill>/../../references/waiting.md` says (a background task with
+`run_in_background` on Claude Code, like `/wrap-up-session` § *Full suite*). When the base
 branch declares no required checks, the script says so and watches all of them,
 the same as `gh_pr.py checks <n> --watch`. Budget 30 minutes (the script's own
 watch budget); past it, report `ci: timeout`.

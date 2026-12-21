@@ -177,18 +177,14 @@ Use the `Full suite:` line below the `AGENTS.md` end marker verbatim, or the
 exact command the solo `/build` baseline ran. A cached green result prints
 `cached-suite: reused green run`. Verify and report the command's result.
 
-**Wait for the background test task.** Launch full, affected, and targeted
-test commands through `cached-suite.sh` as a background task
-(`run_in_background` on Claude Code) and wait for its completion notification.
-The wrapper waits for the running suite and reports when it starts. While it runs,
-do only work that leaves the working tree alone, such as drafting the PR body
-in a scratch file. Never wait in a foreground `sleep` or agent-side poll loop.
-
-**A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout
-the wrapper printed. If tests fail, fix the root cause and re-run. Still failing
-after 2 fix attempts: report, do not push, and end through § *Terminal PR assertion*.
+**Wait once.** Launch full, affected, and targeted test commands through
+`cached-suite.sh` and wait for each one as
+`<this skill>/../../references/waiting.md` says: the host's notification
+first, then one blocking wait, then bounded backoff; only `passed` satisfies a
+gate, and a refusal is not a test result. The wrapper waits for the running
+suite and reports when it starts. If tests fail, fix the root cause and
+re-run. Still failing after 2 fix attempts: report, do not push, and end
+through § *Terminal PR assertion*.
 
 ## Ship
 

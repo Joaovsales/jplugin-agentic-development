@@ -106,19 +106,13 @@ progress and drift further before finding out. Merge `main` in frequently.
    | `user-facing` | Auth flows, form submissions, navigation, UI state, anything a user sees or clicks |
    When an AC mixes types, classify by the highest tier (`user-facing` > `integration` > `logic`).
 
-**Wait for the background test task.** Launch full, affected, and targeted
-test commands through `cached-suite.sh -- <command>` as a background task
-(`run_in_background` on Claude Code) and wait for its completion notification.
-The wrapper runs one suite at a time per clone: it waits for the running suite
-and reports when it starts. `CACHED_SUITE_MAX_WAIT_SECONDS` changes the
-three-hour wait. While the task runs,
-do only work that leaves the working tree alone. Never wait in a foreground
-`sleep` or agent-side poll loop.
-
-**A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
-already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout
-the wrapper printed.
+**Wait once.** Launch full, affected, and targeted test commands through
+`cached-suite.sh -- <command>` and wait for each one as
+`<this skill>/../../references/waiting.md` says: the host's notification
+first, then one blocking wait, then bounded backoff; only `passed` satisfies a
+gate, and a refusal is not a test result. The wrapper runs one suite at a time
+per clone: it waits for the running suite and reports when it starts.
+`CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait.
 
 ### Pre-Flight: Link the Feature Issue
 
@@ -275,6 +269,13 @@ Do not pass the full project-context to every agent — extract only relevant se
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
 served — the `### Slice N/N` heading once every slice has closed. A compaction (auto, manual, or idle while a
 background suite runs) summarises agent output away, so every later reader — Phase 3's deferral list, Phase 4.5 — reads only the file.
+
+**A transfer line is a pending verification.** When a dispatch's work ends on
+`[WAITING] job <id> — <what it verifies>` (`<this skill>/../../references/waiting.md`
+§ *A worker that cannot wake itself*), the slice has not returned: run
+`<this skill>/scripts/job.py wait <id>` and read its outcome as the work's own
+test result before Step 2. A non-`passed` outcome is a failing criterion
+for Step 3, or, for `not-run`, a check that has not run yet.
 
 **A blocked exit ends the slice.** When the slice's work (this session's or a dispatch's) ends on a line that starts with `[BLOCKED]`, copy it under the
 slice heading as `> Blocked: <reason> | tried: <…> | needs: <…>`, the last line of its `> Handover:` blockquote; then
