@@ -467,15 +467,10 @@ def window_of(run: dict) -> Tuple[dt.datetime, dt.datetime, ZoneInfo]:
 
 def week_of(instant: dt.datetime, run: dict) -> str:
     """The local Monday of an instant's week, the window's last week for one at or after `to`."""
-    start, end, tz = window_of(run)
+    _, end, tz = window_of(run)
     if instant >= end:
         instant = end - WEEK
     return monday_of(instant, tz).isoformat()
-
-
-def last_week(run: dict) -> str:
-    _, end, tz = window_of(run)
-    return monday_of(end - WEEK, tz).isoformat()
 
 
 # --- window -------------------------------------------------------------------
@@ -849,6 +844,7 @@ def local_line(session: "read_transcript.Session", files: Sequence["read_transcr
         tokens["cache_write"] += per_class["cache_write_5m"] + per_class["cache_write_1h"]
     by_output = sorted(parent.usage_by_model.items(), key=lambda kv: (-kv[1]["output"], kv[0]))
     cwd = read_transcript.session_cwd(session.path)
+    cwd = scrub(cwd) if cwd else None    # a session started in a home directory keeps no user name
     first_prompt = next((scrub(p.text) for p in parent.prompts if p.text.strip()), "")
     last_active = parse_instant(parent.last_timestamp)
     line = {
