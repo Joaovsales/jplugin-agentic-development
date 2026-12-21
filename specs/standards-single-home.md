@@ -186,7 +186,7 @@ headings in `harness-dispatch.md` keep their names.
 | 9 | Do path-scoped `.claude/rules/` files get support? | No | assumed | They work only on Claude Code; a project can add them without Jplugin's help |
 | 10 | Which lens tags a broken convention? | `structure` | assumed | The reviewer's output contract allows five tags, and a convention is a rule about how code is written |
 | 11 | Does the reviewer suggest moving a lintable convention into the linter? | No | assumed | The file is outside the diff, and a fresh reviewer would repeat the suggestion on every run |
-| RV1-4 | How does `docs/conventions.md` relate to the learning store's `convention` track (`tasks/solutions/conventions/`), which `/learn` already writes? | A) one home in the learning store: the reviewer reads the convention entries whose `module` matches the changed files, and `docs/conventions.md` and its template are dropped, B) keep `docs/conventions.md` as written and state the boundary: it holds standing one-line rules the reviewer enforces, and the learning store holds the evidence behind a lesson | open | Review run 1, finding 4 |
+| RV1-4 | How does `docs/conventions.md` relate to the learning store's `convention` track (`tasks/solutions/conventions/`), which `/learn` already writes? | B) keep `docs/conventions.md` as written and state the boundary. The template's text on what belongs in the file ends with one sentence: the file holds the standing one-line rules the reviewer enforces, and the account behind a lesson stays in the learning store (`tasks/solutions/`). The reviewer does not read the learning store, `/learn` does not write `docs/conventions.md`, and the `convention` track is unchanged | user | Joao chose the template on 2026-12-21; review run 1, finding 4 |
 
 ## Acceptance Criteria
 
@@ -225,3 +225,24 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 4: 13 f
 | 2 | Conventions file | `project-template/docs/conventions.md` ships empty, the managed block names `docs/conventions.md`, and the reviewer brief reads it | `project-template/docs/conventions.md`, `AGENTS.md`, `README.md`, `.agents/skills/quality-gate/references/reviewer.md`, `tests/test-standards-single-home.sh`, `tests/test-doc-conventions.sh` | 1 | 3, 4 | `bash tests/test-standards-single-home.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh` | 6 files · 6 systems · 2 ACs |
 | 3 | Retire the conventions section | no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions | `.agents/skills/prd/SKILL.md`, `.agents/skills/plan/SKILL.md`, `.agents/skills/build/SKILL.md`, `.agents/skills/wrap-up-session/SKILL.md`, `tests/test-standards-single-home.sh`, `tests/test-doc-conventions.sh` | 2 | 5 | `bash tests/test-standards-single-home.sh && bash tests/test-doc-conventions.sh` | 6 files · 6 systems · 1 AC |
 | 4 | Routing out of build | `/build` has no routing section, `model-routing.md` holds the failed-twice rule and the cost-policy sentence, and every citation points there | `.agents/skills/build/SKILL.md`, `.agents/references/model-routing.md`, `.agents/skills/build/references/harness-dispatch.md`, `.agents/skills/build/references/delegated-slice.md`, `.agents/skills/debug/SKILL.md`, `.agents/skills/refresh/SKILL.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `PI_SETUP.md`, `mods/session-viz/hooks/dispatch.tsx`, `tests/test-standards-single-home.sh`, `tests/test-model-tiers.sh`, `tests/test-doc-conventions.sh` | 3 | 6 | `bash tests/test-standards-single-home.sh && bash tests/test-model-tiers.sh && bash tests/test-doc-conventions.sh && bash tests/test-citations.sh` | 13 files · 10 systems · 1 AC |
+
+
+Build prompt:
+
+```
+Invoke `/build` for `specs/standards-single-home.md`.
+Plan: `## Plan: standards-single-home` in `tasks/plans/standards-single-home.md`, 4 slices, ready set 1.
+Files: AGENTS.md, README.md, PI_SETUP.md, project-template/docs/conventions.md, mods/session-viz/hooks/dispatch.tsx, .agents/references/model-routing.md, .agents/skills/quality-gate/references/lens-structure.md, .agents/skills/quality-gate/references/lens-design.md, .agents/skills/quality-gate/references/reviewer.md, .agents/skills/tdd/SKILL.md, .agents/skills/task-registry/scripts/registry/providers/base.py, .agents/skills/task-registry/scripts/registry/providers/__init__.py, .agents/skills/prd/SKILL.md, .agents/skills/plan/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/harness-dispatch.md, .agents/skills/build/references/delegated-slice.md, .agents/skills/wrap-up-session/SKILL.md, .agents/skills/debug/SKILL.md, .agents/skills/refresh/SKILL.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, tests/test-standards-single-home.sh, tests/test-doc-conventions.sh, tests/test-model-tiers.sh.
+Instructions:
+1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
+2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
+4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
+Constraints: 
+- No rule is dropped: the Behavior table names the home of every rule that leaves `AGENTS.md`.
+- The conventions template has no entry and no per-stack heading (decisions 4, 5).
+- The conventions template states the boundary with the learning store in one sentence, and `/learn` and the `convention` track are not changed (decision RV1-4).
+- The failed-twice paragraph moves whole, and the `fix failed twice:` marker text is unchanged, because `mods/session-viz` matches on it.
+- Routing sections of skills other than `/build` are left alone (decision 8).
+- An assertion that pins moved wording is rewritten to pin its new home; none is loosened to pass.
+```
