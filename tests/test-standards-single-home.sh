@@ -107,4 +107,14 @@ for token in 'When the project has `docs/conventions.md` with at least one entry
   assert_contains "$REV" "$token" "AC4: reviewer.md says '$token'"
 done
 
+# --- AC5: the [CONVENTIONS] section of project-context.md is retired ---------
+# Positive control for the sweep: the retired heading read [CONVENTIONS].
+assert_sweep_empty "AC5: no skill names the [CONVENTIONS] section" "$0" \
+  -- grep -rlIF '[CONVENTIONS]' -- .agents
+for f in .agents/skills/plan/SKILL.md .agents/skills/build/SKILL.md; do
+  line="$(grep -F 'tasks/project-context.md' "$(under_test "$f")" | grep -F 'architecture' || true)"
+  assert_contains "$line" 'protection list' "AC5: $f still describes the project context"
+  assert_not_contains "$line" 'conventions' "AC5: $f no longer says the project context holds conventions"
+done
+
 finish

@@ -44,7 +44,7 @@ Before interviewing, load available project context:
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).
 
-2. **Check for `tasks/project-context.md`** — if exists, read it for broader project context (architecture, conventions, protection list)
+2. **Check for `tasks/project-context.md`** — if exists, read it for broader project context (architecture, protection list)
 3. **Check for `tasks/backlog.md`** — if exists and an argument was provided:
    - Match the argument against backlog item names
    - If match found: use the backlog item description as the starting point for the spec

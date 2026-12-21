@@ -127,7 +127,7 @@ trees never see each other's work in progress and drift further before finding o
 3. **Link the feature issue** when `slice.py link` prints `unlinked <id>` — see
    *Pre-Flight: Link the Feature Issue* below. Do this before the green baseline.
 4. Grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) for learnings relevant to the plan's target area
-5. Load `tasks/project-context.md` if it exists (architecture, protection list, conventions)
+5. Load `tasks/project-context.md` if it exists (architecture, protection list)
 6. Identify the project's test runner (check `package.json`, `Makefile`, `pyproject.toml`, etc.)
 7. Record the **base SHA** (`git rev-parse HEAD`). Select the baseline with
    `python3 <this skill>/../wrap-up-session/scripts/batch.py mode baseline`.
@@ -307,7 +307,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
 | Work type | Sections to include |
 |-------|---------------------|
 | `backend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
-| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + `[CONVENTIONS]` + relevant requirements |
+| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant requirements |
 | `debug` | Failing test + relevant code only |
 
 Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.

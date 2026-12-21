@@ -13,12 +13,19 @@
 > Surface: undeclared: tasks/details/plan.specs-standards-single-home-md.md, tasks/plans/standards-single-home.md (registry bookkeeping)
 
 ### Slice 2/4 — Conventions file
-- [ ] Conventions file — `project-template/docs/conventions.md` ships empty, the managed block names `docs/conventions.md`, and the reviewer brief reads it
+- [x] Conventions file — `project-template/docs/conventions.md` ships empty, the managed block names `docs/conventions.md`, and the reviewer brief reads it
 
-> Dispatched: attempt 1 · gate base d0ca321128b04aa5e35571d2ef09466f98538cb0 · 2026-12-21T20:41:00Z
+> Dispatched: attempt 1 · gate base d0ca321128b04aa5e35571d2ef09466f98538cb0 · 2026-12-21T20:41:00Z · returned 2026-12-21T20:55:00Z
+
+> Handover: landed 41c9acf..d86ce7f — project-template/docs/conventions.md (title, three sentences, entry format in an HTML comment, no entry, no heading); AGENTS.md § Changing Code names docs/conventions.md once; reviewer.md § What you check gains **Project conventions**; README's scaffold list shows the file and says re-run install.sh then git scaffold
+> Do not re-derive: AC3/AC4 pins are in tests/test-standards-single-home.sh; AGENTS.md is 15,753 bytes after slices 1-2
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/standards-single-home.md; untouched: tests/test-doc-conventions.sh
 
 ### Slice 3/4 — Retire the conventions section
 - [ ] Retire the conventions section — no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions
+
+> Dispatched: attempt 1 · gate base 386a49c829a5c8e4abaeb5ff5a84cdb84417f2b8 · 2026-12-21T20:50:00Z
 
 ### Slice 4/4 — Routing out of build
 - [ ] Routing out of build — `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment*
