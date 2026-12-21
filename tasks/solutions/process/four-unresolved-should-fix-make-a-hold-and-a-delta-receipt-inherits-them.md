@@ -1,6 +1,6 @@
 ---
 title: Four unresolved SHOULD-FIX make a HOLD, and a delta receipt inherits its parent's
-date: 2026-10-22
+date: 2026-12-21
 problem_type: process
 module: .agents/skills/quality-gate/scripts/receipt.py derive_verdict, chain_should_fix_carry; /quality-gate phases 4-6
 tags: [quality-receipt, should-fix, hold, delta-scope, follow-up, apply-gate]
@@ -112,3 +112,14 @@ rule above did not say:
 - The closure state cannot express "fix instead": observe `approve: declined`
   (terminal `stopped`), remove the branch's state file, and the next
   `closure.py step` starts run 2 at `receipt`.
+
+## Confirmed again on 2026-12-21 (session recap build)
+
+Round 1 ended STOP (one MUST-FIX test gap), and `receipt.py check` then printed
+`stale missing`. The session chained two delta rounds anyway (`--parent` the
+STOP, then the HOLD): both receipts were written, and the final GO receipt's
+`check` printed `stale parent-invalid <fp>`, so a fourth, full-scope round was
+needed. `receipt.py write` does not refuse a parent it will later call invalid;
+`stale missing` after a fix is the signal to re-gate at full scope with no
+`--parent`. Resuming the same reviewer for that full round keeps it cheap: it
+already holds the diff.

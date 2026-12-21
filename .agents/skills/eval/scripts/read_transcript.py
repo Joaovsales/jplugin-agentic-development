@@ -31,7 +31,11 @@ transcripts have no `toolUseResult` at all and the block's numbered text is
 the only record. A sub-agent's
 lines carry `isSidechain: true` and `agentId`; older transcripts put such
 lines inline in the parent's file. A `system` record with `subtype:
-compact_boundary` marks a compaction. A `Bash` use carries `input.command`, a
+compact_boundary` marks a compaction. A user record whose content is text
+(a string or text blocks) and that is not `isMeta` is a prompt; a typed slash
+command is such a prompt holding `<command-name>/name</command-name>`. An
+assistant record's `text` blocks are what the model said; `/go`'s `[ROUTE]`
+line is one of them. A `Bash` use carries `input.command`, a
 `Grep` use `input.path`, `-C` and `head_limit`; an `Agent` use carries
 `input.prompt` and its `toolUseResult` is `{status, content, totalTokens,
 totalToolUseCount, ...}` once completed — an async launch has `status:
@@ -268,6 +272,9 @@ class Transcript:
     last_timestamp: Optional[str]
     total_tokens: int          # the usage of this file's own turns summed, one count per API message
     usage_by_model: Dict[str, Dict[str, int]]   # the same usage per model and BILLING_CLASSES
+    prompts: List["Utterance"]          # the file's own user messages, a typed slash command included
+    assistant_texts: List["Utterance"]  # the text blocks of the file's own assistant turns
+    slash_commands: List["Utterance"]   # each typed slash command, its `<command-name>`
     _reads: Tuple[Read, ...] = field(repr=False)
     _shell_reads: Tuple[ShellRead, ...] = field(repr=False)
     _grep_calls: Tuple[GrepCall, ...] = field(repr=False)
@@ -323,6 +330,14 @@ class Transcript:
     def largest_own_result(self) -> Tuple[int, str]:
         """(bytes, subject) of the biggest result an own tool use received; (0, "") when none."""
         return self._largest_own_result
+
+
+@dataclass(frozen=True)
+class Utterance:
+    """One piece of conversation text and the timestamp of its record."""
+
+    timestamp: Optional[str]
+    text: str
 
 
 @dataclass
@@ -399,6 +414,15 @@ CWD_SCAN_LINES = 200
 
 def session_cwd(transcript_path: str) -> Optional[str]:
     """The working directory a session ran in — the first record's `cwd` — or None."""
+    return _first_record_value(transcript_path, "cwd")
+
+
+def session_git_branch(transcript_path: str) -> Optional[str]:
+    """The git branch a session started on — the first record's `gitBranch` — or None."""
+    return _first_record_value(transcript_path, "gitBranch")
+
+
+def _first_record_value(transcript_path: str, key: str) -> Optional[str]:
     with open(transcript_path, encoding="utf-8", errors="replace") as fh:
         for line_no, line in enumerate(fh, 1):
             if line_no > CWD_SCAN_LINES:
@@ -407,9 +431,9 @@ def session_cwd(transcript_path: str) -> Optional[str]:
                 rec = json.loads(line)
             except ValueError:
                 continue
-            cwd = rec.get("cwd") if isinstance(rec, dict) else None
-            if isinstance(cwd, str) and cwd:
-                return cwd
+            value = rec.get(key) if isinstance(rec, dict) else None
+            if isinstance(value, str) and value:
+                return value
     return None
 
 
@@ -579,6 +603,9 @@ class _TranscriptBuilder:
     last_timestamp: Optional[str] = None
     total_tokens: int = 0
     usage_by_model: Dict[str, Dict[str, int]] = field(default_factory=dict)
+    prompts: List[Utterance] = field(default_factory=list)
+    assistant_texts: List[Utterance] = field(default_factory=list)
+    slash_commands: List[Utterance] = field(default_factory=list)
     uses_by_id: Dict[str, ToolUse] = field(default_factory=dict)
     pending: Dict[str, RawResult] = field(default_factory=dict)
     calls: Dict[str, Call] = field(default_factory=dict)
@@ -600,6 +627,7 @@ class _TranscriptBuilder:
             self.path, session_id(self.path), self.is_subagent, self.tool_uses, self.results,
             self.malformed, self.compactions, self.final_context, self.first_context, self.first_timestamp,
             self.last_timestamp, self.total_tokens, self.usage_by_model,
+            self.prompts, self.assistant_texts, self.slash_commands,
             _reads=tuple(self.calls[u.id] for u in self.tool_uses if u.name == "Read"),
             _shell_reads=tuple(c for c in own_calls if isinstance(c, ShellRead)),
             _grep_calls=tuple(c for c in own_calls if isinstance(c, GrepCall)),
@@ -699,6 +727,8 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
                 per_model = b.usage_by_model.setdefault(_model_key(message, usage), dict.fromkeys(BILLING_CLASSES, 0))
                 for cls, count in billed.items():
                     per_model[cls] += count
+    if not inline_sidechain:
+        _absorb_text(b, kind, rec, content, ts if isinstance(ts, str) else None)
     if not isinstance(content, list):
         return
     results = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"]
@@ -732,6 +762,30 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
             _classify(b, use, raw)    # the block text and toolUseResult go out of scope with this line
         else:
             b.pending[tid] = raw     # held until its use arrives
+
+
+_COMMAND_NAME = re.compile(r"<command-name>\s*([^<\s]+)\s*</command-name>")
+
+
+def _absorb_text(b: _TranscriptBuilder, kind: str, rec: dict, content: object, ts: Optional[str]) -> None:
+    """Keep the conversation text of the file's own context: a user message that is
+    not a tool result or a harness note (`isMeta`), and an assistant turn's text blocks."""
+    if kind == "assistant":
+        for block in content if isinstance(content, list) else ():
+            if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+                b.assistant_texts.append(Utterance(ts, block["text"]))
+        return
+    if rec.get("isMeta") is True:
+        return
+    if isinstance(content, list) and any(isinstance(x, dict) and x.get("type") == "tool_result" for x in content):
+        return
+    text = _block_text(content)
+    if not text.strip():
+        return
+    b.prompts.append(Utterance(ts, text))
+    command = _COMMAND_NAME.search(text)
+    if command:
+        b.slash_commands.append(Utterance(ts, command.group(1)))
 
 
 def _count(mapping: object, key: str) -> int:
