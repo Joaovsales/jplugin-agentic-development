@@ -43,12 +43,19 @@
 > Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 5/7 — Publish
-- [ ] Publish — the private check, the snapshot file, the commit, the push and its retry
+- [x] Publish — the private check, the snapshot file, the commit, the push and its retry
 
-> Dispatched: attempt 1 · gate base 54bd6a51460d5c90892ce37f41d7885209d56fda · 2026-12-21T15:26Z
+> Dispatched: attempt 1 · gate base 54bd6a51460d5c90892ce37f41d7885209d56fda · 2026-12-21T15:26Z · returned 2026-12-21T15:50Z
+
+> Handover: landed 8b14d12..dc43ac3 — `publish` measures the run cost (`--run-cost` list, `--root` estimate), checks the pending files, the tracked tree and privacy, then builds one commit in a scratch index on the remote branch and pushes, retrying from the fetch three times
+> Do not re-derive: `push_with_retry(data, build, message)` takes a `build(store) -> files` callback and owns the dirty check, the private check, the commit and the retry; `store_files(store, tz, extra)` adds every recap, `config.json` and `.gitignore`; the private check reads the raw `remote.origin.url` (an `insteadOf` rewrite in tests keeps pushes local)
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 6/7 — Analysis
 - [ ] Analysis — analysis: checking the recommendations' shape, rendering and publishing them
+
+> Dispatched: attempt 1 · gate base cc16b2b826a19e8b3a6a3c2f1c7a9bf62212be44 · 2026-12-21T15:51Z
 
 ### Slice 7/7 — Skill
 - [ ] Skill — SKILL.md with the run order per kind, reader and analysis briefs, rubric and setups, and its README row

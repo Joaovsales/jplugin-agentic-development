@@ -193,6 +193,7 @@ class Store:
     data: str
     branch: str
     files: Dict[str, str] = field(default_factory=dict)
+    names: Tuple[str, ...] = ()     # every path on the remote branch
 
     @property
     def ref(self) -> str:
@@ -246,8 +247,8 @@ def fetch_store(data: str) -> Store:
     store = Store(data, branch)
     if git(data, "rev-parse", "--verify", "--quiet", store.ref, check=False).returncode != 0:
         return store    # the remote has no commit on this branch yet
-    names = git(data, "ls-tree", "-r", "--name-only", "-z", store.ref).stdout.split("\0")
-    for name in filter(None, names):
+    store.names = tuple(filter(None, git(data, "ls-tree", "-r", "--name-only", "-z", store.ref).stdout.split("\0")))
+    for name in store.names:
         if name.startswith(("snapshots/", "analyses/")) or name in ("config.json", ".gitignore"):
             store.files[name] = git(data, "show", f"{store.ref}:{name}").stdout
     return store
@@ -1223,16 +1224,23 @@ def store_files(store: Store, tz_name: str, extra: Mapping[str, str]) -> Dict[st
     return out
 
 
+def listed_cost(raw: Optional[str]) -> Optional[float]:
+    """A `--run-cost` value: a finite number at least 0, or None when not given."""
+    if raw is None:
+        return None
+    try:
+        cost = float(raw)
+    except ValueError:
+        cost = float("nan")
+    if not math.isfinite(cost) or cost < 0:
+        raise Refusal(f"--run-cost is not a finite number at least 0: {raw}")
+    return cost
+
+
 def run_cost(args: argparse.Namespace) -> Tuple[Optional[float], Optional[str]]:
     """(cost, basis) of the run's own session, measured now."""
     if args.run_cost is not None:
-        try:
-            cost = float(args.run_cost)
-        except ValueError:
-            cost = float("nan")
-        if not math.isfinite(cost) or cost < 0:
-            raise Refusal(f"--run-cost is not a finite number at least 0: {args.run_cost}")
-        return cost, "list"
+        return listed_cost(args.run_cost), "list"
     if args.root is not None:
         found = [s for s in transcripts(args.root) if read_transcript.session_id(s.path) == args.run_session]
         if not found:
@@ -1283,6 +1291,94 @@ def cmd_publish(args: argparse.Namespace) -> dict:
     return {"snapshot": path, "recaps": sorted(p for p in files if p.startswith("recaps/")), "sessions": len(lines)}
 
 
+# --- analysis -----------------------------------------------------------------
+
+MAX_RECOMMENDATIONS = 3
+RECOMMENDATION_KINDS = ("remove", "change", "add")
+RECOMMENDATION_TEXT = ("title", "target", "why", "eval", "signal")
+
+
+def recommendation_problem(item: object) -> Optional[str]:
+    """What breaks a recommendation's shape, or None when it holds (§ `analysis`)."""
+    if not isinstance(item, dict):
+        return "not an object"
+    for name in RECOMMENDATION_TEXT:
+        if not isinstance(item.get(name), str) or not item[name].strip():
+            return f"{name} is missing or not a non-empty string"
+    if item.get("kind") not in RECOMMENDATION_KINDS:
+        return f"kind is not one of {', '.join(RECOMMENDATION_KINDS)}"
+    sessions = item.get("sessions")
+    if not isinstance(sessions, list) or not all(isinstance(s, str) for s in sessions):
+        return "sessions is not a list of strings"
+    return None
+
+
+def read_analysis(path: str) -> Tuple[str, List[dict], List[str], str]:
+    """(week, kept recommendations, what was dropped and why, notes) from the run's object."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise Refusal(f"cannot read the analysis object {path}: {exc}")
+    if not isinstance(value, dict):
+        raise Refusal("the analysis object is not a JSON object")
+    week = value.get("week")
+    if not is_monday(week):
+        raise Refusal(f"week is missing or not a Monday (YYYY-MM-DD): {week!r}")
+    items = value.get("recommendations")
+    if not isinstance(items, list):
+        raise Refusal("recommendations is not a list")
+    kept, dropped = [], []
+    for n, item in enumerate(items, 1):
+        title = item.get("title") if isinstance(item, dict) and isinstance(item.get("title"), str) else ""
+        name = f"recommendation {n}" + (f" {code(scrub(title))}" if title.strip() else "")
+        problem = "past the third" if n > MAX_RECOMMENDATIONS else recommendation_problem(item)
+        if problem:
+            dropped.append(f"{name}: {problem}")
+        else:
+            kept.append({k: scrub_value(item[k]) for k in ("title", "kind", "target", "sessions", "why", "eval", "signal")})
+    notes = value.get("notes")
+    return week, kept, dropped, scrub(notes) if isinstance(notes, str) else ""
+
+
+def render_analysis(week: str, kept: Sequence[dict], dropped: Sequence[str], notes: str,
+                    run_session: str, cost: Optional[float]) -> str:
+    out = ["---", f"week: {week}", f"run_session_id: {run_session}",
+           f"run_cost_usd: {cost if cost is not None else 'null'}",
+           f"recommendations: {len(kept)}", f"dropped: {len(dropped)}", "---", "",
+           f"# Harness analysis — week of {week}", "",
+           f"{len(kept)} recommendations kept, {len(dropped)} dropped.", ""]
+    out += [f"- Dropped {d}" for d in dropped]
+    if dropped:
+        out.append("")
+    for n, item in enumerate(kept, 1):
+        out += [f"## {n}. {code(item['title'])}", "",
+                f"- Kind: {code(item['kind'])}", f"- Target: {code(item['target'])}",
+                "- Sessions: " + (", ".join(code(s) for s in item["sessions"]) or "none"),
+                f"- Why: {code(item['why'])}", f"- Eval: {code(item['eval'])}", f"- Signal: {code(item['signal'])}", ""]
+    out += ["## Notes", "", code(notes) if notes else "none", ""]
+    return "\n".join(out)
+
+
+def cmd_analysis(args: argparse.Namespace) -> dict:
+    checkout(args.data)
+    cost = listed_cost(args.run_cost)
+    week, kept, dropped, notes = read_analysis(args.input)
+    path = f"analyses/{week}.md"
+    text = render_analysis(week, kept, dropped, notes, scrub(args.run_session), cost)
+
+    def build(store: Store) -> Dict[str, str]:
+        if f"recaps/{week}.md" not in store.names:
+            raise Refusal(f"no recap for the week of {week} on the remote")
+        tz = store.config_tz()
+        if tz is None:
+            raise Refusal("the data repository has no config.json")
+        return store_files(store, tz, {path: text})
+
+    push_with_retry(args.data, build, f"session-recap: analysis {week}")
+    return {"path": path, "recommendations": len(kept), "dropped": dropped}
+
+
 # --- the command line ---------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:
@@ -1323,6 +1419,13 @@ def parser() -> argparse.ArgumentParser:
     cost.add_argument("--run-cost")
     cost.add_argument("--root")
     s.set_defaults(func=cmd_publish)
+
+    s = sub.add_parser("analysis")
+    s.add_argument("--data", required=True)
+    s.add_argument("--in", dest="input", required=True)
+    s.add_argument("--run-session", required=True)
+    s.add_argument("--run-cost")
+    s.set_defaults(func=cmd_analysis)
     return p
 
 

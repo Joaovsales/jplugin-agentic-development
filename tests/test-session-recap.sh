@@ -16,6 +16,8 @@ under_test .agents/skills/eval/scripts/read_transcript.py >/dev/null
 TZ_NAME="America/Sao_Paulo"
 # Monday 2026-12-14 00:00 in São Paulo is 03:00 UTC; the clock sits on the Tuesday after.
 export SESSION_RECAP_NOW="2026-12-15T12:00:00Z"
+# The GitHub API stub listens on 127.0.0.1; a network proxy must not intercept it.
+export NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost"
 
 sr() { "$TEST_PYTHON" "$SCRIPT" "$@"; }
 
@@ -742,7 +744,6 @@ srv.serve_forever()
 PY
 STUB_PID=$!
 for _ in $(seq 50); do [ -s "$STUB_DIR/port" ] && break; sleep 0.1; done
-export NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost"
 API="http://127.0.0.1:$(cat "$STUB_DIR/port")"
 # github_store <name> — a store whose origin reads as github.com/o/<name> and pushes to a local bare remote.
 github_store() {
@@ -772,6 +773,106 @@ S="$(new_store)"
 pending_run "$S" proj-a project
 SESSION_RECAP_GITHUB_API="http://127.0.0.1:9" run sr publish --data "$S" --source proj-a --run-session S --run-cost 0
 assert_exit 0 "a remote on another host is not checked"
+end_case
+
+# ===========================================================================
+# rec <title> [key=json ...] — one well-formed recommendation.
+rec() {
+  "$TEST_PYTHON" - "$@" <<'PY'
+import json, sys
+item = {"title": sys.argv[1], "kind": "change", "target": ".agents/skills/build/SKILL.md",
+        "sessions": ["s-1", "s-2"], "why": "Two sessions waited on the suite", "eval": "bugfix-empty-csv",
+        "signal": "fewer suite runs per build"}
+for pair in sys.argv[2:]:
+    key, value = pair.split("=", 1)
+    if value == "DELETE":
+        item.pop(key)
+    else:
+        item[key] = json.loads(value)
+print(json.dumps(item))
+PY
+}
+
+begin_case "AC11 analysis"
+D="$(new_store)"
+pending_run "$D" proj-a project
+sr publish --data "$D" --source proj-a --run-session S --run-cost 0.42 >/dev/null
+A_IN="$(fixture_dir)/analysis.json"
+GHP="ghp_$(printf 'w%.0s' $(seq 30))"
+printf '{"week": "2026-12-07", "notes": "coverage lacks a cloud source", "recommendations": [%s, %s, %s, %s]}\n' \
+  "$(rec 'Drop the second suite run' why="\"see [here](https://evil.example) and $GHP\"")" \
+  "$(rec 'No target' target=DELETE)" \
+  "$(rec 'Odd kind' kind='"rewrite"')" \
+  "$(rec 'Keep going')" > "$A_IN"
+run sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 1.25
+assert_exit 0 "analysis writes the week's file"
+assert_eq "analyses/2026-12-07.md" "$(jline "$output" 'd["path"]')" "analysis names its file by the week's Monday"
+assert_eq "1" "$(jline "$output" 'd["recommendations"]')" "only well-formed recommendations within the first three are kept"
+DROPPED="$(jline "$output" '"\n".join(d["dropped"])')"
+assert_contains "$DROPPED" 'recommendation 2 `No target`: target is missing' "a recommendation with a missing target is dropped and named"
+assert_contains "$DROPPED" 'recommendation 3 `Odd kind`: kind is not one of' "a recommendation with an unknown kind is dropped and named"
+assert_contains "$DROPPED" 'recommendation 4 `Keep going`: past the third' "a recommendation past the third is dropped and named"
+CHECK="$(second_clone "$D")"
+AF="$CHECK/analyses/2026-12-07.md"
+assert_file_contains "$AF" 'run_session_id: AN' "the file's header records the run session"
+assert_file_contains "$AF" 'run_cost_usd: 1.25' "the file's header records the run's cost"
+assert_file_contains "$AF" 'dropped: 3' "the file says how many were dropped"
+for field in 'Kind: `change`' 'Target: `.agents/skills/build/SKILL.md`' 'Sessions: `s-1`, `s-2`' 'Eval: `bugfix-empty-csv`' 'Signal: `fewer suite runs per build`'; do
+  assert_file_contains "$AF" "$field" "the file holds every field: $field"
+done
+assert_file_contains "$AF" '## 1. `Drop the second suite run`' "the title renders in a code span"
+assert_file_contains "$AF" '`see [here](https://evil.example) and' "a link in model text renders only inside a code span"
+assert_not_contains "$(outside_spans "$AF")" "](https://evil" "no link sits outside a code span"
+assert_file_not_matches "$AF" "wwwwwwwwwwwwwwwwwwww" "a secret placed in why is scrubbed"
+assert_file_contains "$CHECK/recaps/2026-12-07.md" 'Analysis run: $1.25.' "the week's recap is re-rendered with the analysis cost line"
+
+printf '{"week": "2026-12-07", "notes": "", "recommendations": [%s, %s, %s]}\n' "$(rec One)" "$(rec Two target=DELETE)" "$(rec Three)" > "$A_IN"
+run sr analysis --data "$D" --in "$A_IN" --run-session AN2 --run-cost 0.5
+assert_eq "2" "$(jline "$output" 'd["recommendations"]')" "one recommendation with a missing target is dropped while the other two are written"
+CHECK="$(second_clone "$D")"
+assert_file_contains "$CHECK/analyses/2026-12-07.md" "run_session_id: AN2" "a second run for the same week replaces the file"
+assert_file_not_matches "$CHECK/analyses/2026-12-07.md" "Drop the second suite run" "the replaced file keeps nothing of the first run"
+
+HEAD_BEFORE="$(git -C "$D" ls-remote origin HEAD | cut -f1)"
+printf '{"week": "2026-11-30", "recommendations": [%s]}\n' "$(rec One)" > "$A_IN"
+assert_refused 2 "no recap for the week of 2026-11-30" "a week with no recap refuses the whole object" -- \
+  sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+printf '{"week": "2026-12-08", "recommendations": [%s]}\n' "$(rec One)" > "$A_IN"
+assert_refused 2 "not a Monday" "a week that is not a Monday refuses the whole object" -- \
+  sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+printf '{"recommendations": [%s]}\n' "$(rec One)" > "$A_IN"
+assert_refused 2 "week is missing" "a missing week refuses the whole object" -- \
+  sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+assert_eq "$HEAD_BEFORE" "$(git -C "$D" ls-remote origin HEAD | cut -f1)" "a refused object writes nothing"
+
+printf '{"week": "2026-12-07", "recommendations": [%s]}\n' "$(rec One)" > "$A_IN"
+printf 'dirt\n' >> "$D/config.json"
+assert_refused 2 "tracked tree is dirty" "analysis exits 2 on a dirty tracked tree" -- \
+  sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+git -C "$D" checkout -q -- config.json
+BARE="$(git -C "$D" config --get remote.origin.url)"
+printf '#!/bin/sh\nexit 1\n' > "$BARE/hooks/pre-receive"; chmod +x "$BARE/hooks/pre-receive"
+assert_refused 2 "push rejected 3 times" "analysis exits 2 after three rejected pushes" -- \
+  sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+rm "$BARE/hooks/pre-receive"
+STUB_DIR="$(fixture_dir)"
+"$TEST_PYTHON" - "$STUB_DIR/port" <<'PY' &
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(json.dumps({"private": False}).encode())
+    def log_message(self, *a): pass
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+open(sys.argv[1], "w").write(str(srv.server_address[1]))
+srv.serve_forever()
+PY
+STUB_PID=$!
+for _ in $(seq 50); do [ -s "$STUB_DIR/port" ] && break; sleep 0.1; done
+git -C "$D" config "url.$BARE.insteadOf" "https://github.com/o/public.git"
+git -C "$D" config remote.origin.url "https://github.com/o/public.git"
+assert_refused 2 "does not report o/public as private" "analysis exits 2 when a github.com origin reports public" -- \
+  env SESSION_RECAP_GITHUB_API="http://127.0.0.1:$(cat "$STUB_DIR/port")" "$TEST_PYTHON" "$SCRIPT" analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 0
+kill "$STUB_PID" 2>/dev/null; wait "$STUB_PID" 2>/dev/null
 end_case
 
 finish
