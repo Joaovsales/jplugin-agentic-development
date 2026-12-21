@@ -6,6 +6,7 @@ implementation_paths:
   - .agents/skills/wrap-up-session/SKILL.md
   - specs/run-ledger.md
   - tasks/runs/**
+  - evals/core/README.md
   - tests/test-run-ledger.sh
   - tests/run-ledger-regressions.py
   - tests/test-wrap-up-pr-check.sh
@@ -114,13 +115,13 @@ Build prompt:
 ```
 Invoke `/build` for `specs/run-ledger-private-usage.md`.
 Plan: `## Plan: run-ledger-private-usage` in `tasks/plans/run-ledger-private-usage.md`, 2 slices, ready set <1>.
-Files: .agents/skills/build/scripts/run_ledger.py, tests/test-doc-conventions.sh, .agents/skills/build/references/run-ledger.md, .agents/skills/wrap-up-session/SKILL.md, specs/run-ledger.md, tasks/runs/**, tests/test-run-ledger.sh, tests/run-ledger-regressions.py, tests/test-wrap-up-pr-check.sh.
+Files: .agents/skills/build/scripts/run_ledger.py, tests/test-doc-conventions.sh, .agents/skills/build/references/run-ledger.md, .agents/skills/wrap-up-session/SKILL.md, specs/run-ledger.md, tasks/runs/**, evals/core/README.md, tests/test-run-ledger.sh, tests/run-ledger-regressions.py, tests/test-wrap-up-pr-check.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
-Constraints: usage lives only in the recap's data repository, joined by session id (D1); callers pass the remote session id first (D2); a record carrying usage is refused (D3); the old usage is archived outside the repository (D4); git history is untouched (D5).
+Constraints: usage lives only in the recap's data repository, joined by session id (D1); callers pass the remote session id first (D2); a record carrying usage is refused (D3); the old usage is archived outside the repository (D4); git history is untouched (D5); the eval baseline shows cost ratios, not dollars (D6).
 ```
 
 ## Decisions
@@ -132,6 +133,7 @@ Constraints: usage lives only in the recap's data repository, joined by session 
 | D3 | A record that carries usage | A) refused on load; B) ignored | A | B is right if old records had to stay readable; the migration removes every usage field in the same PR, and a refusal is what keeps the next writer honest | settled |
 | D4 | The 25 existing records' usage | A) exported once to `/mnt/project-files/run-ledger/usage-archive.jsonl` in the recap's session-line shape, for the operator to copy into the data repository's `archive/` once it exists; B) dropped | A | B is right if no one would ever compare old cost; `stats --usage` reads the archive file directly, so keeping it costs one file | settled |
 | RV1-3 | D1, where usage lives, waits on the owner's answer | A) settle D1 on the owner's choice before the build, B) build with D1 as recommended | A | — | settled |
+| D6 | Dollar figures in the eval baseline (`evals/core/README.md` § baseline table) | A) keep the scores and show each case's cost as the with/without ratio; B) leave the table; C) drop cost | A | B is right if eval spend revealed nothing; the owner chose A on 2026-12-21 | settled |
 | D5 | Git history | A) left as it is; B) rewritten | A | B is right if the old counts must be unreadable; rewriting master's history is the owner's call and is not part of this change | settled |
 
 ## Acceptance Criteria
@@ -166,6 +168,11 @@ Constraints: usage lives only in the recap's data repository, joined by session 
   `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}` and say that
   usage lives in the recap's data repository, read through `stats --usage`.
 
+- AC6: `evals/core/README.md` holds no dollar amount in its baseline: the
+  table keeps both arms' scores and gives each case's cost as the `with` arm's
+  cost divided by the `without` arm's (`1.48×`), and the line above it names
+  no total spend. The ratios are computed from the table's current figures.
+
 ## Implementation Paths
 
 - `.agents/skills/build/scripts/run_ledger.py` — usage-free records, the load
@@ -175,15 +182,16 @@ Constraints: usage lives only in the recap's data repository, joined by session 
 - `.agents/skills/wrap-up-session/SKILL.md` — the record call's session id.
 - `specs/run-ledger.md` — the amendment note.
 - `tasks/runs/**` — the migration.
+- `evals/core/README.md` — the baseline as ratios (D6).
 - `tests/test-run-ledger.sh`, `tests/run-ledger-regressions.py` — AC1, AC2, AC4.
 - `tests/test-doc-conventions.sh` — AC5.
 - `tests/test-wrap-up-pr-check.sh` — AC3.
 
 ## Build Order
 
-Sizing: 2 slices, built after the session recap build and the PR for #457 merge. Ceiling: per `slice/references/sizing.md`. Over: slice 1: four systems (the script and three test files), because the three tests pin one script's record and stats contract; slice 2: 31 files and six systems (the reference, wrap-up, the amended spec, 25 records and the two tests that pin them), because the callers, their docs and the migrated records are one switch-over.
+Sizing: 2 slices, built after the session recap build and the PR for #457 (PR 596) merge. Ceiling: per `slice/references/sizing.md`. Over: slice 1: four systems (the script and three test files), because the three tests pin one script's record and stats contract; slice 2: 32 files and seven systems (the reference, wrap-up, the amended spec, 25 records, the eval baseline and the two tests that pin them), because the callers, their docs and the migrated records are one switch-over.
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
 | 1 | Usage-free records | `record` stores session ids only, `load_record` refuses usage, `stats --usage` joins the recap's session lines | `.agents/skills/build/scripts/run_ledger.py`, `tests/test-run-ledger.sh`, `tests/run-ledger-regressions.py`, `tests/test-wrap-up-pr-check.sh` | — | 1, 2, 3 | `bash tests/run.sh tests/test-run-ledger.sh tests/test-wrap-up-pr-check.sh` | 4 files · 4 systems · 3 ACs |
-| 2 | Records migrated | the 25 records lose their usage, the archive holds it, the callers pass the recap's session id | `.agents/skills/build/references/run-ledger.md`, `.agents/skills/wrap-up-session/SKILL.md`, `specs/run-ledger.md`, `tasks/runs/**`, `tests/test-run-ledger.sh`, `tests/test-doc-conventions.sh` | 1 | 4, 5 | `bash tests/run.sh tests/test-run-ledger.sh tests/test-doc-conventions.sh` | 31 files · 6 systems · 2 ACs |
+| 2 | Records migrated | the 25 records lose their usage, the archive holds it, the callers pass the recap's session id | `.agents/skills/build/references/run-ledger.md`, `.agents/skills/wrap-up-session/SKILL.md`, `specs/run-ledger.md`, `tasks/runs/**`, `evals/core/README.md`, `tests/test-run-ledger.sh`, `tests/test-doc-conventions.sh` | 1 | 4, 5, 6 | `bash tests/run.sh tests/test-run-ledger.sh tests/test-doc-conventions.sh` | 32 files · 7 systems · 3 ACs |

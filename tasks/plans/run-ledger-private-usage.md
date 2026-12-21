@@ -6,4 +6,4 @@
 - [ ] Usage-free records — record stores session ids only, load_record refuses usage, stats --usage joins the recap's session lines
 
 ### Slice 2/2 — Records migrated
-- [ ] Records migrated — the 25 records lose their usage, the archive holds it, the callers pass the recap's session id
+- [ ] Records migrated — the 25 records lose their usage, the archive holds it, the callers pass the recap's session id, the eval baseline shows cost ratios
