@@ -31,8 +31,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           # The merge base and the base's AGENTS.md need the full history.
+          # persist-credentials stays at its default: setting it false runs a
+          # submodule cleanup that the root's stray gitlink (no .gitmodules) fails.
           fetch-depth: 0
-          persist-credentials: false
       - name: Check the PR for wrap-up
         shell: bash
         env:
