@@ -1107,6 +1107,182 @@ def render_recaps(snapshots: Sequence[Snapshot], analyses: Mapping[str, Mapping[
     return {f"recaps/{w}.md": render_recap(w, snapshots, history, analyses.get(w), tz) for w in weeks}
 
 
+# --- publishing ---------------------------------------------------------------
+
+_GITHUB_ORIGIN = re.compile(r"^(?:https?://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)"
+                            r"([^/]+)/([^/]+?)(?:\.git)?/?$")
+
+
+def private_check(data: str) -> None:
+    """Refuse a github.com origin that GitHub does not report as private.
+
+    The request sends no credentials of its own; a network proxy may add some,
+    so a 200 counts only with `private: true`, and a 404 passes."""
+    url = git(data, "config", "--get", "remote.origin.url", check=False).stdout.strip()
+    match = _GITHUB_ORIGIN.match(url)
+    if not match:
+        return    # another host: keeping it private is the operator's duty
+    owner, name = match.groups()
+    api = os.environ.get("SESSION_RECAP_GITHUB_API", GITHUB_API).rstrip("/")
+    request = urllib.request.Request(f"{api}/repos/{owner}/{name}", headers={"Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            status, body = response.status, response.read()
+    except urllib.error.HTTPError as exc:
+        status, body = exc.code, b""
+    except (urllib.error.URLError, OSError) as exc:
+        raise Refusal(f"private check: no answer from {api} ({exc})")
+    if status == 404:
+        return
+    if status == 200:
+        try:
+            if json.loads(body).get("private") is True:
+                return
+        except (ValueError, AttributeError):
+            pass
+        raise Refusal(f"private check: GitHub does not report {owner}/{name} as private")
+    raise Refusal(f"private check: GitHub answered {status} for {owner}/{name}")
+
+
+def tracked_dirty(data: str) -> bool:
+    return bool(git(data, "status", "--porcelain", "--untracked-files=no").stdout.strip())
+
+
+def _identity(data: str) -> Dict[str, str]:
+    """A committer for a checkout that has none configured; the checkout's own otherwise."""
+    if git(data, "config", "user.email", check=False).stdout.strip():
+        return {}
+    return {"GIT_AUTHOR_NAME": "session-recap", "GIT_AUTHOR_EMAIL": "session-recap@localhost",
+            "GIT_COMMITTER_NAME": "session-recap", "GIT_COMMITTER_EMAIL": "session-recap@localhost"}
+
+
+def commit_files(store: Store, files: Mapping[str, str], message: str) -> str:
+    """One commit on top of the remote branch with `files` written, built in a
+    scratch index so the working tree is untouched until the push lands."""
+    data = store.data
+    index = os.path.join(data, PENDING, f"index-{os.getpid()}")
+    os.makedirs(os.path.dirname(index), exist_ok=True)
+    env = {"GIT_INDEX_FILE": index, **_identity(data)}
+    try:
+        has_parent = git(data, "rev-parse", "--verify", "--quiet", store.ref, check=False).returncode == 0
+        git(data, "read-tree", *([store.ref] if has_parent else ["--empty"]), env=env)
+        for path in sorted(files):
+            blob = git(data, "hash-object", "-w", "--stdin", input_text=files[path]).stdout.strip()
+            git(data, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+        tree = git(data, "write-tree", env=env).stdout.strip()
+        parents = ["-p", store.ref] if has_parent else []
+        return git(data, "commit-tree", tree, *parents, "-m", message, env=env).stdout.strip()
+    finally:
+        if os.path.exists(index):
+            os.remove(index)
+
+
+def push_with_retry(data: str, build, message: str) -> Tuple[Store, Dict[str, str]]:
+    """Fetch, build the files from the fresh remote, commit and push; a rejected
+    push starts again from the fetch, three attempts in all."""
+    if tracked_dirty(data):
+        raise Refusal("the data checkout's tracked tree is dirty")
+    private_check(data)
+    for _ in range(PUSH_ATTEMPTS):
+        store = fetch_store(data)
+        files = build(store)
+        commit = commit_files(store, files, message)
+        if git(data, "push", "--quiet", "origin", f"{commit}:refs/heads/{store.branch}", check=False).returncode == 0:
+            git(data, "fetch", "--quiet", "origin")
+            git(data, "reset", "--quiet", "--hard", commit)
+            return store, files
+    raise Refusal(f"push rejected {PUSH_ATTEMPTS} times; the pending files are kept")
+
+
+def gitignore(store: Store) -> Optional[str]:
+    """The `.gitignore` text with `.pending/` in it, or None when the remote's already has it."""
+    current = store.files.get(".gitignore")
+    if current is None:
+        return ".pending/\n"
+    if any(line.strip() in (".pending/", ".pending", "/.pending/") for line in current.splitlines()):
+        return None
+    return current + ("" if current.endswith("\n") or not current else "\n") + ".pending/\n"
+
+
+def store_files(store: Store, tz_name: str, extra: Mapping[str, str]) -> Dict[str, str]:
+    """`extra` plus every recap re-rendered, `config.json` when the remote has none,
+    and `.pending/` in `.gitignore`."""
+    remote_tz = store.config_tz()
+    if remote_tz is not None and remote_tz != tz_name:
+        raise Refusal(f"config.json on the remote now holds {remote_tz}, not this run's {tz_name}")
+    files = dict(store.files)
+    files.update(extra)
+    view = Store(store.data, store.branch, files)
+    out = dict(extra)
+    if remote_tz is None:
+        out["config.json"] = dumps({"tz": tz_name}) + "\n"
+    ignore = gitignore(store)
+    if ignore is not None:
+        out[".gitignore"] = ignore
+    out.update(render_recaps(view.snapshots(), view.analysis_headers(), zone(tz_name)))
+    return out
+
+
+def run_cost(args: argparse.Namespace) -> Tuple[Optional[float], Optional[str]]:
+    """(cost, basis) of the run's own session, measured now."""
+    if args.run_cost is not None:
+        try:
+            cost = float(args.run_cost)
+        except ValueError:
+            cost = float("nan")
+        if not math.isfinite(cost) or cost < 0:
+            raise Refusal(f"--run-cost is not a finite number at least 0: {args.run_cost}")
+        return cost, "list"
+    if args.root is not None:
+        found = [s for s in transcripts(args.root) if read_transcript.session_id(s.path) == args.run_session]
+        if not found:
+            raise Refusal(f"no transcript for run session {args.run_session} under {args.root}")
+        usd, _ = estimated_cost(parse_files(found[0]))
+        return usd, "estimate" if usd is not None else "unpriced"
+    return None, None
+
+
+def snapshot_text(run: dict, lines: Mapping[str, dict], deep: Mapping[str, dict]) -> str:
+    out = [dumps(run)]
+    for sid in sorted(lines):
+        line = dict(lines[sid])
+        if sid in deep:
+            line.update({k: deep[sid][k] for k in DEEP_FIELDS})
+        for name in DEEP_FIELDS:
+            line.setdefault(name, None)
+        line["depth"] = "deep" if line.get("skills") is not None else "light"
+        out.append(dumps(line))
+    return "\n".join(out) + "\n"
+
+
+def cmd_publish(args: argparse.Namespace) -> dict:
+    source = check_source(args.source)
+    checkout(args.data)
+    cost, basis = run_cost(args)
+    pending = Pending(args.data, source)
+    run = pending.run()
+    if not pending.has_light():
+        raise Refusal(f"no light.jsonl in {pending.dir}: ingest (or local) first")
+    lines, deep = pending.light(), pending.deep()
+    _, end, tz = window_of(run)
+    path = f"snapshots/{source}/{end.astimezone(tz).date().isoformat()}.jsonl"
+    run_line = {"schema": SCHEMA, "kind": "run", "source": source, "source_kind": run["source_kind"],
+                "from": run["from"], "to": run["to"], "tz": run["tz"], "refused": run.get("refused", 0),
+                "invalid_labels": run.get("invalid_labels", 0), "run_session_id": scrub(args.run_session),
+                "run_cost_usd": cost, "run_cost_basis": basis}
+    text = snapshot_text(run_line, lines, deep)
+
+    def build(store: Store) -> Dict[str, str]:
+        store.snapshots()    # refuses an unknown schema before anything is written
+        if path in store.files:
+            raise Refusal(f"{path} is already on the remote: this window was published")
+        return store_files(store, run["tz"], {path: text})
+
+    _, files = push_with_retry(args.data, build, f"session-recap: {source} snapshot {path.rsplit('/', 1)[1][:-6]}")
+    shutil.rmtree(pending.dir)
+    return {"snapshot": path, "recaps": sorted(p for p in files if p.startswith("recaps/")), "sessions": len(lines)}
+
+
 # --- the command line ---------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:
@@ -1138,6 +1314,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--source", required=True)
     s.add_argument("--root", required=True)
     s.set_defaults(func=cmd_local)
+
+    s = sub.add_parser("publish")
+    s.add_argument("--data", required=True)
+    s.add_argument("--source", required=True)
+    s.add_argument("--run-session", required=True)
+    cost = s.add_mutually_exclusive_group()
+    cost.add_argument("--run-cost")
+    cost.add_argument("--root")
+    s.set_defaults(func=cmd_publish)
     return p
 
 

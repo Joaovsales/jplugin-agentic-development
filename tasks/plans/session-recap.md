@@ -33,12 +33,19 @@
 > Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping), SKILL.md and README.md carried from slice 1
 
 ### Slice 4/7 — Recap
-- [ ] Recap — the renderer over every snapshot: window cost, sources, coverage and code spans
+- [x] Recap — the renderer over every snapshot: window cost, sources, coverage and code spans
 
-> Dispatched: attempt 1 · gate base 21175a7ecdcd8e5027a61086f35d0f88851b2e60 · 2026-12-21T15:06Z
+> Dispatched: attempt 1 · gate base 21175a7ecdcd8e5027a61086f35d0f88851b2e60 · 2026-12-21T15:06Z · returned 2026-12-21T15:25Z
+
+> Handover: landed ceb357a..8b14d12 — `render_recaps(snapshots, analyses, tz)` returns `{recaps/<Monday>.md: text}` for every week a session line names: totals per scope, coordinators and unpriced apart, ten costliest, top friction, goals and outcomes, deep counts and lane mismatches, the recap's own cost, coverage
+> Do not re-derive: `week_entries` is the one dedupe rule (labels from the deep line, cost from the greatest priced line against `previous()`); `run_costs` subtracts the same run session's previous run line; an analysis header's `run_cost_usd` key is what the recap reads; `code()` is the span helper the analysis renderer must reuse
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 5/7 — Publish
 - [ ] Publish — the private check, the snapshot file, the commit, the push and its retry
+
+> Dispatched: attempt 1 · gate base 54bd6a51460d5c90892ce37f41d7885209d56fda · 2026-12-21T15:26Z
 
 ### Slice 6/7 — Analysis
 - [ ] Analysis — analysis: checking the recommendations' shape, rendering and publishing them

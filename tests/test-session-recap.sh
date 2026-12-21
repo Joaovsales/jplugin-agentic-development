@@ -579,4 +579,199 @@ outside_spans() { "$TEST_PYTHON" -c 'import re,sys; print(re.sub(r"(`+)(?!`).*?(
 assert_not_contains "$(outside_spans "$R")" "](https://evil" "no link or image syntax sits outside a code span"
 end_case
 
+# ===========================================================================
+# pending_run <clone> <source> <kind> — a window and a few ingested lines, ready to publish.
+pending_run() {
+  local in
+  sr window --data "$1" --source "$2" --kind "$3" --tz "$TZ_NAME" >/dev/null
+  in="$(fixture_dir)/lines.jsonl"
+  { light "$2-s1" cost_usd=4; light "$2-s2" cost_usd=2; } > "$in"
+  sr ingest --data "$1" --source "$2" --in "$in" >/dev/null
+}
+
+begin_case "AC7 publish"
+D="$(new_store)"
+assert_refused 2 "run \`window\` first" "publish without pending files exits 2" -- \
+  sr publish --data "$D" --source proj-a --run-session S --run-cost 0.42
+pending_run "$D" proj-a project
+sr window --data "$D" --source proj-b --kind project --tz "$TZ_NAME" >/dev/null
+assert_refused 2 "ingest (or local) first" "publish with a window but no light.jsonl exits 2" -- \
+  sr publish --data "$D" --source proj-b --run-session S --run-cost 0.42
+for bad in -1 nan inf abc; do
+  assert_refused 2 "--run-cost is not a finite number" "--run-cost $bad exits 2" -- \
+    sr publish --data "$D" --source proj-a --run-session S --run-cost "$bad"
+done
+EMPTY_ROOT="$(fixture_dir)"; mkdir -p "$EMPTY_ROOT/p"; printf '{}\n' > "$EMPTY_ROOT/p/other.jsonl"
+assert_refused 2 "no transcript for run session" "a --root without the run's transcript exits 2" -- \
+  sr publish --data "$D" --source proj-a --run-session S --root "$EMPTY_ROOT"
+run sr publish --data "$D" --source proj-a --run-session S --run-cost 0.42
+assert_exit 0 "publish writes and pushes the snapshot"
+assert_eq "snapshots/proj-a/2026-12-14.jsonl" "$(jline "$output" 'd["snapshot"]')" "the snapshot is named by the local date of to"
+assert_eq "recaps/2026-12-07.md" "$(jline "$output" '" ".join(d["recaps"])')" "publish reports the recaps it rendered"
+BARE="$(git -C "$D" config --get remote.origin.url)"
+CHECK="$(second_clone "$D")"
+SNAPF="$CHECK/snapshots/proj-a/2026-12-14.jsonl"
+assert_file_exists "$SNAPF" "the snapshot reached the remote"
+assert_eq "S 0.42 list" "$("$TEST_PYTHON" -c 'import json,sys; d=json.loads(open(sys.argv[1]).readline()); print(d["run_session_id"], d["run_cost_usd"], d["run_cost_basis"])' "$SNAPF")" \
+  "the run line holds the run session, its cost and the list basis"
+assert_eq "1" "$(git -C "$CHECK" log --oneline | wc -l | tr -d ' ')" "the snapshot, every recap, config.json and .gitignore land in one commit"
+assert_file_exists "$CHECK/recaps/2026-12-07.md" "the recap is in the commit"
+assert_eq '{"tz": "America/Sao_Paulo"}' "$(cat "$CHECK/config.json")" "the first publish commits config.json"
+assert_file_contains "$CHECK/.gitignore" ".pending/" "the first publish commits a .gitignore holding .pending/"
+assert_file_absent "$D/.pending/proj-a" "publish clears the pending files on success"
+assert_eq "light" "$("$TEST_PYTHON" -c 'import json,sys; print(json.loads(open(sys.argv[1]).readlines()[1])["depth"])' "$SNAPF")" \
+  "a line without deep counts is published light"
+
+# A pending window for a to already published (as a second run of the same window would hold) is refused.
+sr window --data "$D" --source proj-a --kind project >/dev/null
+"$TEST_PYTHON" - "$D/.pending/proj-a/run.json" <<'PY'
+import json, sys
+run = json.load(open(sys.argv[1]))
+run["from"], run["to"] = "2026-12-07T00:00:00-03:00", "2026-12-14T00:00:00-03:00"
+json.dump(run, open(sys.argv[1], "w"))
+PY
+printf '%s\n' "$(light proj-a-s9)" > "$D/.pending/proj-a/light.jsonl"
+assert_refused 2 "is already on the remote" "a snapshot for the same to on the remote exits 2" -- \
+  sr publish --data "$D" --source proj-a --run-session S --run-cost 0.5
+
+printf 'dirt\n' >> "$D/config.json"
+assert_refused 2 "tracked tree is dirty" "a dirty tracked tree exits 2" -- \
+  sr publish --data "$D" --source proj-a --run-session S --run-cost 0.5
+git -C "$D" checkout -q -- config.json
+
+# --- a second source, a race, and a second source's first publish -----------
+E="$(second_clone "$D")"
+sr window --data "$E" --source proj-b --kind project >/dev/null
+printf '%s\n' "$(light proj-b-s1 cost_usd=3)" > "$E.lines"
+sr ingest --data "$E" --source proj-b --in "$E.lines" >/dev/null
+RACER="$(second_clone "$D")"
+sr window --data "$RACER" --source proj-c --kind cloud >/dev/null
+printf '%s\n' "$(light proj-c-s1 cost_usd=6)" > "$RACER.lines"
+sr ingest --data "$RACER" --source proj-c --in "$RACER.lines" >/dev/null
+# The racer's commit waits on refs/heads/staged; the hook lands it on master and
+# rejects the first push it sees, as if the racer had pushed a moment earlier.
+sr publish --data "$RACER" --source proj-c --run-session RC --run-cost 0.1 >/dev/null
+git -C "$BARE" update-ref refs/heads/staged refs/heads/master
+git -C "$BARE" update-ref refs/heads/master "$(git -C "$BARE" rev-parse refs/heads/master~1)"
+cat > "$BARE/hooks/pre-receive" <<'HOOK'
+#!/bin/sh
+if [ ! -f "$GIT_DIR/raced" ]; then
+  touch "$GIT_DIR/raced"
+  unset GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+  git update-ref refs/heads/master refs/heads/staged
+  exit 1
+fi
+exit 0
+HOOK
+chmod +x "$BARE/hooks/pre-receive"
+run sr publish --data "$E" --source proj-b --run-session SB --run-cost 0.2
+assert_exit 0 "a push rejected because another clone pushed first is retried"
+CHECK="$(second_clone "$D")"
+assert_file_exists "$CHECK/snapshots/proj-c/2026-12-14.jsonl" "the other clone's snapshot is kept"
+assert_file_exists "$CHECK/snapshots/proj-b/2026-12-14.jsonl" "the retried snapshot lands on top of it"
+assert_file_contains "$CHECK/recaps/2026-12-07.md" '`proj-b` (project), `proj-c` (cloud)' "the rebuilt recap holds both sources"
+assert_eq '{"tz": "America/Sao_Paulo"}' "$(cat "$CHECK/config.json")" "a second source's first publish leaves config.json as it is"
+
+printf '#!/bin/sh\nexit 1\n' > "$BARE/hooks/pre-receive"
+sr window --data "$E" --source proj-d --kind project >/dev/null
+printf '%s\n' "$(light proj-d-s1)" > "$E.lines"
+sr ingest --data "$E" --source proj-d --in "$E.lines" >/dev/null
+assert_refused 2 "push rejected 3 times" "three rejected pushes exit 2" -- \
+  sr publish --data "$E" --source proj-d --run-session SD --run-cost 0.2
+assert_file_exists "$E/.pending/proj-d/light.jsonl" "the pending files are kept after three rejections"
+rm "$BARE/hooks/pre-receive"
+
+# --- an unknown schema on the remote ----------------------------------------
+seed_remote "$D" snapshots/proj-z/2026-12-07.jsonl \
+  '{"schema": 2, "kind": "run", "source": "proj-z", "from": "2026-11-30T00:00:00-03:00", "to": "2026-12-07T00:00:00-03:00"}'
+assert_refused 2 "snapshots/proj-z/2026-12-07.jsonl" "a schema 2 line on the remote makes publish exit 2 naming it" -- \
+  sr publish --data "$E" --source proj-d --run-session SD --run-cost 0.2
+
+# --- idempotency: the same pending files onto the same remote ---------------
+TREES=""
+for n in 1 2; do
+  F="$(new_store)"
+  seed_remote "$F" .gitignore 'node_modules/'
+  sr window --data "$F" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
+  { light s-1 cost_usd=4; light s-2 cost_usd=2; } > "$F.lines"
+  sr ingest --data "$F" --source proj-a --in "$F.lines" >/dev/null
+  sr publish --data "$F" --source proj-a --run-session S --run-cost 0.42 >/dev/null
+  TREES="$TREES $(git -C "$F" rev-parse 'HEAD^{tree}')"
+  assert_eq "node_modules/ .pending/" "$(git -C "$F" show HEAD:.gitignore | tr '\n' ' ' | sed 's/ $//')" \
+    "publish adds .pending/ to a .gitignore that lacks it"
+done
+set -- $TREES
+assert_eq "$1" "$2" "two publishes of the same pending files onto the same remote produce the same tree"
+
+# --- the run's cost from its transcript -------------------------------------
+G="$(new_store)"
+sr window --data "$G" --source laptop --kind local --tz "$TZ_NAME" >/dev/null
+RROOT="$(fixture_dir)"
+transcript "$RROOT" proj run-1 '[["user", "2026-12-15T11:00:00.000Z", "/session-recap"], ["assistant", "2026-12-15T11:00:01.000Z", ["claude-haiku-5-5", [{"type": "text", "text": "ok"}]]]]'
+mkdir -p "$RROOT/proj/run-1/subagents"
+transcript "$RROOT/proj/run-1" subagents agent-a1 '[["assistant", "2026-12-15T11:00:02.000Z", ["claude-haiku-5-5", [{"type": "text", "text": "label"}]]]]'
+: > "$G/.pending/laptop/light.jsonl"    # a laptop with no session in the window still publishes
+run sr publish --data "$G" --source laptop --run-session run-1 --root "$RROOT"
+assert_exit 0 "publish estimates the run's cost from its transcript"
+ONE="$("$TEST_PYTHON" -c 'print(round((100*0.10 + 1000*0.125 + 10000*0.01 + 50*0.50)/1e6, 6))')"
+assert_eq "$("$TEST_PYTHON" -c "print(round(2*$ONE, 6))") estimate" \
+  "$(git -C "$G" show HEAD:snapshots/laptop/2026-12-14.jsonl | head -1 | "$TEST_PYTHON" -c 'import json,sys; d=json.loads(sys.stdin.readline()); print(d["run_cost_usd"], d["run_cost_basis"])')" \
+  "the run's estimate covers its transcript and its sub-agent's"
+H="$(new_store)"
+pending_run "$H" proj-a project
+sr publish --data "$H" --source proj-a --run-session S >/dev/null
+assert_eq "None None" "$(git -C "$H" show HEAD:snapshots/proj-a/2026-12-14.jsonl | head -1 | "$TEST_PYTHON" -c 'import json,sys; d=json.loads(sys.stdin.readline()); print(d["run_cost_usd"], d["run_cost_basis"])')" \
+  "without a cost flag the run's cost is null"
+
+# --- the private check against a local GitHub API stub ----------------------
+STUB_DIR="$(fixture_dir)"
+"$TEST_PYTHON" - "$STUB_DIR/port" <<'PY' &
+import http.server, json, sys
+ANSWERS = {"/repos/o/private": (200, {"private": True}), "/repos/o/public": (200, {"private": False}),
+           "/repos/o/gone": (404, {}), "/repos/o/broken": (500, {}), "/repos/o/vague": (200, {"name": "vague"})}
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        status, body = ANSWERS.get(self.path, (500, {}))
+        if self.headers.get("Authorization"):
+            status, body = 500, {}
+        self.send_response(status); self.end_headers(); self.wfile.write(json.dumps(body).encode())
+    def log_message(self, *a): pass
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+open(sys.argv[1], "w").write(str(srv.server_address[1]))
+srv.serve_forever()
+PY
+STUB_PID=$!
+for _ in $(seq 50); do [ -s "$STUB_DIR/port" ] && break; sleep 0.1; done
+export NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost"
+API="http://127.0.0.1:$(cat "$STUB_DIR/port")"
+# github_store <name> — a store whose origin reads as github.com/o/<name> and pushes to a local bare remote.
+github_store() {
+  local d bare
+  d="$(new_store)"
+  bare="$(git -C "$d" config --get remote.origin.url)"
+  git -C "$d" config remote.origin.url "https://github.com/o/$1.git"
+  git -C "$d" config "url.$bare.insteadOf" "https://github.com/o/$1.git"
+  pending_run "$d" proj-a project
+  printf '%s\n' "$d"
+}
+for name in private gone; do
+  S="$(github_store "$name")"
+  SESSION_RECAP_GITHUB_API="$API" run sr publish --data "$S" --source proj-a --run-session S --run-cost 0
+  assert_exit 0 "the private check passes on a ${name} answer"
+done
+for name in public broken vague; do
+  S="$(github_store "$name")"
+  assert_refused 2 "private check" "the private check refuses a ${name} answer" -- \
+    env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+done
+S="$(github_store private)"
+assert_refused 2 "no answer from" "the private check refuses when the API does not answer" -- \
+  env SESSION_RECAP_GITHUB_API="http://127.0.0.1:9" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+kill "$STUB_PID" 2>/dev/null; wait "$STUB_PID" 2>/dev/null
+S="$(new_store)"
+pending_run "$S" proj-a project
+SESSION_RECAP_GITHUB_API="http://127.0.0.1:9" run sr publish --data "$S" --source proj-a --run-session S --run-cost 0
+assert_exit 0 "a remote on another host is not checked"
+end_case
+
 finish
