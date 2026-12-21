@@ -788,7 +788,6 @@ for name in public broken vague; do
   assert_refused 2 "private check" "the private check refuses a ${name} answer" -- \
     env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
 done
-S="$(github_store private)"
 for url in "ssh://git@ssh.github.com:443/o/public.git" "https://GitHub.com/o/public" "ssh://github.com:22/o/public.git" "git@github.com:o/public.git"; do
   S="$(github_store public)"
   git -C "$S" config remote.origin.url "$url"
