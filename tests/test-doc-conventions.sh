@@ -1721,13 +1721,15 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   for token in "cached-suite.sh" "targeted" "run_in_background" "completion notification" \
                'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
                "A refusal is not a test result." "never count it as a fix attempt" \
-               'already running` on stderr means nothing ran'; do
+               'already running` on stderr means nothing ran' "waits for the running suite"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
+assert_contains "$(flatten "$BUILD_SKILL")" "A green run of the same command and tree is reused." \
+  "suite admission: /build states that a green run is reused"
 # AGENTS.md names the wrapper and the wait; what the wrapper does inside (reuse,
-# waiting for another suite, exit 3) is /build's to state (specs/slice-close-checks.md
-# edge case 7), pinned in the loop above.
+# waiting for the running suite, exit 3) is /build's to state (specs/slice-close-checks.md
+# edge case 7), pinned by the loop and the reuse assertion above.
 assert_contains "$(flatten AGENTS.md)" "background task's completion" \
   "suite admission: AGENTS.md names 'background task's completion'"
 
