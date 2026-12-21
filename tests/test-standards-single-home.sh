@@ -117,4 +117,22 @@ for f in .agents/skills/plan/SKILL.md .agents/skills/build/SKILL.md; do
   assert_not_contains "$line" 'conventions' "AC5: $f no longer says the project context holds conventions"
 done
 
+# --- AC6: model routing out of /build -----------------------------------------
+BUILD="$(under_test .agents/skills/build/SKILL.md)"
+ROUTING="$(under_test .agents/references/model-routing.md)"
+assert_file_not_matches "$BUILD" '^## Model Routing' "AC6: /build has no Model Routing section"
+assert_file_not_matches "$BUILD" '^## Claude Code Enhancements' "AC6: /build has no Claude Code Enhancements section"
+PDA="$(section_body "$BUILD" '### Parallel Dispatch Assessment' '^##')"
+assert_contains "$PDA" 'Disjoint slices dispatch in parallel: multiple Agent tool calls in one message' \
+  "AC6: Parallel Dispatch Assessment keeps the one-message dispatch sentence"
+assert_contains "$PDA" '`<this skill>/references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch*' \
+  "AC6: Parallel Dispatch Assessment keeps the Pi and Codex pointer"
+assert_contains "$(section_body "$ROUTING" '## Tiers')" \
+  'Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a stronger one only when the cheaper one has shown it cannot.' \
+  "AC6: model-routing.md § Tiers holds the cost-policy sentence"
+assert_file_not_matches "$BUILD" 'Tiers are a cost policy' "AC6: /build no longer states the cost policy"
+# Decision 12: the evidence rule stays in /build under its name (its wording is
+# pinned by test-model-tiers.sh; this build left it byte for byte unchanged).
+assert_file_matches "$BUILD" '^## When the evidence stops changing$' "AC6: /build keeps § When the evidence stops changing"
+
 finish

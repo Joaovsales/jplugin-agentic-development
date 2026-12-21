@@ -9,16 +9,6 @@ argument-hint: ""
 Execute the full plan from `tasks/plans/<feature>.md` autonomously, from `/plan` (design) to `/wrap-up-session` (close).
 A slice closes on evidence: every acceptance criterion has a passing test.
 
-## Model Routing
-
-Sub-agent tiers are `<this skill>/../../references/model-routing.md` § *Tiers*; it is the one
-routing table, so none is copied here. Each dispatch is a general agent at a tier, § *Agents*
-there names the agent each harness dispatches for one, and a delegated slice runs at Builder
-tier with the brief `<this skill>/references/delegated-slice.md`.
-
-Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
-stronger one only when the cheaper one has shown it cannot.
-
 ## When the evidence stops changing
 
 Judge a failing fix by what its proof showed, never by how often it failed. An attempt that teaches something is
@@ -217,6 +207,10 @@ Phases 1.5–5 run over closed slices only; with none, skip their completed-work
 report. Disjoint ready slices dispatch in parallel; an intersecting pair with no blocker between them is a plan defect
 — serialized in table order and reported, never guessed. Re-run `ready` after every slice closes to pick up the next
 batch.
+
+Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model
+(`<this skill>/../../references/model-routing.md` § *Tiers*). On Pi and Codex, see `<this skill>/references/harness-dispatch.md`
+§ *Pi Dispatch* and § *Codex Dispatch*.
 
 **If 2+ ready slices are disjoint**:
 1. Dispatch one sub-agent per slice, passing
@@ -582,16 +576,3 @@ A sub-agent that **hangs** returns nothing, so no null-check fallback fires and 
 - **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
-
-## Claude Code Enhancements
-
-Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model (`<this skill>/../../references/model-routing.md` § *Tiers*).
-
-Every dispatch is `subagent_type: general-purpose` with the tier's `model`. **Ceiling-tier dispatches take no `model`
-at all**: the reviews inherit the session model — passing an override caps the highest-stakes review below the model
-the user chose. The adversarial review is the one exception: it carries a **planner floor**, so pass the planner alias
-when the session model is below planner tier and omit `model` otherwise. See `<this skill>/../../references/model-routing.md`.
-
-### Pi and Codex Dispatch
-
-See `<this skill>/references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch*.

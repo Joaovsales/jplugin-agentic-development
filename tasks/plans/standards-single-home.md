@@ -23,9 +23,16 @@
 > Surface: undeclared: tasks/plans/standards-single-home.md; untouched: tests/test-doc-conventions.sh
 
 ### Slice 3/4 — Retire the conventions section
-- [ ] Retire the conventions section — no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions
+- [x] Retire the conventions section — no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions
 
-> Dispatched: attempt 1 · gate base 386a49c829a5c8e4abaeb5ff5a84cdb84417f2b8 · 2026-12-21T20:50:00Z
+> Dispatched: attempt 1 · gate base 386a49c829a5c8e4abaeb5ff5a84cdb84417f2b8 · 2026-12-21T20:50:00Z · returned 2026-12-21T21:05:00Z
+
+> Handover: landed d86ce7f..a0aad81 — /prd's project-context template loses `## [CONVENTIONS]`; /build pre-flight step 5 and the frontend context row, /plan step 2 and /wrap-up-session's spec reconciliation no longer name conventions
+> Do not re-derive: AC5 sweep in tests/test-standards-single-home.sh greps .agents for `[CONVENTIONS]`; no test pinned the old section
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/standards-single-home.md; untouched: tests/test-doc-conventions.sh
 
 ### Slice 4/4 — Routing out of build
 - [ ] Routing out of build — `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment*
+
+> Dispatched: attempt 1 · gate base 761b9f3b2d831b17e3ec5e9584c4ed4ce1f28675 · 2026-12-21T21:00:00Z
