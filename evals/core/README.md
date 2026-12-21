@@ -71,15 +71,16 @@ changed case as noise until a rerun repeats it.
 
 ## Baseline, 2026-12-14
 
-Plugin 1.8.53, Claude Code 2.1.346, Sonnet 5.5, two runs per case, about $2.10:
+Plugin 1.8.53, Claude Code 2.1.346, Sonnet 5.5, two runs per case. Cost is
+the `with` arm's mean agent cost divided by the `without` arm's:
 
-| Case | with score | with cost | without score | without cost |
-|---|---|---|---|---|
-| bugfix-empty-csv | 1.00 | $0.126 | 1.00 | $0.085 |
-| feature-quiet-flag | 0.50 | $0.109 | 0.50 | $0.112 |
-| plan-json-output | 1.00 | $0.149 | 1.00 | $0.134 |
-| review-uncommitted | 1.00 | $0.103 | 1.00 | $0.083 |
-| trivial-rename | 1.00 | $0.080 | 1.00 | $0.053 |
+| Case | with score | without score | cost, with ÷ without |
+|---|---|---|---|
+| bugfix-empty-csv | 1.00 | 1.00 | 1.48× |
+| feature-quiet-flag | 0.50 | 0.50 | 0.97× |
+| plan-json-output | 1.00 | 1.00 | 1.11× |
+| review-uncommitted | 1.00 | 1.00 | 1.24× |
+| trivial-rename | 1.00 | 1.00 | 1.51× |
 
 No plugin skill fired in any `with` run, and the score delta was 0 on every
 case. `feature-quiet-flag` fails its judge in both arms: the runs widen the

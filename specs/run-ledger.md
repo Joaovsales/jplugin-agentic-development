@@ -11,6 +11,7 @@ implementation_paths:
 # Spec: Run ledger — one durable record per build run
 
 > **Amended** by `specs/wrap-up-check-in-recap.md` (2026-12-18): nobody records the merge; `stats --github` reads it from GitHub, and `decide` stays as a manual override.
+> **Amended** by `specs/run-ledger-private-usage.md` (2026-12-21): a session entry is `{id}` only and a record holds no `tokens` or `cost_usd`; `stats --usage` reads cost and tokens from the session recap's private data repository.
 > **Amended** 2026-12-21 (#457): cost and tokens per merged PR average over the merged PRs whose tokens are known and name the count they cover (`over <k> of <n> merged PRs`); they print `unknown` only when no merged PR has known tokens. Merged PRs recorded before runs stored sessions can never be backfilled, so an all-or-nothing figure stayed `unknown` forever.
 
 > Origin: #442 · Designed 2026-11-18 · Review status: **unattended improve-lane run, critic lens run inline** (no sub-agent tool in this worker: 0 MUST-FIX, 3 SHOULD-FIX applied, 1 declined as D7)
