@@ -31,9 +31,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from batch import base_docs_only, docs_only_match  # noqa: E402
+from batch import SpecPathError, base_docs_only, docs_only_match  # noqa: E402
 from gh_pr import GhError, git  # noqa: E402
-from registry.globs import SpecPathError  # noqa: E402  (batch.py puts registry on the path)
 
 RECORD = re.compile(r"tasks/runs/[^/]+\.json")
 RECEIPT = re.compile(r"^Quality receipt:", re.MULTILINE)
