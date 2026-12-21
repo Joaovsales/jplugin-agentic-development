@@ -440,10 +440,11 @@ When the ready set is exhausted, validate the work in closed slices:
    the full suite; that claim is made after Step 6's run, never from here.
 2. Run each declared check — every `Lint: <command>` and `Typecheck: <command>` line below the `AGENTS.md` end marker —
    once, directly rather than through `cached-suite.sh`. Only an error in a file this build changed is a failure; fix it
-   directly, with no regression test first. Report errors in untouched files and go on. With neither line declared,
-   run nothing: never search for a linter or guess a command, because a check runs only with a command a human chose.
-3. Confirm all tests pass and no errors
-4. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
+   directly, with no regression test first. A check that fails without naming a file (it cannot start, or its config
+   is broken) is a failure too. Report errors in untouched files and go on. With neither line declared, run nothing:
+   never search for a linter or guess a command, because a check runs only with a command a human chose.
+3. Confirm all tests pass and no declared check fails
+4. If a test or a check fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test cannot start because of a practical
 obstacle (missing service, credential, runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
