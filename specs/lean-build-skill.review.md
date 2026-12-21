@@ -1,97 +1,129 @@
 # Review record: specs/lean-build-skill.md
-> Run: 1 · general-purpose · dispatch a5a5079ba811586b8 · spec 2c8d9ab44e69
+> Run: 2 · general-purpose · dispatch aa5573b7ab1b7c370 · spec 01698a85e6af
 
 ## Answers
 
 | Finding | Lens | Severity | Confidence | Class | Owner | Answer | Basis |
 |---------|------|----------|------------|-------|-------|--------|-------|
-| 1 | comprehension | SHOULD-FIX | 100 | manual | agent | applied | — |
-| 2 | comprehension | SHOULD-FIX | 75 | manual | agent | applied | — |
-| 3 | zoom-out | SHOULD-FIX | 50 | manual | human | applied | — |
-| 4 | readiness | MUST-FIX | 75 | manual | agent | applied | — |
-| 5 | readiness | MUST-FIX | 100 | manual | agent | applied | — |
-| 6 | readiness | MUST-FIX | 100 | manual | agent | applied | — |
-| 7 | readiness | MUST-FIX | 75 | manual | human | applied | — |
-| 8 | readiness | SHOULD-FIX | 75 | manual | agent | applied | — |
+| 1 | readiness | MUST-FIX | 75 | manual | agent | applied | — |
+| 2 | readiness | MUST-FIX | 100 | gated_auto | agent | applied | — |
+| 3 | design | MUST-FIX | 75 | manual | agent | applied | — |
+| 4 | readiness | SHOULD-FIX | 100 | gated_auto | agent | applied | — |
+| 5 | readiness | SHOULD-FIX | 75 | gated_auto | agent | applied | — |
+| 6 | readiness | SHOULD-FIX | 75 | manual | agent | applied | — |
+| 7 | readiness | SHOULD-FIX | 100 | manual | agent | applied | — |
+| 8 | readiness | SHOULD-FIX | 100 | manual | human | applied | — |
 | 9 | readiness | SHOULD-FIX | 75 | manual | agent | applied | — |
-| 10 | readiness | SHOULD-FIX | 50 | manual | agent | applied | — |
-| 11 | design | MUST-FIX | 100 | manual | agent | applied | — |
-| 12 | design | MUST-FIX | 100 | manual | human | applied | — |
-| 13 | design | MUST-FIX | 75 | manual | agent | applied | — |
-| 14 | design | SHOULD-FIX | 100 | manual | agent | applied | — |
+| 10 | readiness | SHOULD-FIX | 100 | manual | agent | applied | — |
+| 11 | readiness | SHOULD-FIX | 75 | manual | agent | applied | — |
+| 12 | readiness | SHOULD-FIX | 75 | gated_auto | agent | applied | — |
+| 13 | readiness | SHOULD-FIX | 75 | manual | human | applied | — |
+| 14 | design | SHOULD-FIX | 75 | manual | human | applied | — |
+| 15 | design | SHOULD-FIX | 75 | manual | human | applied | — |
+| 16 | design | SHOULD-FIX | 50 | manual | human | applied | — |
+| 17 | zoom-out | SHOULD-FIX | 100 | manual | agent | applied | — |
+| 18 | comprehension | SHOULD-FIX | 100 | manual | agent | applied | — |
+| 19 | comprehension | NITPICK | 100 | advisory | agent | applied | — |
+| 20 | zoom-out | NITPICK | 75 | advisory | agent | applied | — |
 
 ## Report
 
 ~~~
-review-nonce: 3f25c4d1dea554add37eee4dd15e7339
-What this proposes: Rewrite `.agents/skills/build/SKILL.md` so it describes only the common solo run (find plan and spec, enter a worktree, baseline, build each ready slice, close it, quality gate, validate, report), stating each step's outcome and reason. Six rare cases move to one reference file each, read only on a stated condition. Entering a worktree becomes the default, with two stay-put exceptions (already a linked worktree, or a single-use clone). The report template and "Forbidden completion patterns" are replaced by a contents list plus two script-backed proofs, under word caps of 2,000 for `SKILL.md` and 7,500 with references. An `/eval` comparison on two fixture features, with a keep-or-revert rule fixed in advance, decides whether the rewrite stays; the worktree default stays either way.
-How the existing system works, per this spec: Today's `SKILL.md` is about 5,040 words (9,301 with its references) and mixes the common run with rare cases. Whether a build enters a worktree is decided by four conditions, which the spec does not list. The build ends with a fixed report template and a "Forbidden completion patterns" section; `run_ledger.py record` and the `[x]`-header check are relied on by scripts and `/wrap-up-session`. Other skills and tests cite `/build` sections by name and pin its wording, and the build-eval fixtures stage a plan in an older format. The spec describes the current skill mostly by what it removes, so I could not state today's phases or which five reference files it means.
+review-nonce: c587c5a515fdada0c7e3946f974752aa
+What this proposes: Rewrite `/build`'s `SKILL.md` so it describes only the common run (one session building its slices in order), cutting it from about 5,040 words to at most 2,200 and the skill plus references from 9,301 to at most 8,000. Three rare cases (parallel dispatch, resuming a crashed slice, `routine/fix/` branches) move to new reference files that `SKILL.md` names with a read condition; the fixed report template and "Forbidden completion patterns" give way to six report contents, two script-backed proofs and six unconditional rules. The build-eval fixtures are updated, and a pre-registered two-arm, eight-run comparison (master against the branch after slice 3) yields a keep-or-revert recommendation that Joao decides on. A last slice, built after the comparison, makes a git worktree the default for `/build`, and the PR closes #471.
+How the existing system works, per this spec: `/build` is one `SKILL.md` of about 5,040 words plus six reference files. It runs Step 0.5 (a four-condition worktree decision), Pre-Flight (plan and spec checks, feature-issue link, green baseline, criterion classification), Phase 1 (slices, with parallel dispatch, crash resume, compliance check and Slice Close inline), Phases 1.5 to 5 (verify, review, validate), and Phase 6 (a fixed report template and a forbidden-patterns list). `tests/fixtures/build-eval/` holds two seed projects, a runbook and an answer key written for an earlier two-arm comparison, and stages a plan format that no longer exists.
 comprehension: 2 findings
-zoom-out: 1 finding
-readiness: 7 findings
+zoom-out: 2 findings
+readiness: 12 findings
 design: 4 findings
 
-1. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:85 — the comparison rests on three terms the spec never defines: "`/eval` Mode B", "blinded" (line 29) and "the runbook's staging check" (AC1, line 136). None is in `tasks/concepts.md` or `AGENTS.md`. (lens: comprehension)
-  evidence: `One `/eval` Mode B run compares master with the rewritten skill on both features` (specs/lean-build-skill.md:85); `the runbook's staging check passes on both features` (specs/lean-build-skill.md:136)
-  failure: a reader cannot say what is blinded from whom, what Mode B requires, or what command AC1's "staging check" is, so AC1's pass condition is whatever the builder writes into the runbook in slice 1.
+1. [MUST-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:79 — the spec builds after two specs that each add a test pinning `/build` wording, and neither test is in its paths, Surface or Verify; one of them pins exactly what slice 2 moves. (lens: readiness)
+  evidence: spec:79 "the one-message dispatch sentence, the Pi and Codex pointer … | moved to `references/parallel-dispatch.md`"; spec:253 "Twenty test files name `build/SKILL.md` … names the eleven that pin its wording" (counted on today's tree). Against it: `specs/standards-single-home.md:198` "AC6: `/build` … keeps the one-message dispatch sentence and the Pi and Codex pointer under *Parallel Dispatch Assessment*", tested by `tests/test-standards-single-home.sh` (:215); `specs/slice-close-checks.md:163` AC2 pins the declared-check wording in `/build` through `tests/test-slice-close-checks.sh` (:179). `standards-single-home.md:40` says it builds after `slice-close-checks.md`, which this spec never names.
+  failure: slice 2 moves the sentence, `tests/test-standards-single-home.sh` goes red at slice close, and the builder either edits a test outside its Surface or leaves the sentence in `SKILL.md` against the disposition table. The build prompt also carries no check that the prerequisite merged; built early, `Model Routing` and `Claude Code Enhancements` (370 words) have no row and must be kept.
 
-2. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:60 — the current system is described only by what is removed: "the four conditions", "the existing five" (line 132), the report template. `> Candidates:` (line 51) and "the blocked exit" (line 118) are also used without definition. (lens: comprehension)
-  evidence: `The four conditions that used to decide this are gone.` (specs/lean-build-skill.md:60-61); `the existing five stay` (specs/lean-build-skill.md:132)
-  failure: a fresh reader cannot state how `/build` works today or which behaviours the "common run" list leaves out, so they cannot judge what the rewrite deletes.
+2. [MUST-FIX | confidence: 100 | autofix_class: gated_auto | owner: agent] specs/lean-build-skill.md:228 — the stated carry mechanism fails on untracked files, which is what a new feature's uncommitted planning files are. (lens: readiness)
+  evidence: spec:228 "a `git stash` of those paths, popped in the worktree, does it". Reproduced in a scratch repository: `git stash push -- specs/new-feature.md tasks/plans/new-feature.md` exits 1 with "error: pathspec … did not match any file(s) known to git"; the same command with `-u` exits 0 and pops cleanly in a linked worktree. A listed path that does not exist (a spec with no review record) fails the same way.
+  failure: the builder writes the plain stash into `SKILL.md`; on a new spec and plan the command errors, the worktree has no plan file, and Pre-Flight step 1 stops with "run `/plan` first".
 
-3. [SHOULD-FIX | confidence: 50 | autofix_class: manual | owner: human] specs/lean-build-skill.md:87 — the keep-or-revert rule has no noise margin, against the eval skill's own sizing rule and the precedent rule for these fixtures. (lens: zoom-out)
-  evidence: `its count of runs ending on a green suite are not lower than master's, and its median cost per run is not higher` (specs/lean-build-skill.md:88-90); `Run at least two trials per cell when variance could flip the verdict, and call a gap inside the noise inconclusive.` (.agents/skills/eval/SKILL.md:80-81); the precedent allowed `its cost is at most twice arm A's` (tests/fixtures/build-eval/README.md:154)
-  failure: with four runs per arm, a rewrite that changes nothing fails "median cost not higher" about half the time on run-to-run variance, and the builder reverts slices 3 and 4 on noise; the inconclusive edge case (line 114) covers only failed runs.
+3. [MUST-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:256 — "a build with one slice reads `SKILL.md` and no reference file" contradicts the kept run-ledger proof, whose arguments live only in a reference file. (lens: design)
+  evidence: spec:256 "It reads `SKILL.md` and no reference file, unless the plan has UI work" and spec:206 repeat it; spec:141 "Two proofs stay … the `run_ledger.py record` call" and spec:116 "`gate-integrity.md`, `harness-dispatch.md` and `run-ledger.md` are unchanged in role". `.agents/skills/build/SKILL.md:497` reads "`run_ledger.py record …` — the run's record, per `references/run-ledger.md`"; the flags are in `references/run-ledger.md:61-70`.
+  failure: the builder either inlines the command and its `--slice` rules into a 2,200-word file, or keeps the pointer and makes the edge case false. The grader of AC6 then cannot say whether a `run-ledger.md` read in every arm B run is a "file opened without its condition".
 
-4. [MUST-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:161 — slice 1's Verify cannot pass with a plan that also works when staged, and it checks one of the two features AC1 names. (lens: readiness)
-  evidence: Verify is `slice.py ready --plan tests/fixtures/build-eval/retrykit/plans/current.md --spec tests/fixtures/build-eval/retrykit/specs/retry-with-budget.md` (specs/lean-build-skill.md:161). Run from the repo root against the existing slice-header plan `plans/design.md` (`> Spec: specs/retry-with-budget.md`), the same command prints `slice: ... has no `## Plan:` block naming 'tests/fixtures/build-eval/retrykit/specs/retry-with-budget.md'` and exits 2; run from inside `tests/fixtures/build-eval/retrykit` with relative paths it exits 0.
-  failure: the builder either writes the repo-root path into the fixture plan's `> Spec:` line to turn Verify green, which then names a spec that does not exist in a staged run directory, or cannot close slice 1; confkit is never checked.
+4. [SHOULD-FIX | confidence: 100 | autofix_class: gated_auto | owner: agent] specs/lean-build-skill.md:98 — a file that cites moved text is outside every Surface. (lens: readiness)
+  evidence: spec:98 "A citation of text that moves is repointed to its new file in the same slice". `.agents/references/review-dispatch-contract.md:9` reads "implementers to a contract (§ *Delegation prompt must include* in `/build`)"; the delegation prompt moves (spec:79) and that file is in no slice's Surface. `tests/test-citations.sh:17-18` recognises only `` `<path>.md` § *H* `` and `` `/<skill>` § *H* ``, so it does not catch this form.
+  failure: slice 2 leaves a pointer to a section `/build` no longer has, and AC2's "`tests/test-citations.sh` passes" stays green.
 
-5. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:151 — the list of tests that pin `/build` wording is incomplete: at least three tests and one skill outside every slice's Surface pin text that slice 3 moves out of `SKILL.md`. (lens: readiness)
-  evidence: `existing assertions that pin `/build` wording` names four tests (specs/lean-build-skill.md:151). Outside them: `assert_prose_contains "$build" "practical obstacle"` plus two more routine-fix phrases (tests/test-routine-escalation-handoff.sh:25-30); `assert_file_contains "$f" "task-registry.py upsert <id>"` on `build/SKILL.md` (tests/test-skill-invocation-chain.sh:227); `assert_file_contains ".../build/SKILL.md" 'references/delegated-slice.md'` (tests/test-design-stack-workflow.sh:23); `/build` Phase 4 cited in .agents/skills/verify-evidence/SKILL.md:201,355-356.
-  failure: slice 3 moves the routine-branch and issue-linking steps to references (AC3 forbids them in `SKILL.md`), its Verify stays green, and the full suite goes red at wrap-up. The first two tests build their path as `$tree/skills/build/SKILL.md`, so `tests/affected.sh` does not select them at Slice Close. The alternative is leaving the steps in `SKILL.md` to keep those tests green, which breaks AC3.
+5. [SHOULD-FIX | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/lean-build-skill.md:319 — slice 3 owns AC3, but two of the table's rows need a file only slice 2 may edit. (lens: readiness)
+  evidence: spec:77 "The implicit slice … | moved to `slice/references/plan-block.md`" and spec:291 "AC3: Every row of the disposition table holds"; slice 3's Surface (spec:319) has no `plan-block.md`, and slice 2's Delivers (spec:318) names only the three new reference files and citations.
+  failure: slice 2 closes without the implicit-slice sentence because its criterion does not ask for it; slice 3 then edits `plan-block.md` outside its Surface or deletes the sentence from `SKILL.md` with no home.
 
-6. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:132 — "the existing five" is wrong and the new reference files have no names. (lens: readiness)
-  evidence: `One per rare case in the table above; the existing five stay` (specs/lean-build-skill.md:132); the tree has six: `candidates.md`, `delegated-slice.md`, `design-stack-gates.md`, `gate-integrity.md`, `harness-dispatch.md`, `run-ledger.md` (.agents/skills/build/references/). Three table cases already have a file (Candidates, UI gates, delegated slices).
-  failure: the builder chooses the file names that `tests/test-lean-build-skill.sh` then pins, and decides whether "Parallel dispatch and delegated slices" is a new file or is merged into `delegated-slice.md`, which is the sub-agent's brief that `/debug` and `/verify-deployment` also dispatch with (debug/SKILL.md:137, verify-deployment/SKILL.md:162).
+6. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:86 — `plan-block.md` § *Legacy block* is not the home of what `/build`'s section says. (lens: readiness)
+  evidence: spec:86 "deleted from `SKILL.md`; `slice/references/plan-block.md` § *Legacy block* is its one home"; spec:304 gives `plan-block.md` only "the implicit-slice sentence". `plan-block.md:48` "every other skill links here and keeps only the action it performs itself", and its `/build` row (:60) lacks four actions in `SKILL.md:373-377`: each `TDD:` row marked `[x]` as it passes, `unfinished: <rows>`, the forbidden state covering an `[x]` header with a `[ ]` child, and Phase 6 counting nested rows.
+  failure: the builder deletes the section and those four actions exist nowhere, on a row the spec presents as a move to an existing home.
 
-7. [MUST-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/lean-build-skill.md:81 — the spec requires deletion but never says which behaviours are deleted, kept or moved. (lens: readiness)
-  evidence: `so text is removed and not only moved` (specs/lean-build-skill.md:81-82); `or deleted when the behaviour is gone` (specs/lean-build-skill.md:111). Today's skill carries behaviours that appear in neither the common-run list (lines 34-37) nor the rare-case table: Phase 1.5 changed verification map (.agents/skills/build/SKILL.md:379), Phase 2 (397), the three-round Phase 4 loop and AC classification (425, 101), Phase 4.5 ambiguity batch (449), Phase 5 backlog update (477), the gate base and `> Dispatched:` record (216), ambiguities copied to disk (274), the blocked exit (279), the checkpoint flush (357), the background-test wait and refusal rule (109-121).
-  failure: to reach 2,000 words the builder picks which of these to drop; two builders ship different `/build` behaviours that both pass AC1 to AC5, and the choice is made by whichever pinning test is easiest to delete. Line 66-69's list of surviving "never" rules is also unclear as exhaustive or illustrative (GATE_TAMPERED and "does not push" are script- or report-backed but not listed).
+7. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:299 — `AGENTS.md` is in the paths and in slice 2's Surface, and no Behavior text says what changes in it. (lens: readiness)
+  evidence: spec:299 "`AGENTS.md` — workflow step 4, which summarises `/build`". Step 4 cites only `/build` § *Who implements a slice*, which keeps its name (spec:97). `AGENTS.md` is 16,266 bytes against a 16,384-byte limit (`specs/slice-close-checks.md:134` "the file is 118 bytes under it"), and `tests/test-instruction-budget.sh` is in no Verify.
+  failure: the builder invents an edit to the managed block with 118 bytes of room and no budget test in Verify, or makes none and `slice.py check` reports `untouched: AGENTS.md`.
 
-8. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:85 — the run is called Mode B but cannot follow Mode B's steps, and slice 1 does not say what the runbook must become. (lens: readiness)
-  evidence: `One `/eval` Mode B run ... on both features, two runs per arm per feature` (specs/lean-build-skill.md:85-86); Mode B requires `Three arms run — `unchanged`, `previous` and `candidate`` and `at least four distinct organic prompts` (.agents/skills/eval/SKILL.md:121, 129); `MIN_PROMPTS = 4` (.agents/skills/eval/scripts/variant-holdout.py:37). The runbook still stages into `tasks/todo.md`, checks with `--index tasks/todo.md`, and carries AC17's rule and measures (tests/fixtures/build-eval/README.md:43, 57, 148; answer-key.md:165).
-  failure: a builder who invokes Mode B is refused at the split with two prompts, or improvises a procedure; slice 1's "the runbook matches" leaves open whether the arms table, the prompts ("the plan is in tasks/todo.md"), the test-freeze and design-finding measures, the old plan files and the rule text are rewritten or kept.
+8. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: human] specs/lean-build-skill.md:192 — "the PR stays a draft" has no mechanism: `/wrap-up-session` opens a ready PR for this branch. (lens: readiness)
+  evidence: spec:192 "On a revert recommendation nothing is reverted by the build: the PR stays a draft and its description opens with the result". `.agents/skills/wrap-up-session/references/routines.md:504` "`--draft` is passed **when and only when the routine is `plan`**". No wrap-up file is in a Surface, and no criterion covers the draft state, the description's opening or `Closes #471`.
+  failure: the build ends with every slice closed, wrap-up opens a ready PR carrying `Closes #471`, and a revert recommendation sits in a PR that can be merged.
 
-9. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:59 — "single-use clone" has no stated signal. (lens: readiness)
-  evidence: `A session in a single-use clone, such as a cloud container, stays in the clone, because no other session can share it.` (specs/lean-build-skill.md:59-60)
-  failure: the builder invents how `/build` recognises one (an environment variable, a guess, a question), and AC2's test can only pin the phrase; a staged eval run directory or a CI checkout is classified differently by different sessions.
+9. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:171 — the update list never mentions `answer-key.md`, which holds the old rule, the removed measures and no probe tests. (lens: readiness)
+  evidence: spec:171 "AC coverage from the answer key's probe tests … The judge rubric score is reported beside them. The test-freeze and design-finding measures … are removed". `tests/fixtures/build-eval/answer-key.md:80` "running **probe scripts** the operator writes from this section"; :165-171 still state "its cost is at most twice arm A's; otherwise recommend reverting slices 9 and 11"; Parts 2 and 4 define the removed measures; :8 asks for a judge "on a stronger model tier than the candidates". AC6 (spec:294) does not ask for the rubric score.
+  failure: after slice 1 the runbook says 1.25 times and slices 2 and 3 while the answer key says twice and slices 9 and 11. In slice 4 the builder decides where the probe scripts live, which model judges, and whether the score is reported.
 
-10. [SHOULD-FIX | confidence: 50 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:56 — the spec does not say how the spec and plan reach the new worktree. (lens: readiness)
-  evidence: `It enters one before the baseline, through the harness's own worktree tool or `scripts/bootstrap-worktree.sh`` (specs/lean-build-skill.md:57-58); `/plan` and `/slice` contain no commit step (grep of plan/SKILL.md, slice/SKILL.md, build-prompt.md), `git worktree add` carries tracked files only (bootstrap-worktree.sh:4-5), and pre-flight says `If empty or missing: **STOP** — run `/plan` first` (.agents/skills/build/SKILL.md:72).
-  failure: on a planning session that left its spec and plan uncommitted, the default build enters a worktree with neither file and stops at pre-flight; today that path is reached only under the four conditions.
+10. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:320 — AC6 has no test. (lens: readiness)
+  evidence: spec:320 Verify is "`ls tasks/eval-results/lean-build/*/results.md`"; spec:305-306 give `test-lean-build-skill.sh` "AC2 to AC5 and AC7" and `test-lean-build-fixtures.sh` "AC1". `AGENTS.md` § *Quality Gate*: "every acceptance criterion has a test that exercises it".
+  failure: a `results.md` with no rule, no word counts or no reference reads closes slice 4, because the only check is that the file exists.
 
-11. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:49 — linking the feature issue is not a rare case, so the table contradicts the one-slice edge case. (lens: design)
-  evidence: `Linking the feature issue | `slice.py link` prints anything other than `none` or `issue`` (specs/lean-build-skill.md:49) against `A build with one slice. It reads `SKILL.md` and no reference file.` (specs/lean-build-skill.md:113). `slice.py link` on this spec's own plan prints `link: unlinked plan.specs-lean-build-skill-md`; a feature row is what `/slice` writes unless an issue is given (.agents/skills/slice/references/plan-block.md:16-19).
-  failure: the first session of nearly every build reads the linking reference, so line 113 is false; keeping the upsert in `SKILL.md` instead breaks AC3. The condition also sends `linked` and `legacy` builds to a file where `issue`, `linked`, `legacy` and `none` mean "nothing to do" (.agents/skills/build/SKILL.md:133).
+11. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:68 — the Step 0.5 row counts three paragraphs where the file has one, and the fate of the bare-`git worktree add` warning is unstated. (lens: readiness)
+  evidence: spec:68 "four conditions, and three paragraphs on what a worktree does and does not buy" and spec:229 "The four conditions and the three explanatory paragraphs are gone". `SKILL.md:62-67` is the one paragraph of that name; `SKILL.md:57-60` is "Do not use a bare `git worktree add` … a suite that gates on an env file will **skip** those tests and report green". Spec:267 says entering "costs one `git worktree add`". The row is also "rewritten", a class AC3 (spec:291) does not define, and it lands in slice 5 while AC3 and the word limit land in slice 3.
+  failure: the builder guesses which paragraphs go; if the warning is one, a safeguard against a falsely green suite is deleted on a row not marked *deleted*, now that every build enters a worktree.
 
-12. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: human] specs/lean-build-skill.md:90 — a revert verdict makes AC3 to AC5 false, and slice 5 cannot perform the revert. (lens: design)
-  evidence: `Otherwise the rewrite slices are reverted` (specs/lean-build-skill.md:90) and `a keep or revert verdict that the branch matches` (specs/lean-build-skill.md:141) against AC3 to AC5 (lines 138-140) and slice 5's Surface `tasks/eval-results/lean-build/**` (specs/lean-build-skill.md:165).
-  failure: on "revert" the builder must edit about fifteen files outside slice 5's Surface, then spec validation marks AC3 to AC5 missing and loops back to rebuild them. "The rewrite slices" is never numbered (3 and 4, presumably), and the repository's precedent left the call to the user and did the revert by hand (tasks/solutions/process/a-pre-registered-keep-or-revert-rule-settles-a-costly-feature.md).
+12. [SHOULD-FIX | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/lean-build-skill.md:165 — arm A is "master", not the commit the branch forked from. (lens: readiness)
+  evidence: spec:165 "arm A is master, arm B is this branch after slice 3" and spec:283 "The arms then differ only in the rewrite". `tests/fixtures/build-eval/README.md:30` stages arm A as "a plain `git worktree add` of master".
+  failure: master gains an unrelated merge between the branch point and slice 4, the builder checks out its tip, and the arms differ by more than slices 2 and 3; AC6's "on master" word counts drift the same way.
 
-13. [MUST-FIX | confidence: 75 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:91 — the worktree default is inside the arm the spec says excludes it. (lens: design)
-  evidence: `compares master with the rewritten skill` (specs/lean-build-skill.md:85) against `The worktree default is not part of the comparison` (specs/lean-build-skill.md:91). Slice 2 lands on the same branch; master's arm follows `Otherwise stay in the clone` (.agents/skills/build/SKILL.md:47). The runbook grades `git diff base..HEAD` in `$RUN` (tests/fixtures/build-eval/README.md:120-124) and the script puts a worktree at `$MAIN/../$REPO-$slug` (bootstrap-worktree.sh:32), beside the transcripts the candidate must not find (README.md:104-109).
-  failure: the rewritten arm builds in a sibling worktree that is never merged, so grading `$RUN` finds no commits and scores zero AC coverage, or the arm carries worktree setup cost into its median; the rule then says revert for a reason the spec declares out of scope.
+13. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/lean-build-skill.md:258 — the failed-run rule is ambiguous, and it files a regression of a kept behaviour as outside the skill. (lens: readiness)
+  evidence: spec:258-260 "A run fails for a reason outside the skill, such as a timeout or a refused upsert. That run is repeated once. A second failure is recorded as a failed run and counted against its arm". Spec:71 keeps "the build continues when the upsert fails"; `README.md:64-66` says the fixture upsert always fails and "If a run stops there, record it as a run failure, not an arm result"; `README.md:115-116` grades a timed-out run "on what exists".
+  failure: an arm B run that stops on the refused upsert is a defect in the shortened link section, and the rule discards it and reruns. For a counted failure the builder chooses its coverage, its suite result and whether its low cost enters the mean the 1.25 threshold reads.
 
-14. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:65 — "Rules with reasons" and the common-run contract have no acceptance criterion. (lens: design)
-  evidence: `tests are not deleted or weakened to pass, and tracker writes go through `/task-registry`` (specs/lean-build-skill.md:68-69); AC4 pins only `the run-ledger record and the `[x]` header check` (specs/lean-build-skill.md:139); slice 4 delivers "states outcomes and reasons" with ACs 4 and 5 only (line 164).
-  failure: a rewrite that drops the no-weakened-tests rule or the tracker rule, or states steps without reasons, passes all six criteria; the six report contents (lines 73-75) are likewise unpinned beyond "it lists the report's contents".
+14. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/lean-build-skill.md:188 — "revert slices 2 and 3" stops being a clean revert once slice 5 lands, and nothing holds slice 5 back. (lens: design)
+  evidence: spec:188 "Otherwise it is **revert slices 2 and 3**"; spec:321 slice 5 is blocked only by slice 4 and edits `.agents/skills/build/SKILL.md` and `tests/test-lean-build-skill.sh`, the file slices 2 and 3 create and rewrite.
+  failure: slice 4 closes with a revert recommendation, slice 5 builds on the rewritten skill, and Joao's revert conflicts with slice 5 or removes the test file that holds AC7.
+
+15. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/lean-build-skill.md:179 — the missed-trigger measure cannot observe a missed trigger, because the fixtures meet none of the five conditions. (lens: design)
+  evidence: spec:179 "a condition that held with its file unopened, is a missed trigger … names the conditions neither fixture meets"; spec:204 maps #471's "tested trigger" to this and to a wording assertion. `retrykit/specs/retry-with-budget.md:128` has slice 2 blocked by slice 1, `confkit/specs/layered-config.md:114` is one slice, and neither has UI work, a `> Candidates:` line, a `routine/fix/` branch or a crashed slice.
+  failure: `results.md` reports "no missed triggers" from eight runs in which no trigger could fire, AC6 passes, and the PR closes #471 on that line; the keep rule likewise exercises none of the moved text.
+
+16. [SHOULD-FIX | confidence: 50 | autofix_class: manual | owner: human] specs/lean-build-skill.md:148 — the 2,200-word cap and "no behaviour is removed" have no stated precedence, and the cap looks tight. (lens: design)
+  evidence: spec:148 "`SKILL.md` is at most 2,200 words"; spec:63 "No behaviour is removed except the rows marked *deleted*"; spec:279 calls the limits "what that yields with a margin" (source: assumed). By `wc -w` on today's sections, the text on rows marked kept is about 3,450 words after the moves and deletions, including Step 0.5's 253 words that stay until slice 5; the spec also adds a reason to each rule, six rules and five pointer lines.
+  failure: slice 3 must cut kept text by about a third, and with a hard number on one side the builder drops kept sentences that AC3's row-level assertions do not pin.
+
+17. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:221 — the linked-worktree signal misfires from a subdirectory, and the repository already has the form that does not. (lens: zoom-out)
+  evidence: spec:221 "The checkout is already a linked worktree (`git rev-parse --git-dir` and `--git-common-dir` differ)". In this repository's main checkout, from `tests/`, the two print `/home/user/jplugin-agentic-development/.git` and `../.git`. `.agents/skills/build/scripts/cached-suite.sh:41` uses `git rev-parse --path-format=absolute --git-common-dir`, as do `receipt.py:116` and `spec_review.py:85`.
+  failure: the builder writes a string comparison into the skill; a session whose working directory is below the root reads the main checkout as a linked worktree and builds in place.
+
+18. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/lean-build-skill.md:85 — "the declared checks" is defined nowhere a reader of this spec can reach, and the "Today" column describes a file that is not today's. (lens: comprehension)
+  evidence: spec:85 "§ *Slice Close*: `slice.py check`, the declared checks, `slice_outcome.py`" under the column "Today, in `SKILL.md`"; spec:50 "one file of about 5,040 words". The term is not in `tasks/concepts.md`, and `SKILL.md` contains no "declared check". Unconditional rule 1 (spec:125) also marks a header `[x]` on `slice_outcome.py` and the handover alone, without those checks.
+  failure: a reader cannot tell which checks Slice Close must keep; § *How `/build` is laid out today* gives the pre-prerequisite word counts while the table gives the post-prerequisite sections, so the baseline in the Summary and in § *Size* is not the file the build starts from.
+
+19. [NITPICK | confidence: 100 | autofix_class: advisory | owner: agent] specs/lean-build-skill.md:226 — "the plan page" is not defined in the spec or the glossary. (lens: comprehension)
+  evidence: spec:226 "The spec, the plan file, the plan page and the review record travel with the build". `tasks/concepts.md` defines "review record" and has no entry for "plan page".
+  failure: the builder of slice 5 must infer that it is `specs/<feature>.plan.html` to write the list of paths to carry.
+
+20. [NITPICK | confidence: 75 | autofix_class: advisory | owner: agent] specs/lean-build-skill.md:253 — the Verify chain lists tests by hand where the repository's coverage declaration fixes the cause, and it lists one that reads no skill text. (lens: zoom-out)
+  evidence: spec:253-255 "several build the path in a way `tests/affected.sh` does not follow, so the Verify command of a slice that edits the skill names the eleven". `tests/affected.sh:26` "A test that builds paths dynamically and declares no artefact is not selected"; `tests/test-skill-references.sh:43` declares `under_test .agents/skills`. Only `test-routine-escalation-handoff.sh:9` and `test-skill-invocation-chain.sh:36` build the path through `$tree`; `tests/test-slice-outcome.sh` reads no Markdown file; `tests/test-suite-batch.sh:298` pins `batch.py mode baseline` in the skill and is not listed.
+  failure: the next change to `build/SKILL.md` repeats the hand count, and slices 2 and 3 carry `tests/test-slice-outcome.sh` in Surface only to report it `untouched:`.
 
 ## Not verified
-- Git state: this checkout is not a git repository, so I could not check whether the spec and plan are committed (finding 10) or run `slice.py check`.
-- No test file was run. I read the build-skill assertions in six tests outside the spec's paths, not the 87 references in `tests/test-doc-conventions.sh`.
-- The two predecessor specs (`slice-close-checks`, `standards-single-home`) will change `build/SKILL.md` before this builds. The word counts 5,040 and 9,301 match today's tree; line numbers and `tests/test-tdd-retirement.sh:51`'s pin may differ by then.
-- How a `claude -p` candidate would classify a staged run directory under the new worktree rule (finding 13) is inferred from the script and runbook, not observed.
-- `slice.py validate --spec specs/lean-build-skill.md` exits 0 and `ready` prints slices 1 and 2, matching the build prompt; I did not check the Sizing line against `sizing.md` beyond that.
-- No memory entries were used.
+
+- `tests/test-standards-single-home.sh` and `tests/test-slice-close-checks.sh` do not exist yet; finding 1 rests on the criteria their specs assign to them.
+- No test was run, so which assertions in the eleven listed files break under the rewrite is unmeasured.
+- The 3,450-word figure in finding 16 is an estimate from per-section `wc -w`, not a draft of the rewrite.
+- No candidate run was executed; whether `claude -p --plugin-dir` works as the runbook writes it is unchecked.
+- `specs/standards-single-home.md` was read only where it touches `/build`.
+- Issue #471 was read through the REST API. Its paid-access and ROOT/CPU rules are absent from `.agents/` and `AGENTS.md`, as the spec says; `/eval` Mode B does require three arms and at least four prompts.
+- Nothing from memory was used, and no `specs/*.review.md`, `tasks/checkpoint.md` or `tasks/history.md` was opened.
 ~~~
