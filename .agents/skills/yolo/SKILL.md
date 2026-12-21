@@ -169,7 +169,7 @@ lands or goes `local-pending`.
 - Phases 1–5 run as normal (TDD, quality gate, spec validation, backlog update).
 - Phase 6 (build report) is required — paste it into `tasks/yolo-log.md`.
 - If `/build`'s Phase 4 spec validation HALTS after 3 rounds: this iteration is a FAIL. Increment `consecutive_failures` and continue the outer loop (don't escalate to user yet).
-- If `/build` stops to ask the user because a fix failed twice and could not escalate (§ *When a fix fails twice*): there is no user to ask — log the iteration as FAIL with that summary and continue.
+- If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*): there is no user to ask — the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it, and the loop continues.
 
 ### Phase C — Wrap Up
 

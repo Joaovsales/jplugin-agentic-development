@@ -138,7 +138,7 @@ Its pre-flight filing is `--approve`d by that `y`. It is already autonomous
 
 - All TDD, quality gate, spec validation, backlog update phases run as normal.
 - If `/build`'s Phase 4 spec validation HALTS after 3 rounds: stop the auto-push pipeline. Do not proceed to wrap-up. Report the HALT to the user with the validation failures.
-- If `/build` stops to ask the user because a fix failed twice and could not escalate (§ *When a fix fails twice*): same — stop, and report that summary.
+- If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*): the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it — stop, and report that line.
 
 Unlike `/yolo`, there is no outer loop. A build failure ends the auto-push pipeline; the user gets the failure report and decides what to do.
 
@@ -169,7 +169,7 @@ Everything else runs as `/wrap-up-session` defines it: the quality receipt check
 **Stop-and-report** — pipeline halts and surfaces to user:
 - User declines plan approval → stop after Phase A, files preserved
 - Build spec validation HALT → stop after Phase B, report unmet ACs
-- Build fix failed twice with no escalation left → stop after Phase B, report what was tried
+- Build stalled after its one reset, or on the design → stop after Phase B, report the `> Blocked:` line
 - Wrap-up's quality receipt is HOLD or STOP → stop before push, report the findings
 - Push permanently rejected (branch protection, permission) → stop, report
 

@@ -144,6 +144,11 @@ Code and reintroduce the cap this whole spec removes on any stronger session.
 the same model. The row alone reads as an arbitrary choice and gets simplified
 back; the rule explains why it cannot be.
 
+> Since #588 (`specs/stalled-attempts.md`) no attempt count remains: `/build`
+> § *When the evidence stops changing* gives a stall one reset, and the escalated
+> fix is one of its options at this same `ceiling (builder floor)`, never on the
+> model that stalled. The ladder above is the history that floor came from.
+
 ### Unchanged, deliberately
 
 - `code-reviewer`, `security-reviewer` get no floor. Only `critic` needs one.

@@ -199,19 +199,34 @@ def docs_only_patterns(agents_md: str) -> list[str] | None:
     return globs
 
 
+def docs_only_match(declared: list[str], changed: str) -> bool:
+    """Whether one changed path matches a `Docs only:` glob and no `!` exception."""
+    include = [p for p in declared if not p.startswith("!")]
+    exclude = [p[1:] for p in declared if p.startswith("!")]
+    return any(match_path(p, changed) for p in include) and not any(match_path(p, changed) for p in exclude)
+
+
+def base_docs_only(merge_base: str) -> list[str] | None:
+    """The `Docs only:` globs declared in the merge base's own AGENTS.md, or None.
+
+    Read from the base, so a branch cannot widen the declaration for itself.
+    A malformed glob raises SpecPathError.
+    """
+    try:
+        return docs_only_patterns(git("show", f"{merge_base}:AGENTS.md"))
+    except GhError:
+        return None
+
+
 def docs_only_skip(base: str) -> str | None:
     """Why the suite can be skipped, or None when it must run (#525).
 
     Every path changed since the merge base, committed or not, must match a
     `Docs only:` glob declared in the merge base's own AGENTS.md, and no
-    `!`-prefixed exception. The declaration is read from the base, so a branch
-    cannot widen it for itself; a branch that changes it runs the suite.
+    `!`-prefixed exception. A branch that changes the declaration runs the suite.
     """
     merge_base = git("merge-base", base, "HEAD")
-    try:
-        declared = docs_only_patterns(git("show", f"{merge_base}:AGENTS.md"))
-    except GhError:
-        return None
+    declared = base_docs_only(merge_base)
     if not declared:
         return None
     current = Path(git("rev-parse", "--show-toplevel")) / "AGENTS.md"
@@ -222,11 +237,7 @@ def docs_only_skip(base: str) -> str | None:
         git("-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", merge_base).splitlines()
         + git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard").splitlines()
     ) - {""})
-    include = [p for p in declared if not p.startswith("!")]
-    exclude = [p[1:] for p in declared if p.startswith("!")]
-    if not changed or not all(
-        any(match_path(p, f) for p in include) and not any(match_path(p, f) for p in exclude) for f in changed
-    ):
+    if not changed or not all(docs_only_match(declared, f) for f in changed):
         return None
     head = git("rev-parse", "--short", "HEAD")
     dirty = " plus uncommitted changes" if git("status", "--porcelain") else ""

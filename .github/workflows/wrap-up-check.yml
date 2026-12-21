@@ -1,0 +1,48 @@
+name: wrap-up-check
+
+# Fails a pull request that changes code but shows no sign that
+# /wrap-up-session ran: no run record for its branch in the diff, or no
+# `Quality receipt:` line in the body (specs/wrap-up-pr-check.md). Docs-only
+# and tasks/-only PRs pass, and so does a body line
+# `Wrap-up: skipped — <reason>`. Advisory until marked required.
+#
+# Its own workflow, so the `edited` trigger (a body edit adding the receipt or
+# skip line) re-runs this check without re-running the full test suite. The
+# body reaches the script through the environment and a file, never through
+# the shell's text.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wrap-up-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  wrap-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # The merge base and the base's AGENTS.md need the full history.
+          fetch-depth: 0
+          # persist-credentials stays at its default: setting it false runs a
+          # submodule cleanup that the root's stray gitlink (no .gitmodules) fails.
+      - name: Check the PR for wrap-up
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 .agents/skills/wrap-up-session/scripts/pr_wrapup_check.py \
+            --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" \
+            --body-file "$RUNNER_TEMP/pr-body.md" | tee -a "$GITHUB_STEP_SUMMARY"

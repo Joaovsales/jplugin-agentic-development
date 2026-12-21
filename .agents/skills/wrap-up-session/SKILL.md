@@ -187,8 +187,9 @@ in a scratch file. Never wait in a foreground `sleep` or agent-side poll loop.
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
 already running` on stderr means nothing ran: never treat it as a
 failure to fix, and never count it as a fix attempt. Report the timeout
-the wrapper printed. If tests fail, fix the root cause and re-run. Still failing
-after 2 fix attempts: report, do not push, and end through § *Terminal PR assertion*.
+the wrapper printed. If tests fail, fix the root cause and re-run, judging each
+fix by its evidence (`/build` § *When the evidence stops changing*). Still failing
+with a stall after that rule's one reset: report, do not push, and end through § *Terminal PR assertion*.
 
 ## Ship
 
@@ -226,6 +227,8 @@ from `references/routines.md` § *Draft and linkage*, with the executed step lis
 `python3 <this skill>/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*).
 
 **A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" --session <id> [--pr <n>]` — `<id>` is `$CLAUDE_CODE_SESSION_ID`, or on a harness without one the id this session minted at its first ledger write (`<this skill>/../build/references/run-ledger.md` § *The session*); no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. When `git status --porcelain tasks/runs/` shows a change, commit the record alone (`chore(tasks): record the run`) and push it with § *Commit and push* step 2's command, so it merges with the PR: the weekly recap counts a merged PR with no record as one that skipped wrap-up. That push is the last one: it neither re-syncs the PR nor records the run again. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; `run_ledger.py stats --github` reads the merge from GitHub, so nobody records it.
+
+CI's `wrap-up-check` workflow (`scripts/pr_wrapup_check.py`) fails a PR that changes code without this run record in its diff and the `Quality receipt:` line in its body; a change too small for the gate passes with a body line `Wrap-up: skipped — <reason>` instead.
 
 ### Worktree integration
 
@@ -267,7 +270,7 @@ legitimate no-PR exits into a non-zero exit:
 | The local record could not be written | § *Spec reconciliation* |
 | A `blocked` maintainer outcome | § *Changed verification map* |
 | The quality receipt is not GO or approved HOLD | § *Quality receipt* |
-| Tests still failing after 2 fix attempts | § *Full suite* |
+| Tests still stalled after the evidence rule's one reset | § *Full suite* |
 | The push gate refused | § *Commit and push* |
 
 ### Report
