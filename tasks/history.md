@@ -1534,3 +1534,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: `.github/workflows/wrap-up-check.yml` runs `wrap-up-session/scripts/pr_wrapup_check.py` on every PR (advisory). A code PR passes with a run record for its branch in its merge-base diff plus a `Quality receipt:` body line, a `Wrap-up: skipped — <reason>` line, or a diff of only base-declared `Docs only:` paths and `tasks/**`. `batch.py` exposes the shared `docs_only_match` and `base_docs_only`; AGENTS.md declares `Docs only: README.md docs/** specs/**`, which also turns on wrap-up's docs-only suite skip.
 - Not done: the job summary shows only a skip's reason; a failing run's explanation is on stderr, in the step log (gate finding 1.2, NITPICK).
 - Learnings captured: none.
+### [2026-12-21] — Research: session-efficiency baseline for #589
+- Key changes: `eval/scripts/context-efficiency.py` measures necessary and redundant rereads, compactions, handoff bytes, first-turn context and unknown usage from the transcripts a `claude plugin eval --keep-temp` run keeps; `read_transcript.py` now records compaction lines, compaction-summary bytes and no-usage messages. Baseline at `tasks/eval-results/session-efficiency/baseline-2026-12-21.md` (core 20 runs, read-shunt 22 runs).
+- Finding: zero rereads, compactions and handoffs in all 42 runs, so these suites cannot show a #587/#588/#589 saving; #589 needs a long-session compaction case first.
+- Learnings captured: none — the finding lives in the baseline doc.

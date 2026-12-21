@@ -268,6 +268,9 @@ class Transcript:
     last_timestamp: Optional[str]
     total_tokens: int          # the usage of this file's own turns summed, one count per API message
     usage_by_model: Dict[str, Dict[str, int]]   # the same usage per model and BILLING_CLASSES
+    compaction_lines: Tuple[int, ...]   # the line of each own compact_boundary, in order
+    compact_summary_bytes: int          # UTF-8 bytes of the own compaction summaries
+    no_usage_messages: int              # own API messages logged with no usage (not `<synthetic>`)
     _reads: Tuple[Read, ...] = field(repr=False)
     _shell_reads: Tuple[ShellRead, ...] = field(repr=False)
     _grep_calls: Tuple[GrepCall, ...] = field(repr=False)
@@ -579,6 +582,9 @@ class _TranscriptBuilder:
     last_timestamp: Optional[str] = None
     total_tokens: int = 0
     usage_by_model: Dict[str, Dict[str, int]] = field(default_factory=dict)
+    compaction_lines: List[int] = field(default_factory=list)
+    compact_summary_bytes: int = 0
+    no_usage_messages: int = 0
     uses_by_id: Dict[str, ToolUse] = field(default_factory=dict)
     pending: Dict[str, RawResult] = field(default_factory=dict)
     calls: Dict[str, Call] = field(default_factory=dict)
@@ -600,6 +606,7 @@ class _TranscriptBuilder:
             self.path, session_id(self.path), self.is_subagent, self.tool_uses, self.results,
             self.malformed, self.compactions, self.final_context, self.first_context, self.first_timestamp,
             self.last_timestamp, self.total_tokens, self.usage_by_model,
+            tuple(self.compaction_lines), self.compact_summary_bytes, self.no_usage_messages,
             _reads=tuple(self.calls[u.id] for u in self.tool_uses if u.name == "Read"),
             _shell_reads=tuple(c for c in own_calls if isinstance(c, ShellRead)),
             _grep_calls=tuple(c for c in own_calls if isinstance(c, GrepCall)),
@@ -675,11 +682,14 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
     if kind == "system":
         if rec.get("subtype") == "compact_boundary" and not inline_sidechain:
             b.compactions += 1
+            b.compaction_lines.append(line_no)
         return
     message = rec.get("message")
     if not isinstance(message, dict):
         return
     content = message.get("content")
+    if rec.get("isCompactSummary") is True and not inline_sidechain:
+        b.compact_summary_bytes += len(_block_text(content).encode("utf-8"))
     if kind == "assistant" and not inline_sidechain:
         usage = message.get("usage")
         size = _context_size(usage)
@@ -693,6 +703,8 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
         if message_id not in b.message_ids:    # an id-less record counts on its own
             if isinstance(message_id, str):
                 b.message_ids.add(message_id)
+            if not isinstance(usage, dict) and message.get("model") != "<synthetic>":
+                b.no_usage_messages += 1
             billed = billed_tokens(usage)
             b.total_tokens += sum(billed.values())
             if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
