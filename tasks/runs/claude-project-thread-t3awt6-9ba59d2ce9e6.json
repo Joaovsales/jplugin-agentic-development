@@ -1,0 +1,28 @@
+{
+  "base_sha": "9ba59d2ce9e6cb38ae95d3ac17c21ef2d5d8d1a7",
+  "branch": "claude/project-thread-t3awt6",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 596,
+  "recorded_at": "2026-12-21T14:31:21Z",
+  "run_id": "claude-project-thread-t3awt6-9ba59d2ce9e6",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "66e6b86c-ac9f-5b50-b215-4902324f2339",
+      "tokens": {
+        "claude-opus-5-5": {
+          "cache_read": 9409954,
+          "cache_write_1h": 138294,
+          "cache_write_5m": 130755,
+          "input": 145,
+          "output": 30148
+        }
+      }
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
