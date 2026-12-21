@@ -85,4 +85,37 @@ assert_file_matches "$TDD" "^description: .*Called by /build for a slice's Test 
 assert_prose_contains "$TDD" "**Returns** when every criterion has a test that failed first and now passes" \
   "AC5: for the criteria it is given, /tdd still returns only on a test that failed first"
 
+# --- AC6: no other statement of the workflow says every criterion is test-first
+STEP4="$(printf '%s' "$BLOCK" | grep -oE '4\. \*\*Build \(fresh session\)\*\*.*5\. \*\*Wrap up\*\*')"
+assert_not_contains "$STEP4" "Each task: failing test" "AC6: AGENTS.md step 4 drops 'Each task: failing test'"
+assert_contains "$STEP4" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
+  "AC6: AGENTS.md step 4 closes a slice on passing tests, test-first only where marked"
+assert_contains "$STEP4" "Every slice closes with the affected-test command, the declared checks" \
+  "AC6: AGENTS.md step 4 closes a slice on the declared checks"
+README="$(under_test README.md)"
+assert_file_not_matches "$README" 'No production code without a failing test first' \
+  "AC6: README's Iron Laws list drops the universal TDD law"
+assert_file_not_matches "$README" '→ TDD \(sub-agents' "AC6: README's workflow diagram drops TDD from /build"
+assert_prose_contains "$README" "/build ──► pre-flight files the slices → ready set → each slice closes on passing tests + declared checks" \
+  "AC6: README's workflow diagram closes a slice on passing tests and declared checks"
+for f in .agents/skills/task-registry/lanes/improve.md .agents/skills/task-registry/lanes/build.md; do
+  assert_file_not_matches "$f" 'TDD against' "AC6: $f drops 'TDD against'"
+  assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion and the declared checks" \
+    "AC6: $f closes a slice on passing tests and declared checks"
+done
+IMPROVE_PROMPT=.agents/skills/wrap-up-session/references/routine-prompts/improve.md
+assert_file_not_matches "$IMPROVE_PROMPT" 'runs through `/tdd`' "AC6: the improve routine prompt drops 'runs through /tdd'"
+assert_prose_contains "$IMPROVE_PROMPT" "slices \`/build\` closes on a passing test per criterion and the declared checks" \
+  "AC6: the improve routine prompt closes a slice on passing tests and declared checks"
+for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  assert_file_not_matches "$f" '\bTDD\b' "AC6: $f no longer names TDD as a build phase"
+  assert_prose_contains "$f" "slices close on passing tests and declared checks" \
+    "AC6: $f closes a slice on passing tests and declared checks"
+done
+# Decision 7: the fix lane and the fix routine prompt keep their failing test first.
+assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships without a failing test" \
+  "AC6: the fix lane keeps its failing test first"
+assert_file_contains .agents/skills/wrap-up-session/references/routine-prompts/fix.md "/tdd" \
+  "AC6: the fix routine prompt still runs the fix through /tdd"
+
 finish

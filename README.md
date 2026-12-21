@@ -1,6 +1,6 @@
 # jplugin for agentic development
 
-A reusable, project-agnostic configuration system that enforces **spec-driven, TDD-first development** across all your projects — with persistent memory, specialized agents, and a structured session lifecycle. Works with Claude Code, Codex, Pi, Cursor, and other AI coding tools.
+A reusable, project-agnostic configuration system that enforces **spec-driven, test-backed development** across all your projects — with persistent memory, specialized agents, and a structured session lifecycle. Works with Claude Code, Codex, Pi, Cursor, and other AI coding tools.
 
 ---
 
@@ -8,7 +8,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, T
 
 | Layer | What it does |
 |-------|-------------|
-| **AGENTS.md** (managed block) | Core rules: Spec → Plan → TDD workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
+| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
 | **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
@@ -320,7 +320,7 @@ Feature Request
 /plan ──► interviews you → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
     │
     ▼  (fresh session started with the build prompt)
-/build ──► pre-flight files the slices → ready set → TDD (sub-agents for parallel slices) → handovers → quality-gate → spec validation
+/build ──► pre-flight files the slices → ready set → each slice closes on passing tests + declared checks (sub-agents for parallel slices) → handovers → quality-gate → spec validation
     │
     ▼  (all tasks done)
 /security-scan ──► audit changed files for OWASP issues
@@ -337,7 +337,7 @@ Feature Request
 flowchart TD
     A[Feature Request] --> B["/brainstorm\nDivergent design exploration"]
     B --> C["/plan\nSpec + task breakdown"]
-    C --> D["/build\nAutonomous TDD orchestrator"]
+    C --> D["/build\nAutonomous slice-by-slice build"]
     D --> E["/security-scan\nOWASP audit"]
     E --> F["/wrap-up-session\nReceipt, test, push"]
 
@@ -449,12 +449,11 @@ Two skills maintain this repository and do not ship in the plugin: `/tidy` (the 
 
 This workflow is built on patterns that prevent common AI agent failure modes:
 
-**Iron Laws** — Non-negotiable rules that the agent cannot rationalize away. Each critical skill has one:
-- TDD: "No production code without a failing test first"
+**Iron Laws** — Non-negotiable rules that the agent cannot rationalize away:
 - Debug: "No fixes without root cause investigation first"
 - Verify: "No completion claims without fresh verification evidence"
 
-**Rationalization Tables** — Pre-addressed excuses. When the agent thinks "just this once" or "I'll test after", the skill already contains the rebuttal.
+**Evidence at the slice boundary** — A slice closes when every acceptance criterion has a passing test and the declared `Lint:` / `Typecheck:` checks exit 0. Writing the test first is a per-criterion choice `/slice` marks, not a rule for all code; `/debug` still reproduces a bug with a failing test before the fix.
 
 **Two-Stage Review** — Every task in `/build` passes through spec compliance review AND code quality review before proceeding.
 

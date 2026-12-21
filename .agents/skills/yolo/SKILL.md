@@ -166,7 +166,7 @@ autonomous. Run it to completion. Its pre-flight runs without `--approve`:
 unattended, the project's approval floor decides whether the feature issue
 lands or goes `local-pending`.
 
-- Phases 1–5 run as normal (TDD, quality gate, spec validation, backlog update).
+- Phases 1–5 run as normal (slices close on passing tests and declared checks, quality gate, spec validation, backlog update).
 - Phase 6 (build report) is required — paste it into `tasks/yolo-log.md`.
 - If `/build`'s Phase 4 spec validation HALTS after 3 rounds: this iteration is a FAIL. Increment `consecutive_failures` and continue the outer loop (don't escalate to user yet).
 - If `/build` stops to ask the user because a fix failed twice and could not escalate (§ *When a fix fails twice*): there is no user to ask — log the iteration as FAIL with that summary and continue.
@@ -272,4 +272,4 @@ Next: <suggested follow-up — re-run /yolo, or /wrap-up-session if HALT, or non
 - **Pipeline over prompt** — yolo doesn't reinvent `/plan`, `/build`, `/wrap-up`; it chains them with the confirmation gates lifted.
 - **Circuit breaker, not heroics** — 3 consecutive failures → HALT. Don't fight harder; surface to user.
 - **The log is non-negotiable** — if it's not in `tasks/yolo-log.md`, it didn't happen.
-- **Quality gates stay on** — TDD, spec validation, security scan, e2e verify all still run. Yolo removes prompts, not safeguards.
+- **Quality gates stay on** — passing tests and declared checks at every slice close, spec validation, security scan, e2e verify all still run. Yolo removes prompts, not safeguards.
