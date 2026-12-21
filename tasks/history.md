@@ -1530,3 +1530,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: carried #585 forward (one routine-name check for `select` and `claim`); dropped the removed wrap-up gate's leftovers from `tests/test-pre-push-gate.sh` (the fixture's `tasks/todo.md` and an unused `short()` helper, −4 net lines).
 - Not done: `tests/test-routine-selectors.sh` takes ~110 s on the host but ~290 s in the `TEST_IN_DOCKER=1` container, past the default 300 s file timeout at 4 jobs, so the container suite needs `TEST_FILE_TIMEOUT=600` until the file gets faster.
 - Learnings captured: none.
+### [2026-12-21] — Build: check every PR for wrap-up in CI
+- Key changes: `.github/workflows/wrap-up-check.yml` runs `wrap-up-session/scripts/pr_wrapup_check.py` on every PR (advisory). A code PR passes with a run record for its branch in its merge-base diff plus a `Quality receipt:` body line, a `Wrap-up: skipped — <reason>` line, or a diff of only base-declared `Docs only:` paths and `tasks/**`. `batch.py` exposes the shared `docs_only_match` and `base_docs_only`; AGENTS.md declares `Docs only: README.md docs/** specs/**`, which also turns on wrap-up's docs-only suite skip.
+- Not done: the job summary shows only a skip's reason; a failing run's explanation is on stderr, in the step log (gate finding 1.2, NITPICK).
+- Learnings captured: none.
