@@ -213,20 +213,20 @@ done
 
 # --- 12. An escalated fix runs on a stronger model ----------------------------
 # Reviewer and Builder both resolve to `sonnet` on Claude Code, so an escalated
-# fix written as plain reviewer tier re-runs the model that just failed twice.
+# fix written as plain reviewer tier re-runs the model that just stalled.
 # That is invisible at runtime — the retry happens, it just cannot succeed for a
-# new reason — so the routing row and its reason are pinned. The rule itself is
-# one plain sentence (docs/audits/2026-12-prompt-audit.md): when a fix fails
-# twice, stop, state what was tried, escalate one tier or ask.
+# new reason — so the routing row and its reason are pinned. The rule judges
+# evidence, not a count (specs/stalled-attempts.md, #588): the escalated fix is
+# one of the reset's options, and the user is asked when the design is at fault.
 for f in .agents/skills/build/SKILL.md; do
   assert_prose_contains "$f" "\`ceiling (builder floor)\` on Claude Code" \
     "ModelTier: $f routes an escalated fix to ceiling (builder floor)"
-  assert_prose_contains "$f" "**When a fix fails twice**, stop repeating it" \
-    "ModelTier: $f states the one escalation rule"
-  assert_prose_contains "$f" "escalate one tier" \
-    "ModelTier: $f escalates one tier"
-  assert_prose_contains "$f" "ask the user with that summary" \
-    "ModelTier: $f asks the user once escalation is spent"
+  assert_prose_contains "$f" "Judge a failing fix by what its proof showed, never by how often it failed." \
+    "ModelTier: $f states the one evidence rule"
+  assert_prose_contains "$f" "a stronger builder: the escalated fix, \`ceiling (builder floor)\`" \
+    "ModelTier: $f keeps escalation as one of the reset's options"
+  assert_prose_contains "$f" "ask the user instead of resetting" \
+    "ModelTier: $f asks the user when the evidence points at the spec or design"
   assert_file_not_matches "$f" 'Circuit breaker|circuit breaker|attempts 3' \
     "ModelTier: $f has no fixed four-attempt ladder"
 done
@@ -234,17 +234,8 @@ assert_prose_contains "$ROUTING" "Reviewer and Builder both resolve to" \
   "ModelTier: model-routing.md names why a reviewer-tier retry would not escalate on Claude Code"
 assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`' \
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
-# The second attempt on the same model is the ordinary retry; after two failed
-# attempts the next one never runs on that model, on either path: the session's
-# own attempts in place or a dispatched builder's (PR #529 review, delta H).
-assert_prose_contains .agents/skills/build/SKILL.md "After two failed attempts, the next one never runs on the model that failed them, whether the session made them in place or a dispatch made them." \
-  "ModelTier: after two failed attempts /build never runs a third on the same model, inline or dispatched"
 assert_not_contains "$(tr -s '[:space:]' ' ' < .agents/skills/build/SKILL.md)" "Never retry a failed fix on the model that failed" \
   "ModelTier: the same-model rule no longer reads as banning the second attempt"
-assert_prose_contains .agents/skills/build/SKILL.md "a fix this session made itself already ran on the session model, which the floor resolves to above Builder tier" \
-  "ModelTier: /build asks instead of escalating an inline fix onto the model that made it"
-assert_prose_contains .agents/skills/build/SKILL.md 'An escalated dispatch'"'"'s brief starts with the `fix failed twice:` line it answers.' \
-  "ModelTier: an escalated brief carries the line the session-viz mod recognises"
 assert_prose_contains "$ROUTING" "Never dispatch a Planner-tier agent for routine code writing" \
   "ModelTier: the Planner-tier rule covers dispatched routine code writing"
 assert_prose_contains "$ROUTING" "Two exceptions write code at Planner tier on purpose: \`/build\` building a slice in the session" \

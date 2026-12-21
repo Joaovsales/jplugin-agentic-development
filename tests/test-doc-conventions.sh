@@ -42,9 +42,9 @@ for f in .agents/skills/build/SKILL.md; do
   assert_file_contains "$f" "pre-compact.sh" "Task5: $f reuses the shared PreCompact flush"
 done
 
-# --- Task 7 (P3): an escalated fix runs /refresh first ---
+# --- Task 7 (P3): a fresh context is one strategy reset, rebuilt from the durable record ---
 for f in .agents/skills/build/SKILL.md; do
-  assert_prose_contains "$f" "Run \`/refresh\` before escalating" "Task7: $f runs /refresh before escalating a fix"
+  assert_prose_contains "$f" "a fresh context: \`/refresh\`, then the next attempt from the durable record" "Task7: $f resets into a fresh context through /refresh"
 done
 
 # --- Task 6 (P3): /refresh registered in the README table (the one skills catalog) ---
@@ -1720,11 +1720,16 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   flat="$(flatten "$skill")"
   for token in "cached-suite.sh" "targeted" "run_in_background" "completion notification" \
                'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
-               "A refusal is not a test result." "never count it as a fix attempt" \
+               "A refusal is not a test result." \
                'already running` on stderr means nothing ran'; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
+# A refusal is never a failed fix: /build calls it a wait (§ When the evidence stops changing).
+assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
+  "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
+assert_contains "$(flatten "$WRAP_SKILL")" "never count it as a fix attempt" \
+  "suite admission: $WRAP_SKILL says a refusal is no fix attempt"
 for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
   assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
 done
@@ -2206,8 +2211,34 @@ for token in "## Your report" "without having seen your tool calls" "fix failed 
 done
 assert_prose_contains .agents/skills/build/SKILL.md 'a dispatch that returns `fix failed twice:`' \
   "escalation: /build routes a dispatch's fix-failed-twice return to the fail-twice rule"
-assert_prose_contains .agents/skills/build/SKILL.md "when no stronger model exists" \
-  "escalation: /build asks instead of re-running a fix on the model that failed"
+
+# --- stalled attempts (#588) -----------------------------------------------------
+# /build judges a failing fix by its evidence, never by a count: an attempt that
+# shows something new is progress, an attempt that shows nothing is a stall, one
+# reset follows the first stall, and a stall after it is a Blocked line.
+STALL="$(section_body .agents/skills/build/SKILL.md "## When the evidence stops changing" '^## ')"
+for needle in "**An attempt** is one hypothesis, the change made to test it, and the smallest direct proof that exercises it" \
+  "the hypothesis is disproved, the failure changes or moves later, or another criterion goes green" \
+  "a criterion is met only when its own direct proof passes" \
+  "its proof shows the same failure at the same place as the attempt before, or it restates a hypothesis a \`Tried\` line already ruled out" \
+  "A verifier that returns GO from reading the source, while no new behaviour was shown, is a stall too" \
+  "**On the first stall, change the strategy once**, and name what will be different." \
+  "When the evidence points at the spec or the design rather than the fix" \
+  "ask the user instead of resetting" \
+  "> Blocked: <blocker> (owner <product|verifier|environment|external>) | tried: <the Tried lines, by hypothesis> | needs: <the next decision> — <who decides>" \
+  "Running a suite or waiting for a reviewer, CI or a background job is a wait, not an attempt" \
+  "\`product\`: the code under change fails its criterion. Fix the product." \
+  "including a proof that passes and fails on the same tree" \
+  "a verifier repair earns no acceptance" \
+  "\`environment\`: a missing service, credential, runtime or an unsupported host. Report it as a blocker with the exact command and evidence." \
+  "\`external\`: a provider, a third party or a promise someone outside the session owns. Report it as a blocker naming that owner."; do
+  assert_contains "$STALL" "$needle" "stall: /build § When the evidence stops changing says '$needle'"
+done
+assert_not_contains "$STALL" "twice" "stall: the rule counts no failed attempts"
+assert_file_not_matches .agents/skills/build/SKILL.md 'retry budget|attempt budget|fails twice' \
+  "stall: /build states no retry count or attempt budget"
+assert_prose_contains .agents/skills/build/SKILL.md 'it is a wait, not an attempt (§ *When the evidence stops changing*)' \
+  "stall: a cached-suite refusal is a wait, not an attempt"
 assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
   "reports: /build Phase 6 is written for a reader who did not watch"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \

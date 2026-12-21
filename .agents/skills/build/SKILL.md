@@ -19,17 +19,53 @@ tier with the brief `<this skill>/references/delegated-slice.md`.
 Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
 stronger one only when the cheaper one has shown it cannot.
 
-**When a fix fails twice**, stop repeating it. State what was tried and why it failed, then
-either escalate one tier — the same work on a model stronger than the one that failed,
-`ceiling (builder floor)` on Claude Code because Builder and Reviewer both resolve to `sonnet` there
-(`<this skill>/../../references/model-routing.md` § *Floors*) — or ask the user with that summary. Ask
-instead of escalating when the failure points at the spec or the design rather than the model,
-when the escalated attempt also failed twice, or when no stronger model exists: a fix this
-session made itself already ran on the session model, which the floor resolves to above
-Builder tier. After two failed attempts, the next one never runs on the model that failed them, whether the
-session made them in place or a dispatch made them. An escalated dispatch's brief starts with the `fix failed twice:` line it answers.
-Run `/refresh` before escalating, so the next attempt starts from a durable record. The harness mechanics for the stronger model are `references/harness-dispatch.md`
-§ *Codex: escalated fix (Model Routing)* and § *Pi + OpenRouter routing (Model Routing)*.
+## When the evidence stops changing
+
+Judge a failing fix by what its proof showed, never by how often it failed. An attempt that teaches something is
+progress however often it fails; an attempt that teaches nothing earns one change of strategy, then a blocker.
+
+**An attempt** is one hypothesis, the change made to test it, and the smallest direct proof that exercises it: the
+failing test, the reproduction, or the command that shows the behaviour. Running a suite or waiting for a reviewer, CI
+or a background job is a wait, not an attempt, and a wait that times out says nothing about the hypothesis.
+
+**Progress is new evidence.** An attempt makes progress when its proof shows something the earlier ones did not: the
+hypothesis is disproved, the failure changes or moves later, or another criterion goes green. A fix that turns one
+criterion green and breaks another moved the failure, so it is progress too. Progress earns no acceptance: a criterion
+is met only when its own direct proof passes.
+
+**A stall is an attempt that adds nothing**: its proof shows the same failure at the same place as the attempt before,
+or it restates a hypothesis a `Tried` line already ruled out. A verifier that returns GO from reading the source,
+while no new behaviour was shown, is a stall too: it adds no evidence and no acceptance.
+
+**On the first stall, change the strategy once**, and name what will be different. The new strategy follows the
+evidence:
+
+- in place: a hypothesis in another component, or a narrower proof;
+- a fresh context: `/refresh`, then the next attempt from the durable record;
+- a stronger builder: the escalated fix, `ceiling (builder floor)` on Claude Code because Builder and Reviewer both
+  resolve to `sonnet` there (`<this skill>/../../references/model-routing.md` § *Floors*); the harness mechanics are
+  `references/harness-dispatch.md` § *Codex: escalated fix (Model Routing)* and
+  § *Pi + OpenRouter routing (Model Routing)*.
+
+When the evidence points at the spec or the design rather than the fix (each fix exposes new coupling, needs a large
+refactor, or moves the symptom elsewhere), ask the user instead of resetting; unattended, that question becomes the
+blocker line. A stall after the reset ends the work with this line, under the slice heading as § *A blocked exit ends
+the slice* places it:
+
+```
+> Blocked: <blocker> (owner <product|verifier|environment|external>) | tried: <the Tried lines, by hypothesis> | needs: <the next decision> — <who decides>
+```
+
+**Each failure has an owner**, and the owner decides the next move:
+
+- `product`: the code under change fails its criterion. Fix the product.
+- `verifier`: the test, fixture or check is wrong or cannot reach the behaviour, including a proof that passes and
+  fails on the same tree. Repair the proof without weakening what it asserts; a verifier repair earns no acceptance,
+  since it showed no new product behaviour.
+- `environment`: a missing service, credential, runtime or an unsupported host. Report it as a blocker with the
+  exact command and evidence.
+- `external`: a provider, a third party or a promise someone outside the session owns. Report it as a blocker naming
+  that owner.
 
 ## Step 0.5 — Isolation
 
@@ -117,7 +153,7 @@ do only work that leaves the working tree alone. Never wait in a foreground
 
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
 already running` on stderr means nothing ran: never treat it as a
-failure to fix, and never count it as a fix attempt. Report the timeout
+failure to fix: it is a wait, not an attempt (§ *When the evidence stops changing*). Report the timeout
 the wrapper printed.
 
 ### Pre-Flight: Link the Feature Issue
@@ -290,7 +326,7 @@ delegated) and the check repeated.
 ### Step 3 — Fix Failures
 
 If a criterion fails, fix it with the full failure context — here, or through a Builder-tier dispatch with the `debug`
-work type when the slice was delegated — until the slice's criteria are green; § *When a fix fails twice* bounds it,
+work type when the slice was delegated — until the slice's criteria are green; § *When the evidence stops changing* bounds it,
 and a dispatch that returns `fix failed twice:` under `## Not finished` has reached that bound.
 The affected-test command runs once, at Slice Close. A slice blocked by a
 previous failure is noted and skipped for the next unblocked one. Then go to
@@ -408,7 +444,7 @@ When the ready set is exhausted, validate the work in closed slices:
    the full suite; that claim is made after Step 6's run, never from here.
 2. Run linter / type checker if configured
 3. Confirm all tests pass and no errors
-4. If anything fails: fix it (§ *When a fix fails twice* bounds the attempts), then re-run
+4. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test
 cannot start because of a practical obstacle (missing service, credential,
@@ -545,7 +581,7 @@ Next: /wrap-up-session
 A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`<this skill>/../../references/subagent-resilience.md`
 § *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
 
-- **Implementation or test failure**: § *When a fix fails twice*.
+- **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
 
