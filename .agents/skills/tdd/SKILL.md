@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first.
+description: Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for a slice's Test first criteria and by /debug for its fix step; use directly when asked to do TDD or to write the test first.
 argument-hint: "<criteria: AC ids | expected behaviour> [surface: globs]"
 disable-model-invocation: false
 harness: universal
@@ -8,8 +8,10 @@ harness: universal
 
 # /tdd — Red, Green, Refactor
 
-The one definition of the TDD rules. `/build` and `/debug` call it; nothing else
-restates it.
+The one definition of test-first work. It is called for the criteria a slice's
+`Test first` cell marks in § Build Order, by `/debug` for a fix, or when a person
+asks for it; nothing else restates it. Elsewhere a criterion needs a passing test
+when its slice closes, in whichever order the builder chose.
 
 **Called with** a list of criteria (an AC id, a legacy `TDD:` row (`<this skill>/../slice/references/plan-block.md` § *Legacy block*), or a bug's
 expected behaviour) and a surface (the files you may edit). **Returns** when every
@@ -17,13 +19,8 @@ criterion has a test that failed first and now passes, or stops naming the
 criterion it could not make fail. The loop, the order and the evidence rules below
 are internal — callers name what must be true.
 
-## The Iron Law
-
-No production code without a failing test first: a test written after the code tends to check what
-the code does rather than what the criterion asks.
-
-Code written before the test: delete it and start over. Do not keep it as
-"reference", do not adapt it, do not look at it.
+For the criteria it is given, the test comes first because a test written after
+the code tends to check what the code does rather than what the criterion asks.
 
 ## The Loop — once per criterion
 
@@ -54,15 +51,6 @@ is the proof. A fix with no test that failed first is a guess.
    the reported symptom, not a different error.
 2. Fix the root cause, not the symptom.
 3. Run the test green, then the surrounding tests, so the fix broke nothing.
-
-## Red flags — stop and start over with a failing test
-
-- Code written before test
-- Test written after implementation
-- Can't explain why test failed
-- Tests added later
-
-All of these mean: delete the code, start over with a failing test.
 
 ## When stuck
 

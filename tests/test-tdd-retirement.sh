@@ -9,8 +9,10 @@
 # D12) re-creates /tdd as the only definition and makes /build call it.
 #
 # This is an invariant test, not a history test: whatever else changes, the
-# red-flags list, the rationalization table and Prove-It live only in
-# .agents/skills/tdd/SKILL.md, /build invokes /tdd, and the "or at minimum"
+# loop and Prove-It live only in .agents/skills/tdd/SKILL.md, no rationalization
+# table or red-flags list comes back anywhere (specs/slice-close-checks.md
+# retired the red-flags list with the rule it enforced), /build invokes /tdd for
+# a slice's Test first criteria, and the "or at minimum"
 # commit escape — the repo's one written authorization to commit without
 # wrap-up — appears nowhere.
 . "$(dirname "$0")/lib.sh"
@@ -24,8 +26,7 @@ SWEEP_CTL="$(fixture_dir)"
 
 # ── The doctrine lives in /tdd ───────────────────────────────────────────────
 assert_file_matches "$TDD" '^name: tdd$' "Home: tdd/SKILL.md is the skill named tdd"
-assert_file_contains "$TDD" "Test written after implementation" \
-  "Home: /tdd carries the red-flags list"
+assert_file_contains "$TDD" "## The Loop" "Home: /tdd carries the red-green-refactor loop"
 assert_file_contains "$TDD" "Prove-It" "Home: /tdd carries Prove-It"
 assert_file_contains "$TDD" "testing-anti-patterns.md" \
   "Home: /tdd links the testing anti-patterns reference"
@@ -48,8 +49,8 @@ assert_file_not_matches "$BUILD" '\| *Excuse *\|' "Only: /build carries no ratio
 assert_file_not_matches "$BUILD" '^#+ *TDD Discipline' "Only: /build has no TDD Discipline section"
 
 # ── /build calls /tdd ────────────────────────────────────────────────────────
-assert_prose_contains "$BUILD" 'through `/tdd`: failing test first, then minimal implementation, then refactor' \
-  "Call: /build delegates each acceptance criterion to /tdd"
+assert_prose_contains "$BUILD" 'Run the criteria the slice'"'"'s `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor' \
+  "Call: /build sends a slice's Test first criteria to /tdd"
 
 # ── /debug runs its fix rows through /tdd; no writer emits a TDD: row ────────
 assert_prose_contains ".agents/skills/debug/SKILL.md" '`/debug` then runs the rows through `/tdd` itself' \

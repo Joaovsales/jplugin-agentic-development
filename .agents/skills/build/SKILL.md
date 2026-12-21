@@ -1,12 +1,13 @@
 ---
 name: build
-description: Execute the task plan in tasks/plans/<feature>.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
+description: Execute the task plan in tasks/plans/<feature>.md autonomously, closing each slice on passing tests, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
 argument-hint: ""
 ---
 
 # /build — Autonomous Build Orchestrator
 
-Execute the full plan from `tasks/plans/<feature>.md` autonomously using TDD.
+Execute the full plan from `tasks/plans/<feature>.md` autonomously. A slice closes on evidence:
+every acceptance criterion has a passing test and the declared checks exit 0.
 Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
 
 ## Model Routing
@@ -240,7 +241,7 @@ Before either path, read the whole `> Handover:` blockquote (every `>` line) of 
 and for UI work recheck the design approval receipt and the concept digest
 (`<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
 the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
-rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
+rules the delegation prompt below lists: a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
 auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
 **Delegation prompt must include** (a delegated slice only):
@@ -248,7 +249,8 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
   lists, copied from the spec
 - The relevant spec section from `specs/`
 - Paths to related source files
-- Instruction: "Run each acceptance criterion of the slice through `/tdd`: failing test first, then minimal implementation, then refactor"
+- Instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
+- The slice's `Test first` cell from § Build Order (`—` or absent: none are marked)
 - The slice's Surface from § Build Order, with the rule: edit only inside
   it; a file you must touch outside it is reported as
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
@@ -284,8 +286,10 @@ dispatch nothing more for it — no Step 3 attempt, no escalation — leave the 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
 
 Before Slice Close, read the slice's diff against its acceptance criteria in the spec. The check passes when every
-criterion is addressed by the change; each gap is fixed (or sent back to the implementing agent when the slice was
-delegated) and the check repeated.
+criterion is addressed by the change and names the test that exercises it; each gap, a criterion with no test
+included, is fixed (or sent back to the implementing agent when the slice was delegated) and the check repeated.
+Slice Close's affected-test run then shows those tests pass; the `/quality-gate` tests lens is the independent check
+that no criterion went untested.
 
 ### Step 3 — Fix Failures
 
@@ -299,7 +303,7 @@ Slice Close, the only place a header is marked `[x]`.
 ### Slice Close
 
 Slice Close fires when the slice's work returns with every acceptance criterion of
-the slice green through `/tdd`:
+the slice exercised by a passing test, and each `Test first` criterion run through `/tdd`:
 
 ```bash
 python3 <this skill>/../slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>
