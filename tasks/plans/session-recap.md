@@ -5,6 +5,8 @@
 ### Slice 1/7 — Records
 - [ ] Records — window and ingest: the config, the window, light-line validation, the scrub and the pending file
 
+> Dispatched: attempt 1 · gate base 7aeff90882717f557cd6728a08ed2f5ebf794eba · 2026-12-21T14:05Z
+
 ### Slice 2/7 — Deep counts
 - [ ] Deep counts — deep: event counting in the window and the route
 

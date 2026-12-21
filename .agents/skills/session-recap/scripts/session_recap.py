@@ -1,0 +1,713 @@
+#!/usr/bin/env python3
+"""session_recap.py — the one writer of a session-recap data repository.
+
+specs/session-recap.md is the contract. A weekly run of `/session-recap` lists
+sessions, asks Scout-tier readers to label them, and hands everything it learns
+to this script, which owns every count, date and file:
+
+  window   the run's window, from the remote's newest snapshot of the source
+  ingest   light lines (project, cloud) or label lines (local) into the pending file
+  deep     event pages of one session into its deep counts and route
+  local    a laptop's transcripts into full lines and prompt packets
+  publish  the pending files into one snapshot, every recap, one commit, one push
+  analysis the weekly recommendations into analyses/<Monday>.md
+
+The data repository holds `config.json` (only the zone), append-only
+`snapshots/<source>/<to>.jsonl`, `recaps/<Monday>.md` and
+`analyses/<Monday>.md`. Work in progress lives in `.pending/<source>/`, which
+is gitignored. Every read of the store comes from the fetched remote branch, so
+a commit that was never pushed moves nothing.
+
+Every subcommand prints one JSON summary line on stdout. A refusal prints its
+reason on stderr and exits 2.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+SKILLS_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(SKILLS_DIR, "task-registry", "scripts"))
+sys.path.insert(0, os.path.join(SKILLS_DIR, "eval", "scripts"))
+
+from registry.lanes import catalogue  # noqa: E402
+from registry.redaction import MASK, Redactor  # noqa: E402
+
+SCHEMA = 1
+SOURCE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+FILE_SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+KINDS = ("project", "cloud", "local")
+SETTLE = dt.timedelta(minutes=60)
+WEEK = dt.timedelta(days=7)
+PENDING = ".pending"
+GITHUB_API = "https://api.github.com"
+PUSH_ATTEMPTS = 3
+REQUEST_MAX = 200
+PACKET_MAX = 8192
+DEEP_CANDIDATES = 10
+
+GOAL_CATEGORIES = ("feature", "fix", "refactor", "docs", "planning", "research", "review", "ops", "other")
+OUTCOMES = ("done", "partial", "abandoned", "blocked", "unclear")
+FRICTION = ("slow-tests", "permission-prompts", "tool-errors", "context-limit", "wrong-lane",
+            "skill-instructions", "review-loop", "environment", "auth-or-network", "other")
+FRICTION_MAX = 5
+LABEL_FIELDS = ("request", "goal_category", "lane_inferred", "outcome", "corrections", "friction")
+COMPUTED_FIELDS = ("session_id", "thread_title", "role", "repo", "branch", "model", "started_at",
+                   "last_activity_at", "cost_usd", "tokens")
+NULLABLE_COMPUTED = ("repo", "branch")
+TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
+DEEP_FIELDS = ("skills", "subagents_by_type", "tool_calls", "route_source", "lane_actual", "lane_candidates")
+ROLES = ("session", "coordinator")
+
+
+class Refusal(Exception):
+    """A run that cannot go on: reported on stderr, exit 2."""
+
+
+# --- time ---------------------------------------------------------------------
+
+def now() -> dt.datetime:
+    fixed = os.environ.get("SESSION_RECAP_NOW")
+    if fixed:
+        value = parse_instant(fixed)
+        if value is None:
+            raise Refusal(f"SESSION_RECAP_NOW is not an ISO 8601 instant: {fixed}")
+        return value
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def parse_instant(text: object) -> Optional[dt.datetime]:
+    """An aware datetime from an ISO 8601 instant with an offset or `Z`, else None."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        value = dt.datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    return value if value.tzinfo is not None else None
+
+
+def utc_iso(value: dt.datetime) -> str:
+    return value.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise Refusal(f"unknown time zone: {name}")
+
+
+def monday_of(instant: dt.datetime, tz: ZoneInfo) -> dt.date:
+    local = instant.astimezone(tz).date()
+    return local - dt.timedelta(days=local.weekday())
+
+
+def local_midnight(day: dt.date, tz: ZoneInfo) -> dt.datetime:
+    return dt.datetime(day.year, day.month, day.day, tzinfo=tz)
+
+
+def settled_to(current: dt.datetime, tz: ZoneInfo) -> dt.datetime:
+    """The most recent local Monday 00:00 that is at least 60 minutes ago."""
+    return local_midnight(monday_of(current - SETTLE, tz), tz)
+
+
+def is_monday(text: object) -> bool:
+    if not isinstance(text, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return False
+    try:
+        return dt.date.fromisoformat(text).weekday() == 0
+    except ValueError:
+        return False
+
+
+# --- the scrub ----------------------------------------------------------------
+
+_REDACTOR = Redactor()
+_WHITESPACE = re.compile(r"\s+")
+_TOKENS = (
+    re.compile(r"(?<![A-Za-z0-9_-])(?:ghp_|gho_|github_pat_|sk-)[A-Za-z0-9_-]{20,}"),
+    re.compile(r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"),
+    re.compile(r"(?<![A-Za-z0-9_-])xox[bp]-[A-Za-z0-9-]+"),
+)
+_ASSIGNMENT = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*(?:_KEY|_TOKEN|_SECRET))=\S*", re.IGNORECASE)
+_HOME_PATHS = (
+    re.compile(r"(?<![\w.~-])/(?:Users|home)/[^/\s]+"),
+    re.compile(r"(?<![\w.~-])/root(?![\w.-])"),
+)
+
+
+def scrub(text: str) -> str:
+    """The one scrub every stored string passes (§ Data models)."""
+    out = _WHITESPACE.sub(" ", text).strip()
+    out = _REDACTOR.scrub(out)
+    for pattern in _TOKENS:
+        out = pattern.sub(MASK, out)
+    out = _ASSIGNMENT.sub(lambda m: f"{m.group(1)}={MASK}", out)
+    for pattern in _HOME_PATHS:
+        out = pattern.sub("~", out)
+    return out
+
+
+def scrub_value(value: object) -> object:
+    """Every string inside `value`, keys included, scrubbed."""
+    if isinstance(value, str):
+        return scrub(value)
+    if isinstance(value, list):
+        return [scrub_value(v) for v in value]
+    if isinstance(value, dict):
+        return {scrub(str(k)): scrub_value(v) for k, v in value.items()}
+    return value
+
+
+# --- the data repository ------------------------------------------------------
+
+def git(data: str, *args: str, check: bool = True, input_text: Optional[str] = None,
+        env: Optional[Mapping[str, str]] = None) -> subprocess.CompletedProcess:
+    proc = subprocess.run(["git", "-C", data, *args], capture_output=True, text=True, input=input_text,
+                          env={**os.environ, **env} if env else None)
+    if check and proc.returncode != 0:
+        raise Refusal(f"git {' '.join(args)} failed: {proc.stderr.strip() or proc.stdout.strip()}")
+    return proc
+
+
+@dataclass
+class Store:
+    """The data repository as the fetched remote branch shows it."""
+
+    data: str
+    branch: str
+    files: Dict[str, str] = field(default_factory=dict)
+
+    @property
+    def ref(self) -> str:
+        return f"refs/remotes/origin/{self.branch}"
+
+    def config_tz(self) -> Optional[str]:
+        text = self.files.get("config.json")
+        if text is None:
+            return None
+        try:
+            tz = json.loads(text).get("tz")
+        except (ValueError, AttributeError):
+            raise Refusal("config.json on the remote is not a JSON object with a tz")
+        if not isinstance(tz, str):
+            raise Refusal("config.json on the remote has no tz")
+        return tz
+
+    def snapshots(self) -> List["Snapshot"]:
+        return sorted((parse_snapshot(path, text) for path, text in self.files.items()
+                       if path.startswith("snapshots/") and path.endswith(".jsonl")),
+                      key=lambda s: (s.to, s.source))
+
+    def source_snapshots(self, source: str) -> List["Snapshot"]:
+        return [s for s in self.snapshots() if s.source == source]
+
+    def analysis_headers(self) -> Dict[str, Dict[str, str]]:
+        headers = {}
+        for path, text in self.files.items():
+            match = re.fullmatch(r"analyses/(\d{4}-\d{2}-\d{2})\.md", path)
+            if match:
+                headers[match.group(1)] = front_matter(text)
+        return headers
+
+
+def checkout(data: str) -> str:
+    """The branch of a data checkout, refusing a directory that is not one."""
+    if not os.path.isdir(data):
+        raise Refusal(f"--data is not a directory: {data}")
+    top = git(data, "rev-parse", "--show-toplevel", check=False)
+    if top.returncode != 0 or os.path.realpath(top.stdout.strip()) != os.path.realpath(data):
+        raise Refusal(f"--data is not a git checkout: {data}")
+    branch = git(data, "symbolic-ref", "--short", "HEAD", check=False)
+    if branch.returncode != 0:
+        raise Refusal(f"--data has a detached HEAD: {data}")
+    return branch.stdout.strip()
+
+
+def fetch_store(data: str) -> Store:
+    branch = checkout(data)
+    git(data, "fetch", "--quiet", "origin")
+    store = Store(data, branch)
+    if git(data, "rev-parse", "--verify", "--quiet", store.ref, check=False).returncode != 0:
+        return store    # the remote has no commit on this branch yet
+    names = git(data, "ls-tree", "-r", "--name-only", "-z", store.ref).stdout.split("\0")
+    for name in filter(None, names):
+        if name.startswith(("snapshots/", "analyses/")) or name in ("config.json", ".gitignore"):
+            store.files[name] = git(data, "show", f"{store.ref}:{name}").stdout
+    return store
+
+
+def front_matter(text: str) -> Dict[str, str]:
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    if not match:
+        return {}
+    pairs = (line.split(":", 1) for line in match.group(1).splitlines() if ":" in line)
+    return {k.strip(): v.strip() for k, v in pairs}
+
+
+# --- snapshots ----------------------------------------------------------------
+
+@dataclass
+class Snapshot:
+    path: str
+    run: dict
+    sessions: List[dict]
+
+    @property
+    def source(self) -> str:
+        return self.run["source"]
+
+    @property
+    def to(self) -> dt.datetime:
+        return parse_instant(self.run["to"])
+
+    @property
+    def start(self) -> dt.datetime:
+        return parse_instant(self.run["from"])
+
+
+def parse_snapshot(path: str, text: str) -> Snapshot:
+    lines = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            raise Refusal(f"{path}:{n}: not JSON")
+        if not isinstance(line, dict) or line.get("schema") != SCHEMA:
+            raise Refusal(f"{path}:{n}: unknown schema {line.get('schema') if isinstance(line, dict) else None!r}")
+        lines.append(line)
+    if not lines or lines[0].get("kind") != "run" or parse_instant(lines[0].get("to")) is None \
+            or parse_instant(lines[0].get("from")) is None:
+        raise Refusal(f"{path}: the first line is not a run line")
+    return Snapshot(path, lines[0], lines[1:])
+
+
+# --- window cost --------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Observation:
+    """One session line, placed in time by the `to` of its snapshot."""
+
+    to: dt.datetime
+    source: str
+    line: dict
+
+    @property
+    def cost(self) -> Optional[float]:
+        return self.line.get("cost_usd")
+
+    @property
+    def basis(self) -> Optional[str]:
+        return self.line.get("cost_basis")
+
+
+def observations(snapshots: Iterable[Snapshot]) -> Dict[str, List[Observation]]:
+    by_session: Dict[str, List[Observation]] = {}
+    for snap in snapshots:
+        for line in snap.sessions:
+            by_session.setdefault(line["session_id"], []).append(Observation(snap.to, snap.source, line))
+    return by_session
+
+
+def previous(history: Sequence[Observation], obs: Observation) -> Optional[Observation]:
+    """The newest earlier line for the session with the same cost basis; at a
+    shared `to`, the one with the greatest cost."""
+    earlier = [o for o in history if o.to < obs.to and o.basis == obs.basis and o.cost is not None]
+    if not earlier:
+        return None
+    newest = max(o.to for o in earlier)
+    return max((o for o in earlier if o.to == newest), key=lambda o: o.cost)
+
+
+def window_cost(history: Sequence[Observation], obs: Observation) -> Optional[float]:
+    """The session's spend since its previous line; None for an unpriced line."""
+    if obs.cost is None:
+        return None
+    prior = previous(history, obs)
+    return round(obs.cost - (prior.cost if prior else 0.0), 6)
+
+
+def window_tokens(history: Sequence[Observation], obs: Observation) -> Dict[str, int]:
+    prior = previous(history, obs)
+    tokens = obs.line.get("tokens") or {}
+    before = prior.line.get("tokens") or {} if prior else {}
+    return {k: tokens.get(k, 0) - before.get(k, 0) for k in TOKEN_KEYS}
+
+
+# --- lanes and routes ---------------------------------------------------------
+
+def runnable_lanes() -> Dict[str, Tuple[str, ...]]:
+    """Runnable lane name -> chain of skill names without the slash; `none` and deferred lanes left out."""
+    lanes = catalogue()
+    deferred = lanes.deferred
+    return {name: tuple(step.lstrip("/") for step in lanes.lane(name).chain)
+            for name in lanes.names if name != "none" and name not in deferred}
+
+
+def route(skills: Sequence[str], go_lane: Optional[str] = None) -> Dict[str, object]:
+    """§ Route source: the first match wins."""
+    if go_lane is not None:
+        return {"route_source": "go", "lane_actual": go_lane, "lane_candidates": None}
+    if not skills:
+        return {"route_source": "none", "lane_actual": None, "lane_candidates": None}
+    first = skills[0]
+    lanes = runnable_lanes()
+    if first == "build":
+        holders = sorted(n for n, chain in lanes.items() if "build" in chain)
+        return {"route_source": "ambiguous", "lane_actual": None, "lane_candidates": holders}
+    starters = sorted(n for n, chain in lanes.items() if chain and chain[0] == first)
+    if len(starters) == 1:
+        return {"route_source": "direct-skill", "lane_actual": starters[0], "lane_candidates": None}
+    if starters:
+        return {"route_source": "ambiguous", "lane_actual": None, "lane_candidates": starters}
+    return {"route_source": "unrouted", "lane_actual": None, "lane_candidates": None}
+
+
+UNKNOWN_ROUTE = {"route_source": "unknown", "lane_actual": None, "lane_candidates": None}
+
+
+def skill_name(raw: str) -> str:
+    """A skill without its plugin prefix or slash: `jplugin:debug` and `/debug` are `debug`."""
+    return raw.strip().lstrip("/").split(":")[-1]
+
+
+# --- the pending files --------------------------------------------------------
+
+@dataclass
+class Pending:
+    data: str
+    source: str
+
+    @property
+    def dir(self) -> str:
+        return os.path.join(self.data, PENDING, self.source)
+
+    def path(self, name: str) -> str:
+        return os.path.join(self.dir, name)
+
+    def run(self) -> dict:
+        try:
+            with open(self.path("run.json"), encoding="utf-8") as fh:
+                return json.load(fh)
+        except FileNotFoundError:
+            raise Refusal(f"no window for source {self.source}: run `window` first")
+
+    def save_run(self, run: dict) -> None:
+        write_json(self.path("run.json"), run)
+
+    def light(self) -> Dict[str, dict]:
+        path = self.path("light.jsonl")
+        if not os.path.exists(path):
+            return {}
+        with open(path, encoding="utf-8") as fh:
+            lines = [json.loads(line) for line in fh if line.strip()]
+        return {line["session_id"]: line for line in lines}
+
+    def has_light(self) -> bool:
+        return os.path.exists(self.path("light.jsonl"))
+
+    def save_light(self, lines: Mapping[str, dict]) -> None:
+        os.makedirs(self.dir, exist_ok=True)
+        with open(self.path("light.jsonl"), "w", encoding="utf-8") as fh:
+            for sid in sorted(lines):
+                fh.write(dumps(lines[sid]) + "\n")
+
+    def deep(self) -> Dict[str, dict]:
+        found = {}
+        if os.path.isdir(self.dir):
+            for name in sorted(os.listdir(self.dir)):
+                if name.startswith("deep-") and name.endswith(".json"):
+                    with open(os.path.join(self.dir, name), encoding="utf-8") as fh:
+                        counts = json.load(fh)
+                    found[counts["session_id"]] = counts
+        return found
+
+    def deep_path(self, session: str) -> str:
+        return self.path(f"deep-{file_id(session)}.json")
+
+
+def file_id(session: str) -> str:
+    if not FILE_SAFE_ID.fullmatch(session):
+        raise Refusal(f"session id is not a plain name: {session!r}")
+    return session
+
+
+def dumps(value: object) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ": "))
+
+
+def write_json(path: str, value: object) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(dumps(value) + "\n")
+
+
+def window_of(run: dict) -> Tuple[dt.datetime, dt.datetime, ZoneInfo]:
+    return parse_instant(run["from"]), parse_instant(run["to"]), zone(run["tz"])
+
+
+def week_of(instant: dt.datetime, run: dict) -> str:
+    """The local Monday of an instant's week, the window's last week for one at or after `to`."""
+    start, end, tz = window_of(run)
+    if instant >= end:
+        instant = end - WEEK
+    return monday_of(instant, tz).isoformat()
+
+
+def last_week(run: dict) -> str:
+    _, end, tz = window_of(run)
+    return monday_of(end - WEEK, tz).isoformat()
+
+
+# --- window -------------------------------------------------------------------
+
+def newest_run_line(store: Store, source: str) -> Optional[dict]:
+    snaps = store.source_snapshots(source)
+    return snaps[-1].run if snaps else None
+
+
+def cmd_window(args: argparse.Namespace) -> dict:
+    source = check_source(args.source)
+    store = fetch_store(args.data)
+    remote_tz = store.config_tz()
+    if remote_tz is None and not args.tz:
+        raise Refusal("the data repository has no config.json yet: pass --tz on the first run")
+    if remote_tz is not None and args.tz and args.tz != remote_tz:
+        raise Refusal(f"--tz {args.tz} differs from config.json's {remote_tz}")
+    tz_name = remote_tz or args.tz
+    tz = zone(tz_name)
+    newest = newest_run_line(store, source)
+    if newest is not None and newest.get("source_kind") != args.kind:
+        raise Refusal(f"--kind {args.kind} differs from source {source}'s {newest.get('source_kind')}")
+    end = settled_to(now(), tz)
+    start = parse_instant(newest["to"]) if newest else local_midnight(end.date() - WEEK, tz)
+    pending = Pending(args.data, source)
+    shutil.rmtree(pending.dir, ignore_errors=True)
+    os.makedirs(pending.dir)
+    pending.save_run({"source": source, "source_kind": args.kind, "tz": tz_name,
+                      "from": start.isoformat(), "to": end.isoformat(), "refused": 0, "invalid_labels": 0})
+    return {"from": start.isoformat(), "to": end.isoformat(), "empty": start >= end}
+
+
+def check_source(source: str) -> str:
+    if not SOURCE_RE.fullmatch(source or ""):
+        raise Refusal(f"--source is not a slug ([a-z0-9][a-z0-9-]{{0,39}}): {source!r}")
+    return source
+
+
+# --- ingest -------------------------------------------------------------------
+
+class LineRefused(Exception):
+    pass
+
+
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_cost(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+
+
+def validate_labels(raw: Mapping[str, object], lanes: Iterable[str]) -> Tuple[dict, int]:
+    """The judged fields, each held to § Labels; an out-of-range value is null and counted."""
+    labels, invalid = {}, 0
+
+    def take(name: str, ok: bool, value: object) -> None:
+        nonlocal invalid
+        if raw.get(name) is None:
+            labels[name] = None
+        elif ok:
+            labels[name] = value
+        else:
+            labels[name] = None
+            invalid += 1
+
+    request = raw.get("request")
+    take("request", isinstance(request, str), scrub(request)[:REQUEST_MAX] if isinstance(request, str) else None)
+    take("goal_category", raw.get("goal_category") in GOAL_CATEGORIES, raw.get("goal_category"))
+    take("lane_inferred", raw.get("lane_inferred") in set(lanes), raw.get("lane_inferred"))
+    take("outcome", raw.get("outcome") in OUTCOMES, raw.get("outcome"))
+    take("corrections", _is_count(raw.get("corrections")), raw.get("corrections"))
+    friction = raw.get("friction")
+    friction_ok = (isinstance(friction, list) and len(friction) <= FRICTION_MAX
+                   and len(set(map(str, friction))) == len(friction)
+                   and all(isinstance(f, str) and f in FRICTION for f in friction))
+    take("friction", friction_ok, friction)
+    return labels, invalid
+
+
+def validate_light(raw: object, run: dict) -> dict:
+    """A light line as § Snapshots defines it, or LineRefused naming what is wrong."""
+    if not isinstance(raw, dict):
+        raise LineRefused("not a JSON object")
+    start, end, _ = window_of(run)
+    for name in COMPUTED_FIELDS:
+        if name not in raw and name not in NULLABLE_COMPUTED:
+            raise LineRefused(f"missing {name}")
+    for name in ("session_id", "thread_title", "model"):
+        if not isinstance(raw[name], str) or not raw[name].strip():
+            raise LineRefused(f"{name} is not a non-empty string")
+    for name in NULLABLE_COMPUTED:
+        if raw.get(name) is not None and not isinstance(raw[name], str):
+            raise LineRefused(f"{name} is not a string or null")
+    if raw["role"] not in ROLES:
+        raise LineRefused(f"role is not one of {', '.join(ROLES)}")
+    started, active = parse_instant(raw["started_at"]), parse_instant(raw["last_activity_at"])
+    if started is None or active is None:
+        raise LineRefused("started_at or last_activity_at is not an ISO 8601 instant")
+    if started > active:
+        raise LineRefused("started_at is after last_activity_at")
+    if raw["role"] == "session" and active < start:
+        raise LineRefused("last active before the window's from")
+    if raw["role"] == "session" and started >= end:
+        raise LineRefused("started at or after the window's to")
+    if not _is_cost(raw["cost_usd"]):
+        raise LineRefused("cost_usd is not a number at least 0")
+    tokens = raw["tokens"]
+    if not isinstance(tokens, dict) or not all(_is_count(tokens.get(k)) for k in TOKEN_KEYS):
+        raise LineRefused("tokens is not {input, output, cache_read, cache_write} of counts at least 0")
+    line = {name: raw.get(name) for name in COMPUTED_FIELDS}
+    line["tokens"] = {k: tokens[k] for k in TOKEN_KEYS}
+    line["started_at"], line["last_activity_at"] = utc_iso(started), utc_iso(active)
+    return line
+
+
+def read_jsonl(path: str) -> List[Tuple[int, object]]:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw_lines = fh.read().splitlines()
+    except OSError as exc:
+        raise Refusal(f"cannot read --in {path}: {exc.strerror}")
+    out = []
+    for n, text in enumerate(raw_lines, 1):
+        if not text.strip():
+            continue
+        try:
+            out.append((n, json.loads(text)))
+        except ValueError:
+            out.append((n, None))
+    return out
+
+
+def cmd_ingest(args: argparse.Namespace) -> dict:
+    source = check_source(args.source)
+    checkout(args.data)
+    pending = Pending(args.data, source)
+    run = pending.run()
+    lanes = runnable_lanes()
+    lines = pending.light()
+    refused: List[str] = []
+    invalid = stored = 0
+    for n, raw in read_jsonl(args.input):
+        name = raw.get("session_id") if isinstance(raw, dict) and isinstance(raw.get("session_id"), str) \
+            else f"line {n}"
+        try:
+            if run["source_kind"] == "local":
+                sid, labels, bad = label_line(raw, lines, lanes)
+                lines[sid].update(labels)
+            else:
+                line = validate_light(raw, run)
+                labels, bad = validate_labels(raw, lanes)
+                if line["role"] == "coordinator":
+                    if run["source_kind"] != "project":
+                        raise LineRefused("a coordinator line outside a project source")
+                    others = [s for s, l in lines.items() if l["role"] == "coordinator" and s != line["session_id"]]
+                    if others:
+                        raise LineRefused(f"a second coordinator line (already {others[0]})")
+                line = scrub_value(line)
+                line.update(labels)
+                week_at = parse_instant(run["to"]) if line["role"] == "coordinator" \
+                    else parse_instant(line["last_activity_at"])
+                line.update({"schema": SCHEMA, "kind": "session", "source": source,
+                             "week": week_of(week_at, run), "cost_basis": "list", **UNKNOWN_ROUTE})
+                lines[line["session_id"]] = line
+        except LineRefused as exc:
+            refused.append(f"{scrub(name)}: {exc}")
+            continue
+        invalid += bad
+        stored += 1
+    pending.save_light(lines)
+    run["refused"] = run.get("refused", 0) + len(refused)
+    run["invalid_labels"] = run.get("invalid_labels", 0) + invalid
+    pending.save_run(run)
+    candidates = [] if run["source_kind"] == "local" else deep_candidates(args.data, run, lines)
+    return {"stored": stored, "refused": refused, "invalid_labels": invalid, "deep_candidates": candidates}
+
+
+def label_line(raw: object, lines: Mapping[str, dict], lanes: Iterable[str]) -> Tuple[str, dict, int]:
+    """A local label line: its session id, which `local` must have written, and its judged fields."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("session_id"), str):
+        raise LineRefused("missing session_id")
+    sid = raw["session_id"]
+    if sid not in lines:
+        raise LineRefused("no line from `local` for this session")
+    labels, bad = validate_labels(raw, lanes)
+    return sid, labels, bad
+
+
+def deep_candidates(data: str, run: dict, lines: Mapping[str, dict]) -> List[str]:
+    """Up to ten sessions, coordinators left out, costliest window cost first."""
+    store = fetch_store(data)
+    history = observations(store.snapshots())
+    end = parse_instant(run["to"])
+    costs = []
+    for sid, line in lines.items():
+        if line["role"] == "coordinator":
+            continue
+        obs = Observation(end, run["source"], line)
+        costs.append((window_cost(history.get(sid, []), obs) or 0.0, sid))
+    costs.sort(key=lambda c: (-c[0], c[1]))
+    return [sid for _, sid in costs[:DEEP_CANDIDATES]]
+
+
+# --- the command line ---------------------------------------------------------
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="session_recap.py", description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("window")
+    s.add_argument("--data", required=True)
+    s.add_argument("--source", required=True)
+    s.add_argument("--kind", required=True, choices=KINDS)
+    s.add_argument("--tz")
+    s.set_defaults(func=cmd_window)
+
+    s = sub.add_parser("ingest")
+    s.add_argument("--data", required=True)
+    s.add_argument("--source", required=True)
+    s.add_argument("--in", dest="input", required=True)
+    s.set_defaults(func=cmd_ingest)
+    return p
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = parser().parse_args(argv)
+    try:
+        summary = args.func(args)
+    except Refusal as exc:
+        print(f"session_recap: {exc}", file=sys.stderr)
+        return 2
+    print(dumps(summary))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
