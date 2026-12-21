@@ -27,9 +27,9 @@ implementation_paths:
 
 ## Summary
 
-A slice closes on evidence, not on the order the work was done in. Every
-acceptance criterion has a passing test, and the project's declared lint and
-type-check commands exit 0. Writing the test first is a choice `/slice` makes
+A slice closes on evidence, not on the order the work was done in: every
+acceptance criterion has a passing test. The project's declared lint and
+type-check commands run once, before the quality gate. Writing the test first is a choice `/slice` makes
 per criterion, no longer a rule for every criterion. This is the first of three
 changes that make `/build` leaner; `specs/standards-single-home.md` and
 `specs/lean-build-skill.md` build on it, in that order.
@@ -46,17 +46,16 @@ Typecheck: <command>
 
 Each line is optional. `/build` runs every declared check in two places:
 
-- **At Slice Close**, before `slice_outcome.py`. A check that exits non-zero
-  sends the slice back to Step 3 with the tool's own output as the failure, and
-  `slice_outcome.py` does not run until every check exits 0. The fix is made
-  directly; a lint or type error needs no regression test written first. A
-  handover whose `> Outcome:` says `slice_result=True` therefore means the
-  checks passed too, and the handover gains no new line. For a parallel batch
-  the checks run once, centrally, where the affected tests run.
+- **In Phase 2**, once, with the affected-test run after the last slice closes.
+  Only an error in a file the build changed is a failure, fixed directly; a lint
+  or type error needs no regression test written first. An error in a file the
+  build did not touch is reported and does not stop the build. Slices do not
+  wait on the checks: a slice closes on its tests, so existing lint debt never
+  holds a slice open.
 - **In Phase 3**, with the affected-test re-run that follows the quality gate's
   fixes.
 
-Phase 2's step "Run linter / type checker if configured" is deleted. A project
+Phase 2's old step "Run linter / type checker if configured" is replaced. A project
 that declares neither line gets no static check from `/build`, and no skill
 searches for a linter or guesses a command. The reason is the one behind the
 declared test commands: a check either has a command a human chose, or it does
@@ -103,19 +102,17 @@ exists.
 
 ## Outputs
 
-- A slice header marked `[x]` only when the declared checks and the affected
-  tests pass.
+- A slice header marked `[x]` only when the affected tests pass.
+- A Phase 2 that fails only on declared-check errors in files the build changed.
 - A `Test first` column in every § Build Order `/slice` writes from now on.
 
 ## Edge Cases
 
 - **Neither line declared.** `/build` runs no static check and reports nothing
   about it. This repository declares neither.
-- **A check fails on code the slice did not touch.** The failure is reported
-  with the tool's output and the slice stays open. The builder fixes it, or ends
-  the slice on the blocked exit: a `[BLOCKED] <reason> | tried: <…> | needs: <…>`
-  line that leaves the header `[ ]`
-  (`.agents/skills/build/references/harness-dispatch.md` § *Blocked exit*).
+- **A check fails on code the build did not touch.** The error is reported
+  with the tool's output and the build goes on; pre-existing lint debt is the
+  project's to clear, not a gate on this build.
 - **Editing the linter configuration to pass.** Gate integrity already reports a
   change to the common configuration files (`eslint.config.*`, `pyproject.toml`,
   `ruff.toml`, `mypy.ini` and the rest of `DEFAULT_PROTECTED` in
@@ -149,7 +146,7 @@ exists.
 | 2 | Who marks a criterion test-first? | `/slice`, in a `Test first` column of § Build Order | user | The planner sees which criteria carry risk; the builder reads one cell |
 | 3 | When a slice marks nothing, who decides? | The builder, freely | user | — |
 | 4 | Where do lint and type-check commands come from? | `Lint:` and `Typecheck:` lines below the `AGENTS.md` end marker | user | Same contract as `Full suite:`; no discovery |
-| 5 | Where do the declared checks run? | In `/build` only: at Slice Close and with Phase 3's re-run after the gate's fixes | assumed | Slice close returns the failure while the change is fresh. `/quality-gate` is left alone because its receipt records one test command and has no field for a second result; the pre-push hook covers the other lanes |
+| 5 | Where do the declared checks run? | In `/build` only: once in Phase 2 and with Phase 3's re-run after the gate's fixes, failing only on errors in files the build changed | user | Per-slice gating made existing lint debt hold slices open; one run before the gate still returns the failure while the change is fresh. `/quality-gate` is left alone because its receipt records one test command and has no field for a second result; the pre-push hook covers the other lanes |
 | 6 | Do the checks go through `cached-suite.sh`? | No, they run directly | assumed | They take seconds and hold no suite slot |
 | 7 | Does `/debug` keep its failing test first? | Yes | assumed | A reproduction is the proof of a fix; Joao's decision was about feature work in `/build` |
 | 8 | Does this repository declare `Lint:` or `Typecheck:`? | No | assumed | It has no linter in CI today; adding one is its own change |
@@ -160,11 +157,11 @@ exists.
 ## Acceptance Criteria
 
 - AC1: The `AGENTS.md` managed block documents `Lint: <command>` and `Typecheck: <command>` as optional lines below the end marker, and `tests/test-instruction-budget.sh` passes.
-- AC2: `/build` runs each declared check at Slice Close before `slice_outcome.py` and again with Phase 3's affected-test re-run, marks a header `[x]` only when every check exits 0, runs none when none is declared, and no longer contains the Phase 2 step "Run linter / type checker if configured".
+- AC2: `/build` runs each declared check once in Phase 2 and again with Phase 3's affected-test re-run, fails only on errors in files the build changed, does not gate Slice Close on them, runs none when none is declared, and no longer contains the Phase 2 step "Run linter / type checker if configured".
 - AC3: The § Build Order template in `/slice` has a `Test first` column with the rule for filling it, and `slice.py validate` and `ready` exit 0 on a Build Order with the column and on one without it.
 - AC4: `/build` and the delegated-slice brief require a passing test for every acceptance criterion at slice close, have the per-slice compliance check name the test for each criterion, send only `Test first` criteria through `/tdd`, and no longer tell the builder to run each criterion through `/tdd`.
 - AC5: `/tdd` has no rule covering all production code, no instruction to delete code written before its test and no red-flags list; it keeps the loop and Prove-It, and its description names when it is called.
-- AC6: None of these says that every task or criterion is built test-first: `AGENTS.md` workflow step 4, `README.md`'s workflow diagram and Iron Laws list, the `improve` and `build` lanes, the `improve` routine prompt, `/yolo` and `/auto-push`. Each describes a slice as closing on passing tests and declared checks.
+- AC6: None of these says that every task or criterion is built test-first: `AGENTS.md` workflow step 4, `README.md`'s workflow diagram and Iron Laws list, the `improve` and `build` lanes, the `improve` routine prompt, `/yolo` and `/auto-push`. Each describes a slice as closing on passing tests.
 
 ## Implementation Paths
 
@@ -186,7 +183,7 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slices 1, 3 a
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Declared checks | `Lint:` and `Typecheck:` lines are documented and run at Slice Close and in Phase 3; nothing is run when none is declared | `AGENTS.md`, `.agents/skills/build/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh` | — | 1, 2 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh` | 4 files · 4 systems · 2 ACs |
+| 1 | Declared checks | `Lint:` and `Typecheck:` lines are documented and run once in Phase 2 and again in Phase 3; nothing is run when none is declared | `AGENTS.md`, `.agents/skills/build/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh` | — | 1, 2 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh` | 4 files · 4 systems · 2 ACs |
 | 2 | Test first column | the Build Order template carries a `Test first` column with the rule for filling it, and `slice.py` accepts a table with or without it | `.agents/skills/slice/SKILL.md`, `tests/test-slice.sh`, `tests/fixtures/slice/**` | — | 3 | `bash tests/test-slice.sh` | 3 files · 2 systems · 1 AC |
 | 3 | Tests at slice close | `/build`, the delegated-slice brief and `/tdd` require a passing test per criterion at slice close and test-first only for marked criteria | `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/delegated-slice.md`, `.agents/skills/tdd/SKILL.md`, `README.md`, `tests/test-slice-close-checks.sh`, `tests/test-tdd-retirement.sh`, `tests/test-skill-contradictions.sh`, `tests/test-doc-conventions.sh` | 1, 2 | 4, 5 | `bash tests/test-slice-close-checks.sh && bash tests/test-tdd-retirement.sh && bash tests/test-skill-contradictions.sh && bash tests/test-doc-conventions.sh && bash tests/test-skills-table.sh` | 8 files · 6 systems · 2 ACs |
 | 4 | Other statements of the rule | the workflow summary, the lanes, the routine prompt, `/yolo` and `/auto-push` describe a slice closing on passing tests and declared checks | `AGENTS.md`, `README.md`, `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/build.md`, `.agents/skills/wrap-up-session/references/routine-prompts/improve.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh`, `tests/test-routines-contract.sh`, `tests/test-go-lanes.sh` | 3 | 6 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-routines-contract.sh && bash tests/test-go-lanes.sh && bash tests/test-instruction-budget.sh` | 11 files · 9 systems · 1 AC |

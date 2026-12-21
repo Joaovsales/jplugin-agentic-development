@@ -320,7 +320,7 @@ Feature Request
 /plan ──► interviews you → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
     │
     ▼  (fresh session started with the build prompt)
-/build ──► pre-flight files the slices → ready set → each slice closes on passing tests + declared checks (sub-agents for parallel slices) → handovers → quality-gate → spec validation
+/build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate → spec validation
     │
     ▼  (all tasks done)
 /security-scan ──► audit changed files for OWASP issues
@@ -454,7 +454,7 @@ This workflow is built on patterns that prevent common AI agent failure modes:
 - Debug: "No fixes without root cause investigation first"
 - Verify: "No completion claims without fresh verification evidence"
 
-**Evidence at the slice boundary** — A slice closes when every acceptance criterion has a passing test and the declared `Lint:` / `Typecheck:` checks exit 0. Writing the test first is a per-criterion choice `/slice` marks, not a rule for all code; `/debug` still reproduces a bug with a failing test before the fix.
+**Evidence at the slice boundary** — A slice closes when every acceptance criterion has a passing test; the declared `Lint:` / `Typecheck:` checks run once before the quality gate. Writing the test first is a per-criterion choice `/slice` marks, not a rule for all code; `/debug` still reproduces a bug with a failing test before the fix.
 
 **Two-Stage Review** — Every task in `/build` passes through spec compliance review AND code quality review before proceeding.
 

@@ -227,7 +227,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert <id> --spec
 
 | From | To | Trigger |
 |------|----|---------|
-| open | done | every criterion has a passing test (`Test first` criteria through `/tdd`), the declared checks exit 0, `check` exits 0 or 1, the handover is written and the header is `[x]` |
+| open | done | every criterion has a passing test (`Test first` criteria through `/tdd`), `check` exits 0 or 1, the handover is written and the header is `[x]` |
 | done | open | never; a change request edits the spec and re-runs `/slice` on the open slices |
 
 

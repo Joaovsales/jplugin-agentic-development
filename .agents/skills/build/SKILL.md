@@ -7,7 +7,7 @@ argument-hint: ""
 # /build — Autonomous Build Orchestrator
 
 Execute the full plan from `tasks/plans/<feature>.md` autonomously, from `/plan` (design) to `/wrap-up-session` (close).
-A slice closes on evidence: every acceptance criterion has a passing test and the declared checks exit 0.
+A slice closes on evidence: every acceptance criterion has a passing test.
 
 ## Model Routing
 
@@ -348,17 +348,9 @@ python3 <this skill>/../slice/scripts/slice.py check --spec <spec> --slice <n> -
 ```
 
 This matches `git diff --name-only <base>..HEAD` against the slice's declared surface and prints `undeclared: <paths>`
-and `untouched: <globs>`, exiting 0 only when both are empty. Informational — nothing stops on a non-empty report;
-fold the result into the handover below and the Phase 4.5 batch; exit 2 is bad input.
-
-**Declared checks.** Next run each `Lint: <command>` and `Typecheck: <command>` line below the `AGENTS.md` end marker,
-directly rather than through `cached-suite.sh`: they take seconds and hold no suite slot. A check that exits non-zero
-sends the slice back to Step 3 with the tool's own output as the failure, and `slice_outcome.py` does not run until
-every check exits 0; fix a lint or type error directly, with no regression test first. A parallel batch runs them once,
-centrally, with its affected tests. A project that declares neither line gets no static check: never search for a linter
-or guess a command, because a check runs only with a command a human chose. `slice_result=True` therefore means the
-checks passed too, and the handover gains no line for them. Then record the slice's three outcomes — the script runs the
-affected-test command itself, once, centrally:
+and `untouched: <globs>`, exiting 0 only when both are empty. Informational — nothing stops on a non-empty report; fold
+the result into the handover below and the Phase 4.5 batch; exit 2 is bad input. Then record the slice's three outcomes
+— the script runs the affected-test command itself, once, centrally:
 
 ```bash
 python3 <this skill>/scripts/slice_outcome.py --agent <true|false|unknown> \
@@ -396,7 +388,7 @@ hatch fired, leave the header `[ ]`, write `unfinished: <AC ids>` in the handove
 `ready` set. Never renumber and never open a remainder slice. A header marked `[x]` with no `> Handover:` is the
 **forbidden state** — Phase 6 checks every `[x]` header for its handover and reports a miss as a build failure.
 
-The slice boundary is the checkpoint, in this order: run the declared checks, then `slice_outcome.py` (the affected-test
+The slice boundary is the checkpoint, in this order: run `slice_outcome.py` (the affected-test
 command against the base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log `✓ slice
 <n> — <one-line summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the shared flush
 (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context compaction or
@@ -446,8 +438,12 @@ When the ready set is exhausted, validate the work in closed slices:
    build touched, in one run. The pre-push check is `/wrap-up-session` § *Full suite*.
    This run is not a "tests pass" claim under `/verify-evidence`, which wants
    the full suite; that claim is made after Step 6's run, never from here.
-2. Confirm all tests pass and no errors
-3. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
+2. Run each declared check — every `Lint: <command>` and `Typecheck: <command>` line below the `AGENTS.md` end marker —
+   once, directly rather than through `cached-suite.sh`. Only an error in a file this build changed is a failure; fix it
+   directly, with no regression test first. Report errors in untouched files and go on. With neither line declared,
+   run nothing: never search for a linter or guess a command, because a check runs only with a command a human chose.
+3. Confirm all tests pass and no errors
+4. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test cannot start because of a practical
 obstacle (missing service, credential, runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
@@ -457,7 +453,7 @@ branch, return the exact command and evidence to `/debug`'s canonical owner as `
 ## Phase 3 — Quality Gate
 
 Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
-affected-test command and the declared checks (§ *Slice Close*) so its fixes add no regression.
+affected-test command and the declared checks (Phase 2) so its fixes add no regression.
 
 ## Phase 4 — Spec Validation (Persistence Loop)
 

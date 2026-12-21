@@ -6,9 +6,10 @@
 #
 # /build used to require a failing test first for every criterion and ran "a
 # linter / type checker if configured", which left the builder to guess a
-# command. Now a slice closes when every criterion has a passing test and the
-# project's declared `Lint:` / `Typecheck:` commands exit 0; test-first is a
-# per-criterion mark /slice makes. These are prose contracts: a green run means
+# command. Now a slice closes when every criterion has a passing test, the
+# project's declared `Lint:` / `Typecheck:` commands run once before the gate
+# (failing only on files the build changed), and test-first is a per-criterion
+# mark /slice makes. These are prose contracts: a green run means
 # the skills say it, not that an agent obeyed them.
 . "$(dirname "$0")/lib.sh"
 
@@ -23,22 +24,22 @@ BLOCK="$(awk '/jplugin-agentic-development:begin/{p=1} p; /jplugin-agentic-devel
 for token in '`Lint: <command>`' '`Typecheck: <command>`'; do
   assert_contains "$BLOCK" "$token" "AC1: the managed block documents $token"
 done
-assert_contains "$BLOCK" "may declare \`Lint: <command>\` and \`Typecheck: <command>\`, which every slice close runs" \
-  "AC1: the managed block says the lines are optional and run at slice close"
+assert_contains "$BLOCK" "may declare \`Lint: <command>\` and \`Typecheck: <command>\`, which \`/build\` runs once before the gate" \
+  "AC1: the managed block says the lines are optional and run once before the gate"
 
-# --- AC2: /build runs the declared checks at Slice Close and in Phase 3 -----
+# --- AC2: /build runs the declared checks once before the gate, not per slice
 close="$(section_body "$BUILD" '### Slice Close' | tr -d '\r' | tr '\n' ' ' | tr -s ' ')"
-for token in '**Declared checks.**' '`Lint: <command>` and `Typecheck: <command>`' \
-             'directly rather than through `cached-suite.sh`' \
-             '`slice_outcome.py` does not run until every check exits 0' \
-             'never search for a linter or guess a command' \
-             'run the declared checks, then `slice_outcome.py`'; do
-  assert_contains "$close" "$token" "AC2: Slice Close says '$token'"
+assert_not_contains "$close" "Lint: <command>" "AC2: Slice Close does not wait on the declared checks"
+assert_contains "$close" 'in this order: run `slice_outcome.py`' "AC2: the slice checkpoint starts with slice_outcome.py"
+phase2="$(section_body "$BUILD" '## Phase 2 — Affected-Test Validation' | tr -d '\r' | tr '\n' ' ' | tr -s ' ')"
+for token in '`Lint: <command>` and `Typecheck: <command>`' 'once, directly rather than through `cached-suite.sh`' \
+             'Only an error in a file this build changed is a failure' \
+             'Report errors in untouched files and go on.' \
+             'never search for a linter or guess a command'; do
+  assert_contains "$phase2" "$token" "AC2: Phase 2 says '$token'"
 done
-assert_precedes "$close" '**Declared checks.**' 'slice_outcome.py --agent' \
-  "AC2: Slice Close runs the declared checks before slice_outcome.py"
 phase3="$(section_body "$BUILD" '## Phase 3 — Quality Gate' | tr -d '\r' | tr '\n' ' ' | tr -s ' ')"
-assert_contains "$phase3" "re-run the affected-test command and the declared checks" \
+assert_contains "$phase3" "re-run the affected-test command and the declared checks (Phase 2)" \
   "AC2: Phase 3 re-runs the declared checks with the affected tests"
 assert_file_not_matches "$BUILD" 'Run linter / type checker if configured' \
   "AC2: Phase 2 no longer runs a linter 'if configured'"
@@ -90,27 +91,28 @@ STEP4="$(printf '%s' "$BLOCK" | grep -oE '4\. \*\*Build \(fresh session\)\*\*.*5
 assert_not_contains "$STEP4" "Each task: failing test" "AC6: AGENTS.md step 4 drops 'Each task: failing test'"
 assert_contains "$STEP4" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
   "AC6: AGENTS.md step 4 closes a slice on passing tests, test-first only where marked"
-assert_contains "$STEP4" "Every slice closes with the affected-test command, the declared checks" \
-  "AC6: AGENTS.md step 4 closes a slice on the declared checks"
+assert_contains "$STEP4" "Every slice closes with the affected-test command, a surface check" \
+  "AC6: AGENTS.md step 4 closes a slice on its tests, not on the declared checks"
 README="$(under_test README.md)"
 assert_file_not_matches "$README" 'No production code without a failing test first' \
   "AC6: README's Iron Laws list drops the universal TDD law"
 assert_file_not_matches "$README" '→ TDD \(sub-agents' "AC6: README's workflow diagram drops TDD from /build"
-assert_prose_contains "$README" "/build ──► pre-flight files the slices → ready set → each slice closes on passing tests + declared checks" \
-  "AC6: README's workflow diagram closes a slice on passing tests and declared checks"
+assert_prose_contains "$README" "/build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate" \
+  "AC6: README's workflow diagram closes a slice on passing tests and runs the declared checks before the gate"
 for f in .agents/skills/task-registry/lanes/improve.md .agents/skills/task-registry/lanes/build.md; do
   assert_file_not_matches "$f" 'TDD against' "AC6: $f drops 'TDD against'"
-  assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion and the declared checks" \
-    "AC6: $f closes a slice on passing tests and declared checks"
+  assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion" \
+    "AC6: $f closes a slice on passing tests"
 done
 IMPROVE_PROMPT=.agents/skills/wrap-up-session/references/routine-prompts/improve.md
 assert_file_not_matches "$IMPROVE_PROMPT" 'runs through `/tdd`' "AC6: the improve routine prompt drops 'runs through /tdd'"
-assert_prose_contains "$IMPROVE_PROMPT" "slices \`/build\` closes on a passing test per criterion and the declared checks" \
-  "AC6: the improve routine prompt closes a slice on passing tests and declared checks"
+assert_prose_contains "$IMPROVE_PROMPT" "slices \`/build\` closes on a passing test per criterion." \
+  "AC6: the improve routine prompt closes a slice on passing tests"
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" '\bTDD\b' "AC6: $f no longer names TDD as a build phase"
-  assert_prose_contains "$f" "slices close on passing tests and declared checks" \
-    "AC6: $f closes a slice on passing tests and declared checks"
+  assert_prose_contains "$f" "slices close on passing tests," \
+    "AC6: $f closes a slice on passing tests"
+  assert_prose_contains "$f" "declared checks" "AC6: $f still runs the declared checks"
 done
 # Decision 7: the fix lane and the fix routine prompt keep their failing test first.
 assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships without a failing test" \
