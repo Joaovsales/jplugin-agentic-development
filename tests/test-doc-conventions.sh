@@ -1418,6 +1418,15 @@ assert_file_contains "$WRAP_SKILL" 'commit the record alone (`chore(tasks): reco
 for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' 'stats --github'; do
   assert_file_contains "$WRAP_SKILL" "$token" "run ledger: /wrap-up-session contains '$token'"
 done
+# #594 (specs/run-ledger-private-usage.md AC5): callers pass the id the session
+# recap keys its private usage on, and usage is read through `stats --usage`.
+SESSION_ID='${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}'
+for f in "$WRAP_SKILL" "$RD_REF"; do
+  assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
+done
+for token in 'stats --github --usage <data repository>' 'refuses a record that carries' "session recap's data"; do
+  assert_file_contains "$RD_REF" "$token" "run ledger: the reference says usage lives in the recap's store ('$token')"
+done
 assert_eq "1" "$(grep -c '^## The base' "$RD_REF" | tr -d ' ')" \
   "run ledger: the base derivation is stated in exactly one section"
 assert_contains "$PHASE6" "$BASE_DERIVATION" \

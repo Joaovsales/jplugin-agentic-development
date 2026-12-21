@@ -1,7 +1,6 @@
 {
   "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
   "branch": "claude/elephant-goldfish-jplugin-3d12b8",
-  "cost_usd": "unknown",
   "decisions": [],
   "human_result": null,
   "models": {
@@ -14,6 +13,7 @@
   "recorded_at": "2026-12-11T21:14:44Z",
   "run_id": "claude-elephant-goldfish-jplugin-3d12b8-ae1df5779e8e",
   "schema": "run-ledger/1",
+  "sessions": [],
   "slices": [
     {
       "agent_result": "True",
@@ -72,6 +72,5 @@
       "verification_result": "True"
     }
   ],
-  "spec": "specs/spec-review.md",
-  "tokens": "unknown"
+  "spec": "specs/spec-review.md"
 }

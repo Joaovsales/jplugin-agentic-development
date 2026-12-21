@@ -1,7 +1,6 @@
 {
   "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
   "branch": "routine/simplify/561-tidy-description-check-count",
-  "cost_usd": "unknown",
   "decisions": [],
   "human_result": null,
   "models": {},
@@ -10,7 +9,7 @@
   "recorded_at": "2026-12-14T09:30:23Z",
   "run_id": "routine-simplify-561-tidy-description-check-count-ae1df5779e8e",
   "schema": "run-ledger/1",
+  "sessions": [],
   "slices": [],
-  "spec": null,
-  "tokens": "unknown"
+  "spec": null
 }

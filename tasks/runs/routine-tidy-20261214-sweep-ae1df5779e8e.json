@@ -1,7 +1,6 @@
 {
   "base_sha": "ae1df5779e8e5674da43e102eddb7a2ca9731c86",
   "branch": "routine/tidy/20261214-sweep",
-  "cost_usd": "unknown",
   "decisions": [],
   "human_result": null,
   "models": {},
@@ -10,7 +9,7 @@
   "recorded_at": "2026-12-14T09:15:22Z",
   "run_id": "routine-tidy-20261214-sweep-ae1df5779e8e",
   "schema": "run-ledger/1",
+  "sessions": [],
   "slices": [],
-  "spec": null,
-  "tokens": "unknown"
+  "spec": null
 }
