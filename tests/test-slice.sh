@@ -31,6 +31,26 @@ CODE=$?
 assert_eq "0" "$CODE" "validate: clean fixture exits 0"
 assert_eq "" "$OUT" "validate: clean fixture prints nothing"
 
+printf '\n--- validate and ready: a Build Order with or without a Test first column ---\n'
+# specs/slice-close-checks.md AC3. The column is advice to the builder: slice.py
+# finds its columns by name and gains no rule for this one (decision 9), so a
+# Build Order written before the column existed parses exactly as before.
+
+OUT="$("$PY" "$SLICE" validate --spec "$FIXTURES/test-first/spec.md" 2>&1)"
+CODE=$?
+assert_eq "0" "$CODE" "test first: validate exits 0 on a Build Order with the column"
+assert_eq "" "$OUT" "test first: validate prints nothing for the column"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/test-first/plan.md" --spec "$FIXTURES/test-first/spec.md" 2>&1)"
+CODE=$?
+assert_eq "0" "$CODE" "test first: ready exits 0 on a Build Order with the column"
+assert_contains "$OUT" "ready: 1 one" "test first: ready names slice 1 with the column present"
+assert_contains "$OUT" "surface: src/one/**" "test first: the Surface cell is still read by name"
+assert_not_contains "$OUT" "ready: 2 two" "test first: the Blocked by cell is still read by name"
+"$PY" "$SLICE" validate --spec "$FIXTURES/validate-clean/spec.md" >/dev/null 2>&1
+assert_eq "0" "$?" "test first: validate exits 0 on a Build Order without the column"
+"$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-open.md" --spec "$FIXTURES/ready/spec.md" >/dev/null 2>&1
+assert_eq "0" "$?" "test first: ready exits 0 on a Build Order without the column"
+
 printf '\n--- validate: a fenced example above the real Build Order is skipped ---\n'
 
 # The real spec shows the § Build Order grammar inside a ```markdown fence
