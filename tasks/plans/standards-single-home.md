@@ -12,4 +12,4 @@
 - [ ] Retire the conventions section — no skill names the `[CONVENTIONS]` section or describes the project context as holding conventions
 
 ### Slice 4/4 — Routing out of build
-- [ ] Routing out of build — `/build` has no routing section, `model-routing.md` holds the failed-twice rule and the cost-policy sentence, and every citation points there
+- [ ] Routing out of build — `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment*

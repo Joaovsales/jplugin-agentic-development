@@ -40,7 +40,7 @@ implementation_paths:
 `/build` reads as the common run: one session building its slices in order. It
 says what must be true when a slice closes and when the build ends, and why.
 Three cases a typical build never meets move to reference files that are read
-only when they occur. The skill drops from about 5,000 words to at most 2,800.
+only when they occur. The skill drops from about 5,600 words to at most 3,500.
 A two-arm comparison on three fixture features produces a keep or revert
 recommendation, and Joao makes the call.
 
@@ -53,7 +53,7 @@ This change builds after `specs/slice-close-checks.md` and
 ### How `/build` is laid out when this spec builds
 
 `.agents/skills/build/SKILL.md` is one file. Before the two earlier specs it is
-about 5,040 words, and 9,301 with its six reference files (`candidates.md`,
+about 5,600 words, and 9,900 with its six reference files (`candidates.md`,
 `delegated-slice.md`, `design-stack-gates.md`, `gate-integrity.md`,
 `harness-dispatch.md`, `run-ledger.md`). The earlier specs remove its
 `Model Routing` and `Claude Code Enhancements` sections and add the declared
@@ -95,6 +95,7 @@ kept, in fewer words. A *moved* row is in the file the table names and not in
 | § *Resuming a crashed slice* | moved to `references/resume.md` |
 | Step 1: read the blockers' handovers; copy `[AMBIGUITY]` lines to the plan file; a `[BLOCKED]` exit ends the slice | kept |
 | Step 2 compliance check and Step 3 fix loop | kept |
+| § *When the evidence stops changing*: attempts, progress and stalls, the `> Tried:` line, the one reset, the blocker line and the four owners | kept under that name |
 | § *Slice Close*: `slice.py check`, the declared checks, `slice_outcome.py`, `gate-integrity.py`, the handover's lines, the unfinished slice, the checkpoint flush, slice status through `/task-registry` | kept under that name |
 | § *Legacy block*: four actions `/build` takes on a legacy block (each `TDD:` row is marked `[x]` as it passes; an unfinished slice writes `unfinished: <rows>`; an `[x]` header with a `[ ]` child row is a forbidden state; the report counts nested rows) | moved to the `/build` row of `slice/references/plan-block.md` § *Legacy block*; `SKILL.md` names that section in one line |
 | Phase 1.5 changed verification map | kept |
@@ -105,10 +106,11 @@ kept, in fewer words. A *moved* row is in the file the table names and not in
 | Phase 4.5: grep the plan file for `[AMBIGUITY]` lines and show them as one batch without blocking | kept; its output template is deleted |
 | Phase 5 backlog update | kept |
 | Phase 6 report template, persistence proofs 1–3 and "Forbidden completion patterns" | replaced by the report contents below |
-| Error Handling: a spec gap found late adds tasks; a missing build tool is asked about | kept as two lines |
+| Error Handling: a failing fix points at § *When the evidence stops changing*; a spec gap found late adds tasks; a missing build tool is asked about | kept as three lines |
 
 The phase headings keep their numbers and names, and so do § *Who implements a
-slice* and § *Slice Close*, because other skills and tests cite them. A citation
+slice*, § *Slice Close* and § *When the evidence stops changing*, because other
+skills, `model-routing.md`, `mods/session-viz` and tests cite them. A citation
 of text that moves is repointed to its new file in the same slice. That
 includes `.agents/references/review-dispatch-contract.md`, which cites
 § *Delegation prompt must include* in `/build`, and the assertion in
@@ -166,8 +168,8 @@ with `slice_result=True`.
 
 ### Size
 
-`SKILL.md` is at most 2,800 words. `SKILL.md` and `references/*.md` together are
-at most 8,500 words. A kept behaviour is never dropped to meet a limit: the
+`SKILL.md` is at most 3,500 words. `SKILL.md` and `references/*.md` together are
+at most 9,300 words. A kept behaviour is never dropped to meet a limit: the
 wording gets shorter, and the disposition table decides what stays.
 
 ### The comparison
@@ -300,7 +302,7 @@ and is graded there.
 
 ## Outputs
 
-- A `SKILL.md` of at most 2,800 words, three new reference files and the six
+- A `SKILL.md` of at most 3,500 words, three new reference files and the six
   existing ones.
 - `tasks/eval-results/lean-build/<date>/results.md` with both arms' numbers, the
   rule, the recommendation, the word counts and the reference reads, and the
@@ -337,7 +339,7 @@ and is graded there.
 | 3 | What about a checkout that is already a worktree, or a cloud container? | The session stays where it is, on the two signals in § Worktree by default | assumed | A second worktree buys nothing when no other session shares the checkout |
 | 4 | Is the report template kept? | No. A list of contents replaces it, and the two proofs scripts depend on stay | user | — |
 | 5 | Is "Forbidden completion patterns" kept? | No, except the `[x]` header check | user | — |
-| 6 | How small is the skill? | `SKILL.md` at most 2,800 words; skill plus references at most 8,500; a kept behaviour is never dropped to fit | assumed | The kept rows are about 3,450 words as written today, so 2,800 asks for shorter wording without forcing a cut in behaviour |
+| 6 | How small is the skill? | `SKILL.md` at most 3,500 words; skill plus references at most 9,300; a kept behaviour is never dropped to fit | assumed | The kept rows are about 4,200 words as written today, 720 of them the stall rule, so 3,500 asks for shorter wording without forcing a cut in behaviour |
 | 7 | How is the rewrite judged? | The build-eval runbook, two arms, three features, twelve runs, rule fixed in advance, recommendation to Joao | assumed | The repository's own practice for a costly change (`tasks/solutions/process/a-pre-registered-keep-or-revert-rule-settles-a-costly-feature.md`); `/eval` Mode B needs three arms and four prompts, which these fixtures do not have |
 | 8 | Who acts on a revert recommendation? | Joao. The build reverts nothing | assumed | The earlier comparison left the call to the user, and an automatic revert would undo slices the spec's own criteria require |
 | 9 | Does the feature-issue link move to a reference file? | No | assumed | Nearly every build links once, so it is part of the common run |
@@ -356,7 +358,7 @@ and is graded there.
 - AC2: `references/parallel-dispatch.md`, `references/resume.md` and `references/routine-branches.md` exist; every row the disposition table marks *moved* is in the file the table names and not in `SKILL.md`; `SKILL.md` names each of the five conditional reference files with its condition and holds none of that case's steps; `review-dispatch-contract.md` cites the delegation prompt in `references/parallel-dispatch.md`; and `tests/test-citations.sh` passes.
 - AC3: Every row of the disposition table that slice 5 does not own holds: a kept behaviour is in `SKILL.md`, a moved one is in the file the table names and not in `SKILL.md`, and a deleted one is in neither.
 - AC4: `SKILL.md` has no report template and no "Forbidden completion patterns" section; it lists the six report contents, keeps the run-ledger record and the `[x]` header check, and states the six unconditional rules.
-- AC5: `SKILL.md` is at most 2,800 words, and `SKILL.md` plus `references/*.md` total at most 8,500 words.
+- AC5: `SKILL.md` is at most 3,500 words, and `SKILL.md` plus `references/*.md` total at most 9,300 words.
 - AC6: `tasks/eval-results/lean-build/<date>/results.md` records the rule; each run's feature, arm, AC coverage, suite result, cost and any `timed_out` or `no_result` flag; a keep or revert recommendation that follows from the rule; the word counts of `SKILL.md` and each reference file in both arms; for each arm B run the conditional reference files it opened beside the conditions that held; every unneeded read and missed trigger, or the statement that there were none; and the four conditions no fixture met.
 - AC7: `/build` enters a worktree by default, stays put on either of the two signals, keeps the warning against a bare `git worktree add`, carries uncommitted planning files into the worktree whether tracked or not, and no longer lists the four conditions.
 
@@ -403,7 +405,7 @@ Constraints:
 - The disposition table is the contract: no behaviour leaves `/build` unless its row says *deleted*, and none is dropped to meet a word limit.
 - The comparison's rule and the 1.25 cost margin are fixed; they are not adjusted after the first run starts.
 - A revert recommendation reverts nothing. Slice 5 then ends on the blocked exit, and the report and the PR description open with the result (decisions 8, 17).
-- Phase headings, *Who implements a slice* and *Slice Close* keep their names.
+- Phase headings, *Who implements a slice*, *Slice Close* and *When the evidence stops changing* keep their names.
 - No hook enforces the worktree default (decision 2).
 - A test that pins removed wording is rewritten or deleted with the behaviour, never loosened.
 - The PR description carries `Closes #471` (decision 12).
