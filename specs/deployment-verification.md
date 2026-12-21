@@ -114,10 +114,10 @@ common_failure_patterns:
    b. Run auth_check_command. Non-zero exit:
         → STOP this target, report "<service>: auth check failed — run <command> manually".
         → Do not count as a fix iteration.
-   c. Poll for build status:
-        - github-checks path: call mcp__github__get_commit for the SHA, filter check runs by check_contexts names
-        - cli path: run cli_status_command, parse output per runbook
-        - Poll intervals: 15s for first 2min, then 30s. Cap at default_timeout_minutes (or CLAUDE.md config override).
+   c. Wait for build status once, as .agents/references/waiting.md says (specs/resolve-each-wait-once.md):
+        - github-checks path: a blocking wait (gh_pr.py checks --watch, or the commit's check runs filtered by check_contexts names)
+        - cli path: run cli_status_command, parse output per runbook, on bounded backoff (5 s doubling to a 60 s cap)
+        - Cap at default_timeout_minutes (or CLAUDE.md config override).
    d. Resolve status:
         - pending / in_progress / queued → keep waiting
         - success → record ✓ and move to next target
