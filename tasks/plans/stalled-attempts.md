@@ -13,7 +13,14 @@
 > Surface: none; gate integrity: 8 ASSERTION_DELETED findings, each an old pin replaced by a new one (exit 0)
 
 ### Slice 2/3 — Tried record and reset
-- [ ] Tried record and reset — `Tried` lines, the resume read, the delegated `stalled:` return, `/debug`'s use, reviewer at the reset
+- [x] Tried record and reset — `Tried` lines, the resume read, the delegated `stalled:` return, `/debug`'s use, reviewer at the reset
+
+> Dispatched: attempt 1 · gate base f008094aa2987e41b49f1d79e7ecb2e7a5d4a587 · 2026-12-21T14:42Z · returned 2026-12-21T14:58Z
+
+> Handover: landed 4f14889..4f14889 — `/build` gains the `> Tried:` record, the fourth reset option (fresh-context `diagnose` dispatch at `ceiling (builder floor)`), the dispatched-reset rule (never the stalled model, brief starts with `stalled:`, floor-is-stalled-model → in place or `/refresh`), `reset: <what changed>` as the reset's record, review-never-stands-in-for-proof, the resume read of `Tried` lines, and Step 3's `stalled:` return; delegated-slice.md returns `stalled: <Tried lines> | owner <…>` at the first stall; `/debug` § *When the evidence stops changing* (same position) writes `Tried` lines into the bug document's investigation narrative.
+> Do not re-derive: the escalation marker the mod must recognise is the literal `stalled:` at the start of the brief. No file under `.agents/skills/build` or `.agents/skills/debug` says "fails twice" any more except harness-dispatch.md (slice 3's). build/SKILL.md is at 597 of its 600-line budget after nine unchanged paragraphs were rewrapped at 118 columns.
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: 2 ASSERTION_DELETED findings, each an old pin replaced by a new one (exit 0)
 
 ### Slice 3/3 — Callers follow the rename
 - [ ] Callers follow the rename — every caller, the mod and the docs cite the new section and the `stalled:` marker
