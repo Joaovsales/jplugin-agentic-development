@@ -7,6 +7,7 @@ implementation_paths:
   - .agents/skills/refresh/SKILL.md
   - .agents/skills/yolo/SKILL.md
   - .agents/skills/auto-push/SKILL.md
+  - .agents/skills/wrap-up-session/SKILL.md
   - .agents/references/subagent-resilience.md
   - .agents/references/model-routing.md
   - mods/session-viz/hooks/dispatch.tsx
@@ -166,7 +167,7 @@ blocker, owner and next decision, and a delegated slice's `stalled:` return.
 - `.agents/skills/build/references/delegated-slice.md` — the delegated slice's `stalled:` return.
 - `.agents/skills/build/references/harness-dispatch.md` — Codex and Pi escalation cite the renamed section.
 - `.agents/skills/debug/SKILL.md` — `/debug` applies the rule and records `Tried` lines in the bug document.
-- `.agents/skills/refresh/SKILL.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — callers that cite the rule.
+- `.agents/skills/refresh/SKILL.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `.agents/skills/wrap-up-session/SKILL.md` — callers that cite the rule; wrap-up's full-suite repair loop no longer counts fix attempts.
 - `.agents/references/subagent-resilience.md` — Rule 3 points at the rule.
 - `.agents/references/model-routing.md` — the escalated fix's builder floor cites the renamed section.
 - `mods/session-viz/hooks/dispatch.tsx`, `mods/session-viz/hooks/dispatch.test.ts` — the escalation marker.

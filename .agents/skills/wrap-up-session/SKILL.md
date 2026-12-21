@@ -187,8 +187,9 @@ in a scratch file. Never wait in a foreground `sleep` or agent-side poll loop.
 **A refusal is not a test result.** Exit 3 with `cached-suite: a suite is
 already running` on stderr means nothing ran: never treat it as a
 failure to fix, and never count it as a fix attempt. Report the timeout
-the wrapper printed. If tests fail, fix the root cause and re-run. Still failing
-after 2 fix attempts: report, do not push, and end through § *Terminal PR assertion*.
+the wrapper printed. If tests fail, fix the root cause and re-run, judging each
+fix by its evidence (`/build` § *When the evidence stops changing*). Still failing
+after that rule's one reset: report, do not push, and end through § *Terminal PR assertion*.
 
 ## Ship
 
@@ -269,7 +270,7 @@ legitimate no-PR exits into a non-zero exit:
 | The local record could not be written | § *Spec reconciliation* |
 | A `blocked` maintainer outcome | § *Changed verification map* |
 | The quality receipt is not GO or approved HOLD | § *Quality receipt* |
-| Tests still failing after 2 fix attempts | § *Full suite* |
+| Tests still failing after the evidence rule's one reset | § *Full suite* |
 | The push gate refused | § *Commit and push* |
 
 ### Report

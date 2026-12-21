@@ -2320,12 +2320,12 @@ done
 # The fail-twice rule is gone from every live surface (history in docs/audits/,
 # tasks/ and other specs is out of scope). verify-evidence's "Auth fails twice"
 # is a sign-in rule, not a failing fix, so it is the one line let through.
-stall_hits="$(grep -rnE 'fails twice|failed twice|fix failed twice:' .agents mods PI_SETUP.md README.md 2>/dev/null \
+stall_hits="$(grep -rnE 'fails twice|failed twice|fix failed twice:|[0-9]+ fix attempts' .agents mods PI_SETUP.md README.md 2>/dev/null \
   | grep -vF '**Auth fails twice**' || true)"
 assert_eq "" "$stall_hits" "stall: no live surface says 'fails twice' or 'fix failed twice:'"
 for f in .agents/references/model-routing.md .agents/skills/build/references/harness-dispatch.md \
          .agents/skills/refresh/SKILL.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md \
-         .agents/references/subagent-resilience.md PI_SETUP.md README.md; do
+         .agents/references/subagent-resilience.md .agents/skills/wrap-up-session/SKILL.md PI_SETUP.md README.md; do
   assert_prose_contains "$f" "When the evidence stops changing" "stall: $f cites /build § When the evidence stops changing"
 done
 assert_prose_contains .agents/skills/auto-push/SKILL.md 'Build stalled after its one reset, or on the design → stop after Phase B, report the `> Blocked:` line' \
