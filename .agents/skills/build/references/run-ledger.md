@@ -184,8 +184,10 @@ by prints `unknown`, never 0%.
 Tokens per merged PR sum each session of the PR's runs once, per billing
 class. Cost per merged PR prices those tokens with
 `<this skill>/../eval/scripts/token_cost.py`, list prices as of the date it
-prints, so it is an estimate. It is `unknown` when any run of a merged PR has
-no session or a session with unknown tokens, and when a model has no price
+prints, so it is an estimate. A merged PR with a run that has no session or a
+session with unknown tokens drops out of both averages, which then say how many
+merged PRs they cover (`over 8 of 20 merged PRs`). Both are `unknown` when no
+merged PR has known tokens, and the cost is `unknown` when a model has no price
 (fast mode, a model newer than the table), naming the model. A session that
 recorded runs on two PRs counts in both, and the turns a session takes after
 its last ledger write are not counted.
