@@ -96,12 +96,19 @@ def read_outcome(d: Path):
 
 def alive(pid_file: Path) -> bool:
     try:
-        os.kill(int(pid_file.read_text()), 0)
+        pid = int(pid_file.read_text())
+        os.kill(pid, 0)
     except (FileNotFoundError, ValueError, ProcessLookupError):
         return False
     except PermissionError:
         return True
-    return True
+    # A dead runner nobody reaped (a container whose PID 1 is no init) still
+    # answers kill 0; on Linux its state in /proc says it is a zombie.
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return True
+    return state != "Z"
 
 
 def prune(root: Path) -> None:
