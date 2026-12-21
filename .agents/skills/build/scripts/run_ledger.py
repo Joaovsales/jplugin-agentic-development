@@ -457,22 +457,25 @@ def _chain_usage(chain: List[Dict[str, object]]) -> Optional[Dict[str, Dict[str,
 
 
 def _usage_stats(merged: List[List[Dict[str, object]]]) -> Tuple[str, str]:
-    """(cost, tokens) per merged PR, or why each is unknown."""
+    """(cost, tokens) per merged PR over the merged PRs whose tokens are known, or why
+    each is unknown. Covering fewer than all merged PRs names the count it covers."""
     if not merged:
         return "unknown — no merged PRs", "unknown — no merged PRs"
-    usages = [_chain_usage(chain) for chain in merged]
-    missing = sum(1 for u in usages if u is None)
-    if missing:
-        why = f"unknown — tokens missing on {missing} of {len(merged)} merged PRs"
+    usages = [u for u in (_chain_usage(chain) for chain in merged) if u is not None]
+    if not usages:
+        why = f"unknown — tokens missing on {len(merged)} of {len(merged)} merged PRs"
         return why, why
-    tokens = {cls: sum(c[cls] for u in usages for c in u.values()) / len(merged) for cls in rt.BILLING_CLASSES}
+    over = "" if len(usages) == len(merged) else f"; over {len(usages)} of {len(merged)} merged PRs"
+    tokens = {cls: sum(c[cls] for u in usages for c in u.values()) / len(usages) for cls in rt.BILLING_CLASSES}
     tokens_line = " ".join(f"{cls}:{tokens[cls]:.0f}" for cls in rt.BILLING_CLASSES)
+    if over:
+        tokens_line += f" ({over[2:]})"
     costs = [token_cost.estimate(u) for u in usages]
     unpriced = sorted({m for _, models in costs for m in models})
     if unpriced:
         return f"unknown — no price for {', '.join(unpriced)}", tokens_line
-    cost = sum(usd for usd, _ in costs) / len(merged)
-    return f"{cost:.2f} (estimate, prices of {token_cost.PRICES_AS_OF})", tokens_line
+    cost = sum(usd for usd, _ in costs) / len(usages)
+    return f"{cost:.2f} (estimate, prices of {token_cost.PRICES_AS_OF}{over})", tokens_line
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
