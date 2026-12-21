@@ -234,6 +234,12 @@ assert_prose_contains "$ROUTING" "Reviewer and Builder both resolve to" \
   "ModelTier: model-routing.md names why a reviewer-tier retry would not escalate on Claude Code"
 assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`' \
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
+assert_prose_contains "$ROUTING" "When a fix stalls and the reset moves the work to a stronger builder (\`/build\` § *When the evidence stops changing*)" \
+  "ModelTier: model-routing.md routes the escalated fix from the evidence rule"
+assert_prose_contains "$ROUTING" "the floor resolves to that same model, so \`/build\` resets in place or through \`/refresh\` instead" \
+  "ModelTier: model-routing.md resets, not re-runs, when the floor is the stalled model"
+assert_file_not_matches "$ROUTING" 'fails twice|failed twice' \
+  "ModelTier: model-routing.md counts no failed attempts"
 assert_not_contains "$(tr -s '[:space:]' ' ' < .agents/skills/build/SKILL.md)" "Never retry a failed fix on the model that failed" \
   "ModelTier: the same-model rule no longer reads as banning the second attempt"
 # A dispatched reset never re-runs the model that stalled, on either path: the

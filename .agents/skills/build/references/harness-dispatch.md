@@ -23,13 +23,13 @@ that slice; `slice.py ready` then names it `blocked:` and its dependents
 
 ## Codex: escalated fix (Model Routing)
 
-On Codex, an escalated fix (`/build` § *When a fix fails twice*) dispatches the
+On Codex, an escalated fix (`/build` § *When the evidence stops changing*) dispatches the
 managed `debug-escalation` role: the `builder` role's agent file pins Builder and
 would win over a spawn override. Resolve the parent tier before dispatch. For a
 Builder-or-weaker parent, request the policy's Planner model and effort so the
-escalated attempt runs on a stronger model than the one that failed. Inherit
+escalated attempt runs on a stronger model than the one that stalled. Inherit
 only when the parent is above Builder. Confirm the effective route is stronger
-before retrying; if it is not, ask the user instead.
+before retrying; if it is not, reset in place or through `/refresh` instead.
 
 ## Pi + OpenRouter routing (Model Routing)
 
@@ -48,7 +48,7 @@ attempt on the same model.
 
 - Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Each tier dispatches one of its builtins: `worker` for a delegated slice, `reviewer` for a Ceiling review, `oracle` for the adversarial review, `scout` for recon (`<this skill>/../../references/model-routing.md` § *Agents*).
 - Dispatch with natural language or the `subagent` tool, naming the brief in the task — e.g. `subagent({ agent: "worker", task: "Read <brief path> first. Work type: frontend. …" })`.
-- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `<this skill>/../build/SKILL.md` § *When a fix fails twice*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
+- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `<this skill>/../build/SKILL.md` § *When the evidence stops changing*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
 - For 2+ independent tasks: ask for a parallel run ("run worker in parallel for slices A and B") and respect `globalConcurrencyLimit`.
 - If the extension is not installed, Phase 1 runs inline in the main context (single-agent).
 

@@ -2310,9 +2310,30 @@ assert_file_not_matches AGENTS.md '[0-9]+% (test )?coverage' "scaffolding: the m
 
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" "architectural circuit breaker" "escalation: $f no longer names /build's retired circuit breaker"
-  assert_prose_contains "$f" "because a fix failed twice and could not escalate" \
-    "escalation: $f turns /build's fail-twice question into a defined unattended outcome"
+  assert_prose_contains "$f" 'If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*)' \
+    "escalation: $f turns /build's stall into a defined unattended outcome"
+  assert_prose_contains "$f" 'the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it' \
+    "escalation: $f fails the iteration with the blocker line and pushes nothing for it"
 done
+
+# --- stalled attempts (#588): callers follow the rename ---------------------------
+# The fail-twice rule is gone from every live surface (history in docs/audits/,
+# tasks/ and other specs is out of scope). verify-evidence's "Auth fails twice"
+# is a sign-in rule, not a failing fix, so it is the one line let through.
+stall_hits="$(grep -rnE 'fails twice|failed twice|fix failed twice:' .agents mods PI_SETUP.md README.md 2>/dev/null \
+  | grep -vF '**Auth fails twice**' || true)"
+assert_eq "" "$stall_hits" "stall: no live surface says 'fails twice' or 'fix failed twice:'"
+for f in .agents/references/model-routing.md .agents/skills/build/references/harness-dispatch.md \
+         .agents/skills/refresh/SKILL.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md \
+         .agents/references/subagent-resilience.md PI_SETUP.md README.md; do
+  assert_prose_contains "$f" "When the evidence stops changing" "stall: $f cites /build § When the evidence stops changing"
+done
+assert_prose_contains .agents/skills/auto-push/SKILL.md 'Build stalled after its one reset, or on the design → stop after Phase B, report the `> Blocked:` line' \
+  "stall: /auto-push's stop-and-report list names the stalled build"
+assert_prose_contains mods/session-viz/hooks/dispatch.tsx "const ESCALATION_MARKER = 'stalled:'" \
+  "stall: the session-viz mod recognises stalled: as the escalation marker"
+assert_prose_contains specs/session-viz-mod.md 'whose prompt starts with `stalled:`' \
+  "stall: the session-viz spec names stalled: as the escalation marker"
 
 assert_prose_contains .agents/skills/debug/SKILL.md 'Delegate to a Builder-tier agent with the `diagnose` work type' \
   "debug: a delegated Phase 1 investigates without fixing"
