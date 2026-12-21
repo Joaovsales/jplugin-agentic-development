@@ -35,6 +35,8 @@ phase2="$(section_body "$BUILD" '## Phase 2 — Affected-Test Validation' | tr -
 for token in '`Lint: <command>` and `Typecheck: <command>`' 'once, directly rather than through `cached-suite.sh`' \
              'Only an error in a file this build changed is a failure' \
              'Report errors in untouched files and go on.' \
+             'A check that fails without naming a file (it cannot start, or its config is broken) is a failure too.' \
+             'Confirm all tests pass and no declared check fails' \
              'never search for a linter or guess a command'; do
   assert_contains "$phase2" "$token" "AC2: Phase 2 says '$token'"
 done

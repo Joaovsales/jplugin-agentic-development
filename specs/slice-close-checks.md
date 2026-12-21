@@ -48,8 +48,9 @@ Each line is optional. `/build` runs every declared check in two places:
 
 - **In Phase 2**, once, with the affected-test run after the last slice closes.
   Only an error in a file the build changed is a failure, fixed directly; a lint
-  or type error needs no regression test written first. An error in a file the
-  build did not touch is reported and does not stop the build. Slices do not
+  or type error needs no regression test written first. A check that fails
+  without naming a file (it cannot start, or its config is broken) is a failure
+  too. An error in a file the build did not touch is reported and does not stop the build. Slices do not
   wait on the checks: a slice closes on its tests, so existing lint debt never
   holds a slice open.
 - **In Phase 3**, with the affected-test re-run that follows the quality gate's
