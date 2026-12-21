@@ -1,6 +1,6 @@
 ## Plan: slice-close-checks
 > Spec: specs/slice-close-checks.md
-- [ ] slice-close-checks <!-- task-id: plan.specs-slice-close-checks-md -->
+- [x] slice-close-checks <!-- task-id: plan.specs-slice-close-checks-md -->
 
 ### Slice 1/4 — Declared checks
 - [x] Declared checks — `Lint:` and `Typecheck:` lines are documented and run at Slice Close and in Phase 3; nothing is run when none is declared
