@@ -168,3 +168,4 @@
 - [x] `shortcuts`
 - [x] `tools`
 - [x] duplicate-rule in .agents/skills/plan/SKILL.md <!-- task-id: simplify.agents-skills-plan-skill-md.duplicate-rule-in-agents-skills-plan-skill-md --> ([#579](https://github.com/Joaovsales/jplugin-agentic-development/issues/579))
+- [ ] Keep run-ledger token counts out of the public repository <!-- task-id: run-ledger-private.specs-run-ledger-md --> — Every PR commits a tasks/runs/<run-id>.json record holding per-session token counts by model, so anyone reading this pu… ([#594](https://github.com/Joaovsales/jplugin-agentic-development/issues/594))
