@@ -52,7 +52,6 @@ from slice_outcome import FALSE, TRUE, UNKNOWN, derive  # noqa: E402
 
 SCHEMA = "run-ledger/1"
 DEFAULT_LEDGER = "tasks/runs"
-UNKNOWN_VALUE = "unknown"
 RESULTS = ("merged", "changes_requested", "closed")
 FINAL = ("merged", "closed")
 OUTCOME_VALUES = (TRUE, FALSE, UNKNOWN)
@@ -60,7 +59,9 @@ RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 USAGE_FIELDS = ("tokens", "cost_usd")
-TOKEN_CLASSES = ("input", "output", "cache_read", "cache_write")   # the recap's snapshot classes
+# The session recap's snapshot line (session_recap.py SCHEMA and TOKEN_KEYS; a test pins the match).
+RECAP_SCHEMA = 1
+TOKEN_CLASSES = ("input", "output", "cache_read", "cache_write")
 COST_BASES = ("list", "estimate", "unpriced")
 SESSION_PREFIX_RE = re.compile(r"^(?:cse_|session_)")
 LOCK_TIMEOUT = 10
@@ -445,6 +446,8 @@ def _usage_line(where: str, line: str) -> Optional[Tuple[str, Dict[str, object]]
         raise Refused(f"stats --usage: {where}: not JSON — {exc}") from exc
     if not isinstance(entry, dict):
         raise Refused(f"stats --usage: {where}: not a JSON object")
+    if entry.get("schema", RECAP_SCHEMA) != RECAP_SCHEMA:
+        raise Refused(f"stats --usage: {where}: snapshot schema {entry['schema']!r} is not {RECAP_SCHEMA}")
     if "session_id" not in entry:
         return None
     session, cost, basis, tokens = (entry.get(k) for k in ("session_id", "cost_usd", "cost_basis", "tokens"))

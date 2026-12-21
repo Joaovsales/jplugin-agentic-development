@@ -129,8 +129,9 @@ L="$BOX/stats"; U="$BOX/usage"
 # Recap lines: S1 $1.00 estimated; S2 cumulative, $0.50 last week and $2.00 now,
 # stored by a cloud reader as session_S2 while the record names cse_S2.
 usage "$U/snapshots/local/2026-12-14.jsonl" "S1:1.0:estimate:10,20,30,40"
-usage "$U/snapshots/cloud/2026-12-07.jsonl" "session_S2:0.5:list:1,1,1,1"
-usage "$U/snapshots/cloud/2026-12-14.jsonl" "session_S2:2.0:list:100,200,300,400"
+# The greater line sorts first, so the join must keep the greatest, not the last read.
+usage "$U/snapshots/cloud/2026-12-07.jsonl" "session_S2:2.0:list:100,200,300,400"
+usage "$U/snapshots/cloud/2026-12-14.jsonl" "session_S2:0.5:list:1,1,1,1"
 # PR A: one run, merged first time (first pass), session S1.
 ledger record --ledger "$L" --branch a --base aaaaaaaaaaaa --run-id A1 --session S1
 ledger decide --ledger "$L" --run-id A1 --result merged
@@ -156,6 +157,8 @@ assert_contains "$output" "run-ledger: tokens_per_merged_pr=input:60 output:120 
   "tokens: the recap's four classes per merged PR, each session once per PR"
 ledger stats --ledger "$L" --usage "$U/snapshots/local/2026-12-14.jsonl" --usage "$U/snapshots/cloud"
 assert_contains "$output" "cost_per_merged_pr=2.00 (usage store" "a file and a directory, repeated, join as one store"
+ledger stats --ledger "$L" --usage "$U/snapshots/cloud/2026-12-07.jsonl" --usage "$U/snapshots/local" --usage "$U/snapshots/cloud/2026-12-14.jsonl"
+assert_contains "$output" "cost_per_merged_pr=2.00 (usage store" "a session in two --usage paths takes the greatest cost across both"
 ledger stats --ledger "$L"
 assert_contains "$output" "cost_per_merged_pr=unknown — no usage store (pass --usage)" "without --usage the cost says why it is unknown"
 assert_contains "$output" "tokens_per_merged_pr=unknown — no usage store (pass --usage)" "and so do the tokens"
@@ -223,11 +226,28 @@ assert_refused 1 "$BOX/absent: no such file" "a --usage path that does not exist
 for bad in 'not json' '{"session_id":"S","cost_usd":-1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}' \
     '{"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0}}' \
     '{"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":-1,"output":0,"cache_read":0,"cache_write":0}}' \
-    '{"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":1.5,"output":0,"cache_read":0,"cache_write":0}}'; do
+    '{"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":1.5,"output":0,"cache_read":0,"cache_write":0}}' \
+    '{"session_id":"S","cost_usd":NaN,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}' \
+    '{"session_id":"S","cost_usd":Infinity,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}' \
+    '{"schema":2,"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}'; do
   printf '{"run_session_id":"R"}\n%s\n' "$bad" > "$U/x.jsonl"
   assert_refused 1 "$U/x.jsonl:2" "a malformed session line is refused, naming its file and line: $bad" -- \
     "$PY" "$SCRIPT" stats --ledger "$L" --usage "$U"
 done
+end_case
+
+begin_case "the join reads the recap's line shape"
+RECAP="$(under_test .agents/skills/session-recap/scripts/session_recap.py)"
+same="$("$PY" - "$SCRIPT" "$RECAP" <<'PY'
+import importlib.util, sys
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod; spec.loader.exec_module(mod); return mod
+ledger, recap = load("run_ledger", sys.argv[1]), load("session_recap", sys.argv[2])
+print(ledger.TOKEN_CLASSES == recap.TOKEN_KEYS, ledger.RECAP_SCHEMA == recap.SCHEMA)
+PY
+)"
+assert_eq "True True" "$same" "run_ledger.py's token classes and snapshot schema match session_recap.py's"
 end_case
 
 begin_case "a record holds no usage"

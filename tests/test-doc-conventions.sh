@@ -1421,6 +1421,8 @@ done
 # #594 (specs/run-ledger-private-usage.md AC5): callers pass the id the session
 # recap keys its private usage on, and usage is read through `stats --usage`.
 SESSION_ID='${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}'
+assert_eq "" "$(grep -n -E '\$[0-9]' evals/core/README.md)" \
+  "eval baseline: no dollar amount in evals/core/README.md, cost is a with/without ratio (#594 AC6)"
 for f in "$WRAP_SKILL" "$RD_REF"; do
   assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
 done
