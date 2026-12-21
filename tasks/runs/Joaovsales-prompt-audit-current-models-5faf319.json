@@ -1,7 +1,6 @@
 {
   "base_sha": "5faf319",
   "branch": "Joaovsales/prompt-audit-current-models",
-  "cost_usd": "unknown",
   "decisions": [],
   "human_result": null,
   "models": {},
@@ -10,7 +9,7 @@
   "recorded_at": "2026-12-09T11:34:03Z",
   "run_id": "Joaovsales-prompt-audit-current-models-5faf319",
   "schema": "run-ledger/1",
+  "sessions": [],
   "slices": [],
-  "spec": null,
-  "tokens": "unknown"
+  "spec": null
 }

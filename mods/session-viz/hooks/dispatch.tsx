@@ -65,8 +65,8 @@ export function tierOf(model: string): Tier | undefined {
   return undefined
 }
 
-/** The line an escalated fix's brief carries (`/build` § *When a fix fails twice*): the delegated slice's own return it answers. */
-const ESCALATION_MARKER = 'fix failed twice:'
+/** The line a dispatched reset's brief starts with (`/build` § *When the evidence stops changing*): the delegated slice's own return it answers. */
+const ESCALATION_MARKER = 'stalled:'
 
 /** The off-tier issue text for one spawn (toasted with the mod's prefix), undefined when the dispatch follows model-routing (spec D11). */
 export function offTier(e: { model?: string; parentModel: string; prompt?: string }): string | undefined {
@@ -81,7 +81,7 @@ export function offTier(e: { model?: string; parentModel: string; prompt?: strin
   }
   if (tier === undefined || tier === brief.route) return undefined
   // An escalated fix runs at `ceiling (builder floor)`: the planner alias on a session below planner tier.
-  // /build starts the escalated brief with the `fix failed twice:` line it answers; a quote elsewhere is not one.
+  // /build starts the reset's brief with the `stalled:` line it answers; a quote elsewhere is not one.
   const escalated = brief.label === 'delegated-slice' && tier === 'planner' && (e.prompt ?? '').trimStart().toLowerCase().startsWith(ESCALATION_MARKER)
   return escalated && tierOf(e.parentModel) !== 'planner' ? undefined : says(brief.route)
 }

@@ -168,3 +168,11 @@
 - [x] `shortcuts`
 - [x] `tools`
 - [x] duplicate-rule in .agents/skills/plan/SKILL.md <!-- task-id: simplify.agents-skills-plan-skill-md.duplicate-rule-in-agents-skills-plan-skill-md --> ([#579](https://github.com/Joaovsales/jplugin-agentic-development/issues/579))
+- [x] Keep run-ledger token counts out of the public repository <!-- task-id: run-ledger-private.specs-run-ledger-md --> — Every PR commits a tasks/runs/<run-id>.json record holding per-session token counts by model, so anyone reading this pu… ([#594](https://github.com/Joaovsales/jplugin-agentic-development/issues/594))
+
+## Lane: improve — #588
+1. Choose the spec route for #588 by CLAUDE.md § *Spec First*: `/brainstorm` first when the design is open, `/system-design-planning` instead of step 2 when the change crosses a component boundary, changes a persisted data model, or changes an external contract; otherwise straight to step 2. Either planner crosses the handover as `<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* says. Skip when the issue already links a merged spec — skip: the change rewrites one rule in skill prose; its one contract (the delegated slice's return line) has a single reader, the session-viz mod, renamed in the same change
+2. `/plan #588` — write or extend the spec and the task breakdown; the handover is crossed as `<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* says. Kept with ` — skip: spec written by /system-design-planning` when step 1 took that route
+3. `/build` — TDD against the acceptance criteria — **non-skippable**
+4. `/quality-gate` — structural, anti-pattern, and APOSD passes (runs inside the build's Phase 3; the row records where it ran) — **non-skippable**
+5. `/wrap-up-session` — checks the quality receipt, tests, commit, push, and the pull request — **non-skippable**

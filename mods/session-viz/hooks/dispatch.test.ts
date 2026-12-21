@@ -101,15 +101,15 @@ test('tiers: a pinned brief on another tier toasts, a ceiling brief on any model
   expect(tierOf('gpt-x')).toBeUndefined()
   expect(offTier({ model: 'gpt-x', parentModel: 'claude-sonnet-5-5', prompt: SLICE })).toBeUndefined()
   expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: 'explore the repo' })).toBeUndefined()
-  // An escalated fix (its brief answers a `fix failed twice:` return) runs on the planner alias below a planner-tier session.
-  const escalated = `fix failed twice: tried X | Y\n${SLICE}`
+  // A dispatched reset (its brief answers a `stalled:` return) runs on the planner alias below a planner-tier session.
+  const escalated = `stalled: > Tried: X | change Y | proof Z | showed W | owner product\n${SLICE}`
   expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: escalated })).toBeUndefined()
   expect(offTier({ model: 'opus', parentModel: 'claude-opus-5-5', prompt: escalated })).toBe(
     'delegated-slice dispatched on opus (planner); model-routing says builder',
   )
   // The brief starts with the marker; a brief that only quotes the return format is not an escalation.
-  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: `  Fix failed twice: tried X | Y\n${SLICE}` })).toBeUndefined()
-  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: names('delegated-slice.md', 'return `fix failed twice: …` if it fails twice') })).toBe(
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: `  Stalled: > Tried: X | owner product\n${SLICE}` })).toBeUndefined()
+  expect(offTier({ model: 'opus', parentModel: 'claude-sonnet-5-5', prompt: names('delegated-slice.md', 'return `stalled: …` at your first stall') })).toBe(
     'delegated-slice dispatched on opus (planner); model-routing says builder',
   )
 
@@ -131,7 +131,7 @@ test('tiers: a pinned brief on another tier toasts, a ceiling brief on any model
 test('escalation: only a delegated slice carries an escalated fix; a reviewer brief with the same opening still toasts', async ($, on) => {
   const w = world(on)
 
-  const marker = 'fix failed twice: tried X | Y\n'
+  const marker = 'stalled: > Tried: X | owner product\n'
   await spawn($, { subagentType: 'general-purpose', model: 'opus', prompt: marker + SLICE })
   await spawn($, { subagentType: 'general-purpose', model: 'opus', prompt: marker + names('lens-tests.md', FULL_PROMPT) })
   await w.clock.settle()

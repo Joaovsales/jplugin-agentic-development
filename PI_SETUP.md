@@ -240,8 +240,9 @@ Deep-think (rare):      deepseek/deepseek-v4-pro     — hardest problems only
 
 Presets: /plan, /code, /search, /worker, /deep-think
 
-When a fix fails twice, `/build` stops, states what was tried, and either escalates
-one tier (the escalated model) or asks the user.
+When a fix stalls (its proof shows nothing new), `/build` changes the strategy once —
+one option is the escalated model — then reports a blocker
+(`/build` § *When the evidence stops changing*).
 
 skills: ["~/.agents/skills"]
 ```
@@ -416,7 +417,7 @@ Model ID per sub-agent role:
 | Planning / architecture | `delegate` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Second opinion | `oracle` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Coding and fixing; test adequacy review | `worker` | `deepseek/deepseek-v4-flash` | $0.0147 → $0.0294 |
-| Escalated fix (a fix failed twice) | `worker`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
+| Escalated fix (a stalled fix's reset) | `worker`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Highest-stakes review (Ceiling) | `reviewer` | `"model": "inherit"` on Pi; *omit* on Claude Code; `inherit_model = true` on Codex | session |
 | Adversarial gate (Ceiling, planner floor) | `oracle` | `deepseek/deepseek-v4-pro` on Pi; *inherit* on Claude Code | $0.21 → $0.42 |
 | Search / recon | `scout` | `deepseek/deepseek-v4.1-flash-1017` | $0.066 → $0.50 |
@@ -431,7 +432,7 @@ Ceiling exists because pinning the highest-stakes reviewers *caps* them: an Opus
 cheaper model is a worse review than the session already paid for. The adversarial review is the one
 job with a **floor** as well — never below planner tier, since it is the adversarial gate of last resort.
 
-**Escalation:** When a fix fails twice on the build-tier model (`deepseek-v4-flash`), the escalated attempt runs on `deepseek-v4-pro` — a genuine rank increase, never the model that just failed. If that fails twice too, the user is asked, with what was tried.
+**Escalation:** When a fix stalls on the build-tier model (`deepseek-v4-flash`) and its one reset is the escalated fix (`/build` § *When the evidence stops changing*), the escalated attempt runs on `deepseek-v4-pro` — a genuine rank increase, never the model that stalled. If that stalls too, `/build` ends the slice with a `> Blocked:` line naming what was tried.
 
 ## Cost Estimate
 

@@ -11,6 +11,8 @@ implementation_paths:
 # Spec: Run ledger — one durable record per build run
 
 > **Amended** by `specs/wrap-up-check-in-recap.md` (2026-12-18): nobody records the merge; `stats --github` reads it from GitHub, and `decide` stays as a manual override.
+> **Amended** by `specs/run-ledger-private-usage.md` (2026-12-21): a session entry is `{id}` only and a record holds no `tokens` or `cost_usd`; `stats --usage` reads cost and tokens from the session recap's private data repository.
+> **Amended** 2026-12-21 (#457): cost and tokens per merged PR average over the merged PRs whose tokens are known and name the count they cover (`over <k> of <n> merged PRs`); they print `unknown` only when no merged PR has known tokens. Merged PRs recorded before runs stored sessions can never be backfilled, so an all-or-nothing figure stayed `unknown` forever.
 
 > Origin: #442 · Designed 2026-11-18 · Review status: **unattended improve-lane run, critic lens run inline** (no sub-agent tool in this worker: 0 MUST-FIX, 3 SHOULD-FIX applied, 1 declined as D7)
 > Visual: specs/run-ledger.plan.html
@@ -119,8 +121,8 @@ Stored decision history and finite non-negative telemetry are validated on load.
 run-ledger: runs=<n> prs=<n> merged=<n> closed=<n> open=<n>
 run-ledger: first_pass_rate=<k>/<decided> (<pct>%)
 run-ledger: attempts_per_merged_pr=<x.xx>
-run-ledger: cost_per_merged_pr=<usd> (estimate, prices of <date>) | unknown — tokens missing on <k> of <n> merged PRs | unknown — no price for <model>, ...
-run-ledger: tokens_per_merged_pr=input:<n> cache_write_5m:<n> cache_write_1h:<n> cache_read:<n> output:<n> | unknown — tokens missing on <k> of <n> merged PRs
+run-ledger: cost_per_merged_pr=<usd> (estimate, prices of <date>[; over <k> of <n> merged PRs]) | unknown — tokens missing on <n> of <n> merged PRs | unknown — no price for <model>, ...
+run-ledger: tokens_per_merged_pr=input:<n> cache_write_5m:<n> cache_write_1h:<n> cache_read:<n> output:<n>[ (over <k> of <n> merged PRs)] | unknown — tokens missing on <n> of <n> merged PRs
 ```
 
 With no decided or no merged PR, the rate and the per-PR values print
@@ -190,10 +192,12 @@ run in it is `merged`, otherwise `closed` when any is `closed`, otherwise
 `open`. *First pass* is a merged chain of one run whose `decisions` are
 exactly `["merged"]`; the rate's denominator is the merged plus closed chains.
 *Attempts* are the runs in a chain. Tokens per merged PR sum each session of
-a merged chain's runs once, per billing class, and divide by the merged
-count; cost prices those tokens with `eval/scripts/token_cost.py` and is
-labelled an estimate. A run with no session or a session with `unknown`
-tokens makes its chain unknown, any unknown chain makes the aggregate
+a merged chain's runs once, per billing class, and divide by the count of
+merged chains with known tokens; cost prices those tokens with
+`eval/scripts/token_cost.py` and is labelled an estimate. A run with no
+session or a session with `unknown` tokens makes its chain unknown; unknown
+chains drop out of the average, which then names how many merged PRs it
+covers (`over <k> of <n> merged PRs`); with no known chain the aggregate is
 `unknown` with the count, and an unpriced model makes the cost `unknown`
 naming the model. A parent cycle exits 1 naming the runs.
 
@@ -250,7 +254,7 @@ Constraints: record has no human-result option (D3); outcomes reuse slice_outcom
 - AC1: `run_ledger.py stats` prints `first_pass_rate`, `attempts_per_merged_pr` and `cost_per_merged_pr` derived from the records in the ledger directory, and removing a record changes the report.
 - AC2: recording the same run twice — the same `record` call run again — leaves the record file byte-identical and every `stats` count unchanged.
 - AC3: once a run is decided `merged` or `closed`, `decide` with another result exits 1 and a later `record` of the same run keeps the decision; `record` accepts no human-result option.
-- AC4: a run recorded with no session stores an empty `sessions` list, a session whose transcript could not be read stores `"tokens": "unknown"`, and `stats` prints `cost_per_merged_pr=unknown` and `tokens_per_merged_pr=unknown` with the count of merged PRs missing them, never `0`.
+- AC4: a run recorded with no session stores an empty `sessions` list, a session whose transcript could not be read stores `"tokens": "unknown"`, and `stats` leaves those merged PRs out of `cost_per_merged_pr` and `tokens_per_merged_pr`, names the count they cover (`over <k> of <n> merged PRs`), and prints `unknown` with the count when no merged PR has known tokens, never `0`.
 - AC5: `/build` Phase 6 records the run through `run_ledger.py record`; `/receive-review` decides the parent `changes_requested` and records the rework with `--parent`; `.agents/skills/build/references/run-ledger.md` names every caller, including the merger's `decide`.
 
 ## Implementation Paths

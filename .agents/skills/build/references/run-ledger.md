@@ -4,23 +4,27 @@ Every run that ships, build or not, leaves one record,
 `tasks/runs/<run-id>.json`, written only through
 `<this skill>/../build/scripts/run_ledger.py` (contract: `specs/run-ledger.md`).
 `/wrap-up-session` commits the record it writes in its own commit and pushes it, so the record merges with the PR. No record holds
-a total: `run_ledger.py stats` derives first-pass rate, attempts per merged PR
-and cost and tokens per merged PR from the files each time it runs.
+a total, and none holds a token count or a dollar figure: the repository may be
+public (`specs/run-ledger-private-usage.md`). `run_ledger.py stats` derives
+first-pass rate and attempts per merged PR from the files each time it runs,
+and cost and tokens per merged PR by joining them with the session recap's
+private data repository (§ *Reading the ledger*).
 
 ## The session
 
 Both recording callers pass `--session <id>`, the id of the session that runs
-the call: `$CLAUDE_CODE_SESSION_ID` on Claude Code. Where the harness exposes no
-id (Pi, Codex), mint one at the first ledger write of the session
+the call, as the session recap keys it:
+`${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}` on Claude Code. A
+cloud or project session's remote id is the `cse_…` id the recap's project
+reader stores; a local session has none, and its transcript id is the one the
+local reader stores. Where the harness exposes no id (Pi, Codex), mint one at
+the first ledger write of the session
 (`python3 -c 'import uuid; print(uuid.uuid4())'`) and pass the same one to every
-later write. `record` stores it in the run's `sessions` with the tokens the
-session's transcript and its sub-agent files billed, per model and billing
-class (input, five-minute and one-hour cache writes, cache reads, output). A
-session with no Claude Code transcript stores tokens `unknown` and says so on
-stderr; the record still lands. Recording the same session again replaces its
-count with the newer, larger one, so a session that records twice is counted
-once; a later read that finds no transcript keeps the stored count. A build session and its wrap-up session can be different sessions on the
-same run; each gets its own entry.
+later write. `record` stores only the id in the run's `sessions`, once however
+often the session records; what the session cost lives in the recap's data
+repository, never in the record, and `load_record` refuses a record that carries
+`tokens` or `cost_usd`. A build session and its wrap-up session can be
+different sessions on the same run; each gets its own entry.
 
 `grep -l '<session id>' tasks/runs/*.json` finds the run a session recorded,
 or nothing for a session that never reached a ledger write.
@@ -79,9 +83,7 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
   those lines. A `> Candidates: <N>` slice starts once but runs N Builders, so it
   reports `attempts=<N>` (`candidates.md`).
 - `--model` names the model each tier actually ran on.
-- `--session` is § *The session*. The tokens are counted when Phase 6 runs;
-  wrap-up's later call in the same session replaces the count with the larger
-  one.
+- `--session` is § *The session*.
 - The run id defaults to `<branch slug>-<base sha, 12 chars>`, so running the
   same `record` again rewrites the same file and changes no count. Phase 6 has
   no `--pr` to pass: `/wrap-up-session` re-runs the same call
@@ -108,7 +110,7 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
 - Every option left out keeps the value the earlier call stored, which is what
   makes this call additive: Phase 6's slices, models and session entry survive
   it, and wrap-up contributes the `--pr` the build could not know and its own
-  session's tokens.
+  session's id.
 - `--pr <n>` once the pull request exists. A pushed branch whose `pr:` failed
   still records, without it.
 - Pass `--spec` only when the session has a spec and no earlier record carries
@@ -173,7 +175,7 @@ invents one now.
 ## Reading the ledger
 
 ```bash
-python3 <this skill>/../build/scripts/run_ledger.py stats --github
+python3 <this skill>/../build/scripts/run_ledger.py stats --github --usage <data repository>
 ```
 
 A PR is a chain of runs linked by `parent_run_id`. First pass is a PR merged
@@ -181,14 +183,18 @@ in one run with no `changes_requested`, over the merged plus closed PRs; an
 attempt is a run in the chain. A rate or per-PR value with nothing to divide
 by prints `unknown`, never 0%.
 
-Tokens per merged PR sum each session of the PR's runs once, per billing
-class. Cost per merged PR prices those tokens with
-`<this skill>/../eval/scripts/token_cost.py`, list prices as of the date it
-prints, so it is an estimate. It is `unknown` when any run of a merged PR has
-no session or a session with unknown tokens, and when a model has no price
-(fast mode, a model newer than the table), naming the model. A session that
-recorded runs on two PRs counts in both, and the turns a session takes after
-its last ledger write are not counted.
+Cost and tokens per merged PR come from `--usage`: the session recap's data
+repository (every `*.jsonl` below it, `specs/session-recap.md` § Snapshots) or
+one `.jsonl` file of lines in its shape, repeatable. A session's usage is its
+line with the greatest cumulative `cost_usd`; `cse_X` and `session_X` are one
+session. Each merged PR sums its runs' distinct sessions, in the recap's four
+token classes, and the cost line counts the sessions whose cost is an
+`estimate` rather than a `list` price. A merged PR with a run that has no
+session, or a session with no line or no price, drops out of both averages,
+which then say how many merged PRs they cover (`over 8 of 20 merged PRs`). Both
+are `unknown` when no merged PR has known usage, and without `--usage` they say
+`no usage store`. A session that recorded runs on two PRs counts in both. A
+malformed line or a missing path refuses, naming it.
 
 Malformed stored decisions, histories or telemetry refuse with the record's
 path. `last` keeps exit 1 for both absence and errors; only its exact diagnostic
