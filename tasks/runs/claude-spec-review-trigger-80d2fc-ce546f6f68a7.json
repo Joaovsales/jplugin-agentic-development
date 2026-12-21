@@ -11,16 +11,7 @@
   "schema": "run-ledger/1",
   "sessions": [
     {
-      "id": "3ce493c6-b659-4a79-a7d8-aa641a56ee1c",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 64493945,
-          "cache_write_1h": 481480,
-          "cache_write_5m": 669960,
-          "input": 680,
-          "output": 201128
-        }
-      }
+      "id": "3ce493c6-b659-4a79-a7d8-aa641a56ee1c"
     }
   ],
   "slices": [],

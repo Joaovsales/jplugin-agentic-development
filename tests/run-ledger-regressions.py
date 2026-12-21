@@ -76,11 +76,6 @@ class LedgerRegressions(unittest.TestCase):
         target.mkdir(parents=True, exist_ok=True)
         for source in SCRIPT.parent.glob("*.py"):
             shutil.copyfile(source, target / source.name)
-        # run_ledger.py imports the transcript reader and the price table from the eval skill.
-        readers = self.box / ".agents/skills/eval/scripts"
-        readers.mkdir(parents=True, exist_ok=True)
-        for name in ("read_transcript.py", "token_cost.py"):
-            shutil.copyfile(SCRIPT.parent.parent.parent / "eval" / "scripts" / name, readers / name)
         # The skill names its files from its own directory; the model writes the
         # resolved path, which is what this substitution stands in for.
         skill_dir = self.box / ".agents/skills/receive-review"
@@ -170,13 +165,12 @@ class LedgerRegressions(unittest.TestCase):
         cases = [("human_result", "mergd"), ("human_result", []),
                  ("decisions", None), ("decisions", ["mergd"]),
                  ("decisions", ["merged"]), ("decisions", ["merged", "closed"]),
-                 ("cost_usd", "oops"), ("cost_usd", -5), ("cost_usd", float("inf")),
-                 ("cost_usd", float("nan")), ("cost_usd", True),
-                 ("tokens", -1), ("tokens", 1.5), ("tokens", "12"), ("tokens", False),
-                 ("sessions", "S1"), ("sessions", [{"id": "../S1", "tokens": "unknown"}]),
-                 ("sessions", [{"id": "S1", "tokens": "unknown"}, {"id": "S1", "tokens": "unknown"}]),
-                 ("sessions", [{"id": "S1", "tokens": {"m": {"input": -1}}}]),
-                 ("sessions", [{"id": "S1", "tokens": 0}]),
+                 # A record holds no usage: any tokens or cost_usd field is refused (#594).
+                 ("cost_usd", 1.5), ("cost_usd", "unknown"), ("tokens", 12), ("tokens", "unknown"),
+                 ("sessions", "S1"), ("sessions", [{"id": "../S1"}]),
+                 ("sessions", [{"id": "S1"}, {"id": "S1"}]),
+                 ("sessions", [{"id": "S1", "tokens": "unknown"}]),
+                 ("sessions", [{"id": "S1", "cost_usd": 0}]), ("sessions", [{"id": 7}]),
                  ("branch", []), ("recorded_at", 42), ("parent_run_id", [])]
         cases += [(key, None) for key in ("human_result", "decisions")]
         for index, (field, value) in enumerate(cases):

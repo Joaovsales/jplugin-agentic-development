@@ -1418,6 +1418,17 @@ assert_file_contains "$WRAP_SKILL" 'commit the record alone (`chore(tasks): reco
 for token in "$BASE_DERIVATION" 'no `--slice`' 'references/run-ledger.md' 'stats --github'; do
   assert_file_contains "$WRAP_SKILL" "$token" "run ledger: /wrap-up-session contains '$token'"
 done
+# #594 (specs/run-ledger-private-usage.md AC5): callers pass the id the session
+# recap keys its private usage on, and usage is read through `stats --usage`.
+SESSION_ID='${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}'
+assert_eq "" "$(grep -n -E '\$[0-9]' evals/core/README.md)" \
+  "eval baseline: no dollar amount in evals/core/README.md, cost is a with/without ratio (#594 AC6)"
+for f in "$WRAP_SKILL" "$RD_REF"; do
+  assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
+done
+for token in 'stats --github --usage <data repository>' 'refuses a record that carries' "session recap's data"; do
+  assert_file_contains "$RD_REF" "$token" "run ledger: the reference says usage lives in the recap's store ('$token')"
+done
 assert_eq "1" "$(grep -c '^## The base' "$RD_REF" | tr -d ' ')" \
   "run ledger: the base derivation is stated in exactly one section"
 assert_contains "$PHASE6" "$BASE_DERIVATION" \
@@ -1731,7 +1742,7 @@ done
 for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   flat="$(flatten "$skill")"
   for token in "cached-suite.sh" "targeted" "<this skill>/../../references/waiting.md" \
-               "a refusal is not a test result"; do
+               "a refusal is not a test result" "waits for the running suite"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
   assert_not_contains "$flat" "agent-side poll loop" "wait rule: $skill keeps no copy of the wait rule"
@@ -1747,9 +1758,13 @@ assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
   "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
 assert_contains "$(flatten "$WRAP_SKILL")" "never count it as a fix attempt" \
   "suite admission: $WRAP_SKILL says a refusal is no fix attempt"
-for token in "waits while another suite runs" "<jplugin root>/references/waiting.md" "refusal (exit 3) means no test ran"; do
-  assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
-done
+assert_contains "$(flatten "$BUILD_SKILL")" "A green run of the same command and tree is reused." \
+  "suite admission: /build states that a green run is reused"
+# AGENTS.md names the wrapper and the wait; what the wrapper does inside (reuse,
+# waiting for the running suite, exit 3) is /build's to state (specs/slice-close-checks.md
+# edge case 7), pinned by the loop and the assertions above.
+assert_contains "$(flatten AGENTS.md)" "<jplugin root>/references/waiting.md" \
+  "suite admission: AGENTS.md cites waiting.md"
 
 # --- quality receipt (gate): /quality-gate owns the one review pass and mints its receipt
 # specs/quality-receipt-closure.md AC4. Security runs as phase 3 over the

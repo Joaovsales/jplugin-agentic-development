@@ -11,76 +11,22 @@
   "schema": "run-ledger/1",
   "sessions": [
     {
-      "id": "53ba5a73-6651-527b-bba5-9b495790d98e",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 14233642,
-          "cache_write_1h": 163440,
-          "cache_write_5m": 78738,
-          "input": 197,
-          "output": 34266
-        }
-      }
+      "id": "53ba5a73-6651-527b-bba5-9b495790d98e"
     },
     {
-      "id": "94f79d84-1c6e-5f9c-8fcc-cc49bc6b806b",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 10328128,
-          "cache_write_1h": 141069,
-          "cache_write_5m": 78891,
-          "input": 157,
-          "output": 28373
-        }
-      }
+      "id": "94f79d84-1c6e-5f9c-8fcc-cc49bc6b806b"
     },
     {
-      "id": "447c45b7-ce48-586d-b9e7-3806d069c5e8",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 59553592,
-          "cache_write_1h": 695582,
-          "cache_write_5m": 359254,
-          "input": 613,
-          "output": 161833
-        }
-      }
+      "id": "447c45b7-ce48-586d-b9e7-3806d069c5e8"
     },
     {
-      "id": "a2e9f1c5-d353-58f5-a309-9a2db9c94cac",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 5578178,
-          "cache_write_1h": 102288,
-          "cache_write_5m": 93363,
-          "input": 106,
-          "output": 20532
-        }
-      }
+      "id": "a2e9f1c5-d353-58f5-a309-9a2db9c94cac"
     },
     {
-      "id": "834a0501-d068-57f1-92d6-a08e23c755e2",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 15771390,
-          "cache_write_1h": 164449,
-          "cache_write_5m": 90458,
-          "input": 218,
-          "output": 37202
-        }
-      }
+      "id": "834a0501-d068-57f1-92d6-a08e23c755e2"
     },
     {
-      "id": "bbeb75a4-71c3-590b-b3ce-af1a134777fc",
-      "tokens": {
-        "claude-opus-5-5": {
-          "cache_read": 11911712,
-          "cache_write_1h": 148139,
-          "cache_write_5m": 87937,
-          "input": 177,
-          "output": 27694
-        }
-      }
+      "id": "bbeb75a4-71c3-590b-b3ce-af1a134777fc"
     }
   ],
   "slices": [],

@@ -1,13 +1,13 @@
 ---
 name: build
-description: Execute the task plan in tasks/plans/<feature>.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
+description: Execute the task plan in tasks/plans/<feature>.md autonomously, closing each slice on passing tests, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts.
 argument-hint: ""
 ---
 
 # /build — Autonomous Build Orchestrator
 
-Execute the full plan from `tasks/plans/<feature>.md` autonomously using TDD.
-Bridges the gap between `/plan` (design) and `/wrap-up-session` (close).
+Execute the full plan from `tasks/plans/<feature>.md` autonomously, from `/plan` (design) to `/wrap-up-session` (close).
+A slice closes on evidence: every acceptance criterion has a passing test.
 
 ## Model Routing
 
@@ -107,9 +107,8 @@ skill instructing it is what authorises that tool. Otherwise:
 <this skill>/scripts/bootstrap-worktree.sh <branch>
 ```
 
-Do not use a bare `git worktree add`. A fresh worktree has no `node_modules` and
-no `.env*`, and a suite that gates on an env file will **skip** those tests and
-report green. The script symlinks and copies both, and warns when it cannot.
+Do not use a bare `git worktree add`. A fresh worktree has no `node_modules` and no `.env*`, and a suite that gates on
+an env file will **skip** those tests and report green. The script symlinks and copies both, and warns when it cannot.
 Count the tests, not the exit code.
 
 **What a worktree does and does not buy you.** It prevents *interference* — one agent's `checkout` rewriting files
@@ -183,9 +182,8 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spe
 write lands like every other unattended write on a project that requires approval. A result of `local-pending` prints
 `feature issue pending: <reason>`; a failure prints `feature issue not filed: <reason>`; the build continues on both.
 
-A `## Plan:` block with no `### Slice` headings is one **implicit slice**
-whose surface is the spec's `implementation_paths` frontmatter, so every
-plan written before this spec still builds.
+A `## Plan:` block with no `### Slice` headings is one **implicit slice** whose surface is the spec's
+`implementation_paths` frontmatter, so every plan written before this spec still builds.
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
@@ -278,7 +276,7 @@ Before either path, read the whole `> Handover:` blockquote (every `>` line) of 
 and for UI work recheck the design approval receipt and the concept digest
 (`<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
 the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
-rules the delegation prompt below lists: `/tdd` per criterion, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
+rules the delegation prompt below lists: a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
 auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
 
 **Delegation prompt must include** (a delegated slice only):
@@ -286,7 +284,7 @@ auth, business logic, or cross-cutting), `frontend` (UI components, styling, cli
   lists, copied from the spec
 - The relevant spec section from `specs/`
 - Paths to related source files
-- Instruction: "Run each acceptance criterion of the slice through `/tdd`: failing test first, then minimal implementation, then refactor"
+- The slice's `Test first` cell from § Build Order (`—` or absent: none marked) and the instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
 - The slice's Surface from § Build Order, with the rule: edit only inside
   it; a file you must touch outside it is reported as
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
@@ -322,8 +320,9 @@ dispatch nothing more for it — no Step 3 attempt, no escalation — leave the 
 ### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)
 
 Before Slice Close, read the slice's diff against its acceptance criteria in the spec. The check passes when every
-criterion is addressed by the change; each gap is fixed (or sent back to the implementing agent when the slice was
-delegated) and the check repeated.
+criterion is addressed by the change and names the test that exercises it; each gap, a criterion with no test included,
+is fixed (or sent back to the implementing agent when the slice was delegated) and the check repeated. Slice Close's
+affected-test run shows those tests pass; the `/quality-gate` tests lens checks independently.
 
 ### Step 3 — Fix Failures
 
@@ -331,23 +330,22 @@ If a criterion fails, fix it with the full failure context — here, or through 
 work type when the slice was delegated — until the slice's criteria are green; § *When the evidence stops changing* bounds it.
 A dispatch that returns `stalled:` under `## Not finished` stopped at its first stall: write its `Tried` lines and
 own the one reset.
-The affected-test command runs once, at Slice Close. A slice blocked by a
-previous failure is noted and skipped for the next unblocked one. Then go to
-Slice Close, the only place a header is marked `[x]`.
+The affected-test command runs once, at Slice Close. A slice blocked by a previous failure is noted and skipped for the
+next unblocked one. Then go to Slice Close, the only place a header is marked `[x]`.
 
 ### Slice Close
 
-Slice Close fires when the slice's work returns with every acceptance criterion of
-the slice green through `/tdd`:
+Slice Close fires when the slice's work returns with every acceptance criterion of the slice exercised by a passing
+test, and each `Test first` criterion run through `/tdd`:
 
 ```bash
 python3 <this skill>/../slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>
 ```
 
 This matches `git diff --name-only <base>..HEAD` against the slice's declared surface and prints `undeclared: <paths>`
-and `untouched: <globs>`, exiting 0 only when both are empty. Informational — nothing stops on a non-empty report;
-fold the result into the handover below and the Phase 4.5 batch; exit 2 is bad input. Then record the slice's three
-outcomes — the script runs the affected-test command itself, once, centrally:
+and `untouched: <globs>`, exiting 0 only when both are empty. Informational — nothing stops on a non-empty report; fold
+the result into the handover below and the Phase 4.5 batch; exit 2 is bad input. Then record the slice's three outcomes
+— the script runs the affected-test command itself, once, centrally:
 
 ```bash
 python3 <this skill>/scripts/slice_outcome.py --agent <true|false|unknown> \
@@ -376,27 +374,26 @@ Write a `> Handover:` blockquote under the slice heading, after its rows and abo
 > Open: one open question (optional)
 ```
 
-The first three lines are required; the blockquote is the unit every reader
-consumes — the delegation prompt and `/wrap-up-session` § Handovers carry
-the whole blockquote, never the `> Handover:` line alone. Write it for a
-one-slice plan too: it is what an interrupted build's next session reads.
+The first three lines are required; the blockquote is the unit every reader consumes — the delegation prompt and
+`/wrap-up-session` § Handovers carry the whole blockquote, never the `> Handover:` line alone. Write it for a one-slice
+plan too: it is what an interrupted build's next session reads.
 
 **Unfinished slice**: when the slice's work ends with criteria under `## Not finished` or a delegated slice's escape
 hatch fired, leave the header `[ ]`, write `unfinished: <AC ids>` in the handover, and leave the slice in the next
 `ready` set. Never renumber and never open a remainder slice. A header marked `[x]` with no `> Handover:` is the
 **forbidden state** — Phase 6 checks every `[x]` header for its handover and reports a miss as a build failure.
 
-The slice boundary is the checkpoint, in this order: run `slice_outcome.py` (the affected-test command against the
-base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log
-`✓ slice <n> — <one-line summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the
-shared flush (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context
-compaction or `/refresh` loses at most one slice of work. Then call `slice.py ready` again and start the next batch immediately, with no user prompt.
+The slice boundary is the checkpoint, in this order: run `slice_outcome.py` (the affected-test
+command against the base SHA, once, centrally); write the handover; on exit 0 only, mark the header `[x]`; log `✓ slice
+<n> — <one-line summary>`. **Task-boundary checkpoint**: silently refresh `tasks/checkpoint.md` via the shared flush
+(`bash <this skill>/../../hooks/pre-compact.sh </dev/null`) — no prompt, no commit — so a context compaction or
+`/refresh` loses at most one slice of work. Then call `slice.py ready` again and start the next batch immediately, with
+no user prompt.
 
-**Slice status**: a new block's header carries no task id; its status lives in
-the one feature issue (pre-flight links it, `/wrap-up-session` closes it).
-Never call `gh` or a tracker API directly; any status write goes through
-`/task-registry`, gated like every other external write — dry-run unless
-`--apply` and the project's approval setting allow it.
+**Slice status**: a new block's header carries no task id; its status lives in the one feature issue (pre-flight links
+it, `/wrap-up-session` closes it). Never call `gh` or a tracker API directly; any status write goes through
+`/task-registry`, gated like every other external write — dry-run unless `--apply` and the project's approval setting
+allow it.
 
 ### Legacy block
 
@@ -436,9 +433,13 @@ When the ready set is exhausted, validate the work in closed slices:
    build touched, in one run. The pre-push check is `/wrap-up-session` § *Full suite*.
    This run is not a "tests pass" claim under `/verify-evidence`, which wants
    the full suite; that claim is made after Step 6's run, never from here.
-2. Run linter / type checker if configured
-3. Confirm all tests pass and no errors
-4. If anything fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
+2. Run each declared check — every `Lint: <command>` and `Typecheck: <command>` line below the `AGENTS.md` end marker —
+   once, directly rather than through `cached-suite.sh`. Only an error in a file this build changed is a failure; fix it
+   directly, with no regression test first. A check that fails without naming a file (it cannot start, or its config
+   is broken) is a failure too. Report errors in untouched files and go on. With neither line declared, run nothing:
+   never search for a linter or guess a command, because a check runs only with a command a human chose.
+3. Confirm all tests pass and no declared check fails
+4. If a test or a check fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
 A failing assertion is a regression and stays in this repair loop. If the test cannot start because of a practical
 obstacle (missing service, credential, runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
@@ -448,7 +449,7 @@ branch, return the exact command and evidence to `/debug`'s canonical owner as `
 ## Phase 3 — Quality Gate
 
 Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
-affected-test command so its fixes add no regression.
+affected-test command and the declared checks (Phase 2) so its fixes add no regression.
 
 ## Phase 4 — Spec Validation (Persistence Loop)
 

@@ -15,7 +15,7 @@ HTML="$(under_test .agents/skills/html-presentation/SKILL.md)"
 assert_prose_contains "$TDD" "It passes at once: the test is wrong or the behaviour exists; investigate before going on." \
   "tdd: a test that passes at once means investigate"
 assert_file_not_matches "$TDD" 'passes immediately' \
-  "tdd: the red-flag list no longer sends a passing test to delete-and-restart"
+  "tdd: nothing in /tdd sends a passing test to delete-and-restart"
 
 # --- /build reads plan rows from tasks/plans/, never tasks/todo.md ----------
 GO="$(under_test .agents/skills/go/SKILL.md)"
