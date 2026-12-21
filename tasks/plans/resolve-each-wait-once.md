@@ -13,6 +13,11 @@
 > Surface: undeclared: specs/resolve-each-wait-once.md, tasks/plans/resolve-each-wait-once.md (plan bookkeeping and one edge-case line); gate integrity clean
 
 ### Slice 2/2 — one-wait-rule
-- [ ] one-wait-rule — `waiting.md` states the rule once and every waiting skill cites it
+- [x] one-wait-rule — `waiting.md` states the rule once and every waiting skill cites it
 
-> Dispatched: attempt 1 · gate base b8a28a70bfa7cd1efaf81f26e959c6d035b1ec6a · 2026-12-21T14:27Z
+> Dispatched: attempt 1 · gate base b8a28a70bfa7cd1efaf81f26e959c6d035b1ec6a · 2026-12-21T14:27Z · returned 2026-12-21T14:45Z
+
+> Handover: landed 94b7402..a880b9e — `.agents/references/waiting.md` holds the wait rule (paths, backoff 5 s doubling to 60 s, outcome table, refusal paragraph, `[WAITING] job <id> — <what it verifies>`); build, wrap-up, debug, verify-evidence, closure-actions and AGENTS.md step 4 cite it; /build § Step 1 receives the transfer line; resilience § detached-job park names it; job.py now reads a zombie runner as dead (found by the Docker run)
+> Do not re-derive: suite-admission pins moved to waiting.md in test-doc-conventions.sh; the host-only `clean filter fixture` failure in test-gate-integrity.sh is the known rm-guard shim issue, so verification ran with TEST_IN_DOCKER=1
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/resolve-each-wait-once.md (plan bookkeeping), plus the job.py zombie fix in slice 1's surface; gate integrity clean
