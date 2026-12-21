@@ -58,14 +58,21 @@ plan edits.
 
 Sizing: <N> slices. Ceiling: per `slice/references/sizing.md`. Over: <none | slice n: reason>.
 
-| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
-|---|-------|----------|---------|------------|-----|--------|------|
-| 1 | <name> | <one sentence> | `path/**`, `tests/test-x.sh` | — | 1, 2 | `bash tests/test-x.sh` | 3 files · 1 system · 2 ACs |
-| 2 | <name> | … | … | 1 | 3 | … | … |
+| # | Slice | Delivers | Surface | Blocked by | ACs | Test first | Verify | Size |
+|---|-------|----------|---------|------------|-----|------------|--------|------|
+| 1 | <name> | <one sentence> | `path/**`, `tests/test-x.sh` | — | 1, 2 | 2 | `bash tests/test-x.sh` | 3 files · 1 system · 2 ACs |
+| 2 | <name> | … | … | 1 | 3 | — | … | … |
 ```
 
 A slice over the ceiling is allowed only when the `Sizing:` line names it and
 says why; it is never silent.
+
+`Test first` lists the slice's acceptance criteria whose test is written and
+seen to fail before the code, or `—`. Every criterion needs a passing test when
+the slice closes either way; the mark only fixes the order, and `/build` runs a
+marked criterion through `/tdd`. Mark a criterion only where a failing test
+first buys something: a bug's expected behaviour, logic with many edge cases,
+or a contract another slice builds against. Leave the rest to the builder.
 
 ### 4. Write the plan block into `tasks/plans/<feature>.md`
 

@@ -1,6 +1,6 @@
 # jplugin for agentic development
 
-A reusable, project-agnostic configuration system that enforces **spec-driven, TDD-first development** across all your projects — with persistent memory, specialized agents, and a structured session lifecycle. Works with Claude Code, Codex, Pi, Cursor, and other AI coding tools.
+A reusable, project-agnostic configuration system that enforces **spec-driven, test-backed development** across all your projects — with persistent memory, specialized agents, and a structured session lifecycle. Works with Claude Code, Codex, Pi, Cursor, and other AI coding tools.
 
 ---
 
@@ -8,7 +8,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, T
 
 | Layer | What it does |
 |-------|-------------|
-| **AGENTS.md** (managed block) | Core rules: Spec → Plan → TDD workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
+| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
 | **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
@@ -320,7 +320,7 @@ Feature Request
 /plan ──► interviews you → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
     │
     ▼  (fresh session started with the build prompt)
-/build ──► pre-flight files the slices → ready set → TDD (sub-agents for parallel slices) → handovers → quality-gate → spec validation
+/build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate → spec validation
     │
     ▼  (all tasks done)
 /security-scan ──► audit changed files for OWASP issues
@@ -337,7 +337,7 @@ Feature Request
 flowchart TD
     A[Feature Request] --> B["/brainstorm\nDivergent design exploration"]
     B --> C["/plan\nSpec + task breakdown"]
-    C --> D["/build\nAutonomous TDD orchestrator"]
+    C --> D["/build\nAutonomous slice-by-slice build"]
     D --> E["/security-scan\nOWASP audit"]
     E --> F["/wrap-up-session\nReceipt, test, push"]
 
@@ -395,7 +395,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 |-------|-------------|---------|
 | `/auto-push` | Semi-autonomous pipeline. User describes an idea; agent runs /plan and PAUSES for explicit approval. After approval, /build and /wrap-up-session run autonomously through commit and push. |  |
 | `/brainstorm` | Explore a feature idea through divergent design thinking before committing to a spec. Use before /plan for non-trivial features requiring design decisions. |  |
-| `/build` | Execute the task plan in tasks/plans/<feature>.md autonomously using TDD, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts. |  |
+| `/build` | Execute the task plan in tasks/plans/<feature>.md autonomously, closing each slice on passing tests, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts. |  |
 | `/checkpoint` | Snapshot current session progress to tasks/checkpoint.md for handoff or pause. |  |
 | `/create-verification-skill` | Generate a project-local verification skill that drives the real app through its user surface. Use when a repository has no grounded way to prove UI, CLI, desktop, API, mobile, or library behavior. |  |
 | `/debug` | Systematically investigate, diagnose, and fix bugs using root cause analysis. Use when debugging errors, test failures, runtime issues, or when the user reports a bug. Integrates with the typed learning store (tasks/solutions/). |  |
@@ -431,7 +431,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/sync` | Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files. |  |
 | `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
-| `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for each slice and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
+| `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for a slice's Test first criteria and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
 | `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
@@ -450,12 +450,11 @@ Two skills maintain this repository and do not ship in the plugin: `/tidy` (the 
 
 This workflow is built on patterns that prevent common AI agent failure modes:
 
-**Iron Laws** — Non-negotiable rules that the agent cannot rationalize away. Each critical skill has one:
-- TDD: "No production code without a failing test first"
+**Iron Laws** — Non-negotiable rules that the agent cannot rationalize away:
 - Debug: "No fixes without root cause investigation first"
 - Verify: "No completion claims without fresh verification evidence"
 
-**Rationalization Tables** — Pre-addressed excuses. When the agent thinks "just this once" or "I'll test after", the skill already contains the rebuttal.
+**Evidence at the slice boundary** — A slice closes when every acceptance criterion has a passing test; the declared `Lint:` / `Typecheck:` checks run once before the quality gate. Writing the test first is a per-criterion choice `/slice` marks, not a rule for all code; `/debug` still reproduces a bug with a failing test before the fix.
 
 **Two-Stage Review** — Every task in `/build` passes through spec compliance review AND code quality review before proceeding.
 

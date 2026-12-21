@@ -56,8 +56,9 @@ implementation_paths:
 
 ## Summary
 
-`/build` runs every slice through one loop: a sub-agent per slice, each running
-red-green-refactor through one `/tdd` skill that `/build` and `/debug` both call.
+`/build` runs every slice through one loop: a sub-agent per slice, each closing
+when every criterion has a passing test. Red-green-refactor lives in one `/tdd`
+skill that `/build` calls for a slice's `Test first` criteria and `/debug` calls for a fix.
 Tracking is one issue per feature: no per-slice filing, no task ids on slice
 rows and no `TDD:` rows, and `/build` implements nothing itself, so every slice
 is dispatched to a sub-agent. A spec may carry an optional § Interfaces section
@@ -226,7 +227,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert <id> --spec
 
 | From | To | Trigger |
 |------|----|---------|
-| open | done | every criterion passes through `/tdd`, `check` exits 0 or 1, the handover is written and the header is `[x]` |
+| open | done | every criterion has a passing test (`Test first` criteria through `/tdd`), `check` exits 0 or 1, the handover is written and the header is `[x]` |
 | done | open | never; a change request edits the spec and re-runs `/slice` on the open slices |
 
 
