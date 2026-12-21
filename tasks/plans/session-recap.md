@@ -9,7 +9,7 @@
 - [ ] Deep counts — deep: event counting in the window and the route
 
 ### Slice 3/7 — Local reader
-- [ ] Local reader — local: transcripts to full lines and packets, the [ROUTE] line, estimated cost, and ingest setting labels on them
+- [ ] Local reader — local: transcripts to full lines and packets, the [ROUTE] line, estimated cost, and ingest setting labels on them; read_transcript.py returning prompts, assistant text and slash commands
 
 ### Slice 4/7 — Recap
 - [ ] Recap — the renderer over every snapshot: window cost, sources, coverage and code spans
@@ -18,7 +18,7 @@
 - [ ] Publish — the private check, the snapshot file, the commit, the push and its retry
 
 ### Slice 6/7 — Analysis
-- [ ] Analysis — analysis: validating the recommendations against the harness and the snapshots, rendering and publishing them
+- [ ] Analysis — analysis: checking the recommendations' shape, rendering and publishing them
 
 ### Slice 7/7 — Skill
 - [ ] Skill — SKILL.md with the run order per kind, reader and analysis briefs, rubric and setups, and its README row
