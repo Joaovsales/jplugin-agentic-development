@@ -18,14 +18,11 @@ unset $GIT_LOCAL_VARS
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$(fixture_dir)/gitconfig"
 unset ALLOW_FORCE_PUSH SKIP_PREPUSH UNATTENDED_SCAN
 
-# new_repo <label> — an initialised repo with one base commit on master and a
-# tracked tasks/todo.md, the way a project using the workflow looks.
+# new_repo <label> — an initialised repo with one base commit on master.
 new_repo() {
   d="$(fixture_repo)"
-  mkdir -p "$d/tasks"
   git -C "$d" symbolic-ref HEAD refs/heads/master
   echo base > "$d/base.txt"
-  printf '# Tasks\n\n## Plan: something\n' > "$d/tasks/todo.md"
   git -C "$d" add -A
   git -C "$d" commit -qm base
   printf '%s' "$d"
@@ -60,7 +57,6 @@ run_hook() {
 }
 
 sha() { git -C "$1" rev-parse "${2:-HEAD}"; }
-short() { git -C "$1" rev-parse --short "${2:-HEAD}"; }
 
 # ── Branch update guard: actual pushes to a disposable bare repository ──────
 D="$(new_repo forceguard)"

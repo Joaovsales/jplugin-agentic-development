@@ -1498,3 +1498,11 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: carried #580 forward (the "Write it to be read" rule's one home in `/plan`, #579); deleted four `/debug` reference files no SKILL.md links (−236 lines); dropped `Config.is_configured` and `Task.is_linked`, which nothing reads.
 - Not done: `tests/test-routine-selectors.sh` is the suite's slowest file (95 s of 407 s serial) because each of its ~1,850 `gh` mock calls starts bash plus Python (~45 ms); the open #582 already changes that mock and test, so it is left to that PR.
 - Learning captured: [A skill file no SKILL.md links ships and reaches no session](solutions/process/a-skill-file-no-skill-md-links-ships-and-reaches-no-session.md).
+### [2026-12-19] — simplify: one routine-name check for task-registry select and claim
+- Key changes: `_select` and `_claim` share `_routine_refusal`, which absorbs `_producer_refusal` (task-registry.py +18 −22, same messages and exit codes).
+- Not done: `tests/test-routine-selectors.sh` is still the slowest file (106–123 s); the 3 s `listing_settle_seconds` re-read is not the cause (103 s with it set to 0).
+- Learnings captured: none — the stale merge-base on a shallow clone is already [documented](solutions/tooling/a-shallow-routine-clone-gives-quality-gate-a-stale-merge-base.md).
+### [2026-12-21] — weekly simplify: week of 2026-12-21
+- Key changes: carried #585 forward (one routine-name check for `select` and `claim`); dropped the removed wrap-up gate's leftovers from `tests/test-pre-push-gate.sh` (the fixture's `tasks/todo.md` and an unused `short()` helper, −4 net lines).
+- Not done: `tests/test-routine-selectors.sh` takes ~110 s on the host but ~290 s in the `TEST_IN_DOCKER=1` container, past the default 300 s file timeout at 4 jobs, so the container suite needs `TEST_FILE_TIMEOUT=600` until the file gets faster.
+- Learnings captured: none.
