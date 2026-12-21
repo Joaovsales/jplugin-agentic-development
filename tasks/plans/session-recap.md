@@ -1,6 +1,6 @@
 ## Plan: Session recap
 > Spec: specs/session-recap.md
-- [ ] Session recap <!-- task-id: plan.specs-session-recap-md -->
+- [x] Session recap <!-- task-id: plan.specs-session-recap-md -->
 
 ### Slice 1/7 — Records
 - [x] Records — window and ingest: the config, the window, light-line validation, the scrub and the pending file
@@ -63,6 +63,12 @@
 > Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 7/7 — Skill
-- [ ] Skill — SKILL.md with the run order per kind, reader and analysis briefs, rubric and setups, and its README row
+- [x] Skill — SKILL.md with the run order per kind, reader and analysis briefs, rubric and setups, and its README row
 
-> Dispatched: attempt 1 · gate base 4d6fd50da33c2e44768883412af3de6a3133618e · 2026-12-21T16:06Z
+> Dispatched: attempt 1 · gate base 4d6fd50da33c2e44768883412af3de6a3133618e · 2026-12-21T16:06Z · returned 2026-12-21T16:20Z
+
+> Handover: landed cbc9362..6ebef9a — `SKILL.md` carries the arguments, the rules every run keeps, the order per kind (project, cloud, local, analysis), five reader briefs, the label rubric, the analysis lens and four setups; AC8 and AC9 are text checks in tests/test-session-recap.sh
+> Do not re-derive: AC8's walkthrough is the operator's first real run, to be logged in tasks/e2e-log.md (D12); the skill names `list_threads`, `get_session`, `read_thread`, `read_project_chat`, `list_events` and `list_sessions` as the tools each brief reads
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is earlier slices' work (the report diffs from the session base)
+> [AMBIGUITY] The analysis order says a week lacking "a source that config.json lists" is noted, but config.json holds only the zone | options: A) note a source that published before and is missing from the week's coverage B) add a source list to config.json | picked: A | reason: the spec's own contract keeps config.json zone-only, and earlier snapshots already name every source
