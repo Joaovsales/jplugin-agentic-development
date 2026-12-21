@@ -236,6 +236,19 @@ assert_prose_contains "$ROUTING" 'An escalated fix — `ceiling (builder floor)`
   "ModelTier: model-routing.md documents the escalated fix's builder floor"
 assert_not_contains "$(tr -s '[:space:]' ' ' < .agents/skills/build/SKILL.md)" "Never retry a failed fix on the model that failed" \
   "ModelTier: the same-model rule no longer reads as banning the second attempt"
+# A dispatched reset never re-runs the model that stalled, on either path: the
+# session's own attempts in place or a dispatched builder's (PR #529 review,
+# delta H; #588 keeps it for the reset).
+assert_prose_contains .agents/skills/build/SKILL.md "A reset that dispatches (the last two) never runs on the model that stalled" \
+  "ModelTier: /build never runs a dispatched reset on the model that stalled"
+assert_prose_contains .agents/skills/build/SKILL.md "When the floor resolves to the stalled model (a session that stalled above Builder tier), the reset is one of the first two." \
+  "ModelTier: /build changes the approach or context, not the model, when the floor is the stalled model"
+assert_prose_contains .agents/skills/build/SKILL.md 'its brief starts with the `stalled:` line it answers.' \
+  "ModelTier: a dispatched reset's brief carries the line the session-viz mod recognises"
+assert_prose_contains .agents/skills/build/SKILL.md 'a fresh-context diagnosis: one dispatch at the same `ceiling (builder floor)`' \
+  "ModelTier: the fresh-context diagnosis runs at the escalated fix's floor"
+assert_file_not_matches .agents/skills/build/SKILL.md 'fails twice|failed twice' \
+  "ModelTier: /build counts no failed attempts"
 assert_prose_contains "$ROUTING" "Never dispatch a Planner-tier agent for routine code writing" \
   "ModelTier: the Planner-tier rule covers dispatched routine code writing"
 assert_prose_contains "$ROUTING" "Two exceptions write code at Planner tier on purpose: \`/build\` building a slice in the session" \

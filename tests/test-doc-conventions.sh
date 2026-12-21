@@ -2206,11 +2206,15 @@ for token in "You are the owner and long-term maintainer of this codebase" \
 done
 assert_contains "$CHANGING" "how an existing feature behaves" \
   "ownership: the summary names behaviour changes"
-for token in "## Your report" "without having seen your tool calls" "fix failed twice:"; do
+for token in "## Your report" "without having seen your tool calls" \
+             "stalled: <Tried lines> | owner <product|verifier|environment|external>" \
+             "At your first stall" "The dispatcher writes them and owns the one reset."; do
   assert_prose_contains .agents/skills/build/references/delegated-slice.md "$token" "delegated slice: the brief says '$token'"
 done
-assert_prose_contains .agents/skills/build/SKILL.md 'a dispatch that returns `fix failed twice:`' \
-  "escalation: /build routes a dispatch's fix-failed-twice return to the fail-twice rule"
+assert_file_not_matches .agents/skills/build/references/delegated-slice.md 'fails twice|failed twice' \
+  "delegated slice: the brief counts no failed attempts"
+assert_prose_contains .agents/skills/build/SKILL.md 'A dispatch that returns `stalled:` under `## Not finished` stopped at its first stall: write its `Tried` lines and own the one reset.' \
+  "escalation: /build routes a dispatch's stalled return to the one reset it owns"
 
 # --- stalled attempts (#588) -----------------------------------------------------
 # /build judges a failing fix by its evidence, never by a count: an attempt that
@@ -2239,6 +2243,27 @@ assert_file_not_matches .agents/skills/build/SKILL.md 'retry budget|attempt budg
   "stall: /build states no retry count or attempt budget"
 assert_prose_contains .agents/skills/build/SKILL.md 'it is a wait, not an attempt (§ *When the evidence stops changing*)' \
   "stall: a cached-suite refusal is a wait, not an attempt"
+# The Tried record (#547's plan file is the one record a crash leaves), the
+# resume read, the dispatched reset and review-is-not-proof.
+for needle in "**A failed attempt leaves one line on disk**, under its slice heading in the plan file" \
+  "> Tried: <hypothesis> | change <what changed> | proof <command> | showed <what the proof showed> | owner <product|verifier|environment|external>" \
+  "the \`diagnose\` work type, given the \`Tried\` lines and the failing proof, returning a root cause and the next hypothesis without editing" \
+  "A record of the reset is a \`Tried\` line whose hypothesis reads \`reset: <what changed>\`." \
+  "**Review never stands in for proof**: a source review at the reset can redirect the work, but a required test or runtime proof is still required"; do
+  assert_contains "$STALL" "$needle" "stall: /build § When the evidence stops changing says '$needle'"
+done
+assert_prose_contains .agents/skills/build/SKILL.md 'read the slice'"'"'s `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them names' \
+  "stall: a resumed slice reads its Tried lines before choosing a strategy"
+assert_prose_contains .agents/skills/build/SKILL.md '`Dispatched` lines record dispatches, not attempts.' \
+  "stall: Dispatched lines are not attempts"
+DEBUG_STALL="$(section_body .agents/skills/debug/SKILL.md "### When the evidence stops changing" '^##' | tr -s '[:space:]' ' ')"
+for needle in "\`/build\` § *When the evidence stops changing* applies here as written" \
+  "Write each \`> Tried:\` line into the bug document's investigation narrative" \
+  "Ask the user instead of resetting when the evidence points at the design"; do
+  assert_contains "$DEBUG_STALL" "$needle" "stall: /debug § When the evidence stops changing says '$needle'"
+done
+assert_file_not_matches .agents/skills/debug/SKILL.md 'fails twice|failed twice|two-failure' \
+  "stall: /debug counts no failed attempts"
 assert_prose_contains .agents/skills/build/SKILL.md "Write it for a reader who did not watch the build" \
   "reports: /build Phase 6 is written for a reader who did not watch"
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a reader who did not watch the session" \
@@ -2384,8 +2409,8 @@ done
 DEBUG_INTAKE="$(section_body .agents/skills/debug/SKILL.md "### Issue intake: the fix block comes first" '^### ' | tr -s '[:space:]' ' ')"
 assert_contains "$DEBUG_INTAKE" "Prove-It: each row's test fails first, then the fix makes it pass" \
   "prove-it: each issue criterion's test is red before the fix"
-_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
-assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When a fix fails twice|## Phase 3 — Verify|" "$_dbg_order" \
+_dbg_order="$(grep -nE '^(## Phase 2 — Fix|### Issue intake: the fix block comes first|### When the evidence stops changing|## Phase 3 — Verify)' .agents/skills/debug/SKILL.md | cut -d: -f2- | tr '\n' '|')"
+assert_eq "## Phase 2 — Fix|### Issue intake: the fix block comes first|### When the evidence stops changing|## Phase 3 — Verify|" "$_dbg_order" \
   "prove-it: the issue fix block sits inside Phase 2, before the fix is verified"
 DEBUG_P4="$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ')"
 assert_not_contains "$DEBUG_P4" "fix block" "prove-it: the fix block no longer waits until after the fix"
