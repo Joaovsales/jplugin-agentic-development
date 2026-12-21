@@ -53,9 +53,16 @@
 > Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 6/7 — Analysis
-- [ ] Analysis — analysis: checking the recommendations' shape, rendering and publishing them
+- [x] Analysis — analysis: checking the recommendations' shape, rendering and publishing them
 
-> Dispatched: attempt 1 · gate base cc16b2b826a19e8b3a6a3c2f1c7a9bf62212be44 · 2026-12-21T15:51Z
+> Dispatched: attempt 1 · gate base cc16b2b826a19e8b3a6a3c2f1c7a9bf62212be44 · 2026-12-21T15:51Z · returned 2026-12-21T16:05Z
+
+> Handover: landed dc43ac3..cbc9362 — `analysis --in FILE --run-session ID [--run-cost USD]` checks the object's shape, drops and names a broken recommendation or one past the third, renders `analyses/<Monday>.md` with a front-matter header the recap reads, and publishes through `push_with_retry`
+> Do not re-derive: the analysis run writes `{"week", "recommendations", "notes"}` and passes it with `--in`; the header keys are `week`, `run_session_id`, `run_cost_usd`, `recommendations`, `dropped`; `eval` is held only to a non-empty string (the script checks shape, the operator judges the case)
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/session-recap.md (plan bookkeeping); the rest is slice 1 and 3 carry-over (the report diffs from the session base)
 
 ### Slice 7/7 — Skill
 - [ ] Skill — SKILL.md with the run order per kind, reader and analysis briefs, rubric and setups, and its README row
+
+> Dispatched: attempt 1 · gate base 4d6fd50da33c2e44768883412af3de6a3133618e · 2026-12-21T16:06Z
