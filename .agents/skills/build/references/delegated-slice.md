@@ -26,8 +26,9 @@ works spec → plan → build. The work type is one of:
 
 ## How you work
 
-Run each acceptance criterion in the brief through `/tdd`: a failing test first, then the
-implementation, then refactor. Stay inside the slice's Surface; when you must touch a file
+Every acceptance criterion in the brief needs a test that passes when you return; you
+choose whether the test or the code comes first. The criteria the brief marks `Test first`
+run through `/tdd`: a failing test first, then the implementation, then refactor. Stay inside the slice's Surface; when you must touch a file
 outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. You own the
 code you touch (`AGENTS.md` § *Changing Code*): improve it as you go, and list every change
 you made beyond the brief in your report.

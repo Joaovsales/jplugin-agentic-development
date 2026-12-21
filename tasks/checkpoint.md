@@ -1,9 +1,25 @@
-# Code-graph terminal checkpoint
+# Checkpoint — 2026-12-21T15:23:23Z
 
-Feature state: NO-GO-RECORDED. Active spec specs/code-graph-adoption.md; canonical ledger tasks/code-graph-run.md. Do not restart evaluation or promotion.
+> Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
-Results PR421 merged at c505dfa57a25c7ecd4309eea7a5c2b33ff95d3da, after GO receipt edbae8e0/qg1-9478b51c, full98files8246assertions and successful Ubuntu CI43804890181 on exact head2532e560cef2c8469d6ffc171c99b189e9087dea. TreatmentPR420 is closed unmerged; original branch/evidence retained. Slice9 and central feature index are complete with handovers for all9slices.
+## Git
+- Branch: claude/project-thread-wijp5s
 
-90selectedcompleted,91paidattempts including the preserved failed smoke and sole same-slot retry; literal no-go on2/4/6, rules1/3/5pass. Native nominal$12.60879440, accounted upper$20.58969660, pending$0. Protocol/manifest/source/evidence bytes remain frozen. Report tasks/eval-results/code-graph/2026-11-16/results.md; full receipts/evidence index alongside.
+```
+ M tasks/checkpoint.md
+ M tasks/plans/slice-close-checks.md
+```
 
-Current final bookkeeping branch code-graph/no-go-record in /home/joaosouto/orca/workspaces/jplugin-agentic-development/code-graph-results. This final /wrap-up-session publishes only terminal ledger, task status and checkpoint; it changes no product behavior. No further build/eval work remains. Source product passed independent design/test review and real installer CLI fresh/stale/idempotence proof. All later CI/deployment outcomes belong in the PR closure, not history/todo.
+## In-Progress & Pending Tasks (tasks/todo.md)
+(none)
+
+## Active Plan
+(unknown: slice: 2 open plans share the newest commit, so none is active: lean-build-skill.md, standards-single-home.md; commit to the one being worked on, close the others, or name it with --spec)
+
+## Active Spec
+(none discovered)
+
+## How to Resume
+1. Read this file, `tasks/todo.md` and the active plan file
+2. Grep `tasks/solutions/` frontmatter (problem_type, module, tags) for relevant learnings
+3. Continue from the first `[~]` (or `[ ]`) item in `tasks/todo.md`, then in the active plan

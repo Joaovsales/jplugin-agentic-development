@@ -31,6 +31,34 @@ CODE=$?
 assert_eq "0" "$CODE" "validate: clean fixture exits 0"
 assert_eq "" "$OUT" "validate: clean fixture prints nothing"
 
+printf '\n--- validate and ready: a Build Order with or without a Test first column ---\n'
+# specs/slice-close-checks.md AC3. The column is advice to the builder: slice.py
+# finds its columns by name and gains no rule for this one (decision 9), so a
+# Build Order written before the column existed parses exactly as before.
+
+OUT="$("$PY" "$SLICE" validate --spec "$FIXTURES/test-first/spec.md" 2>&1)"
+CODE=$?
+assert_eq "0" "$CODE" "test first: validate exits 0 on a Build Order with the column"
+assert_eq "" "$OUT" "test first: validate prints nothing for the column"
+OUT="$("$PY" "$SLICE" ready --plan "$FIXTURES/test-first/plan.md" --spec "$FIXTURES/test-first/spec.md" 2>&1)"
+CODE=$?
+assert_eq "0" "$CODE" "test first: ready exits 0 on a Build Order with the column"
+assert_contains "$OUT" "ready: 1 one" "test first: ready names slice 1 with the column present"
+assert_contains "$OUT" "surface: src/one/**" "test first: the Surface cell is still read by name"
+assert_not_contains "$OUT" "ready: 2 two" "test first: the Blocked by cell is still read by name"
+# /slice writes the column: its § Build Order template has it, with the rule.
+TEMPLATE_DOC=".agents/skills/slice/SKILL.md"
+assert_file_contains "$TEMPLATE_DOC" "| # | Slice | Delivers | Surface | Blocked by | ACs | Test first | Verify | Size |" \
+  "test first: /slice's Build Order template carries the Test first column"
+assert_prose_contains "$TEMPLATE_DOC" "\`Test first\` lists the slice's acceptance criteria whose test is written and seen to fail before the code, or \`—\`." \
+  "test first: /slice says what the cell lists"
+assert_prose_contains "$TEMPLATE_DOC" "Mark a criterion only where a failing test first buys something: a bug's expected behaviour, logic with many edge cases, or a contract another slice builds against." \
+  "test first: /slice gives the rule for marking a criterion"
+"$PY" "$SLICE" validate --spec "$FIXTURES/validate-clean/spec.md" >/dev/null 2>&1
+assert_eq "0" "$?" "test first: validate exits 0 on a Build Order without the column"
+"$PY" "$SLICE" ready --plan "$FIXTURES/ready/todo-open.md" --spec "$FIXTURES/ready/spec.md" >/dev/null 2>&1
+assert_eq "0" "$?" "test first: ready exits 0 on a Build Order without the column"
+
 printf '\n--- validate: a fenced example above the real Build Order is skipped ---\n'
 
 # The real spec shows the § Build Order grammar inside a ```markdown fence

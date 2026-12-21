@@ -1732,7 +1732,7 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   for token in "cached-suite.sh" "targeted" "run_in_background" "completion notification" \
                'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
                "A refusal is not a test result." \
-               'already running` on stderr means nothing ran'; do
+               'already running` on stderr means nothing ran' "waits for the running suite"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
 done
@@ -1741,9 +1741,13 @@ assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
   "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
 assert_contains "$(flatten "$WRAP_SKILL")" "never count it as a fix attempt" \
   "suite admission: $WRAP_SKILL says a refusal is no fix attempt"
-for token in "waits while another suite runs" "background task's completion" "refusal (exit 3) means no test ran"; do
-  assert_contains "$(flatten AGENTS.md)" "$token" "suite admission: AGENTS.md names '$token'"
-done
+assert_contains "$(flatten "$BUILD_SKILL")" "A green run of the same command and tree is reused." \
+  "suite admission: /build states that a green run is reused"
+# AGENTS.md names the wrapper and the wait; what the wrapper does inside (reuse,
+# waiting for the running suite, exit 3) is /build's to state (specs/slice-close-checks.md
+# edge case 7), pinned by the loop and the assertions above.
+assert_contains "$(flatten AGENTS.md)" "background task's completion" \
+  "suite admission: AGENTS.md names 'background task's completion'"
 
 # --- quality receipt (gate): /quality-gate owns the one review pass and mints its receipt
 # specs/quality-receipt-closure.md AC4. Security runs as phase 3 over the

@@ -353,7 +353,7 @@ every row `user`. That is what lets `/plan` Step 1 carry them forward.
   by, verbatim; (7) the tool-call budget and escape hatch from
   `subagent-resilience.md` Rule 1, and the instruction to list unfinished
   acceptance criteria under `## Not finished`.
-- **Surface check** when every criterion of the slice passes through `/tdd`:
+- **Surface check** when every criterion of the slice has a passing test:
   `python3 .agents/skills/slice/scripts/slice.py check --spec <spec> --slice <n> --base <sha>`
   matches `git diff --name-only <base>..HEAD` against the declared surface and
   prints `undeclared: <paths>` and `untouched: <globs>`, exit 0 only when both

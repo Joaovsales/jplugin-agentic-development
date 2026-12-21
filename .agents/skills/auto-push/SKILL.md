@@ -136,7 +136,7 @@ exception to building in a fresh session, because its one gate is its own.
 Its pre-flight filing is `--approve`d by that `y`. It is already autonomous
 — no other overrides are needed for build itself. Run it to completion.
 
-- All TDD, quality gate, spec validation, backlog update phases run as normal.
+- All phases run as normal: slices close on passing tests, then declared checks, quality gate, spec validation, backlog update.
 - If `/build`'s Phase 4 spec validation HALTS after 3 rounds: stop the auto-push pipeline. Do not proceed to wrap-up. Report the HALT to the user with the validation failures.
 - If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*): the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it — stop, and report that line.
 
