@@ -122,6 +122,12 @@ def local_midnight(day: dt.date, tz: ZoneInfo) -> dt.datetime:
     return dt.datetime(day.year, day.month, day.day, tzinfo=tz)
 
 
+def week_before(end: dt.datetime, tz: ZoneInfo) -> str:
+    """The Monday of the last week a window ending at `end` (a local Monday 00:00) holds,
+    counted in local days so a DST change cannot shift it."""
+    return (monday_of(end, tz) - WEEK).isoformat()
+
+
 def settled_to(current: dt.datetime, tz: ZoneInfo) -> dt.datetime:
     """The most recent local Monday 00:00 that is at least 60 minutes ago."""
     return local_midnight(monday_of(current - SETTLE, tz), tz)
@@ -329,9 +335,14 @@ def observations(snapshots: Iterable[Snapshot]) -> Dict[str, List[Observation]]:
 
 
 def previous(history: Sequence[Observation], obs: Observation) -> Optional[Observation]:
-    """The newest earlier line for the session with the same cost basis; at a
-    shared `to`, the one with the greatest cost."""
-    earlier = [o for o in history if o.to < obs.to and o.basis == obs.basis and o.cost is not None]
+    """The session's line from an earlier week with the same cost basis that counts
+    against this one: the newest such snapshot's, the greatest cost at a shared `to`.
+
+    A line from the same week is never earlier, whichever snapshot holds it: a
+    source that catches up late re-reports the week, it does not follow it."""
+    week = obs.line.get("week")
+    earlier = [o for o in history if o.to < obs.to and o.basis == obs.basis and o.cost is not None
+               and o.line.get("week") is not None and week is not None and o.line["week"] < week]
     if not earlier:
         return None
     newest = max(o.to for o in earlier)
@@ -468,9 +479,7 @@ def window_of(run: dict) -> Tuple[dt.datetime, dt.datetime, ZoneInfo]:
 def week_of(instant: dt.datetime, run: dict) -> str:
     """The local Monday of an instant's week, the window's last week for one at or after `to`."""
     _, end, tz = window_of(run)
-    if instant >= end:
-        instant = end - WEEK
-    return monday_of(instant, tz).isoformat()
+    return week_before(end, tz) if instant >= end else monday_of(instant, tz).isoformat()
 
 
 # --- window -------------------------------------------------------------------
@@ -983,7 +992,7 @@ class Tally:
 
 def run_week(run: dict, tz: ZoneInfo) -> str:
     """The week a run's window ends in: the week before its `to`."""
-    return monday_of(parse_instant(run["to"]) - WEEK, tz).isoformat()
+    return week_before(parse_instant(run["to"]), tz)
 
 
 def run_costs(snapshots: Sequence[Snapshot]) -> Dict[str, Optional[Tuple[float, str]]]:
@@ -1106,8 +1115,9 @@ def render_recaps(snapshots: Sequence[Snapshot], analyses: Mapping[str, Mapping[
 
 # --- publishing ---------------------------------------------------------------
 
-_GITHUB_ORIGIN = re.compile(r"^(?:https?://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)"
-                            r"([^/]+)/([^/]+?)(?:\.git)?/?$")
+_GITHUB_ORIGIN = re.compile(
+    r"^(?:(?:https?|ssh|git)://(?:[^@/]+@)?(?:ssh\.)?github\.com(?::\d+)?/|(?:[^@/:]+@)?(?:ssh\.)?github\.com:)"
+    r"([^/]+)/([^/]+?)(?:\.git)?/?$", re.IGNORECASE)
 
 
 def private_check(data: str) -> None:
@@ -1115,11 +1125,17 @@ def private_check(data: str) -> None:
 
     The request sends no credentials of its own; a network proxy may add some,
     so a 200 counts only with `private: true`, and a 404 passes."""
-    url = git(data, "config", "--get", "remote.origin.url", check=False).stdout.strip()
-    match = _GITHUB_ORIGIN.match(url)
-    if not match:
-        return    # another host: keeping it private is the operator's duty
-    owner, name = match.groups()
+    urls = git(data, "config", "--get-regexp", r"^remote\.origin\.(url|pushurl)$", check=False).stdout.split()[1::2]
+    for url in sorted(set(urls)):
+        match = _GITHUB_ORIGIN.match(url)
+        if match:
+            _check_github_private(*match.groups())
+        elif "github.com" in url.lower():
+            raise Refusal(f"private check: cannot read a GitHub repository from the origin URL {scrub(url)}")
+        # another host: keeping it private is the operator's duty
+
+
+def _check_github_private(owner: str, name: str) -> None:
     api = os.environ.get("SESSION_RECAP_GITHUB_API", GITHUB_API).rstrip("/")
     request = urllib.request.Request(f"{api}/repos/{owner}/{name}", headers={"Accept": "application/vnd.github+json"})
     try:

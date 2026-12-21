@@ -86,6 +86,31 @@ print(json.dumps(line))
 PY
 }
 
+# page <file> <spec>... — one synthetic event page shaped like the event-log
+# tool's result: {"ccr": {"data": [...], "has_more", "first_id", "last_id"}}.
+# Each spec is <created_at>|<tool name>|<input json>; a spec of
+# <created_at>|user|<text> is a user event.
+page() {
+  "$TEST_PYTHON" - "$@" <<'PY'
+import json, sys
+path, specs = sys.argv[1], sys.argv[2:]
+data = []
+for n, spec in enumerate(specs):
+    at, name, payload = spec.split("|", 2)
+    if name == "user":
+        data.append({"created_at": at, "user": {"uuid": f"u{n}", "internal_anthropic_catchall": {
+            "message": {"role": "user", "content": [{"type": "text", "text": payload}]}}}})
+        continue
+    data.append({"created_at": at, "assistant": {"uuid": f"a{n}", "internal_anthropic_catchall": {
+        "message": {"role": "assistant", "model": "claude-haiku-5-5", "content": [
+            {"type": "tool_use", "id": f"toolu_{path[-8:]}_{n}", "name": name, "input": json.loads(payload)}]},
+        "parent_tool_use_id": None, "timestamp": at}}})
+page = {"ccr": {"data": data, "has_more": False, "first_id": "a0", "last_id": f"a{len(specs) - 1}"}}
+with open(path, "w") as fh:
+    json.dump(page, fh)
+PY
+}
+
 # ===========================================================================
 begin_case "AC1 window"
 D="$(new_store)"
@@ -215,6 +240,7 @@ end_case
 begin_case "AC3 scrub"
 D="$(new_store)"
 sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
+SECRET_CONTROL="$(fixture_dir)/control.txt"
 SECRETS=(
   "Bearer abcdefghijklmnop1234"
   "ghp_$(printf 'a%.0s' $(seq 30))"
@@ -233,6 +259,7 @@ SECRETS=(
 NEEDLES=(abcdefghijklmnop1234 aaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb cccccccccccccccccccc dddddddddddddddddddd
   AKIAABCDEFGHIJKLMNOP 1234-5678-abcdefgh supersecretvalue1 supersecretvalue2 supersecretvalue3 /Users/alice /home/bob /root/)
 TEXT="${SECRETS[*]}"
+printf '%s\n' "$TEXT" > "$SECRET_CONTROL"
 TEXT_JSON="$("$TEST_PYTHON" -c 'import json,sys; print(json.dumps(sys.argv[1]))' "see $TEXT done")"
 LONG_JSON="$("$TEST_PYTHON" -c 'import json; print(json.dumps("x" * 190 + " ghp_" + "z" * 40 + " tail"))')"
 IN="$(fixture_dir)/lines.jsonl"
@@ -247,34 +274,25 @@ for needle in "${NEEDLES[@]}"; do
 done
 assert_file_not_matches "$D/.pending/proj-a/light.jsonl" "zzzzzzzzzz" "a key crossing character 200 of a request is removed"
 assert_eq "True" "$(lget "$D/.pending/proj-a/light.jsonl" s-long 'len(d["request"]) <= 200')" "a stored request is at most 200 characters"
+PG="$(fixture_dir)"
+SPECS=()
+for secret in "${SECRETS[@]}"; do
+  SPECS+=("2026-12-10T12:00:00Z|Skill|$("$TEST_PYTHON" -c 'import json,sys; print(json.dumps({"skill": sys.argv[1]}))' "$secret")")
+done
+page "$PG/secrets.json" "${SPECS[@]}"
+sr deep --data "$D" --source proj-a --session s-secret "$PG/secrets.json" >/dev/null
+for needle in "${NEEDLES[@]}"; do
+  assert_file_not_matches "$D/.pending/proj-a/deep-s-secret.json" "$needle" "no deep file holds $needle from a skill name"
+done
+run sr publish --data "$D" --source proj-a --run-session S --run-cost 0
+assert_exit 0 "the lines carrying secrets publish"
+PUB="$(second_clone "$D")"
+for needle in "${NEEDLES[@]}"; do
+  assert_sweep_empty "no published file holds $needle" "$SECRET_CONTROL" -- grep -rlF -e "$needle" -- "$PUB/snapshots" "$PUB/recaps"
+done
 end_case
 
 # ===========================================================================
-# page <file> <spec>... — one synthetic event page shaped like the event-log
-# tool's result: {"ccr": {"data": [...], "has_more", "first_id", "last_id"}}.
-# Each spec is <created_at>|<tool name>|<input json>; a spec of
-# <created_at>|user|<text> is a user event.
-page() {
-  "$TEST_PYTHON" - "$@" <<'PY'
-import json, sys
-path, specs = sys.argv[1], sys.argv[2:]
-data = []
-for n, spec in enumerate(specs):
-    at, name, payload = spec.split("|", 2)
-    if name == "user":
-        data.append({"created_at": at, "user": {"uuid": f"u{n}", "internal_anthropic_catchall": {
-            "message": {"role": "user", "content": [{"type": "text", "text": payload}]}}}})
-        continue
-    data.append({"created_at": at, "assistant": {"uuid": f"a{n}", "internal_anthropic_catchall": {
-        "message": {"role": "assistant", "model": "claude-haiku-5-5", "content": [
-            {"type": "tool_use", "id": f"toolu_{path[-8:]}_{n}", "name": name, "input": json.loads(payload)}]},
-        "parent_tool_use_id": None, "timestamp": at}}})
-page = {"ccr": {"data": data, "has_more": False, "first_id": "a0", "last_id": f"a{len(specs) - 1}"}}
-with open(path, "w") as fh:
-    json.dump(page, fh)
-PY
-}
-
 begin_case "AC4 deep"
 D="$(new_store)"
 sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
@@ -518,6 +536,10 @@ snap "$SN" cloud-x cloud "$T1" "$T2" '{}' \
   "{\"session_id\": \"s-dup\", \"cost_usd\": 8, \"week\": \"$B\", \"depth\": \"deep\", \"outcome\": \"abandoned\", \"skills\": [\"plan\"], \"subagents_by_type\": {}, \"tool_calls\": {\"Skill\": 1}, \"route_source\": \"ambiguous\", \"lane_candidates\": [\"improve\", \"plan\"]}"
 snap "$SN" proj-b project "$T1" "$T3" '{"refused": 4, "invalid_labels": 2, "run_session_id": "P2", "run_cost_usd": 0.75, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-gap\", \"cost_usd\": 8, \"week\": \"$C\"}"
+snap "$SN" cloud-late cloud "$T0" "$T3" '{}' \
+  "{\"session_id\": \"s-late-dup\", \"cost_usd\": 6, \"week\": \"$A\"}"
+snap "$SN" proj-c project "$T0" "$T1" '{}' \
+  "{\"session_id\": \"s-late-dup\", \"cost_usd\": 6, \"week\": \"$A\"}"
 render "$SN" "$OUT"
 RA="$OUT/recaps/$A.md"; RB="$OUT/recaps/$B.md"; RC="$OUT/recaps/$C.md"
 assert_file_exists "$RA" "a recap is written for each week a session line names"
@@ -531,24 +553,25 @@ assert_file_contains "$RB" '| all | 2 | $6.00 | 1 |' "totals count each session 
 assert_file_contains "$RB" '| kind `cloud` | 1 | $3.00 | 1 |' "totals per source kind"
 assert_file_contains "$RB" '| source `proj-a` | 1 | $3.00 | 0 |' "totals per source"
 assert_file_contains "$RA" 'Coordinators, outside the totals: 2 sessions, $3.00.' "coordinators' cost sits on its own line"
-assert_file_contains "$RA" '| all | 4 | $17.50 ($2.50 estimated) | 1 |' "an estimated cost is marked in the totals"
+assert_file_contains "$RA" '| all | 5 | $23.50 ($2.50 estimated) | 1 |' "an estimated cost is marked in the totals"
+assert_file_contains "$RA" '| `s-late-dup` | `cloud-late` | $6.00 |' "a catch-up source's line for the same week is not an earlier line"
 assert_file_contains "$RA" 'Unpriced sessions, in no total: 1 (`s-unpriced`).' "an unpriced session is counted apart"
 assert_file_contains "$RA" '| `s-local` | `laptop` | $2.50 (estimated) |' "an estimated session cost is marked"
-assert_file_contains "$RA" 'Runs whose window ends this week: 3, $1.20 ($0.20 estimated); 1 reported no cost.' \
+assert_file_contains "$RA" 'Runs whose window ends this week: 4, $1.20 ($0.20 estimated); 2 reported no cost.' \
   "the recap's own cost, its estimated part and the runs that reported none"
 assert_file_contains "$RB" 'Runs whose window ends this week: 2, $0.50; 1 reported no cost.' \
   "a standing thread's second run counts only its own spend"
-assert_file_contains "$RC" 'Runs whose window ends this week: 1, $0.75; 0 reported no cost.' "a catch-up run's cost shows in its last week"
+assert_file_contains "$RC" 'Runs whose window ends this week: 2, $0.75; 1 reported no cost.' "a catch-up run's cost shows in its last week"
 assert_file_contains "$RC" '`proj-b` run ending 2026-12-21T00:00:00-03:00: 4 refused lines, 2 invalid labels' \
   "a catch-up run's refused and invalid counts show in its last week"
 assert_file_not_matches "$RB" '4 refused lines' "a catch-up run's counts show only once"
 assert_file_contains "$RA" '- `slow-tests`: 1 — `s-shared`' "the most frequent friction values with their sessions"
-assert_file_contains "$RA" '- goal_category: `fix` 5' "goal categories are counted"
-assert_file_contains "$RA" '- outcome: `done` 5' "outcomes are counted"
+assert_file_contains "$RA" '- goal_category: `fix` 6' "goal categories are counted"
+assert_file_contains "$RA" '- outcome: `done` 6' "outcomes are counted"
 assert_file_contains "$RA" '- Skills, by sessions: `debug` 1' "deep skills are counted"
 assert_file_contains "$RA" '- Sub-agent types, by dispatches: `Explore` 2' "deep sub-agent types are counted"
 assert_file_contains "$RA" '`s-local` inferred `improve`, took `fix`' "a lane mismatch is listed"
-assert_file_contains "$RA" 'Sources: `laptop` (local), `proj-a` (project), `proj-b` (project).' "coverage names the sources that cover the week"
+assert_file_contains "$RA" 'Sources: `cloud-late` (cloud), `laptop` (local), `proj-a` (project), `proj-b` (project), `proj-c` (project).' "coverage names the sources that cover the week"
 assert_file_contains "$RB" '`proj-b` (project)' "a catch-up window covers every week it spans"
 assert_file_contains "$RA" "scheduled tasks start are not listed" "coverage carries the scheduled-task note"
 end_case
@@ -766,6 +789,24 @@ for name in public broken vague; do
     env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
 done
 S="$(github_store private)"
+for url in "ssh://git@ssh.github.com:443/o/public.git" "https://GitHub.com/o/public" "ssh://github.com:22/o/public.git" "git@github.com:o/public.git"; do
+  S="$(github_store public)"
+  git -C "$S" config remote.origin.url "$url"
+  # the check refuses before any fetch or push, so the URL needs no local rewrite
+  assert_refused 2 "does not report o/public as private" "the private check reads the origin $url" -- \
+    env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+done
+S="$(new_store)"
+pending_run "$S" proj-a project
+git -C "$S" config remote.origin.pushurl "https://github.com/o/public.git"
+assert_refused 2 "does not report o/public as private" "the private check reads the push URL too" -- \
+  env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+S="$(new_store)"
+pending_run "$S" proj-a project
+git -C "$S" config remote.origin.pushurl "https://github.com/only-one-segment"
+assert_refused 2 "cannot read a GitHub repository" "a github.com URL it cannot read is refused, not passed" -- \
+  env SESSION_RECAP_GITHUB_API="$API" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
+S="$(github_store private)"
 assert_refused 2 "no answer from" "the private check refuses when the API does not answer" -- \
   env SESSION_RECAP_GITHUB_API="http://127.0.0.1:9" "$TEST_PYTHON" "$SCRIPT" publish --data "$S" --source proj-a --run-session S --run-cost 0
 kill "$STUB_PID" 2>/dev/null; wait "$STUB_PID" 2>/dev/null
@@ -804,6 +845,14 @@ printf '{"week": "2026-12-07", "notes": "coverage lacks a cloud source", "recomm
   "$(rec 'No target' target=DELETE)" \
   "$(rec 'Odd kind' kind='"rewrite"')" \
   "$(rec 'Keep going')" > "$A_IN"
+NS_IN="$(fixture_dir)/non-string.json"
+printf '{"week": "2026-12-07", "recommendations": [%s, %s, %s]}\n' \
+  "$(rec 'Numeric why' why=5)" "$(rec 'Flat sessions' sessions='"s-1"')" "$(rec 'Mixed sessions' sessions='["s-1", 2]')" > "$NS_IN"
+run sr analysis --data "$D" --in "$NS_IN" --run-session AN0 --run-cost 0
+NS_DROPPED="$(jline "$output" '"\n".join(d["dropped"])')"
+assert_contains "$NS_DROPPED" 'recommendation 1 `Numeric why`: why is missing or not a non-empty string' "a non-string field drops the recommendation"
+assert_contains "$NS_DROPPED" 'recommendation 2 `Flat sessions`: sessions is not a list of strings' "sessions that is not a list drops it"
+assert_contains "$NS_DROPPED" 'recommendation 3 `Mixed sessions`: sessions is not a list of strings' "a non-string session drops it"
 run sr analysis --data "$D" --in "$A_IN" --run-session AN --run-cost 1.25
 assert_exit 0 "analysis writes the week's file"
 assert_eq "analyses/2026-12-07.md" "$(jline "$output" 'd["path"]')" "analysis names its file by the week's Monday"
@@ -930,6 +979,27 @@ assert_sweep_empty "no file under the skill holds a task-registry upsert call" \
 assert_eq "" "$(find "$SKILL_DIR" \( -name 'hooks*' -o -name 'settings*.json' -o -name '*.hook*' \) -print)" \
   "the skill ships no hook or settings file"
 assert_file_contains "$REPO/README.md" '| `/session-recap` |' "the README skills table lists /session-recap"
+end_case
+
+# ===========================================================================
+begin_case "DST week arithmetic"
+# The Monday after New York springs forward: to - 7 days in absolute time is a
+# Sunday 23:00 local, so the window's last week must be counted in local days.
+D="$(new_store)"
+NY_NOW="2026-03-10T12:00:00Z"
+run env SESSION_RECAP_NOW="$NY_NOW" "$TEST_PYTHON" "$SCRIPT" window --data "$D" --source proj-ny --kind project --tz America/New_York
+assert_eq "2026-03-09T00:00:00-04:00 2026-03-02T00:00:00-05:00" "$(jline "$output" 'd["to"]+" "+d["from"]')" "a window across a DST change starts and ends at local midnights"
+IN="$(fixture_dir)/lines.jsonl"
+{
+  light ny-coord role='"coordinator"' started_at='"2026-03-03T12:00:00Z"' last_activity_at='"2026-03-04T12:00:00Z"'
+  light ny-late started_at='"2026-03-03T12:00:00Z"' last_activity_at='"2026-03-09T10:00:00Z"'
+} > "$IN"
+SESSION_RECAP_NOW="$NY_NOW" sr ingest --data "$D" --source proj-ny --in "$IN" >/dev/null
+P="$D/.pending/proj-ny/light.jsonl"
+assert_eq "2026-03-02 2026-03-02" "$(lget "$P" ny-coord 'd["week"]') $(lget "$P" ny-late 'd["week"]')" \
+  "the coordinator and a thread active after to take the window's last week, not the one before"
+SESSION_RECAP_NOW="$NY_NOW" sr publish --data "$D" --source proj-ny --run-session S --run-cost 0.3 >/dev/null
+assert_file_contains "$D/recaps/2026-03-02.md" 'Runs whose window ends this week: 1, $0.30' "the run's cost lands in the week its window ends"
 end_case
 
 finish
