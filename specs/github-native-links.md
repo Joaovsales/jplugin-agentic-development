@@ -102,9 +102,9 @@ nothing calls, is deleted.
 4. `select` holds an issue with an open native blocker and names the blocker; it selects the issue once the blocker is closed.
 5. A REST record without the native fields reads metadata only and notes the degradation once.
 6. `add_dependency`, the two capability flags and `dependency_strategy` are gone from code, template and tests; `tests/test-task-registry-*.sh` pass.
+7. The routine contract no longer says the GitHub provider cannot supply `blockedBy`; `build` stays deferred on #98 alone.
 8. GitHub `link_parent` posts the child's integer id to the parent's `sub_issues` and returns native; a child already linked costs no write; a 404 stores `parent:` metadata and returns inferred; any other refusal raises and writes nothing.
 9. A body update never writes a native link into the metadata block.
-7. The routine contract no longer says the GitHub provider cannot supply `blockedBy`; `build` stays deferred on #98 alone.
 
 ## Build Order
 
