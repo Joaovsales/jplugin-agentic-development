@@ -34,6 +34,9 @@ class Refusals:
     def __init__(self):
         self.errors: List[SpecError] = []
 
+    def add(self, line: int, reason: str) -> None:
+        self.errors.append(SpecError(line, reason))
+
     def keep(self, read: Callable, *args):
         """read(*args), or None with its SpecError kept."""
         try:

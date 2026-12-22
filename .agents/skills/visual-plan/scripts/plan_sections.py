@@ -98,8 +98,7 @@ def _records(section: Section, table: Block, refusals: Refusals) -> List[Tuple[i
     out = []
     for row, no in zip(table.rows[1:], table.row_lines[1:]):
         if len(row) != len(header):
-            refusals.errors.append(SpecError(
-                no, "%s row has %d cells, the header has %d" % (section.title, len(row), len(header))))
+            refusals.add(no, "%s row has %d cells, the header has %d" % (section.title, len(row), len(header)))
             continue
         out.append((no, dict(zip(header, row))))
     return out
@@ -126,7 +125,7 @@ def _unique(items: Sequence, what: str = "ID") -> None:
     refusals, seen = Refusals(), set()
     for item in items:
         if item.id in seen:
-            refusals.errors.append(SpecError(item.line, "duplicate %s %s" % (what, item.id)))
+            refusals.add(item.line, "duplicate %s %s" % (what, item.id))
         seen.add(item.id)
     refusals.raise_any()
 
@@ -181,7 +180,7 @@ def parse_criteria(section: Section) -> List[Criterion]:
         if m:
             out.append(Criterion(re.sub(r"[\s-]", "", m.group(1)).upper(), m.group(2).strip(), item.line))
         elif _AC_BAD.match(item.text):
-            refusals.errors.append(SpecError(item.line, "Acceptance Criteria prefix must be AC<number>:"))
+            refusals.add(item.line, "Acceptance Criteria prefix must be AC<number>:")
         else:
             out.append(Criterion("AC%d" % n, re.sub(r"^\[[ xX]\]\s*", "", item.text), item.line))
     refusals.keep(_unique, out)
@@ -326,19 +325,14 @@ def _level(row: Dict[str, str], col: str, no: int) -> str:
 
 # -------------------------------------------------------- open questions ---
 
-def parse_questions(section: Section) -> List[Question]:
-    """The questions as written; `check_question_blocks` checks Blocks against the Build Order."""
-    return _rows(section, _one_table(section), lambda row, no, n: Question(
-        _norm_id(_pick(row, "id"), "Q", n), _pick(row, "question"),
-        _numbers(_pick(row, "blocks"), no, "Open questions Blocks"), _pick(row, "needed from"), no))
-
-
-def check_question_blocks(questions: List[Question], slice_numbers: Optional[set]) -> None:
-    """Every slice a question blocks exists; `slice_numbers` None means the spec is unsliced."""
-    refusals = Refusals()
-    for q in questions:
-        for b in q.blocks:
-            if slice_numbers is None or b not in slice_numbers:
-                refusals.errors.append(SpecError(
-                    q.line, "Open questions Blocks names slice %d, which the Build Order lacks" % b))
-    refusals.raise_any()
+def parse_questions(section: Section, slice_numbers: Optional[set]) -> List[Question]:
+    """Every slice a question blocks must be in `slice_numbers` (empty when the spec is
+    unsliced); None skips that check, for a Build Order that was itself refused."""
+    def question(row: Dict[str, str], no: int, n: int) -> Question:
+        blocks = _numbers(_pick(row, "blocks"), no, "Open questions Blocks")
+        missing = [b for b in blocks if slice_numbers is not None and b not in slice_numbers]
+        if missing:
+            raise SpecError(no, "Open questions Blocks names slice %d, which the Build Order lacks" % missing[0])
+        return Question(_norm_id(_pick(row, "id"), "Q", n), _pick(row, "question"), blocks,
+                        _pick(row, "needed from"), no)
+    return _rows(section, _one_table(section), question)

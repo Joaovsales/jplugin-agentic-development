@@ -15,7 +15,7 @@ from plan_diagrams import parse_diagram
 from plan_md import Block, Document, Refusals, Section, parse_document, plain
 from plan_sections import (
     BuildOrder, Criterion, Decision, Question, Risks,
-    check_question_blocks, parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
+    parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
 )
 
 
@@ -276,20 +276,19 @@ def _read_typed(plan: Plan, refusals: Refusals) -> None:
     sliced = bool(build and build.blocks)  # an empty Build Order: not sliced yet
     if sliced:
         plan.build = refusals.keep(parse_build_order, build)
+    # the slices a question may block; None when a refused Build Order leaves them unknown
+    numbers = {s.number for s in plan.build.slices} if plan.build else (None if sliced else set())
     readers = (
         ("decisions", "decisions", parse_decisions),
         ("acceptance criteria", "criteria", parse_criteria),
         ("risks", "risks", parse_risks),
-        ("open questions", "questions", parse_questions),
+        ("open questions", "questions", lambda s: parse_questions(s, numbers)),
     )
     for key, attr, parse in readers:
         section = find(doc, key)
         value = refusals.keep(parse, section) if section else None
         if value is not None:
             setattr(plan, attr, value)
-    if plan.build is not None or not sliced:  # a refused Build Order has no slice numbers to check against
-        numbers = {s.number for s in plan.build.slices} if plan.build else None
-        refusals.keep(check_question_blocks, plan.questions, numbers)
 
 
 def _summary(doc: Document) -> List[Block]:

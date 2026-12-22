@@ -38,6 +38,7 @@ assert_failure fail-duplicate-id 8 "duplicate ID D3"
 assert_failure fail-flow-line 7 "unsupported flow line"
 assert_failure fail-sequence-end 8 "end without alt"
 assert_failure fail-question-blocks 7 "slice 9"
+assert_contains "$output" "fail-question-blocks.md:8: Open questions Blocks must list numbers" "failures: a bad Blocks row does not hide another row's missing slice"
 assert_failure fail-build-cycle 7 "cycle"
 assert_failure fail-ac-duplicate 6 "duplicate ID AC1"
 # the page refuses the Blocked by cells /slice validate refuses: one grammar for both
