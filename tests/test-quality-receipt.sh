@@ -686,6 +686,67 @@ assert_refused 2 "receipt: not a fingerprint" "approve: a non-hex fingerprint ex
 assert_file_not_matches "$BOX/escape.json" "mallory" "approve: never writes outside the receipt store"
 
 # ===========================================================================
+printf '\n--- findings (specs/review-debt.md) ---\n'
+# ===========================================================================
+
+REPOF="$(feature_repo)"
+OUTCOME_REPO="$REPOF"
+assert_refused 3 "receipt: stale missing" "findings: a tree with no receipt is refused like check (AC6)" -- \
+  receipt_in "$REPOF" findings --base main
+
+# finding_json <severity> <location> <summary>
+finding_json() {
+  printf '{"severity":"%s","confidence":75,"autofix_class":"manual","owner":"human","location":"%s","summary":"%s"}' "$1" "$2" "$3"
+}
+LONG='the retry loop sleeps a fixed second between attempts, so a slow provider stalls every caller for the whole budget'
+FP_OUT_F="$(receipt_in "$REPOF" fingerprint --base main)"
+FPF="$(fp_field 3 "$FP_OUT_F")"
+make_outcome "$BOX/outcome-f.json" "$(fp_field 2 "$FP_OUT_F")" no 0 GO 0 '"full"' ""
+"$PY" -c 'import json, sys
+o = json.load(open(sys.argv[1])); o["unresolved"] = [json.loads(x) for x in sys.argv[2:]]
+json.dump(o, open(sys.argv[1], "w"))' "$BOX/outcome-f.json" \
+  "$(finding_json SHOULD-FIX feature.txt:1 'parent finding on the re-reviewed file')" \
+  "$(finding_json SHOULD-FIX lib/other.py:3-9 "$LONG")" \
+  "$(finding_json NITPICK lib/other.py 'a nitpick')" \
+  "$(finding_json SHOULD-FIX lib/third.py:1 'third')" \
+  "$(finding_json SHOULD-FIX lib/fourth.py:1 'fourth')"
+receipt_in "$REPOF" write --outcome "$BOX/outcome-f.json" >/dev/null
+assert_refused 3 "receipt: stale verdict HOLD" "findings: an unapproved HOLD is refused like check" -- \
+  receipt_in "$REPOF" findings --base main
+receipt_in "$REPOF" approve --fingerprint "$FPF" --by owner >/dev/null
+
+run receipt_in "$REPOF" findings --base main
+assert_exit 0 "findings: an approved HOLD prints its findings (AC2)"
+F_LIST="$(printf '%s' "$output" | "$PY" -c 'import json, sys
+for f in json.load(sys.stdin):
+    print(f["severity"], f["source"], f["receipt"], f["title"], sep="|")')"
+assert_contains "$F_LIST" "SHOULD-FIX|feature.txt|${FPF:0:8}|parent finding on the re-reviewed file" \
+  "findings: a file:line location yields the file as source, with the receipt that reported it"
+assert_contains "$F_LIST" "SHOULD-FIX|lib/other.py|${FPF:0:8}|the retry loop sleeps a fixed second between attempts, so a slow" \
+  "findings: a line range is stripped from the source and a long summary is cut at a word for the title"
+assert_contains "$F_LIST" "NITPICK|lib/other.py|${FPF:0:8}|a nitpick" "findings: a bare path is its own source; NITPICKs are listed too"
+assert_eq "$F_LIST" "$(receipt_in "$REPOF" findings --base main | "$PY" -c 'import json, sys
+for f in json.load(sys.stdin):
+    print(f["severity"], f["source"], f["receipt"], f["title"], sep="|")')" \
+  "findings: the same receipt prints the same sources and titles again (AC3)"
+
+# A delta over feature.txt reports its own finding and drops the parent's on
+# that file; the parent's findings elsewhere still stand (D4).
+printf 'delta f\n' > "$REPOF/feature.txt"
+git -C "$REPOF" add -A
+git -C "$REPOF" -c commit.gpgsign=false commit -q -m "delta f"
+make_outcome "$BOX/outcome-f-delta.json" "$(fp_field 2 "$(receipt_in "$REPOF" fingerprint --base main)")" no 0 GO 0 '["feature.txt"]' ""
+"$PY" -c 'import json, sys
+o = json.load(open(sys.argv[1])); o["unresolved"] = [json.loads(sys.argv[2])]
+json.dump(o, open(sys.argv[1], "w"))' "$BOX/outcome-f-delta.json" "$(finding_json SHOULD-FIX feature.txt:2 'delta finding')"
+receipt_in "$REPOF" write --outcome "$BOX/outcome-f-delta.json" --parent "$FPF" >/dev/null
+run receipt_in "$REPOF" findings --base main
+assert_exit 0 "findings: a valid GO delta receipt prints its chain's findings (AC1)"
+assert_contains "$output" '"summary": "delta finding"' "findings: a delta reports its own finding"
+assert_contains "$output" "$LONG" "findings: a delta keeps the parent's finding on a file it did not re-review"
+assert_not_contains "$output" "parent finding on the re-reviewed file" "findings: a delta drops the parent's finding on a file it re-reviewed"
+
+# ===========================================================================
 printf '\n--- review contract: a lens set other than the gate'"'"'s (specs/spec-review.md AC1) ---\n'
 # ===========================================================================
 
