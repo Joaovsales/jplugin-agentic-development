@@ -264,7 +264,9 @@ evidence_case() { # evidence_case <name> <body> — evidence whose output and tr
     'r["passes"][0]["transcript"] = "'"$BOX/ev-$1/transcript.jsonl"'"; r["passes"][0]["output"] = "'"$BOX/ev-$1/output.md"'"'
 }
 FINDING='[SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] x.py:2 — minor'
-evidence_case nofeedback "${CLEAN_LENSES%$'\n'feedback: none}"
+# The case writes its paths into JSON, where Git Bash does not convert them for a native Python.
+NATIVE_BOX="$(cygpath -m "$BOX" 2>/dev/null || printf '%s' "$BOX")"
+BOX="$NATIVE_BOX" evidence_case nofeedback "${CLEAN_LENSES%$'\n'feedback: none}"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-nofeedback.json"
 assert_exit 2 "write: a review with no feedback line is refused"
 assert_contains "$output" "missing lens line: feedback" "write: the refusal names the feedback lens"
