@@ -126,9 +126,13 @@ def _base_entries(repo: str, base: str) -> Dict[str, Tuple[str, str]]:
 
 
 def _working_paths(repo: str) -> List[str]:
-    """Tracked and untracked, non-ignored paths of the working tree."""
+    """Tracked and untracked, non-ignored paths of the working tree.
+
+    git lists an untracked nested repository as one `dir/` entry; it holds no
+    path of this repository, so it is left out rather than refused.
+    """
     out = _git(repo, "ls-files", "-z", "-c", "-o", "--exclude-standard")
-    return sorted({path for path in out.split("\0") if path})
+    return sorted({path for path in out.split("\0") if path and not path.endswith("/")})
 
 
 def _blob_ids(algorithm: str, data: bytes) -> FrozenSet[str]:
