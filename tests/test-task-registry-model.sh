@@ -386,6 +386,66 @@ for hazard in comment id-marker arrow link valid-link deps separator newline lon
   assert_contains "$roundtrip_out" "roundtrip-$hazard=ok" \
     "Index: a $hazard token in row text reads back as the same id, link and dependencies"
 done
+# Generated, not enumerated: titles and summaries built at random from row
+# syntax fragments and noise must every one read back as one row with the
+# same id, link, dependencies and status, and a non-empty title.
+generated_out="$("$PY" - <<'EOF'
+import random
+from registry.index import TaskIndex, render_row
+from registry.model import ExternalRef, Task
+
+FRAGMENTS = ["<!--", "-->", "<!-->", "->", " -> ", " — ", " – ", "[", "]", "(", ")", "](",
+             "[#9](https://x/9)", "(blocked-by: a)", "[deps: b]", "depends-on:", "task-id:",
+             "<!-- task-id: other -->", "task-kind: bug", "TDD: `x`", "\n", "\n- [?] ", "\n  ",
+             "  ", "-", ">", "<", "!", " and", " then", "`", ":", "a", "b c", "ü", "\u2028"]
+rng = random.Random(431)
+link = ExternalRef(provider="github", id="7", url="https://github.com/o/r/issues/7")
+
+def text(most):
+    return "".join(rng.choice(FRAGMENTS) for _ in range(rng.randint(1, most)))
+
+failures = []
+for case in range(3000):
+    title = text(12)
+    if not title.strip():
+        continue
+    task = Task(id="plan.t", title=title, summary=text(8) if case % 3 else "",
+                external=link, depends_on=("plan.dep",), status=rng.choice(["open", "done", "blocked"]))
+    row = render_row(task, rng.choice(["", "  "]))
+    index = TaskIndex("todo.md", row + "\n", "tasks/todo.md")
+    read = index.rows[0].task if len(index.rows) == 1 and not index.problems else None
+    if read is None or (read.id, read.external, read.depends_on, read.status) != (
+        task.id, task.external, task.depends_on, task.status
+    ) or not read.title.strip():
+        failures.append((title, row, [p.message for p in index.problems]))
+print(f"generated-failures={len(failures)}")
+for failure in failures[:3]:
+    print(f"generated-example={failure!r}")
+EOF
+)"
+assert_contains "$generated_out" "generated-failures=0" \
+  "Index: no generated title or summary writes a row the reader refuses or misreads"
+
+# The reader is the one home of row syntax: teach it a new rejection and the
+# writer already avoids it, with no edit on the writer side.
+new_rule_out="$("$PY" - <<'EOF'
+from registry import index as idx
+from registry.model import Task
+
+original = idx.TaskIndex._parse_row
+def stricter(self, match, number, end_line, line, detail):
+    if "@@" in match.group("rest"):
+        self.problems.append(idx.Problem(self.relative_path, number, "new rule: '@@'", line))
+        return None
+    return original(self, match, number, end_line, line, detail)
+idx.TaskIndex._parse_row = stricter
+row = idx.render_row(Task(id="plan.t", title="mail a@@b", summary="and @@ here"))
+index = idx.TaskIndex("todo.md", row + "\n", "tasks/todo.md")
+print("new-rule=" + ("ok" if not index.problems and len(index.rows) == 1 else row))
+EOF
+)"
+assert_contains "$new_rule_out" "new-rule=ok" \
+  "Index: a rejection the reader newly learns is avoided by the writer with no second edit"
 assert_files_identical "$F_INDEX/tasks/todo.md" "$F_INDEX/todo.before" \
   "Index: parsing never writes to the file it read"
 fi
