@@ -21,3 +21,10 @@ child its own empty `CLAUDE_CONFIG_DIR`, since authentication comes from the
 environment. A candidate reads skill files from the `--plugin-dir` path, so a
 path such as `/tmp/eval/armB` tells it which arm it is in. Put the checkouts
 at neutral paths, for example `/opt/src/toolkit-71e`.
+
+Update the same day: `LC_ALL=C` alone was not enough. GitHub's `ubuntu-latest`
+moved to Ubuntu 26.04, which ships uutils `wc`. It counts every
+whitespace-separated token in any locale, so CI read 3,542 words against the
+3,497 that GNU `wc` gives locally. The word-limit test now counts in Python with
+GNU's C-locale rule: a token is a word when it holds a printable ASCII
+character. Do not shell out to `wc` for a number that a test compares to a limit.

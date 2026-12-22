@@ -63,8 +63,9 @@ def result_event(events):
 
 
 def words(path):
-    import subprocess
-    return int(subprocess.run(["wc", "-w", str(path)], capture_output=True, text=True, check=True, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}).stdout.split()[0])
+    """GNU `wc -w` in the C locale: a token is a word when it holds a printable ASCII
+    character. Counted here so uutils `wc`, which counts every token, gives the same."""
+    return sum(1 for w in path.read_text(encoding="utf-8").split() if re.search("[!-~]", w))
 
 
 def main():

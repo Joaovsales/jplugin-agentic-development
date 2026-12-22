@@ -175,8 +175,9 @@ with `slice_result=True`.
 `SKILL.md` is at most 3,500 words. `SKILL.md` and `references/*.md` together are
 at most 9,600 words. A kept behaviour is never dropped to meet a limit: the
 wording gets shorter, and the disposition table decides what stays. Words are
-counted with `LC_ALL=C wc -w`, because a UTF-8 locale counts a standalone `§`, `—`
-or `→` as a word and the C locale does not.
+counted as GNU `wc -w` counts them in the C locale: a whitespace-separated token
+is a word when it holds a printable ASCII character, so a standalone `§`, `—` or
+`→` is not. A UTF-8 locale, and uutils `wc` on any locale, count those too.
 
 ### The comparison
 
@@ -364,7 +365,7 @@ and is graded there.
 - AC2: `references/parallel-dispatch.md`, `references/resume.md` and `references/routine-branches.md` exist; every row the disposition table marks *moved* is in the file the table names and not in `SKILL.md`; `SKILL.md` names each of the five conditional reference files with its condition and holds none of that case's steps; `review-dispatch-contract.md` cites the delegation prompt in `references/parallel-dispatch.md`; and `tests/test-citations.sh` passes.
 - AC3: Every row of the disposition table that slice 5 does not own holds: a kept behaviour is in `SKILL.md`, a moved one is in the file the table names and not in `SKILL.md`, and a deleted one is in neither.
 - AC4: `SKILL.md` has no report template and no "Forbidden completion patterns" section; it lists the six report contents, keeps the run-ledger record and the `[x]` header check, and states the six unconditional rules.
-- AC5: `SKILL.md` is at most 3,500 words, and `SKILL.md` plus `references/*.md` total at most 9,600 words, both under `LC_ALL=C wc -w`.
+- AC5: `SKILL.md` is at most 3,500 words, and `SKILL.md` plus `references/*.md` total at most 9,600 words, both counted that way.
 - AC6: `tasks/eval-results/lean-build/<date>/results.md` records the rule; each run's feature, arm, AC coverage, suite result, cost and any `timed_out` or `no_result` flag; a keep or revert recommendation that follows from the rule; the word counts of `SKILL.md` and each reference file in both arms; for each arm B run the conditional reference files it opened beside the conditions that held; every unneeded read and missed trigger, or the statement that there were none; and the four conditions no fixture met.
 - AC7: `/build` enters a worktree by default, stays put on either of the two signals, keeps the warning against a bare `git worktree add`, carries uncommitted planning files into the worktree whether tracked or not, and no longer lists the four conditions.
 
