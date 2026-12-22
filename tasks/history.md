@@ -1559,6 +1559,10 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behaviour changes: `visual-render.py --mode` is gone (recaps were always report mode); section icons are not drawn; contents entries are plain text on plans too.
 - Not done: `tests/test-plan-page.sh` has no way to point at a Chromium binary when the Python playwright's own browser is missing (the recap check takes `PLAN_PAGE_EXECUTABLE`).
 - Learnings captured: tasks/solutions/architecture/a-runtime-asset-lives-in-the-jplugin-root.md
+### [2026-12-22] — Research: resuming from a bounded handoff (#589)
+- Key changes: `evals/resume` (six cases on the core csvtool fixture: open, stale evidence and skipped gate, each resumed from the full earlier conversation or from `tasks/handoff.md`), `gates.py` (gate PASS after the last change, code and rule reads, context bytes, from kept traces), `tests/test-resume-evals.sh`. Result at `tasks/eval-results/session-efficiency/resume-2026-12-22.md`.
+- Finding: in 24 runs no resumed session trusted the stale PASS or skipped the gate; the handoff form was as correct as full context but not cheaper. Keep the format; evidence pointers should name what they cover and "Done" should list every change. Adopting it in `/checkpoint` and the PreCompact snapshot is the follow-up.
+- Learnings captured: 1 — `tasks/solutions/tooling/claude-plugin-eval-sandbox-bash-cannot-write-the-workspace.md`.
 ### [2026-12-22] — Fix: share the installers' template-history queries (#553)
 - Key changes: `scripts/template-history.sh` holds the history check, the deletion log, the shipped versions (`-m`) and the hash (`hash-object --path`); `install.sh` and `scripts/prune-superseded.sh` source it. install.sh's persona check (`shipped_template_copy`, now `shipped_persona_copy`) gains `-m`, `--path` and per-path blob matching; its deletion log gains `--full-history`. Tests cover a CRLF checkout, a merge-only version and the helpers.
 - Learnings captured: tooling/a-crlf-test-needs-path-scoped-attributes-to-prove-hash-object-path.md
