@@ -480,8 +480,8 @@ def snapshot(repo: str) -> str:
             gitlinks[path] = oid
     for path in _working_paths(repo):
         if path.endswith("/"):
-            # An untracked nested repository holds no path of this repository; check() still
-            # refuses one that sits under a protected path, so leaving it out hides nothing.
+            # An untracked nested repository holds no path of this repository. check() still
+            # reports it NOT_CHECKED when a protected pattern matches its dir/ path (a ** glob).
             continue
         if path in gitlinks:
             entries.append(f"{GITLINK_MODE} {gitlinks[path]}\t{path}\0")

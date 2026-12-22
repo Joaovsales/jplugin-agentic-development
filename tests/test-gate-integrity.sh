@@ -435,7 +435,7 @@ assert_contains "$output" "cannot snapshot non-file src/app.py" "unsupported sna
 # An untracked nested repository holds no tracked path: snapshot and check go on (#459),
 # unless it sits under a protected path, where the check still fails closed.
 R="$(gi_repo)"
-git init -q "$R/scratch"
+mv "$(fixture_repo)" "$R/scratch"
 printf 'x\n' > "$R/scratch/file.txt"
 run gate_in "$R" --snapshot
 assert_exit 0 "nested repo snapshot: an untracked nested repository does not stop the snapshot"
@@ -445,7 +445,7 @@ run gate_in "$R" --base "$NESTED_TREE"
 assert_contains "$output" "GATE_TAMPERED tests/run.sh" "nested repo check: protected paths are still checked beside a nested repository"
 assert_not_contains "$output" "NOT_CHECKED" "nested repo check: the nested repository is not reported"
 git -C "$R" checkout -q -- tests/run.sh
-git init -q "$R/.github/workflows/vendored"
+mv "$(fixture_repo)" "$R/.github/workflows/vendored"
 printf 'on: push\n' > "$R/.github/workflows/vendored/ci.yml"
 run gate_in "$R" --base "$NESTED_TREE"
 assert_exit 3 "nested repo check: a nested repository under a protected path still fails closed"
