@@ -1525,8 +1525,8 @@ done
 # reflow that moves it after would have the assessment re-derive
 # independence before it ever runs the command that replaced the guess.
 flat_build="$(flatten "$BUILD_SKILL")"
-assert_precedes "$flat_build" 'slice.py ready' 'Delegation prompt must include' \
-  "build: the ready call is described before the delegation prompt items"
+assert_precedes "$flat_build" 'slice.py ready --plan' 'references/parallel-dispatch.md` when `slice.py ready` names' \
+  "build: the ready call is described before the pointer to the delegation prompt items"
 
 # Negative pins: the retired ceremony this spec removed must not reappear.
 assert_file_not_matches "$BUILD_SKILL" "after /plan is confirmed" \
@@ -2494,7 +2494,7 @@ assert_prose_contains .agents/skills/build/references/delegated-slice.md "A know
 
 # /build loads prerequisite handovers and rechecks the UI approval on the
 # inline path too, not only in the delegation prompt (PR #529 review item 6).
-BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Delegation prompt must include' | tr -s '[:space:]' ' ')"
+BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Ambiguities go to disk' | tr -s '[:space:]' ' ')"
 assert_contains "$BUILD_STEP1" "Before either path, read the whole \`> Handover:\` blockquote (every \`>\` line) of each slice this one is blocked by" \
   "inline path: /build reads the blockers' handovers before building in the session or dispatching"
 assert_contains "$BUILD_STEP1" "recheck the design approval receipt and the concept digest" \

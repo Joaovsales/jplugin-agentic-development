@@ -101,7 +101,8 @@ removes the worktree.
 
 1. The plan file `tasks/plans/<feature>.md` has open `[ ]` slices and its spec is in `specs/`; when either is missing,
    **STOP** and run `/plan` first. For UI work, run `<this skill>/references/design-stack-gates.md`
-   § *Pre-Flight: UI brief and concept approval* before any source edit.
+   § *Pre-Flight: UI brief and concept approval* before any source edit. On a `routine/fix/` branch, read
+   `<this skill>/references/routine-branches.md`: Phases 1.5, 2 and 4 hand a blocked verification back to `/debug`.
 2. Link the feature issue (below) before the baseline.
    Load `tasks/project-context.md` if it exists (architecture, protection list).
 3. Record the **base SHA** (`git rev-parse HEAD`) and select the baseline with
@@ -178,9 +179,9 @@ that survives a crash. `<k>` counts the slice's `Dispatched` lines; a Step 3 rep
 
 Before either path, read the whole `> Handover:` blockquote (every `>` line) of each slice this one is blocked by. For
 UI work, recheck the design approval receipt and the concept digest (`<this skill>/references/design-stack-gates.md`
-§ *Pre-Flight: UI brief and concept approval*) immediately before the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the rules
-the delegation prompt lists (`<this skill>/references/parallel-dispatch.md` § *Delegation prompt must include*): a
-passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface, the blocked exit.
+§ *Pre-Flight: UI brief and concept approval*) immediately before the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same rules:
+a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface (a file outside it is
+reported as `[SURFACE] +<path> | reason: <one sentence>`), and the blocked exit.
 
 **Ambiguities go to disk as they arrive.** When any slice's work returns, first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a `> [AMBIGUITY] …` line
 after the last `>` line (else the rows) under the heading of the slice it served — the `### Slice N/N` heading once every slice has closed. A compaction summarises output away, so later readers read only the file.
@@ -255,10 +256,11 @@ A block `slice.py link` classifies as `legacy` is built as the `/build` row of
 
 ## Phase 1.5 — Changed Verification Map
 
-When the ready set is exhausted and one of the closed slices has a `user-facing` criterion, invoke `/maintain-verification-skill --scope changed`
-with the session intent, the base-to-HEAD diff and the touched specs, before Phase 2 so its map edits are tested and
-reviewed too. With no project-local verification skill, recommend `/create-verification-skill`; never generate or
-launch one. `clean` and `changed` continue; `blocked` STOPS the build and reports the maintainer's evidence.
+When the ready set is exhausted and one of the closed slices has a `user-facing` criterion, invoke
+`/maintain-verification-skill --scope changed` with the session intent, the base-to-HEAD diff and the touched specs,
+before Phase 2 so its map edits are tested and reviewed too. With no project-local verification skill, recommend
+`/create-verification-skill`; never generate or launch one. `clean` and `changed` continue; `blocked` STOPS the build
+and reports the maintainer's evidence, except on a `routine/fix/` branch (Pre-Flight).
 
 ## Phase 2 — Affected-Test Validation
 
@@ -322,6 +324,3 @@ Two proofs run first, because scripts and `/wrap-up-session` read them: confirm 
 - **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: add tasks and loop back.
 - **Build tool missing**: ask the user for the correct command rather than guessing one.
-
-On a `routine/fix/` branch, read `<this skill>/references/routine-branches.md`: Phases 1.5, 2 and 4 hand a blocked
-verification back to `/debug` instead of stopping.
