@@ -36,7 +36,16 @@
 > [AMBIGUITY] The file-index banner keeps its own row scan instead of printing `list --offline`'s rows | options: A) keep the hook's route-lane-aware scan, fix the bullet match B) print `list --offline` rows | picked: A | reason: `list` does not know the legacy route-lane block the banner excludes, and A keeps every existing banner test as is
 
 ### Slice 4/5 — Readers use the index
-- [ ] Readers use the index — every skill reads open work through list; ledgers move to the host checklist
+- [x] Readers use the index — every skill reads open work through list; ledgers move to the host checklist
+
+> Dispatched: attempt 1 · gate base f5aab0e · 2026-12-22T22:05Z · returned 2026-12-22T22:30Z
+
+> Handover: landed f5aab0e..HEAD — every skill and reference outside the allow-list names the task index (`task-registry list`) instead of `tasks/todo.md`; `/sweep` and `/tidy` ledgers live in the host's own checklist; `/go` writes lane blocks to `tasks/lanes/<branch-slug>.md` and `/wrap-up-session` passes that path to `run_ledger.py record --lane-from`; AGENTS.md and README describe both index homes.
+> Do not re-derive: the AC8 sweep in test-doc-conventions.sh excludes the task-registry, sync and tidy skill dirs and `migrate_task_files.py`; tidy is allowed because its `registers` check detects the old layout, which test-doc-conventions pins; memory-maintain now names "the index file `doctor` prints", not the path.
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: .agents/skills/build/references/run-ledger.md, .agents/skills/build/scripts/run_ledger.py, tests/test-run-ledger.sh (the lane path they name); untouched: tests/test-sweep-handoff.sh, tasks/lanes/** (no lane recorded on this branch). The outcome ran the slice's Verify command plus test-run-ledger.sh: the full affected run fails only test-gate-integrity.sh's "clean filter fixture" assertion, which fails identically on the base commit 44dde51 (environment, not this change). gate integrity: clean.
+
+> [AMBIGUITY] `/tidy` still names `tasks/todo.md` in its `registers` check | options: A) add tidy to AC8's allow-list B) reword the check | picked: A | reason: the check detects the old layout, the same job that puts /sync on the list, and test-doc-conventions pins its row
 
 ### Slice 5/5 — Retire the index
 - [ ] Retire the index — retire-index converts tasks/todo.md, /sync and doctor name it, this repository is retired
