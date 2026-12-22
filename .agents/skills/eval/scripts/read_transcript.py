@@ -51,6 +51,42 @@ use arrives), and only the classification and the result's size are kept — a R
 dropped with its line — so an 800 MB root is a few minutes, not a few
 gigabytes, and a session costs its line count, not its read volume.
 
+Codex writes one rollout per session, which `parse_transcript` reads into the
+same `Transcript` when the file's first record is a `session_meta` (shape as
+observed on Codex CLI 0.179.0, pinned by tests/fixtures/codex/):
+
+  <root>/<YYYY>/<MM>/<DD>/rollout-<time>-<session id>.jsonl
+
+`session_meta.payload` carries the session `id` (the `CODEX_THREAD_ID` its
+shell commands see), `cwd` and `git.branch`. A `token_usage_record` holds one
+model response's `model` and `usage`; a rollout without them (older Codex)
+counts the growth of each `event_msg` `token_count`'s `total_token_usage`
+against the model of the latest `turn_context`. Codex's `input_tokens` include
+the cached ones, so `input` is what is left after `cached_input_tokens`
+(`cache_read`) and `cache_write_input_tokens` (`cache_write_5m`);
+`output_tokens` include the reasoning ones. A prompt is an `event_msg`
+`user_message`, or an `item_completed` `UserMessage`; an assistant `message`
+response item's `output_text` is what the model said; a `function_call` or
+`custom_tool_call` response item is a tool use, answered by the
+`*_output` item with its `call_id`. A Codex sub-agent writes a rollout of its
+own, which is a session of its own here.
+
+A Pi session file is read too, into the same `Transcript`, so a root of Pi
+sessions (`~/.pi/agent/sessions/--<cwd>--/<timestamp>_<id>.jsonl`, Pi's
+docs/session-format.md, session version 3) feeds the same callers. Its first
+line is a header `{"type": "session", "id", "cwd", ...}` — the id is the one
+Pi exposes as `$PI_SESSION_ID` — and every later line is an entry. A
+`message` entry's `message` is `{role, content, ...}`: a `user` content is a
+string or text blocks (a `/skill:<name>` arrives expanded, opening with
+`<skill name="<name>"`), an `assistant` content holds `text`, `thinking` and
+`toolCall` (`id`, `name`, `arguments`) blocks beside `model` and `usage`
+(`input`, `output`, `cacheRead`, `cacheWrite`, `cacheWrite1h` ⊆ `cacheWrite`).
+A `toolResult` message, a `usage` entry and a `compaction` or
+`branch_summary` entry may carry `usage` too, all billed (`_absorb_pi`), except
+the copy of its parent's path a forked or cloned session opens with. Pi
+logs no sub-agent files and no Read metadata, so a Pi `Transcript` has no
+classified calls.
+
 A block this module cannot read raises `TranscriptDrift` with the file and
 line; a root with no transcripts raises `EmptyRoot`. Both are
 `TranscriptError`, which `run()` turns into exit 2 with the message on
@@ -64,6 +100,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 import re
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -82,7 +119,10 @@ TRANSCRIPT_FILE = "transcript.jsonl"
 # The classes an API message is billed by, each at its own rate (`billed_tokens`).
 BILLING_CLASSES = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
 FAST_SUFFIX = "/fast"
-SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+ROLLOUT_PREFIX = "rollout-"
+_ROLLOUT_ID = re.compile(r"rollout-.*-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl")
 OUTCOME_FILE = "outcome.json"
 
 # `toolUseResult.type` values that are not text and therefore not a read into
@@ -392,16 +432,21 @@ def iter_sessions(root: str) -> List[Session]:
 
     A transcript sits at `<root>/<project>/<session>.jsonl` (or directly under
     `root`); a `.jsonl` deeper than that — a plugin's own log under a project
-    directory — is not a session and is not returned."""
+    directory — is not a session and is not returned. A Codex rollout sits under
+    numbered date folders, `<root>/<YYYY>/<MM>/<DD>/rollout-*.jsonl`."""
     sessions: List[Session] = []
     for dirpath, dirnames, filenames in os.walk(root):
         rel = os.path.relpath(dirpath, root)
+        in_dates = rel != "." and all(part.isdigit() for part in rel.replace("\\", "/").split("/"))
         if rel != ".":
-            dirnames.clear()    # a project directory's subdirectories hold no main-loop transcript
+            # a project directory's subdirectories hold no main-loop transcript; a date folder's may
+            dirnames[:] = [d for d in dirnames if in_dates and d.isdigit()]
         dirnames.sort()    # os.walk descends in listing order, which Linux leaves unsorted
         for name in sorted(filenames):
             if not name.endswith(".jsonl") or name == SHUNT_LOG:
                 continue
+            if in_dates and not name.startswith(ROLLOUT_PREFIX):
+                continue    # in a date folder only a rollout is a session
             path = os.path.join(dirpath, name)
             project = rel.replace("\\", "/") if rel != "." else ""
             sessions.append(Session(path, project, _agent_files(session_subagents_dir(path))))
@@ -434,15 +479,42 @@ def _first_record_value(transcript_path: str, key: str) -> Optional[str]:
                 rec = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(rec, dict) and rec.get("type") == "session_meta":
+                rec = _codex_meta(rec)
             value = rec.get(key) if isinstance(rec, dict) else None
             if isinstance(value, str) and value:
                 return value
     return None
 
 
+def _codex_meta(rec: dict) -> dict:
+    """A Codex `session_meta` record under the keys a Claude Code record uses."""
+    payload = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
+    git_info = payload.get("git") if isinstance(payload.get("git"), dict) else {}
+    return {"cwd": payload.get("cwd"), "gitBranch": git_info.get("branch")}
+
+
 def session_id(transcript_path: str) -> str:
-    """A session's id is its transcript's name without `.jsonl`."""
-    return os.path.splitext(os.path.basename(transcript_path))[0]
+    """A session's id: a Pi session's header id, a Codex rollout's the id its name
+    ends with, else its transcript's name without `.jsonl`."""
+    header = pi_header(transcript_path)
+    if header:
+        return header["id"]
+    name = os.path.basename(transcript_path)
+    rollout = _ROLLOUT_ID.fullmatch(name)
+    return rollout.group(1) if rollout else os.path.splitext(name)[0]
+
+
+def pi_header(path: str) -> Optional[dict]:
+    """The header of a Pi session file — its first line, `{"type": "session", "id": ...}` — or None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            rec = json.loads(fh.readline())
+    except (OSError, ValueError):
+        return None
+    if isinstance(rec, dict) and rec.get("type") == "session" and isinstance(rec.get("id"), str):
+        return rec
+    return None
 
 
 def subagent_session_id(agent_id: str) -> str:
@@ -616,8 +688,19 @@ class _TranscriptBuilder:
     pending: Dict[str, RawResult] = field(default_factory=dict)
     calls: Dict[str, Call] = field(default_factory=dict)
     message_ids: Set[str] = field(default_factory=set)
+    # Codex: the latest `turn_context` model, the last cumulative `token_count`, and
+    # the usage counted from `token_count` growth, used when no `token_usage_record` came
+    codex_model: str = "unknown"
+    codex_total: Dict[str, int] = field(default_factory=dict)
+    codex_count_usage: Dict[str, Dict[str, int]] = field(default_factory=dict)
+    codex_prompt_kind: Optional[str] = None
+    model: str = "unknown"    # Pi: the last assistant turn's model, billed for usage that names none
+    started: Optional[str] = None    # Pi: the header's timestamp; an entry before it was copied by a fork
 
     def finish(self) -> Transcript:
+        if not self.usage_by_model and self.codex_count_usage:    # an older rollout: no per-response records
+            self.usage_by_model = self.codex_count_usage
+            self.total_tokens = sum(sum(c.values()) for c in self.codex_count_usage.values())
         self.pending.clear()    # a result whose use never came is in `results` and nowhere else
         for use in self.tool_uses:
             if use.name in CLASSIFIED_TOOLS and use.id not in self.results:
@@ -651,6 +734,7 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
     if is_subagent is None:
         is_subagent = SUBAGENTS_DIR in path.replace("\\", "/").split("/")
     b = _TranscriptBuilder(path, is_subagent)
+    absorb: Optional[Callable[[_TranscriptBuilder, dict, int], None]] = _absorb_pi if pi_header(path) else None
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line_no, line in enumerate(fh, 1):
             line = line.strip()
@@ -664,7 +748,9 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
             if not isinstance(rec, dict):
                 b.malformed += 1
                 continue
-            _absorb(b, rec, line_no)
+            if absorb is None:    # the first record says which harness wrote the file
+                absorb = _absorb_codex if rec.get("type") == "session_meta" else _absorb
+            absorb(b, rec, line_no)
     return b.finish()
 
 
@@ -733,12 +819,7 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
                 b.message_ids.add(message_id)
             if not isinstance(usage, dict) and message.get("model") != "<synthetic>":
                 b.no_usage_messages += 1
-            billed = billed_tokens(usage)
-            b.total_tokens += sum(billed.values())
-            if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
-                per_model = b.usage_by_model.setdefault(_model_key(message, usage), dict.fromkeys(BILLING_CLASSES, 0))
-                for cls, count in billed.items():
-                    per_model[cls] += count
+            _bill(b, _model_key(message, usage), billed_tokens(usage))
     if not inline_sidechain:
         _absorb_text(b, kind, rec, content, ts if isinstance(ts, str) else None)
     if not isinstance(content, list):
@@ -776,7 +857,221 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
             b.pending[tid] = raw     # held until its use arrives
 
 
+def codex_billed_tokens(usage: object) -> Dict[str, int]:
+    """A Codex usage object by `BILLING_CLASSES`: its `input_tokens` include the
+    cached and cache-written ones, its `output_tokens` the reasoning ones."""
+    read, written = _count(usage, "cached_input_tokens"), _count(usage, "cache_write_input_tokens")
+    return {"input": max(0, _count(usage, "input_tokens") - read - written), "cache_write_5m": written,
+            "cache_write_1h": 0, "cache_read": read, "output": _count(usage, "output_tokens")}
+
+
+def _add_usage(into: Dict[str, Dict[str, int]], model: str, billed: Mapping[str, int]) -> None:
+    per_model = into.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
+    for cls, count in billed.items():
+        per_model[cls] += count
+
+
+_CODEX_CALLS = {"function_call": "arguments", "custom_tool_call": "input"}
+_CODEX_OUTPUTS = ("function_call_output", "custom_tool_call_output")
+
+
+def _absorb_codex(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
+    """One Codex rollout record (module docstring): usage, conversation text and tool calls."""
+    ts = rec.get("timestamp") if isinstance(rec.get("timestamp"), str) else None
+    if ts:
+        b.first_timestamp = b.first_timestamp or ts
+        b.last_timestamp = ts
+    kind, payload = rec.get("type"), rec.get("payload")
+    if not isinstance(payload, dict):
+        return
+    if kind == "turn_context" and isinstance(payload.get("model"), str) and payload["model"]:
+        b.codex_model = payload["model"]
+    elif kind == "token_usage_record":
+        response = payload.get("response_id")
+        if isinstance(response, str) and response in b.message_ids:
+            return    # a resumed session re-logs a record
+        if isinstance(response, str):
+            b.message_ids.add(response)
+        usage = payload.get("usage")
+        billed = codex_billed_tokens(usage)
+        size = _count(usage, "input_tokens")
+        b.final_context = size
+        b.first_context = size if b.first_context is None else b.first_context
+        b.total_tokens += sum(billed.values())
+        model = payload.get("model")
+        _add_usage(b.usage_by_model, model if isinstance(model, str) and model else b.codex_model, billed)
+    elif kind == "event_msg":
+        _absorb_codex_event(b, payload, ts)
+    elif kind == "response_item":
+        _absorb_codex_item(b, payload, line_no, ts)
+
+
+def _absorb_codex_event(b: _TranscriptBuilder, payload: dict, ts: Optional[str]) -> None:
+    kind = payload.get("type")
+    if kind == "token_count":
+        info = payload.get("info")
+        total = info.get("total_token_usage") if isinstance(info, dict) else None
+        if not isinstance(total, dict):
+            return    # Codex logs a count with no info before the first response
+        now = {k: _count(total, k) for k in
+               ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")}
+        grown = {k: now[k] - b.codex_total.get(k, 0) for k in now}
+        if any(v < 0 for v in grown.values()):
+            grown = now    # the total went back: a resumed session counts afresh from zero
+        b.codex_total = now
+        if any(grown.values()):    # a repeated count adds nothing
+            _add_usage(b.codex_count_usage, b.codex_model, codex_billed_tokens(grown))
+    elif kind == "user_message" and isinstance(payload.get("message"), str):
+        _codex_prompt(b, kind, payload["message"], ts)
+    elif kind == "item_completed":
+        item = payload.get("item")
+        if isinstance(item, dict) and item.get("type") == "UserMessage":
+            _codex_prompt(b, kind, "".join(c.get("text", "") for c in item.get("content") or ()
+                                           if isinstance(c, dict) and isinstance(c.get("text"), str)), ts)
+
+
+def _codex_prompt(b: _TranscriptBuilder, kind: str, text: str, ts: Optional[str]) -> None:
+    """Keep a prompt from the first event kind that carried one: a Codex that logs
+    both `user_message` and `item_completed` records each prompt in both."""
+    b.codex_prompt_kind = b.codex_prompt_kind or kind
+    if kind == b.codex_prompt_kind and text.strip():
+        b.prompts.append(Utterance(ts, text))
+
+
+def _absorb_codex_item(b: _TranscriptBuilder, payload: dict, line_no: int, ts: Optional[str]) -> None:
+    kind = payload.get("type")
+    if kind == "message" and payload.get("role") == "assistant":
+        for block in payload.get("content") or ():
+            if isinstance(block, dict) and block.get("type") == "output_text" and isinstance(block.get("text"), str):
+                b.assistant_texts.append(Utterance(ts, block["text"]))
+    elif kind in _CODEX_CALLS:
+        call = str(payload.get("call_id"))
+        if call in b.uses_by_id:
+            return
+        raw = payload.get(_CODEX_CALLS[kind])
+        try:
+            parsed = json.loads(raw) if kind == "function_call" and isinstance(raw, str) else {"input": raw}
+        except ValueError:
+            parsed = {"arguments": raw}
+        use = ToolUse(call, str(payload.get("name")), parsed if isinstance(parsed, dict) else {"arguments": raw},
+                      line_no, ts, False)
+        b.uses_by_id[call] = use
+        b.tool_uses.append(use)
+    elif kind in _CODEX_OUTPUTS:
+        call = str(payload.get("call_id"))
+        if call not in b.results:
+            output = payload.get("output")
+            text = output if isinstance(output, str) else json.dumps(output)
+            b.results[call] = RawResult(call, text, None, False, line_no).kept()
+
+
 _COMMAND_NAME = re.compile(r"<command-name>\s*([^<\s]+)\s*</command-name>")
+_PI_SKILL = re.compile(r'\A<skill name="([^"]+)"')
+#: Pi entries other than a `message` whose `usage` is billed: an extension's
+#: model work, and the summaries a compaction or a branch switch generates.
+_PI_BILLED_ENTRIES = ("usage", "compaction", "branch_summary")
+
+
+def _absorb_pi(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
+    """One Pi session entry; the header line gives only its start time (`session_id` reads its id).
+
+    Every entry the session wrote is billed, an abandoned branch's included: Pi
+    keeps them all in one file, and the provider billed each. A `/fork`,
+    `/clone` or `--fork` session opens with a copy of its parent's path, each
+    entry keeping its own timestamp, which is before the new header's: those
+    are the parent's turns, billed in the parent's file, so they are skipped
+    whole. Usage that names no model (a compaction's, a tool's nested work) is
+    billed to the model of the last assistant turn before it."""
+    ts = rec.get("timestamp") if isinstance(rec.get("timestamp"), str) else None
+    kind = rec.get("type")
+    if kind == "session":
+        b.started = ts
+    elif ts and b.started and _copied(ts, b.started):
+        return
+    if ts:
+        b.first_timestamp = b.first_timestamp or ts
+        b.last_timestamp = ts
+    if kind == "compaction":
+        b.compactions += 1
+        b.compaction_lines.append(line_no)
+        b.compact_summary_bytes += len(str(rec.get("summary", "")).encode("utf-8"))
+    if kind in _PI_BILLED_ENTRIES:
+        model = rec.get("model")
+        _bill_pi(b, model if isinstance(model, str) and model else b.model, rec.get("usage"))
+        return
+    message = rec.get("message") if kind == "message" else None
+    if not isinstance(message, dict):
+        return
+    role, content = message.get("role"), message.get("content")
+    if role == "assistant":
+        model, usage = message.get("model"), message.get("usage")
+        if isinstance(model, str) and model:
+            b.model = model
+        if not isinstance(usage, dict):
+            b.no_usage_messages += 1
+        else:
+            b.final_context = sum(_count(usage, k) for k in ("input", "cacheRead", "cacheWrite"))
+            b.first_context = b.final_context if b.first_context is None else b.first_context
+        _bill_pi(b, b.model, usage)
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text" and isinstance(block.get("text"), str):
+                b.assistant_texts.append(Utterance(ts, block["text"]))
+            elif block.get("type") == "toolCall":
+                args = block.get("arguments")
+                use = ToolUse(str(block.get("id")), str(block.get("name")), args if isinstance(args, dict) else {},
+                              line_no, ts, False)
+                b.tool_uses.append(use)
+    elif role == "user":
+        text = _block_text(content)
+        if text.strip():
+            b.prompts.append(Utterance(ts, text))
+            skill = _PI_SKILL.match(text)
+            if skill:
+                b.slash_commands.append(Utterance(ts, skill.group(1)))
+    elif role == "toolResult":
+        _bill_pi(b, b.model, message.get("usage"))
+
+
+def _bill_pi(b: _TranscriptBuilder, model: str, usage: object) -> None:
+    _bill(b, model, pi_billed_tokens(usage))
+
+
+def _bill(b: _TranscriptBuilder, model: str, billed: Mapping[str, int]) -> None:
+    """Add one API message's billed tokens to the file's total and to its model's row."""
+    b.total_tokens += sum(billed.values())
+    if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
+        per_model = b.usage_by_model.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
+        for cls, count in billed.items():
+            per_model[cls] += count
+
+
+def _copied(ts: str, started: str) -> bool:
+    """True when an entry's timestamp is before its session's header: a fork's copy."""
+    at, start = parse_instant(ts), parse_instant(started)
+    return at is not None and start is not None and at < start
+
+
+def parse_instant(text: object) -> Optional[datetime]:
+    """An aware datetime from an ISO 8601 instant with an offset or `Z`, else None."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        value = datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    return value if value.tzinfo is not None else None
+
+
+def pi_billed_tokens(usage: object) -> Dict[str, int]:
+    """A Pi `usage` object by `BILLING_CLASSES`: `cacheWrite1h` is the one-hour
+    part of `cacheWrite`, and `reasoning` is already inside `output`."""
+    written = _count(usage, "cacheWrite")
+    hour = min(written, _count(usage, "cacheWrite1h"))
+    return {"input": _count(usage, "input"), "cache_write_5m": written - hour, "cache_write_1h": hour,
+            "cache_read": _count(usage, "cacheRead"), "output": _count(usage, "output")}
+
 
 
 def _absorb_text(b: _TranscriptBuilder, kind: str, rec: dict, content: object, ts: Optional[str]) -> None:
