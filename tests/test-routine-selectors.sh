@@ -2043,6 +2043,7 @@ issues = [
     issue(122, "Sub-issue of an open epic", ["bug", "next"], parent=83,
           body=BLOCK.format(id="t122", meta="parent: stale-epic")),
     issue(123, "No links at all", ["bug"]),
+    issue(124, "Blocked from another repository", ["bug", "now"], blockers=1),
 ]
 
 
@@ -2054,12 +2055,16 @@ write("issues.json", issues)
 write("issue-122.json", issues[4])
 write("blocked-by-120.json", [issues[0], issues[1]])
 write("blocked-by-121.json", [issues[1]])
+write("blocked-by-124.json", [{"number": 5, "state": "open",
+                               "url": "https://api.github.com/repos/elsewhere/repo/issues/5"}])
 NATIVE_PY
 native_out="$(run_select "$F_NATIVE" --routine fix)"; native_code=$?
 assert_eq "0" "$native_code" "#97: select over native links exits 0"
 assert_contains "$native_out" "blocked:       #120 by #83 — not done yet" \
   "#97: an open native blocked-by link holds the issue and names the blocker"
 assert_not_contains "$native_out" "by #84" "#97: a closed native blocker blocks nothing"
+assert_contains "$native_out" "blocked:       #124 by https://github.com/elsewhere/repo/issues/5 — resolves to no task" \
+  "#97: an open native blocker in another repository is named by its URL and holds the issue"
 assert_not_contains "$native_out" "blocked:       #121 " "#97: an issue blocked only by a closed issue stays selectable"
 assert_not_contains "$native_out" "blocked:       #122 " "#97: a native parent blocks nothing"
 assert_not_contains "$native_out" "not on this GitHub" "#97: records carrying the native fields note no degradation"

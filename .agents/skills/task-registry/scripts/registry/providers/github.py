@@ -395,7 +395,7 @@ class GitHubProvider(TrackerProvider):
 
     def _update_task(
         self, task: Task, *, validate_labels: Optional[Callable[[Sequence[str]], None]] = None,
-        write_links: bool = False,
+        parent: Optional[str] = None,
     ) -> Task:
         if task.external is None:
             raise ProviderError(f"github: cannot update {task.id} — it has no issue reference")
@@ -406,7 +406,9 @@ class GitHubProvider(TrackerProvider):
         if validate_labels is not None:
             validate_labels(existing_labels)
         body = current.get("body") or ""
-        written = task if write_links else _written_links(task, body)
+        written = _written_links(task, body)
+        if parent is not None:
+            written = written.with_(parent=parent)
         payload = {"body": self._body_for(written, existing=body)}
         if task.title.strip() and task.title.strip() != (current.get("title") or "").strip():
             payload["title"] = task.title
@@ -692,7 +694,7 @@ class GitHubProvider(TrackerProvider):
                 f"github: making #{child_number} a sub-issue of #{parent_number} failed — "
                 f"{self.redact(output.strip()) or 'no output'}"
             )
-        self._update_task(child.with_(parent=parent.id), write_links=True)
+        self._update_task(child, parent=parent.id)
         detail = "this GitHub has no sub-issues; stored as `parent:` metadata"
         self._note(detail)
         return LinkResult("parent", child.id, parent.id, native=False, detail=detail)

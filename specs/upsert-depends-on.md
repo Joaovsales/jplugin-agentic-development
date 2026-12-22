@@ -14,6 +14,7 @@ implementation_paths:
 > Origin: prompt — the `TODO(shortcut)` in `/system-design-planning` Step 8 · Designed 2026-09-11 · Review status: **draft, critic pass applied** (dispatched `critic`: 0 MUST-FIX, 9 SHOULD-FIX and 5 NITPICK, all folded in below)
 > Visual: specs/upsert-depends-on.plan.html
 > Adjacent, not folded in: #97 (native GitHub `blockedBy`), #98 (`build` routine)
+> **Stale since 2026-12-22:** #97 landed as native *reads* (`specs/github-native-links.md`). `Capabilities.native_dependencies` and `add_dependency` no longer exist, so D5, the Applied-lines disclosure and the acceptance criterion that read that flag must be re-decided before this spec is built.
 
 ## Problem
 

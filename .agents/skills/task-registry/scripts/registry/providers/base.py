@@ -253,7 +253,6 @@ class TrackerProvider(abc.ABC):
     def link_parent(self, child: Task, parent: Task) -> LinkResult:
         ...
 
-
     # -- vocabulary ----------------------------------------------------------
     def known_labels(self) -> Optional[Sequence[str]]:
         """The tracker's label vocabulary, or None when it cannot be enumerated.

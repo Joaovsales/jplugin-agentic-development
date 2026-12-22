@@ -460,6 +460,8 @@ assert_contains "$gh_fallback" "inferred (stored in task metadata)" \
 assert_contains "$gh_fallback" "this GitHub has no sub-issues" "GitHub: the limitation is surfaced, not swallowed"
 assert_file_contains "$F_GH/gh-fallback.log" 'parent: links.epic' \
   "GitHub: the fallback writes the parent as metadata"
+assert_file_not_matches "$F_GH/gh-fallback.log" 'depends-on: #143' \
+  "GitHub: the fallback writes only the parent, never the native blockers it read"
 
 gh_conflict="$(cd "$F_GH" && PATH="$F_GH/bin:$PATH" GH_MOCK_DIR="$F_GH/ghdata" GH_MOCK_FAIL_ROUTE=issues/143/sub_issues \
   GH_MOCK_LOG="$F_GH/gh-conflict.log" "$PY" -c "$gh_link_script" 2>&1)"
