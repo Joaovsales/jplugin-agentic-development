@@ -1,0 +1,21 @@
+{
+  "title": "Recap: route visual recaps through the shared jplugin design",
+  "subtitle": "claude/recap-fixture · 6 files",
+  "takeaway": "Recaps now render in the same page design as visual plans, so a reviewer reads both with one vocabulary.",
+  "meta": {"Range": "master...HEAD", "Files": "6"},
+  "summary_cards": [
+    {"label": "files changed", "value": "6"},
+    {"label": "lines added", "value": "+212", "hint": "renderer and tests"},
+    {"label": "lines removed", "value": "-148"}
+  ],
+  "sections": [
+    {"id": "narrative", "title": "Narrative", "body_md": "The recap renderer stops wrapping the legacy presentation template and inlines the shared theme instead.\n\n**Risk:** a tree without the theme now fails loudly, by design."},
+    {"id": "file-tree", "title": "File tree", "body_md": "```text\nM  .agents/skills/visual-recap/scripts/visual-render.py        +190 -120\nR  design/plan-theme/plan.css -> .agents/references/jplugin-theme.css\nM  tests/test-visual-render.sh                                  +60  -28\n```"},
+    {"id": "keychange-1", "title": "Inline the shared theme instead of the legacy template", "body_md": "```diff\n-from generate_presentation import BASE_CSS\n+THEME_CSS = SKILLS.parent / \"references\" / \"jplugin-theme.css\"\n context = render(page)\n+a very long added line that keeps going well past the width of a phone screen so the code block has to scroll horizontally inside itself\n```"},
+    {"id": "keychange-2", "title": "Server-side diff colouring", "body_md": "Lines are wrapped in `diff-add`, `diff-del` and `diff-ctx` spans at render time.\n\n```diff\n+<span class=\"diff-add\">\n-colorDiffBlocks();\n```"},
+    {"id": "keychange-3", "title": "Accessible key-change tabs", "body_md": "- roving tabindex\n- arrow keys, Home and End\n- deep links select their tab"}
+  ],
+  "code_blocks": [{"caption": "Render command", "lang": "bash", "code": "python3 visual-render.py --input model.json -o recap.html"}],
+  "references": [{"title": "Issue #283", "url": "https://github.com/Joaovsales/jplugin-agentic-development/issues/283"}],
+  "reflection": "Would a reviewer notice the recap and the plan are the same design?"
+}

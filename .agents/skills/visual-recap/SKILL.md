@@ -41,14 +41,14 @@ Before building anything, check the diff shape:
 
 ### 2. Build the content model (JSON)
 
-Emit the `html-presentation` schema (`title`, `takeaway`, `meta`, `summary_cards`, `sections[]`, …) with sections in this order:
+Emit the `html-presentation` JSON schema (`title`, `subtitle`, `takeaway`, `meta`, `summary_cards`, `sections[]`, `code_blocks`, `references`, `reflection`; a section's `icon` is not drawn) with sections in this order:
 
 1. **Narrative** — 1–3 paragraphs: what changed, why, and risk notes. This is the only section where interpretation is allowed.
 2. **`file-tree` block** — every changed file with its add/modify/delete flag and churn (lines added/removed), copied straight from `--name-status` / `--stat`. Every entry must be spot-checkable against those two commands.
 3. **`data-model` block** — *conditional*: include only if schema, migration, or model files changed. Fields quoted verbatim from the diff (before/after), never paraphrased.
 4. **`api-endpoint` block** — *conditional*: include only if route or handler signatures changed. Method, path, and signature quoted verbatim from the diff.
 5. **Key changes** — 3–8 sections, one per meaningful change cluster. Each:
-   - `id: keychange-<n>` (the `keychange-` prefix is the sentinel `scripts/visual-render.py` uses to group these sections into a client-side tabset).
+   - `id: keychange-<n>` (the `keychange-` prefix is the sentinel `scripts/visual-render.py` uses to group consecutive sections into one keyboard-navigable tab set; each keeps its id, so `#keychange-2` still deep-links).
    - Title ≤70 characters.
    - `body_md` containing a focused, annotated ```diff``` block, ≤~150 lines. If a cluster's diff is bigger, trim to the representative hunk and note in prose what was cut.
 
@@ -60,7 +60,7 @@ python3 <this skill>/scripts/visual-render.py \
     -o tasks/recaps/<branch-slug>.recap.html
 ```
 
-`visual-render.py` wraps `html-presentation`'s generator, then post-processes the output to color `+`/`−` diff lines and wire up the `keychange-*` tabset — no CDN, no external assets.
+`visual-render.py` renders the page in the shared jplugin page design that `/visual-plan` uses: it inlines `<jplugin root>/references/jplugin-theme.css` and the plan page's navigation script, so a recap and a plan read alike in light and dark. It colours `+`/`−` diff lines at render time and builds the `keychange-*` tab set; body markdown is `html-presentation`'s subset. No CDN, no external assets; an install without the theme fails loudly rather than falling back to another design.
 
 ### 4. Report
 
@@ -85,6 +85,6 @@ Print the artifact's absolute path (`tasks/recaps/<branch-slug>.recap.html`) so 
 
 ## Integration
 
-- **Calls**: `<this skill>/scripts/visual-render.py`, which in turn calls `html-presentation`'s generator.
+- **Calls**: `<this skill>/scripts/visual-render.py`, which reads `<jplugin root>/references/jplugin-theme.css`, `../visual-plan/scripts/plan_page.js` and `html-presentation`'s markdown subset.
 - **Pairs with**: `/visual-plan` (pre-implementation counterpart), `/wrap-up-session` (recap can be generated before or alongside wrap-up).
 - **Output**: `tasks/recaps/<branch-slug>.recap.html` — gitignored by default (transient artifact).
