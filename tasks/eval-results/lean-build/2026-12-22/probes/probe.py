@@ -39,10 +39,9 @@ def field(rec, name):
         return rec[name]
     return getattr(rec, name)
 """,
-    "textkit": """
-from textkit.wrap import wrap
-from textkit.slug import slugify
-""",
+    # Each criterion imports only its own module, so a run that built one module
+    # still scores the criteria that module covers.
+    "textkit": "",
 }
 
 ACS = {
@@ -226,28 +225,34 @@ assert parse_ini("[A]\\nK = 1") == {"A": {"K": "1"}}
     },
     "textkit": {
         1: """
+from textkit.wrap import wrap
 assert wrap("the quick brown fox", 10) == ["the quick", "brown fox"]
 lines = wrap("a bb ccc dddd eeeee", 7)
 assert lines and all(len(l) <= 7 for l in lines), lines
 assert " ".join(lines) == "a bb ccc dddd eeeee"
 """,
         2: """
+from textkit.wrap import wrap
 assert wrap("one  two\\n\\nthree", 20) == ["one two three"]
 assert wrap("", 5) == [] and wrap("  \\n ", 5) == []
 """,
         3: """
+from textkit.wrap import wrap
 assert wrap("a supercalifragilistic b", 5) == ["a", "supercalifragilistic", "b"]
 assert wrap("x y", 0) == ["x", "y"]
 """,
         4: """
+from textkit.slug import slugify
 assert slugify("Hello, World!") == "hello-world"
 assert slugify("Café au lait") == "cafe-au-lait"
 """,
         5: """
+from textkit.slug import slugify
 assert slugify("  --a__b--  ") == "a-b"
 assert slugify("!!! ???") == ""
 """,
         6: """
+from textkit.slug import slugify
 assert slugify("alpha beta gamma", max_length=12) == "alpha-beta"
 assert slugify("abcdefghij", max_length=4) == "abcd"
 r = slugify("ab cd", max_length=3)

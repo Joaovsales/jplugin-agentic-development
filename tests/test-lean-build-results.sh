@@ -34,11 +34,27 @@ done
 assert_file_matches "$RES" '^Unfinished runs: ' "AC6: results.md names the unfinished runs, or says there were none"
 
 # --- the recommendation follows from the rule ---------------------------------
+# The rule is re-applied to the arm values the table prints, so a "yes" that
+# the numbers contradict fails here (answer-key.md Part 2).
+row() { grep -E "^\| $1 \|" "$RES" | head -1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); print $3, $4}'; }
+read -r cov_a cov_b <<<"$(row 'Mean AC coverage')"
+read -r green_a green_b <<<"$(row 'Share of runs ending green')"
+read -r cost_a cost_b <<<"$(row "Mean cost, as a multiple of arm A's mean")"
+for v in cov_a cov_b green_a green_b cost_a cost_b; do
+  assert_true "AC6: the comparison table prints $v as a number (${!v:-missing})" \
+    "$TEST_PYTHON" -c 'import sys; float(sys.argv[1])' "${!v:-x}"
+done
+expected="$("$TEST_PYTHON" -c '
+import sys
+ca, cb, ga, gb, xa, xb = map(float, sys.argv[1:])
+print("keep" if cb >= ca and gb >= ga and xb <= 1.25 * xa else "revert")
+' "${cov_a:-0}" "${cov_b:-0}" "${green_a:-0}" "${green_b:-0}" "${cost_a:-1}" "${cost_b:-9}")"
 holds="$(grep -cE '^\| (Mean AC coverage|Share of runs ending green|Mean cost, as a multiple of arm A.s mean) \|.*\| yes' "$RES")"
-if grep -qF '**Recommendation: keep.**' "$RES"; then
+if [ "$expected" = keep ]; then
+  assert_file_contains "$RES" '**Recommendation: keep.**' "AC6: the arm values meet the rule, so the recommendation is keep"
   assert_eq "3" "$holds" "AC6: a keep recommendation has all three comparisons holding"
 else
-  assert_file_contains "$RES" '**Recommendation: revert slices 2 and 3.**' "AC6: the recommendation is keep or revert slices 2 and 3"
+  assert_file_contains "$RES" '**Recommendation: revert slices 2 and 3.**' "AC6: the arm values break the rule, so the recommendation is revert slices 2 and 3"
   assert_true "AC6: a revert recommendation has a comparison that fails ($holds of 3 hold)" test "$holds" -lt 3
 fi
 

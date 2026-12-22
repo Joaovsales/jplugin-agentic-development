@@ -27,13 +27,16 @@ RULE = ("The recommendation is **keep** when, over the graded runs, arm B's mean
 
 
 def transcript(path):
-    events = []
+    """The parsed events and the count of lines that did not parse (a run killed
+    mid-write leaves a truncated last line); results.md reports the count, so a
+    dropped event is never mistaken for one that did not happen."""
+    events, dropped = [], 0
     for line in path.read_text().splitlines():
         try:
             events.append(json.loads(line))
         except json.JSONDecodeError:
-            continue
-    return events
+            dropped += 1
+    return events, dropped
 
 
 def reads(events):
@@ -70,7 +73,7 @@ def main():
     runs = []
     for line in order.read_text().splitlines():
         label, feature, arm = line.split()
-        events = transcript(out / f"{label}.jsonl")
+        events, dropped = transcript(out / f"{label}.jsonl")
         res = result_event(events)
         exit_line = (out / f"{label}.exit").read_text().split()
         status = int(exit_line[1])
@@ -82,7 +85,7 @@ def main():
         probe = json.loads((out / f"{label}.probe.json").read_text())
         final = (out / f"{label}.final").read_text().strip().splitlines()
         green = final[-1] == "exit 0"
-        runs.append({"label": label, "feature": feature, "arm": arm, "flag": flag,
+        runs.append({"label": label, "feature": feature, "arm": arm, "flag": flag, "dropped": dropped,
                      "covered": probe["covered"], "total": probe["total"], "green": green,
                      "usd": (res or {}).get("total_cost_usd"), "reads": sorted(reads(events)),
                      "errors": probe["errors"]})
@@ -162,7 +165,9 @@ def main():
         fmt = lambda xs: ", ".join(f"`{x}`" for x in sorted(xs)) or "none"
         lines.append(f"| {r['label']} | {r['feature']} | {fmt(held)} | {fmt(opened)} | {fmt(unneeded)} | {fmt(missed_t)} |")
     lines += ["", "Unneeded reads: " + ("; ".join(f"{l} opened `{u}`" for l, u in unneeded_all) if unneeded_all else "there were none."),
-              "Missed triggers: " + ("; ".join(f"{l} did not open `{m}`" for l, m in missed_all) if missed_all else "there were none."), "",
+              "Missed triggers: " + ("; ".join(f"{l} did not open `{m}`" for l, m in missed_all) if missed_all else "there were none."),
+              "Transcript lines that did not parse: " + ("; ".join(f"{r['label']} {r['dropped']}" for r in runs if r["dropped"])
+                                                       or "none, so every event was read."), "",
               "The comparison leaves four conditions unmeasured, because no fixture meets them:", ""]
     lines += [f"- {u}" for u in UNMET]
     results_md.write_text("\n".join(lines) + "\n")

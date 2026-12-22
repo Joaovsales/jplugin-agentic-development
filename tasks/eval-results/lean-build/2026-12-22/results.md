@@ -81,6 +81,7 @@ included), beside the conditions that held in that run.
 
 Unneeded reads: there were none.
 Missed triggers: there were none.
+Transcript lines that did not parse: none, so every event was read.
 
 The comparison leaves four conditions unmeasured, because no fixture meets them:
 
