@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import tempfile
 from pathlib import Path
 from typing import NoReturn, Optional
@@ -248,9 +249,9 @@ def merge_hooks(destination: Path, commands: list[str], preview: bool = False) -
     file is already current or under --preview; otherwise the previous file is
     kept beside it, so the migration can be undone by copying it back.
     """
-    original = destination.read_text(encoding="utf-8") if destination.exists() else None
+    original = destination.read_bytes() if destination.exists() else None
     try:
-        data = json.loads(original) if original is not None else {}
+        data = json.loads(original.decode("utf-8")) if original is not None else {}
     except json.JSONDecodeError as exc:
         fail(f"{destination}: invalid JSON ({exc})")
     if not isinstance(data, dict):
@@ -268,7 +269,7 @@ def merge_hooks(destination: Path, commands: list[str], preview: bool = False) -
     if plan.changes and not preview:
         if original is not None:
             backup = destination.with_name(destination.name + ".jplugin-backup")
-            write_text(backup, original)
+            shutil.copyfile(destination, backup)
         write_text(destination, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     plan.report(preview, backup)
 
