@@ -69,6 +69,16 @@ safe when the `with` arm's score holds and its cost does not rise; the
 With two runs per case one judge flip moves a score by 0.5, so read a single
 changed case as noise until a rerun repeats it.
 
+## Reads, compactions and handoffs
+
+Add `--keep-temp` to a run and
+`python3 .agents/skills/eval/scripts/context-efficiency.py core.json` reads
+every kept transcript: necessary and redundant rereads, compactions, handoff
+bytes, first-turn context and unknown usage, per case and arm. The same works
+on a read-shunt result. The 2026-12-21 figures, the before number for the
+token-efficiency issues, are in
+`tasks/eval-results/session-efficiency/baseline-2026-12-21.md`.
+
 ## Baseline, 2026-12-14
 
 Plugin 1.8.53, Claude Code 2.1.346, Sonnet 5.5, two runs per case. Cost is

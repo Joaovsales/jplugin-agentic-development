@@ -25,8 +25,8 @@ output has been read. The claim carries that evidence — the command, its exit 
 When the output does not confirm the claim, state the actual status with the same evidence instead: a partial
 run, a skimmed log or an earlier result proves nothing about the current tree.
 
-When a test command runs through `cached-suite.sh`, wait for the background
-task to start and finish. Exit 3 with its refusal line means no test ran.
+When a test command runs through `cached-suite.sh`, wait for it once
+(`<this skill>/../../references/waiting.md`). Exit 3 with its refusal line means no test ran.
 
 **Not checked is never clean.** A check that did not run — no command to run, a
 suite lock refusal, a missing tool, a review that could not be dispatched — is reported as
@@ -73,11 +73,10 @@ For each applicable target:
 
 **B. Auth check**: run `auth_check_command`. If non-zero: mark `AUTH_FAILED`, move to next target.
 
-**C. Poll for build status**:
-- `github-checks` path: poll `mcp__github__get_commit`, filter by `check_contexts`, wait for all to succeed
-- `cli` path: run `cli_status_command`, parse `state` or `status` field
-- Poll intervals: 15s for first 2min, then 30s. Timeout per runbook config.
-- Transient errors retry at polling layer (5s → 10s → 20s backoff). Don't consume a fix iteration.
+**C. Wait for build status** once, as `<this skill>/../../references/waiting.md` says:
+- `github-checks` path: a blocking wait — `<this skill>/../wrap-up-session/scripts/gh_pr.py checks <n> --watch`, or the commit's checks filtered by `check_contexts`; all must succeed
+- `cli` path: run `cli_status_command`, parse `state` or `status` field, at growing intervals until the runbook's timeout
+- A transient error is retried there and does not consume a fix iteration.
 
 **D. Fix loop** (max 3 iterations on failure):
 1. Fetch logs (via `log_fetch_command` or `details_url`)

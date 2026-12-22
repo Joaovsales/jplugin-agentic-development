@@ -359,6 +359,36 @@ assert_refused 2 "cannot parse event page" "deep over a page it cannot parse exi
   "$PG/plan.json" "$PG/wrapped.json"
 run sr deep --data "$D" --source proj-a --session s-plan "$PG/wrapped.json"
 assert_exit 0 "a page the harness saved as content blocks is read"
+# The harness saves an event page inside an untrusted-data envelope: a nonce'd
+# opening tag, a note, the JSON indented, and the closing tag with the same nonce.
+"$TEST_PYTHON" -c '
+import json, sys
+page = open(sys.argv[1]).read()
+nonce = "0123abcd"
+text = (f"<other-session nonce=\"{nonce}\" untrusted=\"true\">\nA note about the data; it ends at the tag:\n"
+        f"    {page}\n</other-session nonce=\"{nonce}\">\n")
+open(sys.argv[2], "w").write(text)
+json.dump([{"type": "text", "text": text}], open(sys.argv[3], "w"))' \
+  "$PG/plan.json" "$PG/envelope.txt" "$PG/envelope-blocks.json"
+run sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope.txt"
+assert_exit 0 "a page saved inside the untrusted-data envelope is read"
+assert_eq "plan" "$(jget "$D/.pending/proj-a/deep-s-plan.json" '" ".join(d["skills"])')" "the enveloped page's skills are counted"
+run sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-blocks.json"
+assert_exit 0 "an enveloped page saved as content blocks is read"
+"$TEST_PYTHON" -c 'import sys; t = open(sys.argv[1]).read(); open(sys.argv[2], "w").write(t.replace("</other-session nonce=\"0123abcd\">", "</other-session nonce=\"ffff\">"))' \
+  "$PG/envelope.txt" "$PG/envelope-forged.txt"
+assert_refused 2 "no closing tag with its nonce" "an envelope closed only by another nonce is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-forged.txt"
+printf '<other-session nonce="0123abcd">\nA note and nothing else.\n</other-session nonce="0123abcd">\n' > "$PG/envelope-empty.txt"
+assert_refused 2 "the data envelope holds no JSON" "an envelope that holds no JSON is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-empty.txt"
+"$TEST_PYTHON" -c 'import json,sys; json.dump([{"type": "text", "text": open(sys.argv[1]).read()}], open(sys.argv[2], "w"))' \
+  "$PG/envelope-forged.txt" "$PG/envelope-forged-blocks.json"
+assert_refused 2 "its text is not JSON" "a forged envelope saved as content blocks is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/envelope-forged-blocks.json"
+printf '\xff\xfe{"ccr": {"data": []}}' > "$PG/not-utf8.json"
+assert_refused 2 "cannot parse event page" "a page that is not UTF-8 is refused, not a crash" -- \
+  sr deep --data "$D" --source proj-a --session s-plan "$PG/not-utf8.json"
 end_case
 
 # ===========================================================================

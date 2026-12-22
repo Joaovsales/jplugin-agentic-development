@@ -718,19 +718,47 @@ class Counts:
                 "tool_calls": dict(sorted(self.tool_calls.items())), **route(self.skills, go_lane)}
 
 
+ENVELOPE_OPEN = re.compile(r'\A\s*<other-session nonce="([0-9a-f]+)"[^>]*>')
+
+
+def unwrap_envelope(text: str) -> str:
+    """The JSON inside the harness's untrusted-data envelope; text with no envelope as it is.
+
+    Only the closing tag that carries the opening tag's nonce ends the block, and
+    the JSON starts at the first line that opens an object or a list."""
+    opened = ENVELOPE_OPEN.match(text)
+    if opened is None:
+        return text
+    close = f'</other-session nonce="{opened.group(1)}">'
+    end = text.rfind(close)
+    if end < opened.end():
+        raise ValueError("the data envelope has no closing tag with its nonce")
+    lines = text[opened.end():end].splitlines()
+    for n, line in enumerate(lines):
+        if line.lstrip().startswith(("{", "[")):
+            return "\n".join(lines[n:])
+    raise ValueError("the data envelope holds no JSON")
+
+
 def page_events(path: str) -> List[dict]:
     """The events of one page the event-log tool returned, as the harness saved it.
 
-    The page is `{"ccr": {"data": [...]}}` (or `{"data": [...]}`); a result saved
-    as content blocks, `[{"type": "text", "text": "<page>"}]`, is unwrapped first."""
+    The page is `{"ccr": {"data": [...]}}` (or `{"data": [...]}`). The harness
+    saves it inside an untrusted-data envelope (`<other-session nonce="N" ...>`,
+    a note, the JSON, `</other-session nonce="N">`), sometimes also as content
+    blocks, `[{"type": "text", "text": "<page>"}]`; both are unwrapped first."""
     try:
         with open(path, encoding="utf-8") as fh:
-            value = json.load(fh)
+            text = fh.read()
     except (OSError, ValueError) as exc:
+        raise Refusal(f"cannot parse event page {path}: {exc}")
+    try:
+        value = json.loads(unwrap_envelope(text))
+    except ValueError as exc:
         raise Refusal(f"cannot parse event page {path}: {exc}")
     if isinstance(value, list) and value and all(isinstance(b, dict) and b.get("type") == "text" for b in value):
         try:
-            value = json.loads("".join(b.get("text", "") for b in value))
+            value = json.loads(unwrap_envelope("".join(b.get("text", "") for b in value)))
         except ValueError as exc:
             raise Refusal(f"cannot parse event page {path}: its text is not JSON ({exc})")
     if isinstance(value, dict) and isinstance(value.get("ccr"), dict):
