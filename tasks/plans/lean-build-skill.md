@@ -31,6 +31,7 @@
 > Do not re-derive: arm B for slice 4 is a706027; arm A is the merge base 0492078; Step 0.5's four conditions are still in place for slice 5 to replace
 > Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
 > Surface: untouched: build/references/** and most pinning tests (no change needed)
+> [AMBIGUITY] Step 0.5 is "unchanged through slice 3" in the table, but the word limit applies at slice 3 | options: A) keep its wording verbatim and cut elsewhere B) keep its four conditions, the warning and the paragraph, in fewer words | picked: B | reason: the behaviour is unchanged and slice 5 replaces the section anyway
 
 ### Slice 4/5 — Comparison run
 - [x] Comparison run — twelve runs compare the merge base with the rewritten skill, and the result records a keep or revert recommendation, the word counts and the reference reads
@@ -41,6 +42,9 @@
 > Do not re-derive: raw transcripts, probe output and dollar costs are in /mnt/project-files/lean-build/comparison-2026-12-22/ and comparison-costs-2026-12-22.json, never in the repo; word counts use `LC_ALL=C wc -w` (a UTF-8 locale counts SKILL.md 47 words higher); the first launch was stopped after a minute because the plugin path named the arm, and all twelve were rerun from neutral paths
 > Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
 > Surface: tests/test-lean-build-skill.sh edited (LC_ALL=C on the word count) outside this slice's Surface
+> [AMBIGUITY] AC6 asks for each run's cost, but project policy keeps dollar figures out of the public repository | options: A) dollars in results.md B) cost as a multiple of arm A's mean in results.md, dollars in the private project folder | picked: B | reason: the rule only reads the ratio, and Joao has not cleared public cost figures
+> [AMBIGUITY] The spec names no model for the twelve runs | options: A) the session's model B) claude-sonnet-5-6, the Builder tier | picked: B | reason: same model in both arms is what the rule needs, and the Builder tier is what a build normally runs on
+> [AMBIGUITY] Word counts differ by locale (SKILL.md 3,486 in C, 3,533 in C.UTF-8) | options: A) UTF-8 count B) C-locale count, as the spec's 5,586 figure was measured | picked: B | reason: the spec's limits and its measured baseline use the C count; the test now pins LC_ALL=C
 
 ### Slice 5/5 — Worktree default
 - [x] Worktree default — `/build` enters a worktree by default, stays put on the two signals and carries uncommitted planning files with it
