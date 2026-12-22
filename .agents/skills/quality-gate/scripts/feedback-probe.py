@@ -12,7 +12,7 @@ A return is uninformative, and the probe FIRES, when:
 * success:        FILE changed and the return leaves out a line the change added
                   (or removed, when it only removed).
 * truncation:     the return is shorter than FILE, the full output, and lacks its
-                  last lines.
+                  end: the fewest last lines that occur only once.
 * timeout:        the command exited non-zero, and a server that answered on port N
                   while it ran no longer answers after it.
 * wrong-argument: the command refused the call and the return leaves out the
@@ -45,9 +45,6 @@ DEFAULT_LIMIT_SECONDS = 120
 POLL_SECONDS = 0.1
 RETURN_LINES_SHOWN = 10
 MISSING_LINES_SHOWN = 5
-#: The end of an output is its last few lines: a last line alone (`}`, `done`) can
-#: also occur near the start, where it proves nothing.
-END_LINES = 3
 CONNECT_SECONDS = 0.3
 
 
@@ -60,13 +57,15 @@ class Returned(NamedTuple):
     text: str
 
     def lines(self) -> List[str]:
-        """The non-blank lines the agent reads. A JSON reply, as a hook gives, counts
-        by the strings inside it, where a newline is no longer an escape."""
+        """The non-blank lines the agent reads, then those inside a JSON reply, as a
+        hook gives: there a newline is an escape. The reply is the whole text, or one
+        line of it when the command also logs."""
         texts = [self.text]
-        try:
-            collect_strings(json.loads(self.text), texts)
-        except ValueError:
-            pass  # not JSON: the raw text is what the agent reads
+        for candidate in (self.text, *self.text.splitlines()):
+            try:
+                collect_strings(json.loads(candidate), texts)
+            except ValueError:
+                pass  # not JSON: the raw text, already in texts, is what the agent reads
         return [line for text in texts for line in text.splitlines() if line.strip()]
 
 
@@ -107,9 +106,16 @@ def is_line(returned: str, line: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(line.strip())}\s*$", returned) is not None
 
 
-def shows_in_a_row(returned: List[str], wanted: List[str]) -> bool:
-    return any(all(map(is_line, returned[start:], wanted))
+def count_runs(returned: List[str], wanted: List[str]) -> int:
+    """How many times the wanted lines occur in a row."""
+    return sum(all(map(is_line, returned[start:], wanted))
                for start in range(len(returned) - len(wanted) + 1))
+
+
+def distinct_end(lines: List[str]) -> List[str]:
+    """The fewest final lines that occur only once. A last line such as `}` can also
+    occur near the start, where finding it proves nothing about the end."""
+    return next(lines[-size:] for size in range(1, len(lines) + 1) if count_runs(lines, lines[-size:]) == 1)
 
 
 def names_word(text: str, word: str) -> bool:
@@ -135,7 +141,7 @@ def judge_success(args: argparse.Namespace) -> Judgement:
     if not changed:
         raise NotJudged(f"the command changed no line of {args.changes}")
     shown_lines = returned.lines()
-    missing = [line.strip() for line in changed if not shows_in_a_row(shown_lines, [line])]
+    missing = [line.strip() for line in changed if not count_runs(shown_lines, [line])]
     if missing:
         shown = "; ".join(missing[:MISSING_LINES_SHOWN])
         return FIRES, f"{args.changes} changed, and the return leaves out {len(missing)} of {len(changed)} changed lines: {shown}", returned
@@ -148,13 +154,13 @@ def judge_truncation(args: argparse.Namespace) -> Judgement:
         raise NotJudged(f"{args.full} is missing or empty; save the full output there first")
     returned = run_command(args.command, args.limit)
     shown_lines = returned.lines()
-    if shows_in_a_row(shown_lines, full):
+    if count_runs(shown_lines, full):
         raise NotJudged(f"the return holds all of {args.full}, so nothing was cut; use a longer output")
-    end = full[-END_LINES:]
+    end = distinct_end(full)
     quoted = " | ".join(line.strip() for line in end)
-    if shows_in_a_row(shown_lines, end):
+    if count_runs(shown_lines, end):
         return QUIET, f"output was cut and its end was kept: {quoted}", returned
-    return FIRES, f"output was cut and its end was lost; the last lines of {args.full} are missing: {quoted}", returned
+    return FIRES, f"output was cut and its end was lost; {args.full} ends with: {quoted}", returned
 
 
 def answers(port: int) -> bool:
@@ -186,7 +192,8 @@ def judge_wrong_argument(args: argparse.Namespace) -> Judgement:
     returned = run_command(args.command, args.limit)
     if returned.status == 0:
         raise NotJudged("the command exited 0, so it refused nothing; accepting a wrong value is a correctness defect")
-    missing = [word for word in (args.argument, *args.accepts) if not names_word(returned.text, word)]
+    shown_text = "\n".join(returned.lines())
+    missing = [word for word in (args.argument, *args.accepts) if not names_word(shown_text, word)]
     if missing:
         return FIRES, f"the refusal leaves out: {', '.join(missing)}", returned
     return QUIET, "the refusal names the argument and what it accepts", returned

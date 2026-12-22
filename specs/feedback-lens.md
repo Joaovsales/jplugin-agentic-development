@@ -53,8 +53,8 @@ that run, or another command or test, as its reproduction.
   probe returns when the command does.
 - The command cannot start, or outlasts `--limit`: `NOT JUDGED`.
 - The last line of an output (`}`, `done`) can also occur near its start, so the end is
-  judged by its last three lines in a row.
-- A hook replies in JSON: the probe reads the strings inside it.
+  judged by the fewest last lines that occur only once.
+- A hook replies in JSON, alone or beside a log line: the probe reads the strings inside it.
 - A command that exits 0 on the timeout path did not time out: `NOT JUDGED`.
 - A changed line that appears only inside a longer word does not count as shown.
 - A dispatch or a process with no port cannot be probed: the finding needs another

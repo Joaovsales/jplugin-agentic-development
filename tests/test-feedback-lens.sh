@@ -34,6 +34,8 @@ run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" one "$(printf 
 assert_exit 0 "success: a diff inside a hook's JSON reply is read"
 run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" two "saved"
 assert_exit 1 "success: a hook's JSON reply without the diff fires"
+run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "import sys; print('note', file=sys.stderr, flush=True); $HOOK" three "$(printf '+added: three\nready')"
+assert_exit 0 "success: a log line beside a hook's JSON reply does not hide the diff in it"
 run env PYTHONIOENCODING=cp1252 "$PY" "$PROBE" success --changes mark.txt -- "$PY" -c 'import sys; open("mark.txt", "w").write("done"); sys.stdout.buffer.write(b"\xe2\x9c\x93 done\n")'
 assert_exit 0 "success: a return the console code page cannot encode keeps its verdict"
 
@@ -47,6 +49,8 @@ run "$PY" "$PROBE" truncation --full full.log -- "$PY" "$SEED/informative.py" lo
 assert_exit 0 "truncation: a return that cut the head and kept the end is quiet"
 run "$PY" "$PROBE" truncation --full full.log -- "$PY" -c 'print(open("full.log").read())'
 assert_exit 2 "truncation: an output that was never cut is not judged"
+run "$PY" "$PROBE" truncation --full full.log -- "$PY" -c 'print(open("full.log").read().splitlines()[-1])'
+assert_exit 0 "truncation: the last line alone is enough when it occurs only once"
 { echo '{'; for i in $(seq 1 12); do printf '{\n"step": %s\n}\n' "$i"; done; echo '"error": "missing region"'; echo '}'; } > braces.log
 run "$PY" "$PROBE" truncation --full braces.log -- "$PY" "$SEED/uninformative.py" log braces.log
 assert_exit 1 "truncation: a last line that also occurs near the start does not hide a lost end"
@@ -77,6 +81,8 @@ assert_exit 1 "wrong argument: an error naming neither the argument nor its valu
 assert_contains "$output" "mode, fast, safe" "wrong argument: the finding lists what the error left out"
 run "$PY" "$PROBE" wrong-argument --argument mode --accepts fast safe -- "$PY" "$SEED/informative.py" mode turbo
 assert_exit 0 "wrong argument: an error naming both is quiet"
+run "$PY" "$PROBE" wrong-argument --argument mode --accepts fast safe -- "$PY" -c 'import json, sys; print(json.dumps({"error": "bad call\nmode must be one of:\nfast\nsafe"})); sys.exit(2)'
+assert_exit 0 "wrong argument: a refusal inside a JSON reply is read"
 run "$PY" "$PROBE" wrong-argument --argument mode --accepts fast safe -- "$PY" "$SEED/informative.py" mode fast
 assert_exit 2 "wrong argument: a call the tool accepted in silence is not judged"
 
