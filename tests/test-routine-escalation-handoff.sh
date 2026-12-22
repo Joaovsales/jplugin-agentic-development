@@ -6,7 +6,7 @@ cd "$REPO"
 
 for tree in .agents; do
   debug="$tree/skills/debug/SKILL.md"
-  build="$tree/skills/build/SKILL.md"
+  build="$tree/skills/build/references/routine-branches.md"
   verify="$tree/skills/verify-evidence/SKILL.md"
   wrap="$tree/skills/wrap-up-session/SKILL.md"
   prompt="$tree/skills/task-registry/routine-prompts/fix.md"

@@ -49,7 +49,7 @@ assert_file_not_matches "$BUILD" '\| *Excuse *\|' "Only: /build carries no ratio
 assert_file_not_matches "$BUILD" '^#+ *TDD Discipline' "Only: /build has no TDD Discipline section"
 
 # ── /build calls /tdd ────────────────────────────────────────────────────────
-assert_prose_contains "$BUILD" 'Run the criteria the slice'"'"'s `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor' \
+assert_prose_contains .agents/skills/build/references/parallel-dispatch.md 'Run the criteria the slice'"'"'s `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor' \
   "Call: /build sends a slice's Test first criteria to /tdd"
 
 # ── /debug runs its fix rows through /tdd; no writer emits a TDD: row ────────

@@ -1,20 +1,19 @@
-# Checkpoint — 2026-12-21T15:23:23Z
+# Checkpoint — 2026-12-22T20:46:44Z
 
-> Auto-written by PreCompact hook (trigger: ). Re-read on resume.
+> Auto-written by PreCompact hook (trigger: auto). Re-read on resume.
 
 ## Git
-- Branch: claude/project-thread-wijp5s
+- Branch: claude/project-thread-pti0fu
 
 ```
- M tasks/checkpoint.md
- M tasks/plans/slice-close-checks.md
+(working tree clean)
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
 (none)
 
 ## Active Plan
-(unknown: slice: 2 open plans share the newest commit, so none is active: lean-build-skill.md, standards-single-home.md; commit to the one being worked on, close the others, or name it with --spec)
+(unknown: slice: 5 open plans share the newest commit, so none is active: github-rest-in-sandboxes.md, helix-checkpoint-loop.md, plan-slices-and-handover.md, review-load-and-failure-cases.md, single-instruction-file.md; commit to the one being worked on, close the others, or name it with --spec)
 
 ## Active Spec
 (none discovered)
