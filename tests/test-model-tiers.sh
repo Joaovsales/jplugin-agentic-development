@@ -69,6 +69,8 @@ done
 for f in .agents/skills/build/SKILL.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" '^\|.*\| `(sonnet|haiku|opus)` \|' \
     "ModelTier: $f holds no tier rows of its own"
+done
+for f in .agents/skills/build/references/parallel-dispatch.md .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_contains "$f" 'model-routing.md` § *Tiers*' \
     "ModelTier: $f points at model-routing.md § Tiers"
 done

@@ -172,8 +172,7 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spe
 write lands like every other unattended write on a project that requires approval. A result of `local-pending` prints
 `feature issue pending: <reason>`; a failure prints `feature issue not filed: <reason>`; the build continues on both.
 
-A `## Plan:` block with no `### Slice` headings is one **implicit slice** whose surface is the spec's
-`implementation_paths` frontmatter, so every plan written before this spec still builds.
+A `## Plan:` block with no `### Slice` headings is one implicit slice (`<this skill>/../slice/references/plan-block.md`).
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
@@ -187,7 +186,7 @@ older plan block see *Legacy block* at the end of this phase.
 hides: a script `test -f` cannot find stops the build, never a reason to skip
 the step it serves.
 
-### Parallel Dispatch Assessment
+### The ready set
 
 Get the ready set instead of guessing independence from prose:
 
@@ -203,36 +202,10 @@ report. Disjoint ready slices dispatch in parallel; an intersecting pair with no
 — serialized in table order and reported, never guessed. Re-run `ready` after every slice closes to pick up the next
 batch.
 
-Disjoint slices dispatch in parallel: multiple Agent tool calls in one message, each with its tier's model
-(`<this skill>/../../references/model-routing.md` § *Tiers*). On Pi and Codex, see `<this skill>/references/harness-dispatch.md`
-§ *Pi Dispatch* and § *Codex Dispatch*.
-
-**If 2+ ready slices are disjoint**:
-1. Dispatch one sub-agent per slice, passing
-   `isolation: "worktree"` on each `Agent` call **when the slice writes files**.
-   Independence assessed at plan time is a prediction; worktree isolation makes
-   it structurally true, so a mis-grouping surfaces as a merge conflict you can
-   see rather than two agents silently overwriting each other.
-2. Before dispatching, give every sub-agent an explicit "stop and write partial
-   work" escape hatch, and arm a stall monitor. A hung agent
-   returns nothing, so null-check fallbacks never fire and the batch never finishes.
-   See `<this skill>/../../references/subagent-resilience.md`.
-3. Take each result as it lands. When one fails in a way that makes the others' work moot (the
-   spec or a shared assumption is wrong, the base is broken, `GATE_TAMPERED`), stop the rest of
-   the batch (`TaskStop` on Claude Code) before any cleanup. Leave their headers `[ ]` and give
-   each `> Blocked: moot — slice <n> <reason> | tried: attempt <k>, stopped | needs: <the fix>`,
-   so `ready` does not dispatch them again on the same wrong premise. A failure local to its own
-   slice lets the others finish (resilience Rule 2). Check for file conflicts once every agent
-   has returned or stopped.
-4. Run the affected-test command **centrally, once** — never instruct the sub-agents to
-   run it themselves. Fanning verification out to every agent multiplies context
-   for no added signal and is a known way to lose a whole fleet to autocompact
-   thrashing. Isolate the *edits*, centralise the *verification*.
-
 **Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it
 starts on an empty context, re-reads the spec and code this session already holds, and its tokens add to the session's
 bill, so for one slice at a time it buys nothing. Delegate only when it buys something — **parallelism**: two or more
-ready slices are disjoint, one sub-agent per slice (above); or **context**: doing the slice here would crowd out what the
+ready slices are disjoint, one sub-agent per slice; or **context**: doing the slice here would crowd out what the
 rest of the build needs, as in a build run in the session that planned it (`<this skill>/../wrap-up-session/references/routines.md`
 § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair (an intersecting pair with no
 blocker between them), runs one at a time in table order through Steps 1–3 below, in the main tree. Verification stays
@@ -241,6 +214,10 @@ one line. A slice whose heading carries `> Candidates: <N>` runs N Builders thro
 dispatch per worktree, then `rank`, which applies the winner; `discard` if the build stops between them:
 `<this skill>/references/candidates.md`. The fresh-context reviewer in `/quality-gate` stays a dispatch: it buys
 independence from the author's context, not capability.
+
+Read `<this skill>/references/parallel-dispatch.md` when `slice.py ready` names two or more disjoint slices, or when
+building a slice here would crowd out the context the rest of the build needs: it holds the dispatch steps, the
+delegation prompt and the sub-agent failure paths.
 
 Before each slice starts (once per parallel batch), record the **gate base**:
 `python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot` (`<this skill>/references/gate-integrity.md`).
@@ -253,16 +230,7 @@ returns, whatever its outcome, append ` · returned <UTC time>` to its line. Ear
 A Step 3 repair dispatch adds its own line, with the slice's gate base. It is the only record of
 an in-flight slice that survives a crash, and `references/run-ledger.md` (*Counting `attempts`*) counts it.
 
-**Resuming a crashed slice.** An open header (`[ ]`) whose last `> Dispatched:` line has no
-`returned` was in flight when a session ended. Before starting it again, gather what landed:
-`git diff --quiet <gate base> <new snapshot> -- . ':(exclude)tasks/'`, where the new snapshot is
-a fresh `gate-integrity.py --snapshot` (`tasks/` holds this very line, so it always differs), plus
-`git status --short` and the worktree its line names. No source change and no leftover worktree
-mean nothing landed: read the slice's `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them
-names (resilience Rule 3); `Dispatched` lines record dispatches, not attempts. Anything
-else means work landed: read it, run Slice Close's checks on it and finish from there instead of
-redoing it. Before a push, PR or comment, re-read GitHub for one this run already made, and
-before an issue upsert or claim, `/task-registry show <task-id>` (resilience Rule 6).
+Read `<this skill>/references/resume.md` when an open slice header's last `> Dispatched:` line has no `returned`.
 
 ### Step 1 — Implement the Slice
 
@@ -270,36 +238,7 @@ Before either path, read the whole `> Handover:` blockquote (every `>` line) of 
 and for UI work recheck the design approval receipt and the concept digest
 (`<this skill>/references/design-stack-gates.md` § *Pre-Flight: UI brief and concept approval*) immediately before
 the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same
-rules the delegation prompt below lists: a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface, the blocked exit. When the slice is delegated, dispatch a Builder-tier agent whose prompt names `<this skill>/references/delegated-slice.md` as the brief to read first and the work type: `backend` (API, database,
-auth, business logic, or cross-cutting), `frontend` (UI components, styling, client state) or `debug`.
-
-**Delegation prompt must include** (a delegated slice only):
-- The slice's Delivers (§ Build Order) and the acceptance criteria its row
-  lists, copied from the spec
-- The relevant spec section from `specs/`
-- Paths to related source files
-- The slice's `Test first` cell from § Build Order (`—` or absent: none marked) and the instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
-- The slice's Surface from § Build Order, with the rule: edit only inside
-  it; a file you must touch outside it is reported as
-  `[SURFACE] +<path> | reason: <one sentence>` and the work continues
-- The `> Handover:` blockquote (every `>` line) of each slice this one is blocked by, verbatim
-- For frontend implementation: the context in
-  `<this skill>/references/design-stack-gates.md` § *Delegation context*
-- The escape hatch from `<this skill>/../../references/subagent-resilience.md` Rule
-  1, and the instruction to list unfinished acceptance criteria under
-  `## Not finished`
-- The blocked exit, `<this skill>/references/harness-dispatch.md` § *Blocked exit*:
-  `[BLOCKED] <reason> | tried: <…> | needs: <…>` — BLOCKED is an acceptable result; a deleted or weakened test is not
-
-**Role-based context injection from `tasks/project-context.md`** (if it exists):
-
-| Work type | Sections to include |
-|-------|---------------------|
-| `backend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
-| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant requirements |
-| `debug` | Failing test + relevant code only |
-
-Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
+rules the delegation prompt lists (`<this skill>/references/parallel-dispatch.md` § *Delegation prompt must include*): a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface, the blocked exit. A delegated slice reads the brief `<this skill>/references/delegated-slice.md`.
 
 **Ambiguities go to disk as they arrive.** When a slice's work returns — this session's own, or any dispatch (a delegated slice, a Phase 2–4 repair) — first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a
 `> [AMBIGUITY] …` line after the last `>` line (else the rows) under this plan block's heading for the slice it
@@ -391,11 +330,8 @@ allow it.
 
 ### Legacy block
 
-A block `slice.py link` classifies as `legacy` is defined in `<this skill>/../slice/references/plan-block.md` §
-*Legacy block*. Its `TDD:` rows run through `/tdd` and, when unfinished, go under `## Not finished`; each row is
-marked `[x]` as it passes; Slice Close fires when its last `TDD:` row passes, and an unfinished slice writes
-`unfinished: <rows>`; the forbidden state also covers a header `[x]` with a `[ ]` child row, and Phase 6 counts nested
-rows.
+A block `slice.py link` classifies as `legacy` is built as the `/build` row of
+`<this skill>/../slice/references/plan-block.md` § *Legacy block* says.
 
 ## Phase 1.5 — Changed Verification Map
 
@@ -408,9 +344,7 @@ criterion is `user-facing`:
 2. If no project-local verification skill exists, skip maintenance, recommend
    `/create-verification-skill`, and never generate or launch it automatically.
 3. Handle the maintainer outcome: `clean` and `changed` continue; `blocked` STOPS
-   the build and reports the maintainer's evidence. On a `routine/fix/` branch,
-   return the exact blocked evidence to `/debug`'s § *Canonical unattended
-   escalation owner*; that owner invokes the registry once.
+   the build and reports the maintainer's evidence.
 
 Internal-only changes skip changed-scope maintenance silently. This phase runs
 before Phase 2 and the quality gate so any map edits receive both checks.
@@ -435,11 +369,6 @@ When the ready set is exhausted, validate the work in closed slices:
 3. Confirm all tests pass and no declared check fails
 4. If a test or a check fails: fix it (§ *When the evidence stops changing* decides when to stop), then re-run
 
-A failing assertion is a regression and stays in this repair loop. If the test cannot start because of a practical
-obstacle (missing service, credential, runtime, or fixture) after reproduction was confirmed on a `routine/fix/`
-branch, return the exact command and evidence to `/debug`'s canonical owner as `verification-blocked` with
-`reproduction-state=reproduced`; do not treat the environment as broken product code.
-
 ## Phase 3 — Quality Gate
 
 Run `/quality-gate` on every file this build changed (`git diff --name-only` against the build's base), then re-run the
@@ -463,11 +392,6 @@ unless this round already holds a PASS entry for the current commit; then mark e
 integration test), `✅✅` (e2e walkthrough) or `❌` (missing). With no `❌`, go to Phase 5. A `❌` adds tasks and loops
 back to Phase 1 — unless it is the same set of failures as the previous round, or the third round has ended: then halt
 and give the user the status, because another round of the same fix will not converge.
-
-On a `routine/fix/` branch, a verification tool or environment that cannot run
-is a practical obstacle: return its command, evidence, and the already-confirmed
-reproduction verdict to `/debug`'s canonical owner as `verification-blocked`.
-An AC that ran and failed remains in the normal loop above.
 
 ## Phase 4.5 — Ambiguity Batch Review
 
@@ -563,11 +487,9 @@ Next: /wrap-up-session
 
 ## Error Handling
 
-### Sub-Agent Failure (hangs, silent stops, compaction conflicts)
-
-A sub-agent that **hangs** returns nothing, so no null-check fallback fires and a parallel phase stalls (`<this skill>/../../references/subagent-resilience.md`
-§ *The failure that matters: a hang is not an error*, § *Conflicts with compaction and compression layers*). Before any dispatch, apply its § *Dispatch checklist*.
-
 - **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: Add tasks dynamically and loop back. Do not silently skip criteria.
 - **Build tool missing**: Ask user for the correct command rather than guessing.
+
+On a `routine/fix/` branch, read `<this skill>/references/routine-branches.md`: Phases 1.5, 2 and 4 hand a
+blocked verification back to `/debug` instead of stopping.
