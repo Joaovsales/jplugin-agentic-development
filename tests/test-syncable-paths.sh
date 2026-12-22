@@ -191,10 +191,9 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   # template_clone <project> -> the step's `.tpl-sync` clone: a repository, as
   # the fetch step's `git clone` leaves it, so the stamp can name its commit.
   template_clone() {
-    mkdir -p "$1/.tpl-sync"
+    mv "$(fixture_repo)" "$1/.tpl-sync"
     cp -R .agents .claude .claude-plugin AGENTS.md "$1/.tpl-sync/"
-    git -C "$1/.tpl-sync" init -q && git -C "$1/.tpl-sync" add -A
-    git -C "$1/.tpl-sync" -c user.name=t -c user.email=t@example.invalid commit -qm tpl
+    git -C "$1/.tpl-sync" add -A && git -C "$1/.tpl-sync" commit -qm tpl
     git -C "$1/.tpl-sync" rev-parse HEAD
   }
   PROJ="$(fixture_repo)"
