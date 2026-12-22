@@ -75,4 +75,64 @@ assert_prose_contains "$(under_test .agents/references/review-dispatch-contract.
   "§ *Delegation prompt must include* in \`/build\`'s \`references/parallel-dispatch.md\`" \
   "AC2: review-dispatch-contract.md cites the delegation prompt in parallel-dispatch.md"
 
+# --- AC3: every kept row is in SKILL.md ---------------------------------------
+for token in 'STOP** and run `/plan` first' 'references/design-stack-gates.md' 'slice.py link --plan' \
+             'Only `unlinked <id>` runs one upsert' 'Pass `--approve` only when a person started the build' \
+             'the build continues on both' 'Load `tasks/project-context.md`' 'batch.py mode baseline' \
+             '**base SHA**' '**green baseline**' 'Affected tests: <command with {base}>' \
+             '| `logic` |' '| `integration` |' '| `user-facing` |' 'E2E walkthrough via `/verify-evidence --scope e2e`' \
+             '**Wait once.**' '<this skill>/../../references/waiting.md' 'it is a wait, not an attempt' \
+             '**slice header**' 'slice.py ready --plan' 'waits: <n> <name> on blocked <m>' \
+             '**Who implements a slice.**' 'gate-integrity.py --snapshot' '> Dispatched: attempt <k>' \
+             'blockquote (every `>` line) of each slice this one is blocked by' '`> [AMBIGUITY] …`' \
+             '**A blocked exit ends the slice.**' 'names the test that exercises it' '`stalled:`' \
+             '**An attempt** is one hypothesis' '> Tried: <hypothesis>' '**Each failure has an owner**' \
+             'slice.py check --spec' 'slice_outcome.py --agent' 'gate-integrity.py --base <gate-base>' \
+             '> Handover: landed' '`unfinished: <AC ids>`' '**Task-boundary checkpoint**' 'through `/task-registry`' \
+             '/maintain-verification-skill --scope changed' '`Lint: <command>` and `Typecheck: <command>`' \
+             'Phase 2: 3D and video gates' 'Run `/quality-gate` on every file this build changed' \
+             'in at most three rounds' 'repeats the previous round' '`> [AMBIGUITY]`' '**do not block**' \
+             'tasks/backlog.md' '**Spec gap found late**' '**Build tool missing**'; do
+  assert_contains "$FLAT" "$token" "AC3: SKILL.md keeps '$token'"
+done
+for heading in '## Step 0.5 — Isolation' '## Pre-Flight Checks' '## Phase 1 — Slice Execution (TDD Loop)' \
+               '### Step 1 — Implement the Slice' '### Step 2 — Per-Slice Spec Compliance Check (inline, no agent)' \
+               '### Step 3 — Fix Failures' '### Slice Close' '## Phase 1.5 — Changed Verification Map' \
+               '## Phase 2 — Affected-Test Validation' '## Phase 3 — Quality Gate' \
+               '## Phase 4 — Spec Validation (Persistence Loop)' '## Phase 4.5 — Ambiguity Batch Review' \
+               '## Phase 5 — Backlog Update' '## Phase 6 — Build Report' '## When the evidence stops changing'; do
+  assert_file_matches "$SKILL" "^${heading//(/\\(}" "AC3: SKILL.md keeps the heading '$heading'"
+done
+# A deleted row is in neither SKILL.md nor a reference file.
+ALL="$(cat "$SKILL" "$REFS"/*.md | tr -d '\r' | tr '\n' ' ' | tr -s ' ')"
+for token in 'CACHED_SUITE_MAX_WAIT_SECONDS' '⚠ Ambiguities resolved during build' 'Grep `tasks/solutions/` frontmatter'; do
+  assert_not_contains "$ALL" "$token" "AC3: the deleted '$token' is in neither SKILL.md nor a reference"
+done
+
+# --- AC4: the report lists its contents; the two proofs stay -----------------
+for token in 'BUILD COMPLETE' 'Forbidden completion patterns' 'Required persistence proofs' 'Files on disk (persistence proof)'; do
+  assert_not_contains "$FLAT" "$token" "AC4: SKILL.md has no '$token'"
+done
+REPORT="$(section_body "$SKILL" '## Phase 6 — Build Report')"
+for token in '1. What is unfinished or blocked, first' "2. Each slice's \`> Outcome:\` line" '3. Test totals from the last real run' \
+             '4. The evidence for each acceptance criterion' '5. The git state, including that nothing was pushed' \
+             '6. The next step' 'run_ledger.py record' 'confirm every `[x]` slice header has its `> Handover:` and an `> Outcome:` with `slice_result=True`'; do
+  assert_contains "$REPORT" "$token" "AC4: the report section holds '$token'"
+done
+RULES="$(section_body "$SKILL" '## Rules without a condition')"
+for token in '1. A slice header is marked `[x]` only after `slice_outcome.py` exits 0 and the handover is written.' \
+             '2. A test is not deleted, skipped or weakened to pass; `GATE_TAMPERED` stops the slice.' \
+             '3. A slice edits only its Surface, and reports a file outside it as a `[SURFACE]` line.' \
+             '4. Exit 3 from `cached-suite.sh` means no test ran.' \
+             '5. Tracker writes go through `/task-registry`.' '6. `/build` does not push.'; do
+  assert_contains "$RULES" "$token" "AC4: the unconditional rules state '$token'"
+done
+assert_false "AC4: there are exactly six unconditional rules" -- bash -c "printf '%s' \"\$1\" | grep -q '7\\. '" _ "$RULES"
+
+# --- AC5: the word limits ------------------------------------------------------
+words="$(wc -w < "$SKILL" | tr -d ' ')"
+assert_true "AC5: SKILL.md is at most 3,500 words ($words)" test "$words" -le 3500
+total="$(cat "$SKILL" "$REFS"/*.md | wc -w | tr -d ' ')"
+assert_true "AC5: SKILL.md plus references is at most 9,600 words ($total)" test "$total" -le 9600
+
 finish

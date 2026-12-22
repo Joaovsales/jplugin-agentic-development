@@ -31,8 +31,9 @@ for old in "tasks/memory.md" "tasks/lessons.md" "tasks/bugs.md"; do
     -- grep -rlF --exclude-dir=worktrees "$old" -- .agents \
       CLAUDE.md AGENTS.md README.md install.sh project-template
 done
-for f in .agents/skills/checkpoint/SKILL.md \
-         .agents/skills/build/SKILL.md; do
+# /build's own grep of tasks/solutions/ was deleted (specs/lean-build-skill.md): AGENTS.md's
+# Session Start Checklist states it for every session.
+for f in .agents/skills/checkpoint/SKILL.md AGENTS.md; do
   assert_file_contains "$f" "tasks/solutions" "M3: $f references the typed store"
 done
 
@@ -1326,13 +1327,12 @@ assert_prose_contains .agents/skills/build/references/parallel-dispatch.md 'refe
   "blocked: the delegation prompt cites § Blocked exit"
 for token in 'starts with `[BLOCKED]`' '`> Blocked:`' \
              'no Step 3 attempt, no escalation' \
-             'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>' \
-             'Blocked slices:'; do
+             'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "blocked: SKILL.md contains '$token'"
 done
-assert_eq "Blocked slices:" \
-  "$(grep -A1 -E '^Ambiguities:' "$BUILD_SKILL" | sed -n 2p | grep -oE '^Blocked slices:')" \
-  "blocked: the Phase 6 report puts Blocked slices: on the line after Ambiguities:"
+# The report template is gone (specs/lean-build-skill.md § The report): its first item is what is blocked.
+assert_contains "$(section_body "$BUILD_SKILL" '## Phase 6 — Build Report')" '1. What is unfinished or blocked, first' \
+  "blocked: the Phase 6 report opens with what is unfinished or blocked"
 
 # A partial build with no ready slices must reach validation and the report
 # without claiming its blocked/waiting headers or ACs are complete.
@@ -1465,9 +1465,12 @@ assert_false "run ledger: /wrap-up-session adds no section for the record, keepi
 # --- candidates: an opted-in slice runs N Builders (specs/parallel-candidates.md AC5) ---
 # /build names the opt-in line and the open -> dispatch -> rank flow with
 # discard on a stop; the references document the commands and the ledger field.
-for token in '`> Candidates: <N>`' 'candidates.py' '`open`' '`rank`' '`discard`' \
-             '<this skill>/references/candidates.md'; do
+for token in '`> Candidates: <N>`' '<this skill>/references/candidates.md'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "candidates: /build contains '$token'"
+done
+# The candidates flow is that case's steps, so it lives in the reference (specs/lean-build-skill.md).
+for token in 'candidates.py open' 'candidates.py rank' 'discard'; do
+  assert_prose_contains .agents/skills/build/references/candidates.md "$token" "candidates: candidates.md contains '$token'"
 done
 for token in 'candidates.py open --slice <n> --count <N>' 'candidates.py rank --spec' \
              'candidates.py discard --slice <n>' '--agent c<k>=' 'eligible' 'candidate number' \
@@ -1552,11 +1555,11 @@ for token in "Only \`unlinked <id>\` runs one upsert" \
   assert_prose_contains "$BUILD_SKILL" "$token" \
     "one-issue: build pre-flight contains '$token'"
 done
-assert_prose_contains "$BUILD_SKILL" '`--approve` is passed when the build prompt authorized the build' "one-issue: build pre-flight adds --approve when the build prompt authorized it (AC4)"
+assert_prose_contains "$BUILD_SKILL" 'Pass `--approve` only when a person started the build' "one-issue: build pre-flight adds --approve when the build prompt authorized it (AC4)"
 assert_prose_contains "$BUILD_SKILL" 'omit `--approve`' "one-issue: build pre-flight omits --approve for /yolo and unattended runs (AC4)"
 # The legacy-block skip lives in the Pre-Flight section itself, not elsewhere in the file.
 preflight_build="$(awk '/^## Pre-Flight Checks/{f=1} /^## Phase 1 /{f=0} f' "$BUILD_SKILL" | tr -s '[:space:]' ' ')"
-assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` mean there is nothing to do' \
+assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` need nothing' \
   "one-issue: build pre-flight skips a legacy block"
 assert_contains "$preflight_build" 'slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md' \
   "one-issue: build pre-flight classifies the block with slice.py link"
