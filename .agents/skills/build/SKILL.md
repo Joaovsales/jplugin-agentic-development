@@ -156,15 +156,10 @@ trees never see each other's work in progress and drift further before finding o
    | `user-facing` | Auth flows, form submissions, navigation, UI state, anything a user sees or clicks |
    When an AC mixes types, classify by the highest tier (`user-facing` > `integration` > `logic`).
 
-**Wait for the background test task.** Launch full, affected, and targeted test commands through
-`cached-suite.sh -- <command>` as a background task (`run_in_background` on Claude Code) and wait for its completion
-notification. The wrapper runs one suite at a time per clone: it waits for the running suite and reports when it starts.
-`CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait. While the task runs, do only work that leaves the working
-tree alone. Never wait in a foreground `sleep` or agent-side poll loop.
-
-**A refusal is not a test result.** Exit 3 with `cached-suite: a suite is already running` on stderr means nothing ran:
-never treat it as a failure to fix: it is a wait, not an attempt (§ *When the evidence stops changing*). Report the
-timeout the wrapper printed.
+**Wait once.** Launch full, affected, and targeted test commands through `cached-suite.sh -- <command>` and wait for
+each one as `<this skill>/../../references/waiting.md` says; a refusal is not a test result: it is a wait, not an attempt
+(§ *When the evidence stops changing*). The wrapper runs one suite at a time per clone: it waits for the running suite
+and reports when it starts. `CACHED_SUITE_MAX_WAIT_SECONDS` changes the three-hour wait.
 
 ### Pre-Flight: Link the Feature Issue
 

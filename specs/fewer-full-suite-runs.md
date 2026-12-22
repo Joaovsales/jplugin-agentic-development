@@ -77,12 +77,13 @@ a cached record instead of re-running.
   never counts as a fix attempt. Wait for the wrapper's own background task,
   even when the holder belongs to another worktree. A waiting message is
   progress, and the final exit code and refusal line determine the outcome.
-- **No poll loops.** The skills launch the full suite as a background task
-  (`run_in_background` on Claude Code) and wait for its completion
-  notification. While it runs they do only work that leaves the working tree
+- **No poll loops.** The skills wait for each suite once, as
+  `.agents/references/waiting.md` says (specs/resolve-each-wait-once.md): a
+  background task's completion notification where the host gives one
+  (`run_in_background` on Claude Code), else the host's blocking wait, never a
+  poll loop of their own. While it runs they do only work that leaves the working tree
   alone (reading the spec, drafting the PR body outside the repository), since
-  the run's key was hashed when it started. They never wait in a foreground
-  `sleep` or poll loop.
+  the run's key was hashed when it started.
 - **Affected tests between checkpoints.** After each task, at each slice
   close, at the parallel-dispatch barrier, in `/build` Phase 2 and after the
   quality gate, `/build` runs the project's declared affected-test command
@@ -209,7 +210,7 @@ on the coordinator's integrated tree.
    `cached-suite.sh`, and `/yolo` and `/auto-push` leave their baseline to
    `/build`'s cached pre-flight run (`tests/test-doc-conventions.sh`).
 6. `/build` and `/wrap-up-session` use the shared wrapper for full and targeted
-   commands and wait on the background task's completion notification
+   commands and wait for each once, as `.agents/references/waiting.md` says
    (`tests/test-doc-conventions.sh`).
 7. `AGENTS.md` below the end marker declares
    `Full suite: bash tests/run.sh` and

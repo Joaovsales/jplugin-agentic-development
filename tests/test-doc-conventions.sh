@@ -1727,15 +1727,32 @@ for token in "Full suite: <command>" "Affected tests: <command with {base}>"; do
 done
 
 # --- suite admission is shared by full and targeted runs --------------------
+# specs/resolve-each-wait-once.md AC4: the wait rule lives once, in
+# references/waiting.md, and every place that waits cites it.
+WAITING=.agents/references/waiting.md
+flat_waiting="$(flatten "$WAITING")"
+for token in "run_in_background" "completion notification" \
+             'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
+             "A refusal is not a test result." "never count it as a fix attempt" \
+             'already running` on stderr means nothing ran' \
+             "The host's notification." "the host's blocking wait" "Never a poll loop of your own." \
+             "A worker never ends its turn on a running job."; do
+  assert_contains "$flat_waiting" "$token" "wait rule: waiting.md names '$token'"
+done
 for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   flat="$(flatten "$skill")"
-  for token in "cached-suite.sh" "targeted" "run_in_background" "completion notification" \
-               'foreground `sleep`' 'poll loop' "leaves the working tree alone" \
-               "A refusal is not a test result." \
-               'already running` on stderr means nothing ran' "waits for the running suite"; do
+  for token in "cached-suite.sh" "targeted" "<this skill>/../../references/waiting.md" \
+               "a refusal is not a test result" "waits for the running suite"; do
     assert_contains "$flat" "$token" "suite admission: $skill names '$token'"
   done
+  assert_not_contains "$flat" "agent-side poll loop" "wait rule: $skill keeps no copy of the wait rule"
 done
+for cited in .agents/skills/debug/SKILL.md .agents/skills/verify-evidence/SKILL.md \
+             .agents/skills/wrap-up-session/references/closure-actions.md; do
+  assert_contains "$(flatten "$cited")" "<this skill>/../../references/waiting.md" "wait rule: $cited cites waiting.md"
+done
+assert_not_contains "$(flatten .agents/skills/verify-evidence/SKILL.md)" "Poll intervals" \
+  "wait rule: /verify-evidence carries no fixed poll interval"
 # A refusal is never a failed fix: /build calls it a wait (§ When the evidence stops changing).
 assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
   "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
@@ -1746,8 +1763,8 @@ assert_contains "$(flatten "$BUILD_SKILL")" "A green run of the same command and
 # AGENTS.md names the wrapper and the wait; what the wrapper does inside (reuse,
 # waiting for the running suite, exit 3) is /build's to state (specs/slice-close-checks.md
 # edge case 7), pinned by the loop and the assertions above.
-assert_contains "$(flatten AGENTS.md)" "background task's completion" \
-  "suite admission: AGENTS.md names 'background task's completion'"
+assert_contains "$(flatten AGENTS.md)" "<jplugin root>/references/waiting.md" \
+  "suite admission: AGENTS.md cites waiting.md"
 
 # --- quality receipt (gate): /quality-gate owns the one review pass and mints its receipt
 # specs/quality-receipt-closure.md AC4. Security runs as phase 3 over the
