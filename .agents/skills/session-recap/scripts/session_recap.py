@@ -67,12 +67,12 @@ FRICTION = ("slow-tests", "permission-prompts", "tool-errors", "context-limit", 
             "skill-instructions", "review-loop", "environment", "auth-or-network", "other")
 FRICTION_MAX = 5
 LABEL_FIELDS = ("request", "goal_category", "lane_inferred", "outcome", "corrections", "friction")
-COMPUTED_FIELDS = ("session_id", "thread_title", "role", "repo", "branch", "model", "started_at",
+COMPUTED_FIELDS = ("session_id", "thread_title", "repo", "branch", "model", "started_at",
                    "last_activity_at", "cost_usd", "tokens")
 NULLABLE_COMPUTED = ("repo", "branch")
 TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
 DEEP_FIELDS = ("skills", "subagents_by_type", "tool_calls", "route_source", "lane_actual", "lane_candidates")
-ROLES = ("session", "coordinator")
+SESSION_SPAN_MAX = dt.timedelta(days=365)   # a longer one is a mis-copied year
 
 
 class Refusal(Exception):
@@ -574,16 +574,18 @@ def validate_light(raw: object, run: dict) -> dict:
     for name in NULLABLE_COMPUTED:
         if raw.get(name) is not None and not isinstance(raw[name], str):
             raise LineRefused(f"{name} is not a string or null")
-    if raw["role"] not in ROLES:
-        raise LineRefused(f"role is not one of {', '.join(ROLES)}")
     started, active = parse_instant(raw["started_at"]), parse_instant(raw["last_activity_at"])
     if started is None or active is None:
         raise LineRefused("started_at or last_activity_at is not an ISO 8601 instant")
     if started > active:
         raise LineRefused("started_at is after last_activity_at")
-    if raw["role"] == "session" and active < start:
+    if active > now():
+        raise LineRefused("last_activity_at is in the future")
+    if active - started > SESSION_SPAN_MAX:
+        raise LineRefused("started_at is more than a year before last_activity_at")
+    if active < start:
         raise LineRefused("last active before the window's from")
-    if raw["role"] == "session" and started >= end:
+    if started >= end:
         raise LineRefused("started at or after the window's to")
     if not _is_cost(raw["cost_usd"]):
         raise LineRefused("cost_usd is not a number at least 0")
@@ -632,18 +634,11 @@ def cmd_ingest(args: argparse.Namespace) -> dict:
             else:
                 line = validate_light(raw, run)
                 labels, bad = validate_labels(raw, lanes)
-                if line["role"] == "coordinator":
-                    if run["source_kind"] != "project":
-                        raise LineRefused("a coordinator line outside a project source")
-                    others = [s for s, l in lines.items() if l["role"] == "coordinator" and s != line["session_id"]]
-                    if others:
-                        raise LineRefused(f"a second coordinator line (already {others[0]})")
                 line = scrub_value(line)
                 line.update(labels)
-                week_at = parse_instant(run["to"]) if line["role"] == "coordinator" \
-                    else parse_instant(line["last_activity_at"])
                 line.update({"schema": SCHEMA, "kind": "session", "source": source,
-                             "week": week_of(week_at, run), "cost_basis": "list", **UNKNOWN_ROUTE})
+                             "week": week_of(parse_instant(line["last_activity_at"]), run),
+                             "cost_basis": "list", **UNKNOWN_ROUTE})
                 lines[line["session_id"]] = line
         except LineRefused as exc:
             refused.append(f"{scrub(name)}: {exc}")
@@ -670,14 +665,12 @@ def label_line(raw: object, lines: Mapping[str, dict], lanes: Iterable[str]) -> 
 
 
 def deep_candidates(data: str, run: dict, lines: Mapping[str, dict]) -> List[str]:
-    """Up to ten sessions, coordinators left out, costliest window cost first."""
+    """Up to ten sessions, costliest window cost first."""
     store = fetch_store(data)
     history = observations(store.snapshots())
     end = parse_instant(run["to"])
     costs = []
     for sid, line in lines.items():
-        if line["role"] == "coordinator":
-            continue
         obs = Observation(end, run["source"], line)
         costs.append((window_cost(history.get(sid, []), obs) or 0.0, sid))
     costs.sort(key=lambda c: (-c[0], c[1]))
@@ -687,6 +680,7 @@ def deep_candidates(data: str, run: dict, lines: Mapping[str, dict]) -> List[str
 # --- deep ---------------------------------------------------------------------
 
 AGENT_TOOLS = ("Agent", "Task")
+SKILL_FILE = re.compile(r"(?:^|[/\\])skills[/\\]([a-z0-9][a-z0-9-]*)[/\\]SKILL\.md$")
 DEFAULT_SUBAGENT = "general-purpose"
 
 
@@ -708,6 +702,10 @@ class Counts:
         self.tool_calls[name] = self.tool_calls.get(name, 0) + 1
         if name == "Skill" and isinstance(tool_input.get("skill"), str):
             self.skill(tool_input["skill"])
+        if name == "Read" and isinstance(tool_input.get("file_path"), str):
+            opened = SKILL_FILE.search(tool_input["file_path"])
+            if opened:     # a session that follows a skill by reading its file
+                self.skill(opened.group(1))
         if name in AGENT_TOOLS:
             kind = tool_input.get("subagent_type")
             kind = scrub(kind) if isinstance(kind, str) and kind.strip() else DEFAULT_SUBAGENT
@@ -813,8 +811,12 @@ def cmd_deep(args: argparse.Namespace) -> dict:
     run = pending.run()
     if args.session not in pending.light():
         raise Refusal(f"session {args.session} has no light line: ingest it first")
+    if args.inline < 0:
+        raise Refusal(f"--inline is a count of pages, at least 0: {args.inline}")
     start, end, _ = window_of(run)
     fields = count_events(args.pages, start, end).fields()
+    if args.inline:
+        fields["pages_inline"] = args.inline
     write_json(pending.deep_path(args.session), {"session_id": args.session, **fields})
     return {"session": args.session, "skills": len(fields["skills"]),
             "tool_calls": sum(fields["tool_calls"].values()), "route_source": fields["route_source"]}
@@ -887,7 +889,6 @@ def local_line(session: "read_transcript.Session", files: Sequence["read_transcr
     line = {
         "session_id": parent.session_id,
         "thread_title": first_prompt[:TITLE_MAX] or parent.session_id,
-        "role": "session",
         "repo": os.path.basename(cwd.replace("\\", "/").rstrip("/")) if cwd else None,
         "branch": read_transcript.session_git_branch(session.path),
         "model": by_output[0][0] if by_output else "unknown",
@@ -973,10 +974,6 @@ class Entry:
         return self.label.line
 
     @property
-    def coordinator(self) -> bool:
-        return self.line.get("role") == "coordinator"
-
-    @property
     def estimated(self) -> bool:
         return self.cost_line is not None and self.cost_line.basis == "estimate"
 
@@ -1044,9 +1041,8 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
                  analysis: Optional[Mapping[str, str]], tz: ZoneInfo) -> str:
     entries = week_entries(week, history)
     kinds = {s.source: s.run.get("source_kind") for s in snapshots}
-    counted = [e for e in entries if not e.coordinator and e.cost is not None]
-    coordinators = [e for e in entries if e.coordinator]
-    unpriced = [e for e in entries if not e.coordinator and e.cost is None]
+    counted = [e for e in entries if e.cost is not None]
+    unpriced = [e for e in entries if e.cost is None]
     start = dt.date.fromisoformat(week)
     out = [f"# Session recap — week of {week}", "",
            f"Monday {week} 00:00 to Monday {(start + WEEK).isoformat()} 00:00, {tz.key}.", ""]
@@ -1059,9 +1055,7 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
     for scope in sorted(scopes, key=lambda s: (s != "all", not s.startswith("kind"), s)):
         name = scope if scope == "all" else f"{scope.split(' ', 1)[0]} {code(scope.split(' ', 1)[1])}"
         out.append("| " + " | ".join([name, *scopes[scope].cells()]) + " |")
-    coord_cost = sum(e.cost or 0.0 for e in coordinators)
-    out += ["", f"Coordinators, outside the totals: {len(coordinators)} sessions, {money(coord_cost)}.",
-            f"Unpriced sessions, in no total: {len(unpriced)}"
+    out += ["", f"Unpriced sessions, in no total: {len(unpriced)}"
             + (" (" + ", ".join(code(e.session_id) for e in unpriced) + ")." if unpriced else "."), ""]
 
     out += ["## Costliest sessions", "", "| Session | Source | Window cost | Request | Outcome | Friction |",
@@ -1073,9 +1067,8 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
                    f"{code(e.line.get('request'))} | {code(e.line.get('outcome'))} | {friction} |")
     out.append("")
 
-    labelled = [e for e in entries if not e.coordinator]
     friction: Dict[str, List[str]] = {}
-    for e in labelled:
+    for e in entries:
         for value in e.line.get("friction") or []:
             friction.setdefault(value, []).append(e.session_id)
     out += ["## Top friction", ""]
@@ -1086,13 +1079,13 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
     out += ["## Goals and outcomes", ""]
     for name in ("goal_category", "outcome"):
         tally: Dict[str, int] = {}
-        for e in labelled:
+        for e in entries:
             key = e.line.get(name) or "unlabelled"
             tally[key] = tally.get(key, 0) + 1
         out.append(f"- {name}: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(tally.items())) or "none"))
     out.append("")
 
-    deep = [e for e in labelled if e.deep]
+    deep = [e for e in entries if e.deep]
     skills: Dict[str, int] = {}
     agents: Dict[str, int] = {}
     for e in deep:
@@ -1102,7 +1095,11 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
             agents[kind] = agents.get(kind, 0) + n
     mismatches = [e for e in deep if e.line.get("lane_actual") is not None
                   and e.line.get("lane_inferred") != e.line.get("lane_actual")]
-    out += ["## Deep reads", "", f"{len(deep)} sessions read deeply.", "",
+    partial = [e for e in deep if e.line.get("pages_inline")]
+    out += ["## Deep reads", "", f"{len(deep)} sessions read deeply"
+            + (f", {len(partial)} of them in part, from the pages the harness saved: "
+               + ", ".join(f"{code(e.session_id)} ({e.line['pages_inline']} inline)" for e in partial)
+               if partial else "") + ".", "",
             "- Skills, by sessions: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(skills.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
             "- Sub-agent types, by dispatches: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(agents.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
             "- Lane inferred differs from lane taken: " + (", ".join(
@@ -1300,6 +1297,8 @@ def snapshot_text(run: dict, lines: Mapping[str, dict], deep: Mapping[str, dict]
         line = dict(lines[sid])
         if sid in deep:
             line.update({k: deep[sid][k] for k in DEEP_FIELDS})
+            if deep[sid].get("pages_inline"):
+                line["pages_inline"] = deep[sid]["pages_inline"]
         for name in DEEP_FIELDS:
             line.setdefault(name, None)
         line["depth"] = "deep" if line.get("skills") is not None else "light"
@@ -1446,6 +1445,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--data", required=True)
     s.add_argument("--source", required=True)
     s.add_argument("--session", required=True)
+    s.add_argument("--inline", type=int, default=0,
+                   help="pages that came back inline, not saved to a file, so went uncounted")
     s.add_argument("pages", nargs="+", metavar="PAGE")
     s.set_defaults(func=cmd_deep)
 

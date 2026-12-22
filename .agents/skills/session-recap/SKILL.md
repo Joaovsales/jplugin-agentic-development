@@ -61,12 +61,15 @@ stops the run**: report its message and stop.
 2. `SR window --data D --source S --kind project [--tz Z]`. If `empty` is true, stop.
 3. List the project's threads. Keep those last active at or after `from` and
    started before `to`, leaving out the run's own session.
-4. Light readers, one per batch of at most 10 threads (§ Light read), plus the
-   coordinator line (§ Coordinator read). Write every returned line to one
-   scratch file.
-5. `SR ingest --data D --source S --in <file>`. Report `refused` and `invalid_labels`.
+4. Light readers, one per batch of at most 10 threads (§ Light read). Write
+   every returned line to one scratch file.
+5. `SR ingest --data D --source S --in <file>`. Report `refused` and
+   `invalid_labels`. For each line refused over a timestamp, one light reader
+   reads that thread again; ingest its line once more, and report it if it is
+   refused again.
 6. For each id in `deep_candidates`, one deep reader (§ Deep read), then
-   `SR deep --data D --source S --session <id> <page files...>` with the paths it returned.
+   `SR deep --data D --source S --session <id> [--inline <n>] <page files...>`
+   with the paths it returned and the count of pages it says came back inline.
 7. `SR publish --data D --source S --run-session <own id> --run-cost <own cost_usd>`.
 
 A window with no threads still ingests an empty file and publishes, so the
@@ -76,7 +79,7 @@ next run reads it again and counts only the later spend.
 ## Order (cloud)
 
 As for a project, with the account's session list (`list_sessions`) in place of
-the thread list and no coordinator. If the session list is refused, stop before
+the thread list. If the session list is refused, stop before
 `window` and say so. A light reader reads each session's record and its user
 events in the window (§ Cloud read). The list can include project sessions; the
 recap counts a session two sources hold once.
@@ -107,15 +110,10 @@ messages** (`read_thread`), oldest first. Return one light line per session:
   `branch`, `model` (the configured model), `started_at`, `cost_usd` and
   `tokens` as `{input, output, cache_read, cache_write}`;
 - `last_activity_at` from the thread list;
-- `role: session`;
 - the judged fields of § Labels.
 
-### Coordinator read
-
-One more light line with `role: coordinator`: the session that
-`parent_session_id` of any thread's session record names. Copy its fields from
-its session record, and judge it from the **project chat** messages in the
-window (`read_project_chat`). It is never a deep candidate.
+Copy every timestamp character for character, year included: `ingest` refuses
+one in the future or a start more than a year before the last activity.
 
 ### Cloud read
 
@@ -135,9 +133,10 @@ One fresh reader per candidate. Page the session's **event pages**
 (`list_events`) newest first, and stop after the first page that reaches back
 past `from`. Each page is the file the harness saved the result to: the reader
 never copies a page into a file of its own, so every count comes from the
-tool's own output. A page that came back inline, not saved to a file, leaves
-the session light; the reader says so. **The reader returns the page file paths
-and nothing else; the run, not the reader, calls `deep`.**
+tool's own output. A page that came back inline, not saved to a file, goes
+uncounted: the reader keeps paging and reports how many came back inline, and
+the recap marks the session as read in part. **The reader returns the page file
+paths and that count, nothing else; the run, not the reader, calls `deep`.**
 
 ## Labels
 
