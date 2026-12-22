@@ -24,7 +24,7 @@ python3 <this skill>/scripts/feedback-probe.py timeout --port <n> -- <command>
 python3 <this skill>/scripts/feedback-probe.py wrong-argument --argument <name> --accepts <value> ... -- <command>
 ```
 
-`FIRES` (exit 1) is the evidence for a finding at `100`, `QUIET` (exit 0) is none, and `NOT JUDGED` (exit 2) means the command never reached that path: change the input. Pipe a hook's event in on stdin. For a boundary the probe cannot run — a sub-agent dispatch, a process with no port — the reproduction is another command or test whose output shows the defect, such as the `sed -n` that prints a dispatch's return format.
+`FIRES` (exit 1) is the evidence for a finding at `100`, `QUIET` (exit 0) is none, and `NOT JUDGED` (exit 2) means the command never reached that path: change the input. The timeout path expects the timed-out command to exit non-zero. Pipe a hook's event in on stdin. For a boundary the probe cannot run — a sub-agent dispatch, a process with no port — the reproduction is another command or test whose output shows the defect, such as the `sed -n` that prints a dispatch's return format.
 
 - `evidence:` quotes the line that builds the return, then the reproduction command and its verdict. **No reproduction, no finding**, at any confidence: name the path in `Not checked:` instead.
 - Severity: `MUST-FIX` when the return hides a failure or destroys work the agent needs (a lost end, a killed process); `SHOULD-FIX` when it costs a re-read or a guess (a bare success, an unnamed argument).

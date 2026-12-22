@@ -9,8 +9,8 @@ run with Arm B at Arm A's budget and harder seeded defects).
 pipeline:
 
 1. Phase 0, gate integrity, is unchanged.
-2. One `code-reviewer`, fresh context, reads all five lens files (structure, deslop,
-   security, design, tests) and reports one line per lens plus numbered findings.
+2. One `code-reviewer`, fresh context, reads all six lens files (structure, deslop,
+   security, design, tests, and `feedback` since `specs/feedback-lens.md`) and reports one line per lens plus numbered findings.
    An optional second independent pass is the depth knob. Its findings are merged
    and deduplicated.
 3. The builder applies the findings the Apply Gate clears. It disputes a finding only

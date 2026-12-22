@@ -28,6 +28,14 @@ assert_exit 2 "success: a command that changed nothing is not judged"
 assert_contains "$output" "NOT JUDGED success" "success: an unreached path is never reported quiet"
 run "$PY" "$PROBE" success --changes informative.txt -- "$PY" -c 'open("informative.txt", "w").write("5\n"); print("wrote 15 bytes in 25 ms, 15")'
 assert_exit 1 "success: a changed line found only inside a longer word does not count as shown"
+# A hook answers in JSON, where a newline is the two characters \\n.
+HOOK='import json, sys; open("hook.txt", "a").write("added: %s\n" % sys.argv[1]); print(json.dumps({"hookSpecificOutput": {"additionalContext": sys.argv[2]}}))'
+run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" one "$(printf '+added: one\nready')"
+assert_exit 0 "success: a diff inside a hook's JSON reply is read"
+run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" two "saved"
+assert_exit 1 "success: a hook's JSON reply without the diff fires"
+run env PYTHONUTF8=0 PYTHONIOENCODING=cp1252 "$PY" "$PROBE" success --changes mark.txt -- "$PY" -c 'import sys; open("mark.txt", "w").write("done"); sys.stdout.buffer.write(b"\xe2\x9c\x93 done\n")'
+assert_exit 0 "success: a return the console code page cannot encode keeps its verdict"
 
 begin_case truncation
 for i in $(seq 1 40); do echo "step $i ok"; done > full.log
@@ -39,6 +47,11 @@ run "$PY" "$PROBE" truncation --full full.log -- "$PY" "$SEED/informative.py" lo
 assert_exit 0 "truncation: a return that cut the head and kept the end is quiet"
 run "$PY" "$PROBE" truncation --full full.log -- "$PY" -c 'print(open("full.log").read())'
 assert_exit 2 "truncation: an output that was never cut is not judged"
+{ echo '{'; for i in $(seq 1 12); do printf '{\n"step": %s\n}\n' "$i"; done; echo '"error": "missing region"'; echo '}'; } > braces.log
+run "$PY" "$PROBE" truncation --full braces.log -- "$PY" "$SEED/uninformative.py" log braces.log
+assert_exit 1 "truncation: a last line that also occurs near the start does not hide a lost end"
+run "$PY" "$PROBE" truncation --full braces.log -- "$PY" "$SEED/informative.py" log braces.log
+assert_exit 0 "truncation: the same output with its end kept is quiet"
 
 begin_case timeout
 free_port() { "$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
@@ -49,8 +62,10 @@ assert_contains "$output" "port $PORT" "timeout: the finding names the port that
 PORT="$(free_port)"
 run "$PY" "$PROBE" timeout --port "$PORT" -- "$PY" "$SEED/informative.py" serve "$SEED/server.py" "$PORT" stop
 assert_exit 0 "timeout: a server that outlives the timeout is quiet, and its open stdout does not hang the probe"
+run "$PY" "$PROBE" timeout --port "$PORT" -- "$PY" -c 'pass'
+assert_exit 2 "timeout: a command that finished normally is not judged, though a server is up"
 : > stop
-run "$PY" "$PROBE" timeout --port "$(free_port)" -- "$PY" -c 'pass'
+run "$PY" "$PROBE" timeout --port "$(free_port)" -- "$PY" -c 'raise SystemExit(124)'
 assert_exit 2 "timeout: a port that never answered is not judged"
 run "$PY" "$PROBE" timeout --port "$(free_port)" --limit 1 -- "$PY" -c 'import time; time.sleep(30)'
 assert_exit 2 "limit: a command that outlasts the probe's own limit is not judged"

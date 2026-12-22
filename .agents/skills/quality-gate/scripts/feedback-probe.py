@@ -12,9 +12,9 @@ A return is uninformative, and the probe FIRES, when:
 * success:        FILE changed and the return leaves out a line the change added
                   (or removed, when it only removed).
 * truncation:     the return is shorter than FILE, the full output, and lacks its
-                  last line.
-* timeout:        a server that answered on port N while the command ran no
-                  longer answers after it.
+                  last lines.
+* timeout:        the command exited non-zero, and a server that answered on port N
+                  while it ran no longer answers after it.
 * wrong-argument: the command refused the call and the return leaves out the
                   argument's name or a value it accepts.
 
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import re
 import shlex
 import socket
@@ -36,12 +37,18 @@ import tempfile
 import time
 from typing import Callable, List, NamedTuple, Optional, Tuple
 
+from review_evidence import collect_strings
+
 QUIET, FIRES, NOT_JUDGED = 0, 1, 2
 VERDICTS = {QUIET: "QUIET", FIRES: "FIRES", NOT_JUDGED: "NOT JUDGED"}
 DEFAULT_LIMIT_SECONDS = 120
 POLL_SECONDS = 0.1
 RETURN_LINES_SHOWN = 10
 MISSING_LINES_SHOWN = 5
+#: The end of an output is its last few lines: a last line alone (`}`, `done`) can
+#: also occur near the start, where it proves nothing.
+END_LINES = 3
+CONNECT_SECONDS = 0.3
 
 
 class NotJudged(Exception):
@@ -51,6 +58,16 @@ class NotJudged(Exception):
 class Returned(NamedTuple):
     status: int
     text: str
+
+    def lines(self) -> List[str]:
+        """The non-blank lines the agent reads. A JSON reply, as a hook gives, counts
+        by the strings inside it, where a newline is no longer an escape."""
+        texts = [self.text]
+        try:
+            collect_strings(json.loads(self.text), texts)
+        except ValueError:
+            pass  # not JSON: the raw text is what the agent reads
+        return [line for text in texts for line in text.splitlines() if line.strip()]
 
 
 Judgement = Tuple[int, str, Returned]
@@ -85,10 +102,14 @@ def read_lines(path: str) -> List[str]:
         return []
 
 
-def shows_line(text: str, line: str) -> bool:
-    """Whether some returned line ends with `line`, after any prefix a diff or a
-    line number adds."""
-    return re.search(rf"(?<!\w){re.escape(line.strip())}[ \t\r]*$", text, re.MULTILINE) is not None
+def is_line(returned: str, line: str) -> bool:
+    """Whether a returned line is `line`, after any prefix a diff or a line number adds."""
+    return re.search(rf"(?<!\w){re.escape(line.strip())}\s*$", returned) is not None
+
+
+def shows_in_a_row(returned: List[str], wanted: List[str]) -> bool:
+    return any(all(map(is_line, returned[start:], wanted))
+               for start in range(len(returned) - len(wanted) + 1))
 
 
 def names_word(text: str, word: str) -> bool:
@@ -113,7 +134,8 @@ def judge_success(args: argparse.Namespace) -> Judgement:
     changed = changed_lines(before, read_lines(args.changes))
     if not changed:
         raise NotJudged(f"the command changed no line of {args.changes}")
-    missing = [line.strip() for line in changed if not shows_line(returned.text, line)]
+    shown_lines = returned.lines()
+    missing = [line.strip() for line in changed if not shows_in_a_row(shown_lines, [line])]
     if missing:
         shown = "; ".join(missing[:MISSING_LINES_SHOWN])
         return FIRES, f"{args.changes} changed, and the return leaves out {len(missing)} of {len(changed)} changed lines: {shown}", returned
@@ -125,17 +147,19 @@ def judge_truncation(args: argparse.Namespace) -> Judgement:
     if not full:
         raise NotJudged(f"{args.full} is missing or empty; save the full output there first")
     returned = run_command(args.command, args.limit)
-    if all(shows_line(returned.text, line) for line in full):
+    shown_lines = returned.lines()
+    if shows_in_a_row(shown_lines, full):
         raise NotJudged(f"the return holds all of {args.full}, so nothing was cut; use a longer output")
-    last = full[-1].strip()
-    if shows_line(returned.text, last):
-        return QUIET, f"output was cut and its end was kept: {last}", returned
-    return FIRES, f"output was cut and its end was lost; the last line of {args.full} is missing: {last}", returned
+    end = full[-END_LINES:]
+    quoted = " | ".join(line.strip() for line in end)
+    if shows_in_a_row(shown_lines, end):
+        return QUIET, f"output was cut and its end was kept: {quoted}", returned
+    return FIRES, f"output was cut and its end was lost; the last lines of {args.full} are missing: {quoted}", returned
 
 
 def answers(port: int) -> bool:
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=1):
+        with socket.create_connection(("localhost", port), timeout=CONNECT_SECONDS):
             return True
     except OSError:
         return False
@@ -149,6 +173,8 @@ def judge_timeout(args: argparse.Namespace) -> Judgement:
         seen_up = seen_up or answers(args.port)
 
     returned = run_command(args.command, args.limit, watch)
+    if returned.status == 0:
+        raise NotJudged("the command exited 0, so it did not time out")
     if not seen_up:
         raise NotJudged(f"nothing answered on port {args.port} before or while the command ran")
     if answers(args.port):
@@ -221,4 +247,6 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))
