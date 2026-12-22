@@ -35,6 +35,7 @@ from ..model import (
     Task,
     TaskModelError,
     metadata_block_state,
+    parse_metadata_block,
     section,
     task_from_metadata,
     upsert_metadata_block,
@@ -84,6 +85,12 @@ CLOSING_REFERENCE_RE = re.compile(
 #: share the listing, so the bound is on entries read, not issues kept.
 PAGE_SIZE = 100
 LIST_LIMIT = 100_000
+#: An issue's native blockers are read this far. Past it the list is partial
+#: and the read refuses, since a missed open blocker would let a routine pick
+#: blocked work.
+BLOCKER_LIMIT = 300
+#: The REST record of an issue names its native parent by API URL.
+API_ISSUE_URL_RE = re.compile(r"^https://api\.github\.com/repos/([\w.-]+/[\w.-]+)/issues/(\d+)$")
 #: Same reasoning for the label vocabulary. It backs a pass/fail gate now, so a
 #: silently truncated read would report existing labels as missing.
 LABEL_LIST_LIMIT = 1000
@@ -95,13 +102,7 @@ REF_RE = re.compile(r"^[0-9]+$")
 
 class GitHubProvider(TrackerProvider):
     name = "github"
-    #: Sub-issues and issue dependencies exist in GitHub's newer API surface but
-    #: are not uniformly available through `gh` across accounts and repo types.
-    #: Claiming them here would let the registry report an inferred link as
-    #: native, which is the one thing capability degradation must never do.
     capabilities = Capabilities(
-        native_hierarchy=False,
-        native_dependencies=False,
         comments=True,
         labels=True,
         offline=False,
@@ -393,7 +394,8 @@ class GitHubProvider(TrackerProvider):
         return self._update_task(task, validate_labels=validate_labels)
 
     def _update_task(
-        self, task: Task, *, validate_labels: Optional[Callable[[Sequence[str]], None]] = None
+        self, task: Task, *, validate_labels: Optional[Callable[[Sequence[str]], None]] = None,
+        write_links: bool = False,
     ) -> Task:
         if task.external is None:
             raise ProviderError(f"github: cannot update {task.id} — it has no issue reference")
@@ -403,7 +405,9 @@ class GitHubProvider(TrackerProvider):
         existing_labels = [label["name"] for label in current.get("labels", [])]
         if validate_labels is not None:
             validate_labels(existing_labels)
-        payload = {"body": self._body_for(task, existing=current.get("body") or "")}
+        body = current.get("body") or ""
+        written = task if write_links else _written_links(task, body)
+        payload = {"body": self._body_for(written, existing=body)}
         if task.title.strip() and task.title.strip() != (current.get("title") or "").strip():
             payload["title"] = task.title
         additions = [
@@ -653,18 +657,45 @@ class GitHubProvider(TrackerProvider):
         self._write("POST", self._path("issues", self._number(task.external), "comments"), {"body": body})
 
     def link_parent(self, child: Task, parent: Task) -> LinkResult:
-        """Hierarchy is preserved in metadata; GitHub issues have no native parent."""
-        self.update_task(child.with_(parent=parent.id))
-        detail = "GitHub issues expose no parent link through gh; stored as `parent:` metadata"
+        """Make `child` a native sub-issue of `parent`.
+
+        The sub-issues endpoint takes the child's REST `id`, not its number, so
+        the child is read first; one already under `parent` is left alone. A
+        GitHub with no sub-issues (the endpoint answers 404) gets a `parent:`
+        line in the child's metadata instead, reported as not native. Any other
+        refusal raises: a child that already has another parent is a conflict
+        for a person, not something to overwrite.
+        """
+        if child.external is None or parent.external is None:
+            raise ProviderError(
+                f"github: cannot link {child.id} under {parent.id} — both need an issue reference"
+            )
+        child_number, parent_number = self._number(child.external), self._number(parent.external)
+        record = self._json(["gh", "api", self._path("issues", child_number)])
+        issue_id = record.get("id") if isinstance(record, dict) else None
+        if not isinstance(issue_id, int):
+            raise ProviderError(f"github: issue #{child_number} came back without its integer id")
+        if self._issue_label(record.get("parent_issue_url")) == f"#{parent_number}":
+            return LinkResult("parent", child.id, parent.id, native=True,
+                              detail=f"#{child_number} is already a sub-issue of #{parent_number}")
+        self.gate.authorize(f"make issue #{child_number} a sub-issue of #{parent_number}", self.name)
+        code, output = self._run(
+            ["gh", "api", "--method", "POST", self._path("issues", parent_number, "sub_issues"),
+             "--input", "-"],
+            check=False, input=json.dumps({"sub_issue_id": issue_id}),
+        )
+        if code == 0:
+            return LinkResult("parent", child.id, parent.id, native=True,
+                              detail=f"#{child_number} is a sub-issue of #{parent_number}")
+        if not re.search(r"\bHTTP 404\b", output):
+            raise ProviderError(
+                f"github: making #{child_number} a sub-issue of #{parent_number} failed — "
+                f"{self.redact(output.strip()) or 'no output'}"
+            )
+        self._update_task(child.with_(parent=parent.id), write_links=True)
+        detail = "this GitHub has no sub-issues; stored as `parent:` metadata"
         self._note(detail)
         return LinkResult("parent", child.id, parent.id, native=False, detail=detail)
-
-    def add_dependency(self, task: Task, depends_on: Task) -> LinkResult:
-        merged = tuple(dict.fromkeys(tuple(task.depends_on) + (depends_on.id,)))
-        self.update_task(task.with_(depends_on=merged))
-        detail = "GitHub has no native issue dependency; stored as `depends-on:` metadata"
-        self._note(detail)
-        return LinkResult("dependency", task.id, depends_on.id, native=False, detail=detail)
 
     # ------------------------------------------------- normalization (read-only)
     def _to_task(self, issue: Dict) -> Task:
@@ -677,7 +708,7 @@ class GitHubProvider(TrackerProvider):
         extra: Dict[str, str] = {"github_issue_state": state}
         if issue.get("state_reason"):
             extra["state_reason"] = issue["state_reason"]
-        return task_from_metadata(
+        task = task_from_metadata(
             title=issue.get("title", "") or f"issue #{number}",
             body=issue.get("body", "") or "",
             external=ref,
@@ -691,6 +722,65 @@ class GitHubProvider(TrackerProvider):
             updated_at=issue.get("updated_at"),
             extra=extra,
         )
+        return self._with_native_links(task, issue, number)
+
+    def _with_native_links(self, task: Task, issue: Dict, number: str) -> Task:
+        """`task` with the issue's native parent and open native blockers.
+
+        GitHub reports both on the REST record itself: `parent_issue_url` and
+        `issue_dependencies_summary`. A record without them comes from a GitHub
+        that has neither (an older Enterprise Server), so the metadata block is
+        all there is, and the run says so. The native parent wins over a
+        `parent:` line; open native blockers follow the `depends-on:` entries.
+        The blocker list is read only for an issue the summary says has one.
+        """
+        summary = issue.get("issue_dependencies_summary")
+        if "parent_issue_url" not in issue or not isinstance(summary, dict):
+            self._note(
+                "native sub-issue and blocked-by links are not on this GitHub's issue "
+                "records; parent and blockers read from task metadata only"
+            )
+            return task
+        parent = self._issue_label(issue.get("parent_issue_url"))
+        blockers: Tuple[str, ...] = ()
+        if summary.get("total_blocked_by") or summary.get("blocked_by"):
+            blockers = self._open_blockers(number)
+        if parent is None and not blockers:
+            return task
+        return task.with_(
+            parent=parent or task.parent,
+            depends_on=tuple(dict.fromkeys(tuple(task.depends_on) + blockers)),
+        )
+
+    def _open_blockers(self, number: str) -> Tuple[str, ...]:
+        """Each open issue that natively blocks issue `number`; a closed one blocks nothing."""
+        entries, complete = self._paged(f"issues/{number}/dependencies/blocked_by", BLOCKER_LIMIT)
+        if not complete:
+            raise ProviderError(
+                f"github: issue #{number} has more than {BLOCKER_LIMIT} blockers, "
+                "so they cannot all be read"
+            )
+        found = []
+        for entry in entries:
+            if (entry.get("state") or "open").lower() == "closed":
+                continue
+            label = self._issue_label(entry.get("url"))
+            if label is None:
+                raise ProviderError(f"github: issue #{number} has a blocker with no issue URL")
+            found.append(label)
+        return tuple(found)
+
+    def _issue_label(self, api_url) -> Optional[str]:
+        """`#N` for an issue API URL in this repository, its html URL for one elsewhere, None for none."""
+        if not api_url:
+            return None
+        match = API_ISSUE_URL_RE.match(str(api_url))
+        if match is None:
+            raise ProviderError(f"github: {self.redact(str(api_url))!r} is not an issue API URL")
+        repo, issue = match.groups()
+        if repo.lower() == self._repo().lower():
+            return f"#{issue}"
+        return f"https://github.com/{repo}/issues/{issue}"
 
     def _note_block_state(self, number: str, body: str) -> None:
         note = BLOCK_STATE_NOTES.get(metadata_block_state(body))
@@ -1043,6 +1133,17 @@ def _unprefixed(exc: Exception) -> str:
     """An error's text without its leading `github: `, for nesting in another."""
     text = str(exc)
     return text[len("github: "):] if text.startswith("github: ") else text
+
+
+def _written_links(task: Task, body: str) -> Task:
+    """`task` carrying the `parent:` and `depends-on:` the body already holds.
+
+    A read fills both from GitHub's native links too, and an update must not
+    copy those into the metadata block: nothing in the registry sets a link, so
+    the body keeps the link lines it was written with.
+    """
+    meta = parse_metadata_block(body)
+    return task.with_(parent=meta.get("parent"), depends_on=meta.get("depends-on", ()))
 
 
 def _seed_body(task: Task) -> str:

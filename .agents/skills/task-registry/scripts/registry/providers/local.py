@@ -50,8 +50,6 @@ def _validated_labels(labels: Sequence[str]) -> Tuple[str, ...]:
 class LocalMarkdownProvider(TrackerProvider):
     name = "local"
     capabilities = Capabilities(
-        native_hierarchy=True,
-        native_dependencies=True,
         comments=True,
         labels=True,
         offline=True,
@@ -154,11 +152,6 @@ class LocalMarkdownProvider(TrackerProvider):
     def link_parent(self, child: Task, parent: Task) -> LinkResult:
         self.update_task(child.with_(parent=parent.id))
         return LinkResult("parent", child.id, parent.id, native=True)
-
-    def add_dependency(self, task: Task, depends_on: Task) -> LinkResult:
-        merged = tuple(dict.fromkeys(tuple(task.depends_on) + (depends_on.id,)))
-        self.update_task(task.with_(depends_on=merged))
-        return LinkResult("dependency", task.id, depends_on.id, native=True)
 
     # ------------------------------------------------------------------ helpers
     def _path_for(self, task_id: str) -> str:
