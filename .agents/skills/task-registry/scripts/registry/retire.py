@@ -17,7 +17,7 @@ import subprocess
 from typing import List, Optional, Tuple
 
 from .config import TRACKER_INDEX
-from .index import ACTIVE_STATUSES, IndexRow, is_pending, load_index, refuse_problems
+from .index import ACTIVE_STATUSES, IndexRow, is_pending, is_tracker_linked, load_index, refuse_problems
 from .model import Task, slugify_id
 from .providers.base import ProviderError, ProviderUnavailable
 
@@ -38,7 +38,7 @@ def retire_index(registry, apply: bool) -> Tuple[str, int]:
 
     rows = refuse_problems(load_index(path, config.index_path)).rows
     open_rows = [row for row in rows if row.task.status in ACTIVE_STATUSES]
-    if any(_linked(row) for row in open_rows):
+    if any(is_tracker_linked(row.task) for row in open_rows):
         status = provider.discover()
         if not status.available:
             return (f"retire-index: {provider.name} is unreachable, so linked rows cannot be checked: "
@@ -75,7 +75,7 @@ def retire_index(registry, apply: bool) -> Tuple[str, int]:
 
 def _retire_open_row(row: IndexRow, provider, local, apply: bool, verb: str) -> Tuple[str, str]:
     task = row.task
-    if _linked(row):
+    if is_tracker_linked(task):
         issue = provider.get_task(task.external)
         label = task.external.display()
         if issue.status in ("done", "cancelled"):
@@ -83,7 +83,14 @@ def _retire_open_row(row: IndexRow, provider, local, apply: bool, verb: str) -> 
         return f"issue: {task.id} is open as {label}; row dropped", "dropped"
     reference = local.resolve_reference(task.id) if task.id else None
     if reference is not None:
-        return f"kept: {task.id} pending record {reference.url}", "kept"
+        record = local.get_task(reference)
+        if is_pending(record):
+            return f"kept: {task.id} pending record {reference.url}", "kept"
+        # The row is open and is about to go: its record must say so, or the work vanishes.
+        if apply:
+            local.update_task(record.with_(status=task.status))
+        return (f"{verb}reopen: {task.id} record status {record.status} -> {task.status}, as its open row says; "
+                f"pending record {reference.url}", "kept")
     task_id = task.id or slugify_id("task", task.title)
     record = Task(id=task_id, title=task.title, kind=task.kind, status=task.status, summary=task.summary,
                   depends_on=task.depends_on)
@@ -113,10 +120,6 @@ def _sync_history(rows: List[IndexRow], local, apply: bool, verb: str, lines: Li
         lines.append(f"{verb}close: {row.task.id} record status {record.status} -> {row.task.status}, as its row says")
         closed += 1
     return closed
-
-
-def _linked(row: IndexRow) -> bool:
-    return row.task.external is not None and row.task.external.provider not in ("local", None)
 
 
 def _git(root: str, *args: str) -> Optional[str]:

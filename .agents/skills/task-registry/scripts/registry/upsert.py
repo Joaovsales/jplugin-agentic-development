@@ -20,7 +20,7 @@ project already set.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import List, Optional, Tuple
 
@@ -300,7 +300,8 @@ def _upsert_task_result(
     refresh = None
     # An external create obtains its address from the provider. Keep the
     # creation path, including publication of an unlinked, prewritten row.
-    if not preserve_existing and merged.external is not None and (
+    # A tracker index refreshes only a row that already holds the id, and adds none.
+    if not preserve_existing and merged.external is not None and not (tracker and row is None) and (
         existing is not None or (row is not None and destination == LOCAL_PENDING)
     ):
         projected = merged
@@ -327,6 +328,8 @@ def _upsert_task_result(
         if preserved is not None:
             return preserved
         merged, action = _merge_blocker(existing, task)
+        if existing is None and pending is not None:
+            merged, _ = _merge_blocker(pending.with_(external=None), _filled_from(pending, task))
         if published is not None and published.provider == provider.name:
             merged = merged.with_(external=published)
 
@@ -342,7 +345,12 @@ def _upsert_task_result(
         return _persist_failure(merged, destination, existing, exc)
 
     if preserve_existing:
-        return _structured_success(config, target, destination, action, written, append=not tracker)
+        result = _structured_success(config, target, destination, action, written, append=not tracker)
+        if not (tracker and destination == EXTERNAL and result.code == 0):
+            return result
+        extra: List[str] = []
+        code = _after_publication(config, target, written, None, extra)
+        return replace(result, lines=result.lines + tuple(extra), code=code)
 
     index_outcome = _sync_index(config, written, refresh=refresh, plan=plan, append=not tracker)
     lines = [f"upsert: {action} {written.id} ({destination}); {index_outcome}"]

@@ -22,6 +22,7 @@ cat > "$R/tasks/todo.md" <<'TODO'
 - [ ] Colour LUT loader <!-- task-id: recipe.color-lut --> — the crash ([#43](https://github.com/fixture-owner/fixture-repo/issues/43))
 - [ ] A local task <!-- task-id: local.one --> — kept locally ([local.one](tasks/details/local.one.md))
 - [ ] A plain row nobody filed
+- [ ] Reopened work <!-- task-id: drift.one --> — open row, done record ([drift.one](tasks/details/drift.one.md))
 - [x] A finished task <!-- task-id: done.one --> — shipped ([done.one](tasks/details/done.one.md))
 
 ## Lane: fix — an old goal
@@ -32,6 +33,8 @@ printf '# A local task\n\n<!-- task-registry:begin -->\ntask-id: local.one\nkind
   > "$R/tasks/details/local.one.md"
 printf '# A finished task\n\n<!-- task-registry:begin -->\ntask-id: done.one\nkind: task\n<!-- task-registry:end -->\n\n- status: done\n' \
   > "$R/tasks/details/done.one.md"
+printf '# Reopened work\n\n<!-- task-registry:begin -->\ntask-id: drift.one\nkind: task\n<!-- task-registry:end -->\n\n- status: done\n' \
+  > "$R/tasks/details/drift.one.md"
 git -C "$R" add -A && git -C "$R" commit -qm base
 SHA="$(git -C "$R" rev-parse --short HEAD)"
 cp "$R/tasks/details/done.one.md" "$R/history.before"
@@ -45,6 +48,7 @@ assert_contains "$output" "issue: recipe.morph-live-grid is open as github:42; r
 assert_contains "$output" "drift: recipe.color-lut row open, github:43 closed" "retire-index (AC6): a row whose issue is closed is reported as drift"
 assert_contains "$output" "kept: local.one pending record tasks/details/local.one.md" "retire-index (AC6): a local row keeps its pending record"
 assert_contains "$output" "would write: task.a-plain-row-nobody-filed pending record" "retire-index (AC6): a plain row gets a pending record"
+assert_contains "$output" "would reopen: drift.one record status done -> open" "retire-index (AC6): an open row whose record says done reopens the record"
 assert_contains "$output" "git show $SHA:tasks/todo.md" "retire-index (AC6): the pre-retirement sha is printed"
 assert_file_exists "$R/tasks/todo.md" "retire-index: the dry run deletes nothing"
 assert_file_absent "$R/tasks/details/task.a-plain-row-nobody-filed.md" "retire-index: the dry run writes nothing"
@@ -57,7 +61,8 @@ assert_file_exists "$R/tasks/details/local.one.md" "retire-index (AC6): the loca
 assert_file_exists "$R/tasks/details/task.a-plain-row-nobody-filed.md" "retire-index (AC6): the plain row's pending record is written"
 assert_eq "$(cat "$R/history.before")" "$(cat "$R/tasks/details/done.one.md")" "retire-index (AC6): a history record is untouched"
 run sh -c 'cd "$1" && PATH="/nonexistent:$PATH" "$2" "$3" list --offline --repo "$1"' sh "$R" "$PY" "$CLI"
-assert_contains "$output" "2 pending publication" "retire-index (AC6): two pending records in all"
+assert_contains "$output" "3 pending publication" "retire-index (AC6): the local, plain and reopened rows are the pending records"
+assert_file_contains "$R/tasks/details/drift.one.md" "status: open" "retire-index (AC6): the open row's record is reopened, so its work survives"
 
 printf '\n--- a second run, and the preconditions ---\n'
 retire --apply

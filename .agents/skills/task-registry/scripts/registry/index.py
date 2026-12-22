@@ -579,6 +579,11 @@ PLAN_HEADING_RE = re.compile(r"^##\s+Plan:")
 SPEC_LINE_RE = re.compile(r"^>\s*Spec:\s*(?P<path>\S+)")
 
 
+def is_tracker_linked(task: Task) -> bool:
+    """Whether `task` names an issue in a tracker, not a local `tasks/details/` record."""
+    return task.external is not None and task.external.provider != "local"
+
+
 def is_pending(task: Task, row: Optional[IndexRow] = None) -> bool:
     """Whether a `tasks/details/<id>.md` record is unpublished work, not history.
 
@@ -591,8 +596,7 @@ def is_pending(task: Task, row: Optional[IndexRow] = None) -> bool:
         return False
     if row is None:
         return True
-    linked = row.task.external is not None and row.task.external.provider != "local"
-    return row.task.status in ACTIVE_STATUSES and not linked
+    return row.task.status in ACTIVE_STATUSES and not is_tracker_linked(row.task)
 
 
 def feature_issue_ref(plan_text: str, spec_path: Optional[str] = None) -> Optional[Tuple[str, Optional[str]]]:
@@ -626,7 +630,7 @@ def feature_issue_ref(plan_text: str, spec_path: Optional[str] = None) -> Option
             return match.group("ref"), None
     rows = TaskIndex("plan", "\n".join(head)).rows
     for row in rows:
-        if row.task.external is not None and row.task.external.provider != "local":
+        if is_tracker_linked(row.task):
             return (row.task.external.url or row.task.external.id), row.task.id
     return None
 

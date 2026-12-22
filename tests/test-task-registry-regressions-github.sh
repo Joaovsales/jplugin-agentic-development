@@ -544,6 +544,38 @@ assert_file_contains "$T/tasks/plans/solo.md" "github.com/fixture-owner/fixture-
 assert_eq "6" "$(wc -l < "$T/tasks/plans/solo.md" | tr -d ' ')" "tracker (AC2): the plan file gains no row"
 assert_file_absent "$T/tasks/todo.md" "tracker (AC2): no command of this case writes tasks/todo.md"
 
+# An update to an issue that already exists, with no row anywhere, adds none.
+out="$(treg "$T" upsert render.dither-strategy --title "Dither decided" --apply --approve 2>&1)"
+assert_contains "$out" "updated render.dither-strategy (external); no index row (the tracker is the index)" \
+  "tracker (AC1): updating an existing issue reports no index row"
+assert_file_absent "$T/tasks/todo.md" "tracker (AC1): updating an existing issue never recreates tasks/todo.md"
+
+# The escalation path (preserve_existing) publishes a pending record and removes it too.
+E="$(tracker_fixture true)"
+treg "$E" upsert esc.pending --title "Escalated later" --summary "Held body." --apply >/dev/null 2>&1
+assert_file_exists "$E/tasks/details/esc.pending.md" "tracker (AC7): the escalation fixture starts pending"
+esc="$(cd "$E" && PATH="$E/bin:$PATH" GH_MOCK_DIR="$E/ghdata" GH_MOCK_LOG="$E/gh.log" "$PY" - <<'PYEOF'
+from registry.config import FILE_INDEX, TRACKER_INDEX, load_config
+from registry.detail import Registry
+from registry.model import Task
+from registry.providers import build_provider
+from registry.providers.base import WriteGate
+from registry import upsert
+
+config = load_config(".")
+provider = build_provider("github", config, WriteGate(apply=True, require_approval=True, approved=True))
+result = upsert.upsert_task_result(Registry(config, provider, index_owner=TRACKER_INDEX),
+                                   Task(id="esc.pending", title="Escalated later"), apply=True)
+print("disposition=" + str(result.disposition), "code=" + str(result.code))
+print("\n".join(result.lines))
+PYEOF
+)"
+assert_contains "$esc" "disposition=external code=0" "tracker (AC7): the escalation path publishes the pending record"
+assert_contains "$esc" "removed its pending record tasks/details/esc.pending.md" \
+  "tracker (AC7): the escalation path removes the published task's pending record"
+assert_file_absent "$E/tasks/details/esc.pending.md" "tracker (AC7): no escalated task is both published and pending"
+assert_file_contains "$E/gh.log" "Held body." "tracker (AC7): the escalated issue keeps the pending record's body"
+
 # D1: an auto-detected GitHub provider keeps the file index and its rows.
 A="$(registry_repo)"
 install_gh_mock "$A"
