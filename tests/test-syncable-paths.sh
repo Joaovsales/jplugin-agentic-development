@@ -169,7 +169,7 @@ f=".agents/skills/build/scripts/bootstrap-worktree.sh"
 assert_eq "100755" "$(git ls-files -s "$f" | awk '{print $1}')" \
   "$f is tracked executable in the git index"
 
-# --- the CI mirror's apply step writes three files and names vendored copies ---
+# --- the CI mirror's apply step writes four files and names vendored copies ---
 # specs/plugin-resolved-payload.md AC5. The harness runs from the install, so
 # the workflow copies nothing under .agents/ or .claude/agents/, deletes nothing,
 # and names each root still holding a copy of a template path for the PR body.
@@ -188,6 +188,15 @@ awk '/^ *- name: Apply managed files/ { step = 1; next }
      body && /^ *- name:/ { exit }
      body { sub(/^          /, ""); print }' "$WORKFLOW" > "$APPLY"
 if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
+  # template_clone <project> -> the step's `.tpl-sync` clone: a repository, as
+  # the fetch step's `git clone` leaves it, so the stamp can name its commit.
+  template_clone() {
+    mkdir -p "$1/.tpl-sync"
+    cp -R .agents .claude .claude-plugin AGENTS.md "$1/.tpl-sync/"
+    git -C "$1/.tpl-sync" init -q && git -C "$1/.tpl-sync" add -A
+    git -C "$1/.tpl-sync" -c user.name=t -c user.email=t@example.invalid commit -qm tpl
+    git -C "$1/.tpl-sync" rev-parse HEAD
+  }
   PROJ="$(fixture_repo)"
   mkdir -p "$PROJ/.agents/skills/build" "$PROJ/.agents/skills/mine" "$PROJ/.claude"
   printf 'an older build skill\n' > "$PROJ/.agents/skills/build/SKILL.md"
@@ -196,8 +205,7 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   sed 's/^Interactive work starts/OLD RULES. Interactive work starts/' AGENTS.md > "$PROJ/AGENTS.md"
   printf '# old inline rules\n' > "$PROJ/CLAUDE.md"
   git -C "$PROJ" add -A
-  mkdir -p "$PROJ/.tpl-sync"
-  cp -R .agents .claude AGENTS.md "$PROJ/.tpl-sync/"
+  TPL_SHA="$(template_clone "$PROJ")"
   ( cd "$PROJ" && GITHUB_OUTPUT="$SYNC_BOX/outputs" bash -e "$APPLY" ) > "$SYNC_BOX/apply.log" 2>&1 </dev/null
   assert_eq "0" "$?" "CI apply: the workflow's apply step succeeds"
   assert_file_contains "$SYNC_BOX/outputs" 'vendored= `.agents/skills/`' \
@@ -218,14 +226,18 @@ if [ "$(head -n 1 "$APPLY")" = "set -euo pipefail" ]; then
   assert_eq "@AGENTS.md" "$(cat "$PROJ/CLAUDE.md")" "CI apply: CLAUDE.md is the pointer"
   assert_file_not_matches "$PROJ/AGENTS.md" "OLD RULES" "CI apply: the managed block is replaced"
   assert_file_absent "$PROJ/.tpl-sync" "CI apply: the template checkout is removed"
+  assert_file_contains "$PROJ/.agents/.jplugin-version" "\"commit\": \"$TPL_SHA\"" \
+    "CI apply: the stamp names the template commit that landed (#534)"
+  assert_file_contains "$PROJ/.agents/.jplugin-version" \
+    "\"version\": \"$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json)\"" \
+    "CI apply: the stamp names the template's plugin version"
 
   OWN="$(fixture_repo)"
   mkdir -p "$OWN/.agents/skills/mine"
   printf 'own\n' > "$OWN/.agents/skills/mine/SKILL.md"
   cp AGENTS.md "$OWN/AGENTS.md"; printf '@AGENTS.md\n' > "$OWN/CLAUDE.md"
   git -C "$OWN" add -A
-  mkdir -p "$OWN/.tpl-sync"
-  cp -R .agents .claude AGENTS.md "$OWN/.tpl-sync/"
+  template_clone "$OWN" >/dev/null
   ( cd "$OWN" && GITHUB_OUTPUT="$SYNC_BOX/own-outputs" bash -e "$APPLY" ) > "$SYNC_BOX/own-apply.log" 2>&1 </dev/null
   assert_eq "0" "$?" "CI apply: a project with only its own skills syncs"
   assert_file_absent "$SYNC_BOX/own-outputs" \
