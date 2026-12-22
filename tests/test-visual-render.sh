@@ -101,6 +101,9 @@ LPAGE="$(cat "$TMP/links.html" 2>/dev/null)"
 assert_contains "$LPAGE" '<a href="https://example.com/pr/1" target="_blank" rel="noopener">Upstream</a>' "links: a reference opens in a new tab"
 assert_not_contains "$LPAGE" 'javascript:' "links: a javascript: URL is dropped"
 
+assert_eq "" "$(find "$SKILLS/visual-recap" "$SKILLS/visual-plan" "$SKILLS/html-presentation" -name __pycache__)" \
+  "render: importing the shared shell leaves no __pycache__ in the skill tree"
+
 # 6. a tree without the shared theme fails loudly instead of falling back to another design
 BARE="$TMP/bare"
 mkdir -p "$BARE/.agents/skills"

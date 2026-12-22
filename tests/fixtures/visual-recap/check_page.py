@@ -61,6 +61,14 @@ def check_view(page, url, width, scheme, shots):
     if colour in ("", page.evaluate("getComputedStyle(document.body).color")):
         problems.append("%s: diff additions are not coloured" % tag)
 
+    summary = page.locator("main .sec > details > summary").first
+    summary.focus()
+    page.keyboard.press("Enter")
+    closed = summary.evaluate("s => !s.parentElement.open")
+    page.keyboard.press("Enter")
+    if not closed or not summary.evaluate("s => s.parentElement.open"):
+        problems.append("%s: Enter on a section heading does not toggle it" % tag)
+
     page.locator('[data-action="collapse"]').click()
     if page.locator("main details[open]").count():
         problems.append("%s: Collapse all left a section open" % tag)

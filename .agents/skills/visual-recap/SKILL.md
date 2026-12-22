@@ -60,7 +60,7 @@ python3 <this skill>/scripts/visual-render.py \
     -o tasks/recaps/<branch-slug>.recap.html
 ```
 
-`visual-render.py` renders the page in the shared jplugin page design that `/visual-plan` uses: it inlines `<jplugin root>/references/jplugin-theme.css` and the plan page's navigation script, so a recap and a plan read alike in light and dark. It colours `+`/`−` diff lines at render time and builds the `keychange-*` tab set; body markdown is `html-presentation`'s subset. No CDN, no external assets; an install without the theme fails loudly rather than falling back to another design.
+`visual-render.py` renders the page in the shared jplugin page design that `/visual-plan` uses: it builds the page from visual-plan's page shell (`<jplugin root>/references/jplugin-theme.css`, the masthead, contents, section and disclosure markup, and the page script), so a recap and a plan read alike in light and dark. It colours `+`/`−` diff lines at render time and builds the `keychange-*` tab set; body markdown is `html-presentation`'s subset. No CDN, no external assets; an install without the theme fails loudly rather than falling back to another design.
 
 ### 4. Report
 
@@ -85,6 +85,6 @@ Print the artifact's absolute path (`tasks/recaps/<branch-slug>.recap.html`) so 
 
 ## Integration
 
-- **Calls**: `<this skill>/scripts/visual-render.py`, which reads `<jplugin root>/references/jplugin-theme.css`, `../visual-plan/scripts/plan_page.js` and `html-presentation`'s markdown subset.
+- **Calls**: `<this skill>/scripts/visual-render.py`, which builds on `../visual-plan/scripts/plan_page.py` (the shared page shell and `<jplugin root>/references/jplugin-theme.css`) and `html-presentation`'s markdown subset.
 - **Pairs with**: `/visual-plan` (pre-implementation counterpart), `/wrap-up-session` (recap can be generated before or alongside wrap-up).
 - **Output**: `tasks/recaps/<branch-slug>.recap.html` — gitignored by default (transient artifact).

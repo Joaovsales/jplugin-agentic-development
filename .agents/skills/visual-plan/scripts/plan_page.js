@@ -1,5 +1,5 @@
-/* Visual plan page script: disclosure controls, deep links, navigation, copy.
-   Inlined by plan_render.py. No network, no dependencies; every feature
+/* jplugin page script: disclosure controls, deep links, navigation, copy, review.
+   Inlined by plan_page.render_shell into visual plans and visual recaps. No network, no dependencies; every feature
    degrades to the plain <details> page when the script cannot run. */
 
 // Review state: pure helpers, kept apart from the DOM so they can be tested alone.

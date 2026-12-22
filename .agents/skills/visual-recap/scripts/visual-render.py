@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Render a visual recap model (JSON) into one self-contained HTML page.
 
-The page uses the jplugin page design every visual plan uses: the shared theme
-(<jplugin root>/references/jplugin-theme.css) and the plan page's navigation
-script (visual-plan/scripts/plan_page.js) are inlined, so a recap and a plan
-read alike. Only the content is recap-specific: the html-presentation JSON
+The page is built from visual-plan's page shell (plan_page.render_shell and its
+pieces): the shared theme (<jplugin root>/references/jplugin-theme.css), the
+masthead, contents, section and disclosure markup and the page script, so a
+recap and a plan read alike. Only the content is recap-specific: the html-presentation JSON
 schema, its markdown subset (html-presentation's md_to_html), ``+``/``-``
 colouring for fenced ``diff`` blocks, and one tab set per run of consecutive
 ``keychange-*`` sections.
@@ -19,15 +19,17 @@ import html
 import importlib.util
 import json
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List
 from urllib.parse import urlsplit
 
+sys.dont_write_bytecode = True  # never leave __pycache__ in an installed skill tree
 SKILLS = Path(__file__).resolve().parents[2]
-THEME_CSS = SKILLS.parent / "references" / "jplugin-theme.css"
-PAGE_JS = SKILLS / "visual-plan" / "scripts" / "plan_page.js"
 GENERATOR = SKILLS / "html-presentation" / "scripts" / "generate-presentation.py"
+sys.path.insert(0, str(SKILLS / "visual-plan" / "scripts"))
+import plan_page as shell  # noqa: E402  (the shared page shell, beside this skill)
 
 KEYCHANGE = "keychange-"
 
@@ -96,40 +98,10 @@ RECAP_JS = """
 })();
 """.strip()
 
-PAGE = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>{title}</title>
-<style>{css}
-{recap_css}</style>
-</head>
-<body class="plan recap">
-<a class="skip" href="#main">Skip to content</a>
-<header class="masthead">{masthead}</header>
-<div class="shell">{toc}<main id="main">
-{main}
-</main>
-</div>
-<script>{recap_js}</script>
-<script>{page_js}</script>
-</body>
-</html>
-"""
-
-
-def read_asset(path: Path) -> str:
-    """A shared page asset; a missing one is an error, never a fallback design."""
-    if not path.is_file():
-        raise FileNotFoundError("visual-recap needs %s, which this install does not have" % path)
-    return path.read_text(encoding="utf-8")
-
-
 def load_markdown() -> Callable[[str], str]:
     """html-presentation's markdown subset, the language a recap's body_md is written in."""
-    read_asset(GENERATOR)
+    if not GENERATOR.is_file():
+        raise FileNotFoundError("visual-recap needs %s, which this install does not have" % GENERATOR)
     spec = importlib.util.spec_from_file_location("generate_presentation", GENERATOR)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -149,7 +121,11 @@ def color_diff(markup: str) -> str:
 
 def safe_href(url: str) -> str:
     """http(s), fragment or relative links only: a recap never carries a script URL."""
-    return url if urlsplit(url.strip()).scheme.lower() in ("", "http", "https") else "#"
+    try:
+        scheme = urlsplit(url.strip()).scheme.lower()
+    except ValueError:
+        return "#"
+    return url if scheme in ("", "http", "https") else "#"
 
 
 class Page:
@@ -159,21 +135,11 @@ class Page:
         self.data = data
         self.md = lambda text: color_diff(md(text or ""))
         self.toc: List[tuple] = []
-        self.used = set(("main",))
+        self.slug = shell.Slugs()
 
-    def slug(self, text: str) -> str:
-        base = re.sub(r"[^a-z0-9_-]+", "-", text.lower()).strip("-") or "section"
-        sid, n = base, 2
-        while sid in self.used:
-            sid, n = "%s-%d" % (base, n), n + 1
-        self.used.add(sid)
-        return sid
-
-    def section(self, sid: str, title: str, inner: str, count: str = "") -> str:
+    def section(self, sid: str, title: str, inner: str, kind: str = "generic") -> str:
         self.toc.append((sid, title))
-        extra = '<span class="sec-count">%s</span>' % count if count else ""
-        return ('<section class="sec" id="%s"><details class="sec-body" open><summary><h2>%s</h2>%s'
-                "</summary>%s</details></section>" % (html.escape(sid), html.escape(title), extra, inner))
+        return shell.section_wrap(sid, title, inner, kind, True)
 
     def keychanges(self, group: List[Dict[str, Any]]) -> str:
         tabs, panels = [], []
@@ -187,7 +153,7 @@ class Page:
                           "<h3>%s</h3>%s</section>" % (pid, pid, title, self.md(sec.get("body_md"))))
         inner = ('<div class="tabset" data-tabset><div class="tab-btns" role="tablist" aria-label="Key changes" hidden>'
                  "%s</div>%s</div>" % ("".join(tabs), "".join(panels)))
-        return self.section(self.slug("key-changes"), "Key changes", inner, str(len(group)))
+        return self.section(self.slug("key-changes"), "Key changes", inner, "keychanges")
 
     def sections(self) -> List[str]:
         out, run = [], []
@@ -253,22 +219,11 @@ class Page:
                 "<span>%s: %s</span>" % (html.escape(str(k)), html.escape(str(v))) for k, v in meta.items()))
         return "".join(lines)
 
-    def toc_nav(self) -> str:
-        items = "".join('<li><a href="#%s">%s</a></li>' % (html.escape(sid), html.escape(t)) for sid, t in self.toc)
-        return ('<nav class="toc" aria-label="Contents"><details class="toc-menu" open><summary>Contents</summary>'
-                "<ol>%s</ol></details></nav>" % items)
-
     def render(self) -> str:
-        controls = ('<div class="controls" role="toolbar" aria-label="Disclosure">'
-                    '<button type="button" class="btn" data-action="expand">Expand all</button>'
-                    '<button type="button" class="btn" data-action="collapse">Collapse all</button></div>')
         body = self.sections() + [self.code_blocks(), self.reflection(), self.references()]
-        main = "\n".join(p for p in [self.lead(), controls] + body if p)
-        return PAGE.format(
-            title=html.escape(self.data.get("title", "Visual recap")), css=read_asset(THEME_CSS),
-            recap_css=RECAP_CSS, masthead=self.masthead(), toc=self.toc_nav(), main=main,
-            recap_js=RECAP_JS, page_js=read_asset(PAGE_JS),
-        )
+        main = "\n".join(p for p in [self.lead(), shell.render_controls(blockers=False)] + body if p)
+        return shell.render_shell(self.data.get("title", "Visual recap"), self.masthead(),
+                                  shell.toc_nav(self.toc), main, RECAP_CSS, RECAP_JS)
 
 
 def main() -> None:

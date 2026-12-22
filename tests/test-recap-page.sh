@@ -15,6 +15,10 @@ set -u
 
 RENDER="$(under_test .agents/skills/visual-recap/scripts)/visual-render.py"
 FIX="$(under_test tests/fixtures/visual-recap)"
+# the shared page shell the recap is built from: a change there re-runs this check
+under_test .agents/references/jplugin-theme.css >/dev/null
+under_test .agents/skills/visual-plan/scripts/plan_page.py >/dev/null
+under_test .agents/skills/visual-plan/scripts/plan_page.js >/dev/null
 PY="${PLAN_PAGE_PYTHON:-$TEST_PYTHON}"
 BROWSER=()
 [ -n "${PLAN_PAGE_CHANNEL:-}" ] && BROWSER+=(--channel "$PLAN_PAGE_CHANNEL")
