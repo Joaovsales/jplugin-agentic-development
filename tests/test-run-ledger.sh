@@ -418,7 +418,7 @@ assert_refused 1 "--lane-from" "--lane-from outside a git work tree is refused, 
 assert_refused 1 "invalid lane" "a stored lane that is not a lane name is refused on load" -- \
   "$PY" "$SCRIPT" stats --ledger "$R/runs"
 for doc in .agents/skills/wrap-up-session/SKILL.md .agents/skills/build/references/run-ledger.md; do
-  assert_file_contains "$(under_test "$doc")" "--lane-from tasks/todo.md" "$doc records the run with the /go lane"
+  assert_file_contains "$(under_test "$doc")" "--lane-from tasks/lanes/<branch-slug>.md" "$doc records the run with the /go lane"
 done
 end_case
 
