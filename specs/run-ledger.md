@@ -159,6 +159,7 @@ receive -> ledger : record --branch B --base HEAD --parent parent
 | `slices` | list of `{id, attempts, agent_result, verification_result, slice_result, label}` | label and slice_result equal `slice_outcome.derive(agent, verification)` | `--slice` parser |
 | `sessions` | list of `{id, tokens}`, one per session id | `tokens` is `{model: {input, cache_write_5m, cache_write_1h, cache_read, output}}` summed from the session's transcript and sub-agent files, or `"unknown"` when no transcript was readable — never a stand-in 0; recording the same session again replaces its entry (#566, #535) | `--session`, through `read_transcript.session_usage` |
 | `tokens`, `cost_usd` | int ≥ 0 / number ≥ 0 or `"unknown"`, optional | written by records before `sessions` existed; validated on load, read by nothing | `load_record` |
+| `lane` | lane name `[a-z][a-z0-9-]*`, optional | the `/go` lane that produced the run; absent when no `/go` key line was added on the branch (specs/go-lane-record.md) | `--lane`, `--lane-from`, `load_record` |
 | `recorded_at` | ISO-8601 UTC | set on first record, kept after | `record` |
 | `candidates` | `{slice id: [entry]}`, optional | one entry per candidate with rank, selected, the three outcomes, measurements and reason; `record` keeps it (specs/parallel-candidates.md) | `candidates.py rank` through `add_candidates` only |
 | `human_result` | `null`, `changes_requested`, `merged`, `closed` | follows the transition table | `decide` only |
