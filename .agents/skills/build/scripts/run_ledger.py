@@ -57,7 +57,8 @@ FINAL = ("merged", "closed")
 OUTCOME_VALUES = (TRUE, FALSE, UNKNOWN)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
-SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 USAGE_FIELDS = ("tokens", "cost_usd")
 # The session recap's snapshot line (session_recap.py SCHEMA and TOKEN_KEYS; a test pins the match).
 RECAP_SCHEMA = 1

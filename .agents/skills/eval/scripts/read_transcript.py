@@ -80,7 +80,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 import re
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -99,7 +99,8 @@ TRANSCRIPT_FILE = "transcript.jsonl"
 # The classes an API message is billed by, each at its own rate (`billed_tokens`).
 BILLING_CLASSES = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
 FAST_SUFFIX = "/fast"
-SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 OUTCOME_FILE = "outcome.json"
 
 # `toolUseResult.type` values that are not text and therefore not a read into
@@ -683,11 +684,7 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
     if is_subagent is None:
         is_subagent = SUBAGENTS_DIR in path.replace("\\", "/").split("/")
     b = _TranscriptBuilder(path, is_subagent)
-    header = pi_header(path)
-    if header is not None and not SESSION_ID_RE.fullmatch(header["id"]):
-        # Pi's --session-id also takes `.`; the ledger and the recap key on plain names only.
-        raise TranscriptDrift(path, 1, f"Pi session id {header['id']!r} is not a plain name")
-    absorb = _absorb_pi if header is not None else _absorb
+    absorb = _absorb_pi if pi_header(path) else _absorb
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line_no, line in enumerate(fh, 1):
             line = line.strip()
@@ -892,17 +889,19 @@ def _bill(b: _TranscriptBuilder, model: str, billed: Mapping[str, int]) -> None:
 
 def _copied(ts: str, started: str) -> bool:
     """True when an entry's timestamp is before its session's header: a fork's copy."""
-    at, start = _instant(ts), _instant(started)
+    at, start = parse_instant(ts), parse_instant(started)
     return at is not None and start is not None and at < start
 
 
-def _instant(ts: str) -> Optional[datetime]:
-    """An ISO 8601 timestamp as an aware instant, or None when it does not parse."""
+def parse_instant(text: object) -> Optional[datetime]:
+    """An aware datetime from an ISO 8601 instant with an offset or `Z`, else None."""
+    if not isinstance(text, str) or not text:
+        return None
     try:
-        at = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        value = datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
     except ValueError:
         return None
-    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo is not None else None
 
 
 def pi_billed_tokens(usage: object) -> Dict[str, int]:

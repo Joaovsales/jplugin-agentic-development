@@ -546,8 +546,13 @@ printf '%s\n' '{"type": "session", "version": 3, "id": "fix.export", "timestamp"
   > "$DOT/--home-alice--/2026-12-09T10-00-00-000Z_fix.export.jsonl"
 D3="$(new_store)"
 sr window --data "$D3" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
-assert_refused 2 "'fix.export' is not a plain name" "a Pi session id the ledger cannot key on exits 2, never a silent zero" -- \
-  sr local --data "$D3" --source laptop-pi --root "$DOT"
+run sr local --data "$D3" --source laptop-pi --root "$DOT"
+assert_exit 0 "a Pi session id holding a dot, as Pi's --session-id allows, is read"
+assert_eq "fix.export" "$(lget "$D3/.pending/laptop-pi/light.jsonl" fix.export 'd["session_id"]')" \
+  "a dotted Pi id keys its line, not the file name"
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$(fixture_dir)" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI2 --session fix.export
+assert_exit 0 "the run ledger records a dotted Pi id"
 end_case
 
 # ===========================================================================

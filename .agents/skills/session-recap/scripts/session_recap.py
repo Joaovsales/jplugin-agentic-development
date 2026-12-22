@@ -91,15 +91,7 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-def parse_instant(text: object) -> Optional[dt.datetime]:
-    """An aware datetime from an ISO 8601 instant with an offset or `Z`, else None."""
-    if not isinstance(text, str) or not text:
-        return None
-    try:
-        value = dt.datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
-    except ValueError:
-        return None
-    return value if value.tzinfo is not None else None
+parse_instant = read_transcript.parse_instant
 
 
 def utc_iso(value: dt.datetime) -> str:
