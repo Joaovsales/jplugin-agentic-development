@@ -62,7 +62,8 @@ string or text blocks (a `/skill:<name>` arrives expanded, opening with
 `toolCall` (`id`, `name`, `arguments`) blocks beside `model` and `usage`
 (`input`, `output`, `cacheRead`, `cacheWrite`, `cacheWrite1h` ⊆ `cacheWrite`).
 A `toolResult` message, a `usage` entry and a `compaction` or
-`branch_summary` entry may carry `usage` too, all billed (`_absorb_pi`). Pi
+`branch_summary` entry may carry `usage` too, all billed (`_absorb_pi`), except
+the copy of its parent's path a forked or cloned session opens with. Pi
 logs no sub-agent files and no Read metadata, so a Pi `Transcript` has no
 classified calls.
 
@@ -79,6 +80,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import re
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -468,8 +470,7 @@ def pi_header(path: str) -> Optional[dict]:
             rec = json.loads(fh.readline())
     except (OSError, ValueError):
         return None
-    if isinstance(rec, dict) and rec.get("type") == "session" \
-            and isinstance(rec.get("id"), str) and SESSION_ID_RE.fullmatch(rec["id"]):
+    if isinstance(rec, dict) and rec.get("type") == "session" and isinstance(rec.get("id"), str):
         return rec
     return None
 
@@ -646,6 +647,7 @@ class _TranscriptBuilder:
     calls: Dict[str, Call] = field(default_factory=dict)
     message_ids: Set[str] = field(default_factory=set)
     model: str = "unknown"    # Pi: the last assistant turn's model, billed for usage that names none
+    started: Optional[str] = None    # Pi: the header's timestamp; an entry before it was copied by a fork
 
     def finish(self) -> Transcript:
         self.pending.clear()    # a result whose use never came is in `results` and nowhere else
@@ -681,7 +683,11 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
     if is_subagent is None:
         is_subagent = SUBAGENTS_DIR in path.replace("\\", "/").split("/")
     b = _TranscriptBuilder(path, is_subagent)
-    absorb = _absorb_pi if pi_header(path) else _absorb
+    header = pi_header(path)
+    if header is not None and not SESSION_ID_RE.fullmatch(header["id"]):
+        # Pi's --session-id also takes `.`; the ledger and the recap key on plain names only.
+        raise TranscriptDrift(path, 1, f"Pi session id {header['id']!r} is not a plain name")
+    absorb = _absorb_pi if header is not None else _absorb
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line_no, line in enumerate(fh, 1):
             line = line.strip()
@@ -764,12 +770,7 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
                 b.message_ids.add(message_id)
             if not isinstance(usage, dict) and message.get("model") != "<synthetic>":
                 b.no_usage_messages += 1
-            billed = billed_tokens(usage)
-            b.total_tokens += sum(billed.values())
-            if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
-                per_model = b.usage_by_model.setdefault(_model_key(message, usage), dict.fromkeys(BILLING_CLASSES, 0))
-                for cls, count in billed.items():
-                    per_model[cls] += count
+            _bill(b, _model_key(message, usage), billed_tokens(usage))
     if not inline_sidechain:
         _absorb_text(b, kind, rec, content, ts if isinstance(ts, str) else None)
     if not isinstance(content, list):
@@ -817,12 +818,19 @@ _PI_BILLED_ENTRIES = ("usage", "compaction", "branch_summary")
 def _absorb_pi(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
     """One Pi session entry; the header line gives only its start time (`session_id` reads its id).
 
-    Every entry of the file is billed, an abandoned branch's included: Pi keeps
-    them all in one file, and the provider billed each. Usage that names no
-    model (a compaction's, a tool's nested work) is billed to the model of the
-    last assistant turn before it."""
+    Every entry the session wrote is billed, an abandoned branch's included: Pi
+    keeps them all in one file, and the provider billed each. A `/fork`,
+    `/clone` or `--fork` session opens with a copy of its parent's path, each
+    entry keeping its own timestamp, which is before the new header's: those
+    are the parent's turns, billed in the parent's file, so they are skipped
+    whole. Usage that names no model (a compaction's, a tool's nested work) is
+    billed to the model of the last assistant turn before it."""
     ts = rec.get("timestamp") if isinstance(rec.get("timestamp"), str) else None
     kind = rec.get("type")
+    if kind == "session":
+        b.started = ts
+    elif ts and b.started and _copied(ts, b.started):
+        return
     if ts:
         b.first_timestamp = b.first_timestamp or ts
         b.last_timestamp = ts
@@ -870,12 +878,31 @@ def _absorb_pi(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
 
 
 def _bill_pi(b: _TranscriptBuilder, model: str, usage: object) -> None:
-    billed = pi_billed_tokens(usage)
+    _bill(b, model, pi_billed_tokens(usage))
+
+
+def _bill(b: _TranscriptBuilder, model: str, billed: Mapping[str, int]) -> None:
+    """Add one API message's billed tokens to the file's total and to its model's row."""
     b.total_tokens += sum(billed.values())
-    if any(billed.values()):
+    if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
         per_model = b.usage_by_model.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
         for cls, count in billed.items():
             per_model[cls] += count
+
+
+def _copied(ts: str, started: str) -> bool:
+    """True when an entry's timestamp is before its session's header: a fork's copy."""
+    at, start = _instant(ts), _instant(started)
+    return at is not None and start is not None and at < start
+
+
+def _instant(ts: str) -> Optional[datetime]:
+    """An ISO 8601 timestamp as an aware instant, or None when it does not parse."""
+    try:
+        at = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
 def pi_billed_tokens(usage: object) -> Dict[str, int]:
