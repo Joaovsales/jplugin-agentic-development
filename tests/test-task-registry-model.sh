@@ -418,6 +418,16 @@ for case in range(3000):
         task.id, task.external, task.depends_on, task.status
     ) or not read.title.strip():
         failures.append((title, row, [p.message for p in index.problems]))
+    # The refresh path upsert writes through: a new row, then a change to it
+    # that keeps the summary already in the file.
+    try:
+        empty = TaskIndex("todo.md", "", "tasks/todo.md")
+        added = empty.plan_refresh(None, task, keep_summary=False).replacement
+        held = TaskIndex("todo.md", added + "\n", "tasks/todo.md")
+        renamed = task.with_(title=text(12) + "x", status="open")
+        held.plan_refresh(held.by_id(task.id), renamed, keep_summary=True)
+    except Exception as exc:
+        failures.append((title, "plan_refresh", str(exc)))
 print(f"generated-failures={len(failures)}")
 for failure in failures[:3]:
     print(f"generated-example={failure!r}")

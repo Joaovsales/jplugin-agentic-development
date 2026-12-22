@@ -246,11 +246,27 @@ class TaskIndex:
         original = self._row_source(row) if row else None
         retained = keep_summary and old is not None
         indent = row.indent if row else ""
-        # Render metadata first so the parser consumes it before any
-        # lookalike syntax in the summary.
-        replacement, bare = _render(task.with_(summary=""), indent)
-        title = bare.title
-        expected_summary = old.summary if retained else _render(task, indent)[1].summary
+        # A summary already in the file is written back as it stands, its
+        # continuation lines included; a new one is rendered like any row text.
+        kept = old is not None and (retained or _one_line(task.summary) == old.summary)
+        continuation = ""
+        try:
+            if kept:
+                detail, _ = _continuation_lines(self._lines, row.line - 1, len(row.indent))
+                inline = old.summary
+                if detail:
+                    inline = inline[: -len(" ".join(detail))].rstrip()
+                    continuation = "\n" + "\n".join(self._lines[row.line : row.end_line])
+                replacement, written = _render(
+                    task.with_(summary=inline), indent, summary_last=True, verbatim_summary=True
+                )
+                expected_summary = old.summary
+            else:
+                replacement, written = _render(task, indent, summary_last=True)
+                expected_summary = written.summary
+        except TaskModelError as exc:
+            raise self._refresh_refused(row, task, str(exc), retained) from exc
+        title = written.title
         if original is not None and (
             old.status == task.status
             and old.kind in (DEFAULT_KIND, task.kind)
@@ -261,15 +277,6 @@ class TaskIndex:
         ):
             return IndexRefresh(original, original)
 
-        inline = expected_summary
-        continuation = ""
-        if old is not None and old.summary == expected_summary:
-            detail, _ = _continuation_lines(self._lines, row.line - 1, len(row.indent))
-            if detail:
-                inline = inline[: -len(" ".join(detail))].rstrip()
-                continuation = "\n" + "\n".join(self._lines[row.line : row.end_line])
-        if inline:
-            replacement += f" — {inline}"
         replacement += continuation
 
         candidate = TaskIndex(self.path, replacement, self.relative_path)
@@ -282,11 +289,16 @@ class TaskIndex:
                 return IndexRefresh(original, replacement)
 
         reason = candidate.problems[0].message if candidate.problems else "projected fields do not round-trip"
+        raise self._refresh_refused(row, task, reason, retained)
+
+    def _refresh_refused(
+        self, row: Optional[IndexRow], task: Task, reason: str, retained: bool
+    ) -> "IndexUnreadable":
         retry = "adjust --summary or the changed fields"
         if retained:
             retry = "supply a shorter --summary or adjust the changed fields"
         where = f"{self.relative_path}:{row.line}" if row else self.relative_path
-        raise IndexUnreadable(
+        return IndexUnreadable(
             f"{where}: cannot refresh {task.id}: {reason}; {retry} before retrying"
         )
 
@@ -455,7 +467,14 @@ def render_row(task: Task, indent: str = "", include_kind: bool = False) -> str:
     return _render(task, indent, include_kind)[0]
 
 
-def _render(task: Task, indent: str = "", include_kind: bool = False) -> Tuple[str, Task]:
+def _render(
+    task: Task,
+    indent: str = "",
+    include_kind: bool = False,
+    *,
+    summary_last: bool = False,
+    verbatim_summary: bool = False,
+) -> Tuple[str, Task]:
     """The row for `task`, and the task as the reader reads that row back.
 
     The reader is the one home of row syntax. Rather than keep a second list of
@@ -465,18 +484,21 @@ def _render(task: Task, indent: str = "", include_kind: bool = False) -> Tuple[s
     punctuation character is swapped for its full-width twin, and swapped back
     wherever the row still reads back right, so only the characters that form
     syntax stay changed. The provider keeps the original text.
+
+    `summary_last` puts the summary after the link and dependencies, the layout
+    a refreshed row keeps; `verbatim_summary` writes a summary read from the
+    index back unchanged, so only the title may be neutralised.
     """
-    fields = {
-        "title": _one_line(task.title, MAX_ROW_TITLE_CHARS),
-        "summary": _one_line(task.summary),
-    }
+    fields = {"title": _one_line(task.title, MAX_ROW_TITLE_CHARS)}
+    if not verbatim_summary:
+        fields["summary"] = _one_line(task.summary)
 
     def attempt(neutral: frozenset) -> Tuple[str, Task, bool]:
         written = task.with_(**{
             name: "".join(_neutral(c) if (name, c) in neutral else c for c in text)
             for name, text in fields.items()
         })
-        row = _join_row(written, indent, include_kind)
+        row = _join_row(written, indent, include_kind, summary_last)
         return row, written, _reads_back(row, written, include_kind)
 
     row, written, ok = attempt(frozenset())
@@ -488,9 +510,8 @@ def _render(task: Task, indent: str = "", include_kind: bool = False) -> Tuple[s
     neutral = frozenset(candidates)
     row, written, ok = attempt(neutral)
     if not ok:
-        raise TaskModelError(
-            f"task {task.id or task.title!r}: no index row for it reads back as written"
-        )
+        problems = TaskIndex("row", row).problems
+        raise TaskModelError(problems[0].message if problems else "projected fields do not round-trip")
     for candidate in candidates:
         trial = attempt(neutral - {candidate})
         if trial[2]:
@@ -499,20 +520,22 @@ def _render(task: Task, indent: str = "", include_kind: bool = False) -> Tuple[s
     return row, written
 
 
-def _join_row(task: Task, indent: str, include_kind: bool) -> str:
+def _join_row(task: Task, indent: str, include_kind: bool, summary_last: bool = False) -> str:
     box = STATUS_TO_BOX.get(task.status, " ")
     parts = [f"{indent}- [{box}] {task.title}"]
     if task.id:
         parts.append(f"<!-- task-id: {task.id} -->")
     if include_kind:
         parts.append(f"<!-- task-kind: {task.kind} -->")
-    if task.summary:
+    if task.summary and not summary_last:
         parts.append(f"— {task.summary}")
     if task.external is not None:
         label = reference_label(task.external)
         parts.append(f"([{label}]({task.external.url}))" if task.external.url else f"({label})")
     if task.depends_on:
         parts.append(f"(blocked-by: {', '.join(task.depends_on)})")
+    if task.summary and summary_last:
+        parts.append(f"— {task.summary}")
     return " ".join(parts)
 
 
