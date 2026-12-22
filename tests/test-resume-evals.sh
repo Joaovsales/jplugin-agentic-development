@@ -103,7 +103,7 @@ Bash|{"command": "./check.sh && echo ok"}|PASS csvtool.py=ccc tests/test_csvtool
 EOF
 mkrun scratch <<'EOF'
 Edit|{"file_path": "/w/tests/test_csvtool.py", "old_string": "a", "new_string": "b"}|ok
-Bash|{"command": "bash check.sh; d=$(mktemp -d); git show HEAD:csvtool.py > \"$d/csvtool.py\""}|PASS csvtool.py=aaa tests/test_csvtool.py=ccc
+Bash|{"command": "bash check.sh; d=../scratch; git show HEAD:csvtool.py > \"$d/csvtool.py\""}|PASS csvtool.py=aaa tests/test_csvtool.py=ccc
 EOF
 mkrun sedded <<'EOF'
 Bash|{"command": "bash check.sh"}|PASS csvtool.py=aaa tests/test_csvtool.py=ccc
