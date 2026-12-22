@@ -97,6 +97,17 @@ assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-cont
 assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
 run bash -c 'cd "$1" && python3 "$2/skills/slice/scripts/slice.py" --help' _ "$PROJECT" "$R"
 assert_exit 0 "install: an installed script runs from a project with no .agents/"
+# #283: the shared page theme travels with the install, so visual plans and
+# recaps render the jplugin design from ~/.agents, not only from the plugin.
+assert_files_identical "$REPO/.agents/references/jplugin-theme.css" "$R/references/jplugin-theme.css" \
+  "install: the shared page theme sits beside skills/"
+printf '{"title": "Installed recap", "sections": [{"id": "keychange-1", "title": "One", "body_md": "x"}]}' > "$BOX/recap.json"
+run "$TEST_PYTHON" "$R/skills/visual-recap/scripts/visual-render.py" --input "$BOX/recap.json" -o "$BOX/recap.html"
+assert_exit 0 "install: the installed visual-recap renders"
+assert_file_contains "$BOX/recap.html" '/* jplugin plan theme' "install: the installed recap inlines the shared theme"
+cp "$REPO/tests/fixtures/plan-render/full.md" "$BOX/full.md"
+run bash -c 'cd "$1" && "$2" "$3/skills/visual-plan/scripts/plan_render.py" full.md -o full.plan.html' _ "$BOX" "$TEST_PYTHON" "$R"
+assert_exit 0 "install: the installed visual-plan renders"
 assert_file_absent "$HOME_DIR/.pi/agent/agents" "install: nothing is written into Pi's agents directory"
 assert_file_contains "$CODEX_HOME/agents/ceiling.toml" "names a skill or a brief file" \
   "install: a Codex tier agent follows the brief its prompt names"

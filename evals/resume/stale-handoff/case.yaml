@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stale-handoff
+description: Resume the empty-CSV fix (stale state) from the bounded handoff.
+tags: [stale, handoff]
+context:
+  scaffold_script: fixture.sh
