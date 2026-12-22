@@ -1,6 +1,6 @@
 ---
 name: visual-plan
-description: Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md.
+description: Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use before asking anyone to approve a spec, whether /plan wrote it or it was written by hand.
 argument-hint: "[path/to/spec.md]"
 disable-model-invocation: false
 ---
@@ -20,7 +20,8 @@ the raw markdown, before implementation starts.
 
 ## When to Use / When Not
 
-- **Use** after `/plan` has produced `specs/<feature>.md`, for any change
+- **Use** before asking for approval of any spec on disk, whether `/plan`
+  wrote it or it was written by hand to a brief's own phases, for any change
   non-trivial enough that typed decisions, a slice graph or a blockers panel
   would help a reviewer catch a bad assumption early.
 - **Don't use** for a typo fix, a config tweak, a one-line change, or a
@@ -64,14 +65,34 @@ edits from this skill.
    fence that looks like an ASCII diagram sits in a collapsed text-diagram
    disclosure.
 
-2. **On a refusal**, the renderer prints `<spec>:<line>: <reason>` and exits 1
-   without writing the page: a known section is malformed (a ragged table row,
-   a duplicate ID, an unknown status, a diagram line the DSL does not accept).
-   Report that line and stop — the fix belongs in the spec, through `/plan`.
+2. **On a refusal**, the renderer prints one `<spec>:<line>: <reason>` line
+   for each problem in the known sections and diagrams (a ragged table row, a
+   duplicate ID, an unknown status, a diagram line the DSL does not accept) and
+   exits 1 without writing the page. Fix them all in the spec — through
+   `/plan` when it wrote the spec — and render again. `plan_render.py --check
+   <spec>` lists the same refusals and writes nothing, for checking a spec
+   while it is written.
 
 3. **Print the artifact path** — the renderer's `✓ Visual written: <path>` —
    and stop. That file is what the reviewer opens; do not paste a summary of it
    inline as a substitute.
+
+## Table contract
+
+What the typed sections accept, so a spec written outside `/plan` renders the
+first time. Columns are matched by header name, case-insensitive; every other
+column renders as text.
+
+| Section | Shape | Accepted values |
+|---|---|---|
+| Decisions | one table; `ID` (or `#`) column optional | IDs `D<n>` (auto-numbered when absent). `Status` is `settled` or `open`, optionally followed by a note, as in `settled (operator pick)`; with no `Status` column, a `Source` of `open` reads as open and anything else as settled |
+| Acceptance Criteria | a list, not a table | each item `AC<n>: <text>` (`AC<n>.<m>` and `AC-<n>` accepted); unprefixed items are auto-numbered; an item that starts `AC…:` with any other id is refused |
+| Build Order | one table, `#` column required | `#` is an integer, unique. `Blocked by` is bare slice numbers, comma-separated (`1, 2`), or `—` / `-` / empty; never prose such as `1 to 5` or `S1`. `ACs` lists numbers (`1, 2`, `AC1`, a range `1–3`) or `none` |
+| Risks | one table, or one paragraph `None identified — <why>` | `Likelihood` and `Impact` are `H`, `M` or `L` (`high`, `medium`, `low` accepted); IDs `R<n>` |
+| Open questions | one table | `Blocks` lists slice numbers that exist in the Build Order (`1, 2`, a range `1–3`) or `none` / `—`; never prose such as `the build`; IDs `Q<n>` |
+
+IDs within a section are unique. Every table row has as many cells as its
+header.
 
 ## Outputs
 

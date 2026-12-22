@@ -122,7 +122,7 @@ BUILD="$(under_test .agents/skills/build/SKILL.md)"
 ROUTING="$(under_test .agents/references/model-routing.md)"
 assert_file_not_matches "$BUILD" '^## Model Routing' "AC6: /build has no Model Routing section"
 assert_file_not_matches "$BUILD" '^## Claude Code Enhancements' "AC6: /build has no Claude Code Enhancements section"
-PDA="$(section_body "$BUILD" '### Parallel Dispatch Assessment' '^##')"
+PDA="$(section_body "$(under_test .agents/skills/build/references/parallel-dispatch.md)" '## Parallel Dispatch Assessment' '^## ')"
 assert_contains "$PDA" 'Disjoint slices dispatch in parallel: multiple Agent tool calls in one message' \
   "AC6: Parallel Dispatch Assessment keeps the one-message dispatch sentence"
 assert_contains "$PDA" '`<this skill>/references/harness-dispatch.md` § *Pi Dispatch* and § *Codex Dispatch*' \

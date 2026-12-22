@@ -6,7 +6,7 @@ against the intent behind it instead of its own priors about what code should be
 ## The seven items
 
 A dispatched reviewer knows only what its prompt carries. `/build` already holds
-implementers to a contract (§ *Delegation prompt must include* in `/build`);
+implementers to a contract (§ *Delegation prompt must include* in `/build`'s `references/parallel-dispatch.md`);
 reviewers get the same treatment here, because a reviewer without the spec is
 reviewing what the code *is* against nothing but its own priors about what code
 should be.

@@ -482,8 +482,8 @@ F_ARROWS_WRITE="$(registry_project)"
 printf '# Task Plan\n' > "$F_ARROWS_WRITE/tasks/todo.md"
 reg upsert plan.quoted --repo "$F_ARROWS_WRITE" --provider local --title 'Quote a -> b' \
   --summary 'the x -> y token' --apply >/dev/null 2>&1
-assert_file_contains "$F_ARROWS_WRITE/tasks/todo.md" "- [ ] Quote a → b <!-- task-id: plan.quoted --> — the x -> y token" \
-  "upsert quoted arrow: the written row carries the title's arrow as '→'"
+assert_file_contains "$F_ARROWS_WRITE/tasks/todo.md" "- [ ] Quote a -＞ b <!-- task-id: plan.quoted --> — the x -> y token" \
+  "upsert quoted arrow: the written row breaks the title's arrow with a full-width '＞'"
 arrows_next="$(reg upsert plan.next --repo "$F_ARROWS_WRITE" --provider local --title 'Next' --apply 2>&1)"
 assert_eq "0" "$?" "upsert quoted arrow: the next upsert after such a row succeeds"
 assert_contains "$arrows_next" "created plan.next" \
@@ -502,9 +502,9 @@ reg upsert plan.closer --repo "$F_COMMENT_WRITE" --provider local --title 'Quote
   --summary 'opens <!-- here' --apply >/dev/null 2>&1
 reg upsert plan.opener --repo "$F_COMMENT_WRITE" --provider local --title 'Quote <!-->' \
   --summary 'closes a --> b' --apply >/dev/null 2>&1
-assert_file_contains "$F_COMMENT_WRITE/tasks/todo.md" "- [ ] Quote a --› b <!-- task-id: plan.closer --> — opens ‹!-- here" \
+assert_file_contains "$F_COMMENT_WRITE/tasks/todo.md" "- [ ] Quote a --＞ b <!-- task-id: plan.closer --> — opens <!－－ here" \
   "upsert quoted comment marker: the written row neutralises the markers in title and summary"
-assert_file_contains "$F_COMMENT_WRITE/tasks/todo.md" "- [ ] Quote ‹!--› <!-- task-id: plan.opener --> — closes a --› b" \
+assert_file_contains "$F_COMMENT_WRITE/tasks/todo.md" "- [ ] Quote <!－－> <!-- task-id: plan.opener --> — closes a --＞ b" \
   "upsert quoted comment marker: an overlapping '<!-->' leaves no marker behind"
 comment_next="$(reg upsert plan.after --repo "$F_COMMENT_WRITE" --provider local --title 'Next' --apply 2>&1)"
 assert_eq "0" "$?" "upsert quoted comment marker: the next upsert after such a row succeeds"
@@ -572,15 +572,12 @@ reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Renamed ag
 assert_eq "0" "$(grep -c 'Inline\|continuation' "$index")" "upsert explicit empty: clears the index summary"
 
 printf '# Plan\n' > "$index"
-cp "$detail" "$F_REFRESH/detail-before"
-preview="$(reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Left — Right' --summary 'Kept prose' --dry-run 2>&1)"
-assert_eq "1" "$?" "upsert provider-only update: preview refuses an ambiguous title"
-apply="$(reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Left — Right' --summary 'Kept prose' --apply 2>&1)"
-assert_eq "1" "$?" "upsert provider-only update: apply refuses an ambiguous title"
-assert_eq "$preview" "$apply" "upsert provider-only update: refuses identically in preview and apply"
-assert_eq "# Plan" "$(cat "$index")" "upsert provider-only update: refusal appends no index row"
-cmp -s "$detail" "$F_REFRESH/detail-before"
-assert_eq "0" "$?" "upsert provider-only update: refusal leaves the provider untouched"
+# A title quoting the summary separator is written with the dash broken, so
+# the row reads back with the whole title instead of being refused.
+reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Left — Right' --summary 'Kept prose' --apply >/dev/null
+assert_eq "0" "$?" "upsert separator title: a title quoting ' — ' is written, not refused"
+assert_file_contains "$index" "- [ ] Left － Right <!-- task-id: keep.summary --> ([keep.summary](tasks/details/keep.summary.md)) — Kept prose" \
+  "upsert separator title: the row breaks the title's dash and keeps title and summary apart"
 reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Left and right' --summary 'Kept prose' --apply >/dev/null
 assert_file_contains "$index" "— Kept prose" "upsert provider-only update: a valid projection restores its index row"
 reg upsert keep.summary --repo "$F_REFRESH" --provider local --title 'Left and right' --kind bug --apply >/dev/null

@@ -528,6 +528,22 @@ D2="$(new_store)"
 sr window --data "$D2" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
 assert_refused 2 "reads only a local one" "local refuses a project source's window" -- \
   sr local --data "$D2" --source proj-a --root "$ROOT"
+# #574: a laptop's Codex sessions are a root too, read by the same command.
+D3="$(new_store)"
+sr window --data "$D3" --source laptop-codex --kind local --tz "$TZ_NAME" >/dev/null
+CX="0199f0c1-7a3e-7d20-9b6c-5c0de5f00001"
+run sr local --data "$D3" --source laptop-codex --root "$(under_test tests/fixtures/codex/sessions)"
+assert_exit 0 "local reads a Codex sessions root"
+assert_eq "1" "$(jline "$output" 'd["sessions"]')" "only the Codex rollout active in the window is kept"
+P3="$D3/.pending/laptop-codex/light.jsonl"
+assert_eq "gpt-5.5-codex None unpriced" "$(lget "$P3" "$CX" 'd["model"]+" "+str(d["cost_usd"])+" "+d["cost_basis"]')" \
+  "a Codex line is keyed by the rollout's id and names its model, which has no price"
+assert_eq "2200 100 800 0" "$(lget "$P3" "$CX" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a Codex line carries the session's tokens"
+assert_eq "demo feature-x exec_command=1" "$(lget "$P3" "$CX" 'd["repo"]+" "+d["branch"]+" "+" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())')" \
+  "a Codex line's repo and branch come from session_meta, its tool calls from the rollout"
+assert_file_contains "$D3/.pending/laptop-codex/packets/$CX.md" "fix the export button" "a Codex packet holds the user's prompt"
+assert_file_not_matches "$D3/.pending/laptop-codex/packets/$CX.md" "environment_context" "a Codex packet leaves the injected context out"
 end_case
 
 # #575: a Pi session root reads through the same local reader. The fixture is
@@ -637,7 +653,7 @@ snap "$SN" proj-a project "$T0" "$T1" '{"run_session_id": "R", "run_cost_usd": 1
 snap "$SN" proj-b project "$T0" "$T1" '{}' \
   "{\"session_id\": \"s-gap\", \"cost_usd\": 5, \"week\": \"$A\"}"
 snap "$SN" laptop local "$T0" "$T1" '{"run_session_id": "L1", "run_cost_usd": 0.2, "run_cost_basis": "estimate"}' \
-  "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
+  "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1, \"mcp__Notion__notion-search\": 2, \"mcp__Notion__notion-fetch\": 1, \"mcp__memory__memory_read\": 4}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
   "{\"session_id\": \"s-unpriced\", \"cost_usd\": null, \"cost_basis\": \"unpriced\", \"week\": \"$A\"}"
 snap "$SN" proj-a project "$T1" "$T2" '{"run_session_id": "R", "run_cost_usd": 1.5, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-shared\", \"cost_usd\": 8, \"week\": \"$B\", \"friction\": [\"slow-tests\"]}" \
@@ -682,6 +698,9 @@ assert_file_contains "$RA" '- goal_category: `fix` 6' "goal categories are count
 assert_file_contains "$RA" '- outcome: `done` 6' "outcomes are counted"
 assert_file_contains "$RA" '- Skills, by sessions: `debug` 1' "deep skills are counted"
 assert_file_contains "$RA" '- Sub-agent types, by dispatches: `Explore` 2' "deep sub-agent types are counted"
+assert_file_contains "$RA" '- MCP servers, by calls (sessions): `memory` 4 (1), `Notion` 3 (1)' \
+  "deep tool calls roll up per MCP server, with the sessions that used it"
+assert_file_contains "$RB" '- MCP servers, by calls (sessions): none' "a week with no MCP call says none"
 assert_file_contains "$RA" '`s-local` inferred `improve`, took `fix`' "a lane mismatch is listed"
 assert_file_contains "$RA" 'Sources: `cloud-late` (cloud), `laptop` (local), `proj-a` (project), `proj-b` (project), `proj-c` (project).' "coverage names the sources that cover the week"
 assert_file_contains "$RB" '`proj-b` (project)' "a catch-up window covers every week it spans"

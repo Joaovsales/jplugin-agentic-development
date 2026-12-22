@@ -3,7 +3,7 @@
 <!-- jplugin-agentic-development:begin -->
 ## Workflow
 
-Specs live in `specs/`; the plan lives in `tasks/todo.md`. Build from the plan one
+Specs live in `specs/`; the plan lives in `tasks/plans/`. Build from the plan one
 slice at a time and keep the suite green before moving on.
 
 ## Core Principles

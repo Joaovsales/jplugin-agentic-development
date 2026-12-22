@@ -31,8 +31,9 @@ for old in "tasks/memory.md" "tasks/lessons.md" "tasks/bugs.md"; do
     -- grep -rlF --exclude-dir=worktrees "$old" -- .agents \
       CLAUDE.md AGENTS.md README.md install.sh project-template
 done
-for f in .agents/skills/checkpoint/SKILL.md \
-         .agents/skills/build/SKILL.md; do
+# /build's own grep of tasks/solutions/ was deleted (specs/lean-build-skill.md): AGENTS.md's
+# Session Start Checklist states it for every session.
+for f in .agents/skills/checkpoint/SKILL.md AGENTS.md; do
   assert_file_contains "$f" "tasks/solutions" "M3: $f references the typed store"
 done
 
@@ -53,7 +54,7 @@ assert_file_contains "README.md" "\`/refresh\`" "Task6: README skills table list
 # --- Task 9 (P5): Large-Artifact Handoff convention + references ---
 assert_file_contains "AGENTS.md" "Large-Artifact Handoff" "Task9: AGENTS.md defines the convention"
 assert_file_contains "AGENTS.md" "truncate with a" "Task9: AGENTS.md states truncate-with-pointer"
-for f in .agents/skills/build/SKILL.md .agents/skills/verify-deployment/SKILL.md; do
+for f in .agents/skills/build/references/parallel-dispatch.md .agents/skills/verify-deployment/SKILL.md; do
   assert_file_contains "$f" "Large-Artifact Handoff" "Task9: $f references the convention"
 done
 
@@ -1288,13 +1289,18 @@ assert_precedes "$flat_brainstorm" '## Decisions' '## Acceptance Criteria' \
 # plus the negative pins that keep the retired prose from creeping back.
 BUILD_SKILL=.agents/skills/build/SKILL.md
 for token in "upsert <id> --spec" "unlinked <id>" "implicit slice" \
-             "implementation_paths" "slice.py ready" "intersecting pair" \
-             "[SURFACE] +" "> Handover:" "## Not finished" "slice.py check" \
+             "slice.py ready" "intersecting pair" \
+             "> Handover:" "## Not finished" "slice.py check" \
              "undeclared:" "untouched:" "unfinished:" "<short-sha>..<short-sha>" \
              "forbidden state" "Use in the session the build prompt starts" \
              "slice header" "omit \`--approve\`"; do
   assert_file_contains "$BUILD_SKILL" "$token" "build: SKILL.md contains '$token'"
 done
+
+# The implicit slice and the [SURFACE] line moved with their text (specs/lean-build-skill.md).
+assert_file_contains .agents/skills/slice/references/plan-block.md "implementation_paths" \
+  "build: plan-block.md defines the implicit slice over implementation_paths"
+assert_file_contains .agents/skills/build/references/parallel-dispatch.md "[SURFACE] +" "build: the delegation prompt carries the [SURFACE] line"
 
 # build/SKILL.md stays under a line budget; the design-stack gates and harness dispatch notes live in
 # build/references/ and SKILL.md points at them.
@@ -1312,20 +1318,21 @@ assert_file_contains "$DISPATCH_REF" "[BLOCKED] <reason> | tried: <what was atte
   "blocked: harness-dispatch.md defines the [BLOCKED] line"
 assert_prose_contains "$DISPATCH_REF" "an acceptable result" "blocked: harness-dispatch.md calls BLOCKED an acceptable result"
 flat_build="$(flatten "$BUILD_SKILL")"
-assert_precedes "$flat_build" 'Delegation prompt must include' 'BLOCKED is an acceptable result' \
+flat_pd="$(flatten .agents/skills/build/references/parallel-dispatch.md)"
+assert_precedes "$flat_pd" 'Delegation prompt must include' 'BLOCKED is an acceptable result' \
   "blocked: the delegation prompt list carries the blocked exit"
-assert_precedes "$flat_build" 'BLOCKED is an acceptable result' 'Role-based context injection' \
+assert_precedes "$flat_pd" 'BLOCKED is an acceptable result' 'Role-based context injection' \
   "blocked: the blocked exit sits inside the delegation prompt list"
-for token in 'references/harness-dispatch.md` § *Blocked exit*' \
-             'starts with `[BLOCKED]`' '`> Blocked:`' \
+assert_prose_contains .agents/skills/build/references/parallel-dispatch.md 'references/harness-dispatch.md` § *Blocked exit*' \
+  "blocked: the delegation prompt cites § Blocked exit"
+for token in 'starts with `[BLOCKED]`' '`> Blocked:`' \
              'no Step 3 attempt, no escalation' \
-             'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>' \
-             'Blocked slices:'; do
+             'leave the header `[ ]`' 'blocked: <n>' 'waits: <n>'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "blocked: SKILL.md contains '$token'"
 done
-assert_eq "Blocked slices:" \
-  "$(grep -A1 -E '^Ambiguities:' "$BUILD_SKILL" | sed -n 2p | grep -oE '^Blocked slices:')" \
-  "blocked: the Phase 6 report puts Blocked slices: on the line after Ambiguities:"
+# The report template is gone (specs/lean-build-skill.md § The report): its first item is what is blocked.
+assert_contains "$(section_body "$BUILD_SKILL" '## Phase 6 — Build Report')" '1. What is unfinished or blocked, first' \
+  "blocked: the Phase 6 report opens with what is unfinished or blocked"
 
 # A partial build with no ready slices must reach validation and the report
 # without claiming its blocked/waiting headers or ACs are complete.
@@ -1355,7 +1362,6 @@ assert_contains "$phase_validation" 'For each remaining `user-facing` AC in the 
 # is recorded in the handover, and a header [x] without a handover is forbidden.
 for token in 'The `- [ ]` row under each `### Slice n/N` heading' \
              "Slice Close fires when the slice's work returns with every acceptance criterion" \
-             'when its last `TDD:` row passes' \
              'leave the header `[ ]`, write `unfinished: <AC ids>`' \
              'marked `[x]` with no `> Handover:`' \
              'confirm every `[x]` slice header has its `> Handover:`' \
@@ -1363,6 +1369,8 @@ for token in 'The `- [ ]` row under each `### Slice n/N` heading' \
              'its status lives in the one feature issue'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "slice close: SKILL.md contains '$token'"
 done
+assert_prose_contains .agents/skills/slice/references/plan-block.md 'Slice Close fires when the last `TDD:` row passes' \
+  "slice close: plan-block.md says when a legacy slice closes"
 # --- three outcomes: Slice Close records agent, verification and slice results ---
 # specs/slice-three-outcomes.md AC1, AC2, AC4. The orchestrator's own run
 # through slice_outcome.py decides; only exit 0 closes a slice; the handover,
@@ -1425,9 +1433,12 @@ assert_eq "" "$(grep -n -E '\$[0-9]' evals/core/README.md)" \
   "eval baseline: no dollar amount in evals/core/README.md, cost is a with/without ratio (#594 AC6)"
 for f in "$WRAP_SKILL" "$RD_REF"; do
   assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
+  assert_file_contains "$f" '`$CODEX_THREAD_ID`' "run ledger: $f passes Codex's own session id, never a minted one (#574)"
   # #575: Pi exposes its session id, the one the local reader keys a Pi session on.
   assert_file_contains "$f" '$PI_SESSION_ID' "run ledger: $f passes Pi's own session id, not a minted one"
 done
+assert_file_contains .agents/skills/session-recap/SKILL.md '`~/.codex/sessions`' \
+  "session recap: the local setup names the Codex sessions root (#574)"
 for token in 'stats --github --usage <data repository>' 'refuses a record that carries' "session recap's data"; do
   assert_file_contains "$RD_REF" "$token" "run ledger: the reference says usage lives in the recap's store ('$token')"
 done
@@ -1459,9 +1470,12 @@ assert_false "run ledger: /wrap-up-session adds no section for the record, keepi
 # --- candidates: an opted-in slice runs N Builders (specs/parallel-candidates.md AC5) ---
 # /build names the opt-in line and the open -> dispatch -> rank flow with
 # discard on a stop; the references document the commands and the ledger field.
-for token in '`> Candidates: <N>`' 'candidates.py' '`open`' '`rank`' '`discard`' \
-             '<this skill>/references/candidates.md'; do
+for token in '`> Candidates: <N>`' '<this skill>/references/candidates.md'; do
   assert_prose_contains "$BUILD_SKILL" "$token" "candidates: /build contains '$token'"
+done
+# The candidates flow is that case's steps, so it lives in the reference (specs/lean-build-skill.md).
+for token in 'candidates.py open' 'candidates.py rank' 'discard'; do
+  assert_prose_contains .agents/skills/build/references/candidates.md "$token" "candidates: candidates.md contains '$token'"
 done
 for token in 'candidates.py open --slice <n> --count <N>' 'candidates.py rank --spec' \
              'candidates.py discard --slice <n>' '--agent c<k>=' 'eligible' 'candidate number' \
@@ -1516,8 +1530,8 @@ done
 # reflow that moves it after would have the assessment re-derive
 # independence before it ever runs the command that replaced the guess.
 flat_build="$(flatten "$BUILD_SKILL")"
-assert_precedes "$flat_build" 'slice.py ready' 'Delegation prompt must include' \
-  "build: the ready call is described before the delegation prompt items"
+assert_precedes "$flat_build" 'slice.py ready --plan' 'references/parallel-dispatch.md` when `slice.py ready` names' \
+  "build: the ready call is described before the pointer to the delegation prompt items"
 
 # Negative pins: the retired ceremony this spec removed must not reappear.
 assert_file_not_matches "$BUILD_SKILL" "after /plan is confirmed" \
@@ -1546,11 +1560,11 @@ for token in "Only \`unlinked <id>\` runs one upsert" \
   assert_prose_contains "$BUILD_SKILL" "$token" \
     "one-issue: build pre-flight contains '$token'"
 done
-assert_prose_contains "$BUILD_SKILL" '`--approve` is passed when the build prompt authorized the build' "one-issue: build pre-flight adds --approve when the build prompt authorized it (AC4)"
+assert_prose_contains "$BUILD_SKILL" 'Pass `--approve` only when a person started the build' "one-issue: build pre-flight adds --approve when the build prompt authorized it (AC4)"
 assert_prose_contains "$BUILD_SKILL" 'omit `--approve`' "one-issue: build pre-flight omits --approve for /yolo and unattended runs (AC4)"
 # The legacy-block skip lives in the Pre-Flight section itself, not elsewhere in the file.
 preflight_build="$(awk '/^## Pre-Flight Checks/{f=1} /^## Phase 1 /{f=0} f' "$BUILD_SKILL" | tr -s '[:space:]' ' ')"
-assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` mean there is nothing to do' \
+assert_contains "$preflight_build" '`issue`, `linked`, `legacy` and `none` need nothing' \
   "one-issue: build pre-flight skips a legacy block"
 assert_contains "$preflight_build" 'slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md' \
   "one-issue: build pre-flight classifies the block with slice.py link"
@@ -1562,7 +1576,7 @@ assert_eq "1" "$(grep -c 'task-registry.py upsert' "$BUILD_SKILL" | tr -d ' ')" 
   "one-issue: build/SKILL.md names exactly one upsert"
 
 # The delegation prompt carries Delivers and the acceptance criteria, names no claim.
-deleg_build="$(awk '/^\*\*Delegation prompt must include\*\*/{p=1} /^\*\*Role-based context injection/{p=0} p' "$BUILD_SKILL")"
+deleg_build="$(awk '/^## Delegation prompt must include/{p=1} /^## Role-based context injection/{p=0} p' .agents/skills/build/references/parallel-dispatch.md)"
 assert_contains "$deleg_build" "Delivers" "one-issue: delegation prompt carries the slice's Delivers"
 assert_contains "$deleg_build" "acceptance criteria" "one-issue: delegation prompt carries the acceptance criteria"
 assert_not_contains "$deleg_build" "claim" "one-issue: delegation prompt names no per-slice claim"
@@ -1669,7 +1683,9 @@ PREFLIGHT="$(section_body "$BUILD_SKILL" "## Pre-Flight Checks" '^##')"
 for token in "cached-suite.sh -- " "base SHA" "Affected tests:" "{base}" "declares none"; do
   assert_contains "$PREFLIGHT" "$token" "fewer full runs: /build pre-flight names '$token'"
 done
-for heading in "### Parallel Dispatch Assessment" "### Slice Close" \
+assert_contains "$(section_body .agents/skills/build/references/parallel-dispatch.md "## Parallel Dispatch Assessment" '^## ')" "affected-test command" \
+  "fewer full runs: parallel dispatch runs the affected-test command centrally"
+for heading in "### Slice Close" \
                "## Phase 2 —" "## Phase 3 — Quality Gate"; do
   assert_contains "$(section_body "$BUILD_SKILL" "$heading" '^##')" "affected-test command" \
     "fewer full runs: /build '$heading' runs the affected-test command"
@@ -2213,10 +2229,15 @@ assert_contains "$BELOW_END" "Protected paths: tests/run.sh tests/affected.sh te
 # The gate base goes to disk under the slice heading, a resumed session compares
 # it before redoing work, and unsafe effects are re-read before they re-run.
 for token in '> Dispatched: attempt <k> · gate base <tree> · <UTC time>' \
-             '**Resuming a crashed slice.**' '· returned <UTC time>' "':(exclude)tasks/'" \
-             '· worktree <path>' 'resilience Rule 3' 'resilience Rule 6' '/task-registry show <task-id>' \
-             'stop the rest of' 'before any cleanup' '> Blocked: moot'; do
+             '· returned <UTC time>' '· worktree <path>' 'references/resume.md'; do
   assert_contains "$(flatten "$BUILD_SKILL")" "$token" "crash recovery: build Phase 1 says '$token'"
+done
+for token in '**Resuming a crashed slice.**' "':(exclude)tasks/'" 'resilience Rule 3' 'resilience Rule 6' \
+             '/task-registry show <task-id>'; do
+  assert_contains "$(flatten .agents/skills/build/references/resume.md)" "$token" "crash recovery: references/resume.md says '$token'"
+done
+for token in 'stop the rest of' 'before any cleanup' '> Blocked: moot'; do
+  assert_contains "$flat_pd" "$token" "crash recovery: references/parallel-dispatch.md says '$token'"
 done
 assert_not_contains "$GI_PHASE1" 'Wait for all to return' "crash recovery: the parallel batch is no longer a barrier"
 assert_precedes "$(flatten "$BUILD_SKILL")" '> Dispatched: attempt' '### Step 1 — Implement the Slice' \
@@ -2288,9 +2309,9 @@ for needle in "**A failed attempt leaves one line on disk**, under its slice hea
   "**Review never stands in for proof**: a source review at the reset can redirect the work, but a required test or runtime proof is still required"; do
   assert_contains "$STALL" "$needle" "stall: /build § When the evidence stops changing says '$needle'"
 done
-assert_prose_contains .agents/skills/build/SKILL.md 'read the slice'"'"'s `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them names' \
+assert_prose_contains .agents/skills/build/references/resume.md 'read the slice'"'"'s `> Tried:` lines, then start attempt `<k+1>` with a strategy none of them names' \
   "stall: a resumed slice reads its Tried lines before choosing a strategy"
-assert_prose_contains .agents/skills/build/SKILL.md '`Dispatched` lines record dispatches, not attempts.' \
+assert_prose_contains .agents/skills/build/references/resume.md '`Dispatched` lines record dispatches, not attempts.' \
   "stall: Dispatched lines are not attempts"
 DEBUG_STALL="$(section_body .agents/skills/debug/SKILL.md "### When the evidence stops changing" '^##' | tr -s '[:space:]' ' ')"
 for needle in "\`/build\` § *When the evidence stops changing* applies here as written" \
@@ -2478,7 +2499,7 @@ assert_prose_contains .agents/skills/build/references/delegated-slice.md "A know
 
 # /build loads prerequisite handovers and rechecks the UI approval on the
 # inline path too, not only in the delegation prompt (PR #529 review item 6).
-BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Delegation prompt must include' | tr -s '[:space:]' ' ')"
+BUILD_STEP1="$(section_body .agents/skills/build/SKILL.md "### Step 1 — Implement the Slice" '^\*\*Ambiguities go to disk' | tr -s '[:space:]' ' ')"
 assert_contains "$BUILD_STEP1" "Before either path, read the whole \`> Handover:\` blockquote (every \`>\` line) of each slice this one is blocked by" \
   "inline path: /build reads the blockers' handovers before building in the session or dispatching"
 assert_contains "$BUILD_STEP1" "recheck the design approval receipt and the concept digest" \

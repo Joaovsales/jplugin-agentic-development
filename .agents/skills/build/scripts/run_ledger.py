@@ -538,14 +538,14 @@ def load_usage(paths: Sequence[Path]) -> Dict[str, Dict[str, object]]:
 def _chain_usage(chain: List[Dict[str, object]],
                  usage: Dict[str, Dict[str, object]]) -> Optional[List[Dict[str, object]]]:
     """The usage of each distinct session across a PR's runs; None when a run has no
-    session, or a session has no line or no price."""
+    session or a session has no line. A line with no price still knows its tokens."""
     sessions = set()
     for run in chain:
         if not run.get("sessions"):
             return None
         sessions.update(_session_key(e["id"]) for e in run["sessions"])
     found = [usage.get(key) for key in sorted(sessions)]
-    if any(entry is None or entry["cost_usd"] is None for entry in found):
+    if any(entry is None for entry in found):
         return None
     return found
 
@@ -558,20 +558,24 @@ def _usage_stats(merged: List[List[Dict[str, object]]],
         return "unknown — no usage store (pass --usage)", "unknown — no usage store (pass --usage)"
     if not merged:
         return "unknown — no merged PRs", "unknown — no merged PRs"
-    known = [u for u in (_chain_usage(chain, usage) for chain in merged) if u is not None]
-    if not known:
-        why = f"unknown — usage missing on {len(merged)} of {len(merged)} merged PRs"
+    lined = [u for u in (_chain_usage(chain, usage) for chain in merged) if u is not None]
+    priced = [chain for chain in lined if all(e["cost_usd"] is not None for e in chain)]
+    total = len(merged)
+    if not lined:
+        why = f"unknown — usage missing on {total} of {total} merged PRs"
         return why, why
-    covered = "" if len(known) == len(merged) else f"over {len(known)} of {len(merged)} merged PRs"
-    sessions = [entry for chain in known for entry in chain]
-    tokens = {c: sum(e["tokens"][c] for e in sessions) / len(known) for c in TOKEN_CLASSES}
-    tokens_line = " ".join(f"{c}:{tokens[c]:.0f}" for c in TOKEN_CLASSES)
-    if covered:
-        tokens_line += f" ({covered})"
-    cost = sum(e["cost_usd"] for e in sessions) / len(known)
+    sessions = [entry for chain in lined for entry in chain]
+    tokens_line = " ".join(f"{c}:{sum(e['tokens'][c] for e in sessions) / len(lined):.0f}" for c in TOKEN_CLASSES)
+    if len(lined) < total:
+        tokens_line += f" (over {len(lined)} of {total} merged PRs)"
+    if not priced:
+        return f"unknown — unpriced on {len(lined)} of {total} merged PRs", tokens_line
+    sessions = [entry for chain in priced for entry in chain]
     estimated = sum(1 for e in sessions if e["cost_basis"] == "estimate")
     note = f"usage store, {estimated} of {len(sessions)} sessions estimated"
-    return f"{cost:.2f} ({note}{'; ' + covered if covered else ''})", tokens_line
+    if len(priced) < total:
+        note += f"; over {len(priced)} of {total} merged PRs"
+    return f"{sum(e['cost_usd'] for e in sessions) / len(priced):.2f} ({note})", tokens_line
 
 
 def cmd_stats(args: argparse.Namespace) -> int:

@@ -21,6 +21,7 @@ import glob
 import os
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Sequence, Tuple
 
@@ -51,16 +52,12 @@ ROW_RE = re.compile(r"^(?P<indent>[ \t]*)(?P<bullet>[-*]\s+)?\[(?P<box>.?)\](?P<
 TASK_ID_RE = re.compile(r"<!--\s*task-id:\s*(?P<id>[^\s>]+?)\s*-->")
 TASK_KIND_RE = re.compile(r"<!--\s*task-kind:\s*(?P<kind>[^\s>]+?)\s*-->")
 COMMENT_MARKER_RE = re.compile(r"<!--|-->")
-#: The '<' of every '<!--' and the '>' of every '-->', overlapping ones included
-#: ('<!-->'), so one substitution leaves no marker behind.
-COMMENT_MARKER_BRACKET_RE = re.compile(r"<(?=!--)|(?<=--)>")
 LINK_RE = re.compile(
     r"\((?P<label>\[[^\]]+\])\((?P<url>[^)\s]+)\)\)"  # the ([#42](url)) shape we render
     r"|\[(?P<bare>[^\]]+)\]\((?P<bare_url>[^)\s]+)\)"  # a bare [#42](url) a human typed
 )
 DEPS_KEY = r"[(\[]\s*(?:blocked-by|depends-on|deps)\s*"
 DEPS_RE = re.compile(DEPS_KEY + r":\s*(?P<ids>[^)\]]+)[)\]]", re.IGNORECASE)
-DEPS_COLON_RE = re.compile(f"({DEPS_KEY}):", re.IGNORECASE)
 SUMMARY_SPLIT = re.compile(r"\s+[—–]\s+")
 LEGACY_TDD_RE = re.compile(
     r"^TDD:\s*`(?P<title>[^`]+)`\s*->\s*(?P<summary>.+)$", re.IGNORECASE
@@ -248,8 +245,28 @@ class TaskIndex:
         old = row.task if row else None
         original = self._row_source(row) if row else None
         retained = keep_summary and old is not None
-        expected_summary = old.summary if retained else _row_prose(task.summary)
-        title = _row_title(task.title)
+        indent = row.indent if row else ""
+        # A summary already in the file is written back as it stands, its
+        # continuation lines included; a new one is rendered like any row text.
+        kept = old is not None and (retained or _one_line(task.summary) == old.summary)
+        continuation = ""
+        try:
+            if kept:
+                detail, _ = _continuation_lines(self._lines, row.line - 1, len(row.indent))
+                inline = old.summary
+                if detail:
+                    inline = inline[: -len(" ".join(detail))].rstrip()
+                    continuation = "\n" + "\n".join(self._lines[row.line : row.end_line])
+                replacement, written = _render(
+                    task.with_(summary=inline), indent, summary_last=True, verbatim_summary=True
+                )
+                expected_summary = old.summary
+            else:
+                replacement, written = _render(task, indent, summary_last=True)
+                expected_summary = written.summary
+        except TaskModelError as exc:
+            raise self._refresh_refused(row, task, str(exc), retained) from exc
+        title = written.title
         if original is not None and (
             old.status == task.status
             and old.kind in (DEFAULT_KIND, task.kind)
@@ -260,18 +277,6 @@ class TaskIndex:
         ):
             return IndexRefresh(original, original)
 
-        inline = expected_summary
-        continuation = ""
-        if old is not None and old.summary == expected_summary:
-            detail, _ = _continuation_lines(self._lines, row.line - 1, len(row.indent))
-            if detail:
-                inline = inline[: -len(" ".join(detail))].rstrip()
-                continuation = "\n" + "\n".join(self._lines[row.line : row.end_line])
-        # Render metadata first so the parser consumes it before any
-        # lookalike syntax in the summary.
-        replacement = render_row(task.with_(summary=""), row.indent if row else "")
-        if inline:
-            replacement += f" — {inline}"
         replacement += continuation
 
         candidate = TaskIndex(self.path, replacement, self.relative_path)
@@ -284,11 +289,16 @@ class TaskIndex:
                 return IndexRefresh(original, replacement)
 
         reason = candidate.problems[0].message if candidate.problems else "projected fields do not round-trip"
+        raise self._refresh_refused(row, task, reason, retained)
+
+    def _refresh_refused(
+        self, row: Optional[IndexRow], task: Task, reason: str, retained: bool
+    ) -> "IndexUnreadable":
         retry = "adjust --summary or the changed fields"
         if retained:
             retry = "supply a shorter --summary or adjust the changed fields"
         where = f"{self.relative_path}:{row.line}" if row else self.relative_path
-        raise IndexUnreadable(
+        return IndexUnreadable(
             f"{where}: cannot refresh {task.id}: {reason}; {retry} before retrying"
         )
 
@@ -448,41 +458,111 @@ def _legacy_publish_error(cleaned: str, title: str, summary: str) -> Optional[Pu
 
 
 def render_row(task: Task, indent: str = "", include_kind: bool = False) -> str:
-    """Render a compact row, with any supplied summary before the link."""
+    """Render a compact row, with any supplied summary before the link.
+
+    The row always reads back, through this module's own reader, as exactly
+    the title, summary, id, kind, status, link and dependencies it was written
+    with; see :func:`_render`.
+    """
+    return _render(task, indent, include_kind)[0]
+
+
+def _render(
+    task: Task,
+    indent: str = "",
+    include_kind: bool = False,
+    *,
+    summary_last: bool = False,
+    verbatim_summary: bool = False,
+) -> Tuple[str, Task]:
+    """The row for `task`, and the task as the reader reads that row back.
+
+    The reader is the one home of row syntax. Rather than keep a second list of
+    the tokens it parses, the writer asks it: a title or summary that quotes row
+    syntax -- a comment marker, a link, a dependency list, a delimiter, or
+    whatever the reader learns to parse next -- reads back wrong, and then each
+    punctuation character is swapped for its full-width twin, and swapped back
+    wherever the row still reads back right, so only the characters that form
+    syntax stay changed. The provider keeps the original text.
+
+    `summary_last` puts the summary after the link and dependencies, the layout
+    a refreshed row keeps; `verbatim_summary` writes a summary read from the
+    index back unchanged, so only the title may be neutralised.
+    """
+    fields = {"title": _one_line(task.title, MAX_ROW_TITLE_CHARS)}
+    if not verbatim_summary:
+        fields["summary"] = _one_line(task.summary)
+
+    def attempt(neutral: frozenset) -> Tuple[str, Task, bool]:
+        written = task.with_(**{
+            name: "".join(_neutral(c) if (name, c) in neutral else c for c in text)
+            for name, text in fields.items()
+        })
+        row = _join_row(written, indent, include_kind, summary_last)
+        return row, written, _reads_back(row, written, include_kind)
+
+    row, written, ok = attempt(frozenset())
+    if ok:
+        return row, written
+    candidates = [
+        (name, c) for name, text in fields.items() for c in dict.fromkeys(text) if _neutral(c) != c
+    ]
+    neutral = frozenset(candidates)
+    row, written, ok = attempt(neutral)
+    if not ok:
+        problems = TaskIndex("row", row).problems
+        raise TaskModelError(problems[0].message if problems else "projected fields do not round-trip")
+    for candidate in candidates:
+        trial = attempt(neutral - {candidate})
+        if trial[2]:
+            neutral = neutral - {candidate}
+            row, written = trial[0], trial[1]
+    return row, written
+
+
+def _join_row(task: Task, indent: str, include_kind: bool, summary_last: bool = False) -> str:
     box = STATUS_TO_BOX.get(task.status, " ")
-    parts = [f"{indent}- [{box}] {_row_title(task.title)}"]
+    parts = [f"{indent}- [{box}] {task.title}"]
     if task.id:
         parts.append(f"<!-- task-id: {task.id} -->")
     if include_kind:
         parts.append(f"<!-- task-kind: {task.kind} -->")
-    if task.summary:
-        parts.append(f"— {_row_prose(task.summary)}")
+    if task.summary and not summary_last:
+        parts.append(f"— {task.summary}")
     if task.external is not None:
         label = reference_label(task.external)
         parts.append(f"([{label}]({task.external.url}))" if task.external.url else f"({label})")
     if task.depends_on:
         parts.append(f"(blocked-by: {', '.join(task.depends_on)})")
+    if task.summary and summary_last:
+        parts.append(f"— {task.summary}")
     return " ".join(parts)
 
 
-def _row_title(title: str) -> str:
-    # Before the summary separator, '->' would read as the legacy delimiter.
-    return ARROW_SPLIT.sub("→", _row_prose(title, MAX_ROW_TITLE_CHARS))
+def _reads_back(row: str, written: Task, include_kind: bool) -> bool:
+    index = TaskIndex("row", row)
+    if index.problems or len(index.rows) != 1:
+        return False
+    read = index.rows[0].task
+    kind = written.kind if include_kind else DEFAULT_KIND
+    status = BOX_TO_STATUS[STATUS_TO_BOX.get(written.status, " ")]
+    # The reader names the provider from the link's URL, which no title or summary changes.
+    return (read.id, read.title, read.summary, read.kind, read.status, _ref(read), read.depends_on) == (
+        written.id, written.title, written.summary, kind, status, _ref(written), written.depends_on
+    )
 
 
-def _row_prose(text: str, limit: int = 120) -> str:
-    """`text` as one line of prose that reads back as prose, never as row syntax.
+def _ref(task: Task) -> Optional[Tuple[str, str]]:
+    return (task.external.id, task.external.url) if task.external else None
 
-    Every token the reader parses out of a row -- a line break, a comment marker,
-    a `[label](url)` link, a `(blocked-by: ...)` list -- quoted in a title or
-    summary would otherwise write a row the reader refuses, or one it reads back
-    with another task's link or dependencies. Each is broken by a near-identical
-    character, or a space, the reader passes over; the provider keeps the original.
-    """
-    text = _one_line(text, limit)
-    text = COMMENT_MARKER_BRACKET_RE.sub(lambda m: "‹" if m.group() == "<" else "›", text)
-    text = text.replace("](", "] (")
-    return DEPS_COLON_RE.sub(r"\1：", text)
+
+def _neutral(char: str) -> str:
+    """The full-width twin of an ASCII punctuation mark or a dash, which no row syntax uses."""
+    if "!" <= char <= "~" and not char.isalnum():
+        return chr(ord(char) + 0xFEE0)
+    if unicodedata.category(char) == "Pd":
+        return "\uff0d"
+    return char
 
 
 def _one_line(text: str, limit: int = 120) -> str:
