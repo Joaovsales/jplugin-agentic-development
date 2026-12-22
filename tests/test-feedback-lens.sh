@@ -51,6 +51,10 @@ run "$PY" "$PROBE" truncation --full full.log -- "$PY" -c 'print(open("full.log"
 assert_exit 2 "truncation: an output that was never cut is not judged"
 run "$PY" "$PROBE" truncation --full full.log -- "$PY" -c 'print(open("full.log").read().splitlines()[-1])'
 assert_exit 0 "truncation: the last line alone is enough when it occurs only once"
+{ seq 1 40; for i in $(seq 1 30); do echo 'retry: connection refused'; done; } > repeat.log
+run "$PY" "$PROBE" truncation --full repeat.log -- "$PY" -c 'print("\n".join(open("repeat.log").read().splitlines()[-20:]))'
+assert_exit 2 "truncation: an output whose last lines repeat has no end to look for, so it is not judged"
+assert_contains "$output" "repeat" "truncation: the refusal says what to change"
 { echo '{'; for i in $(seq 1 12); do printf '{\n"step": %s\n}\n' "$i"; done; echo '"error": "missing region"'; echo '}'; } > braces.log
 run "$PY" "$PROBE" truncation --full braces.log -- "$PY" "$SEED/uninformative.py" log braces.log
 assert_exit 1 "truncation: a last line that also occurs near the start does not hide a lost end"

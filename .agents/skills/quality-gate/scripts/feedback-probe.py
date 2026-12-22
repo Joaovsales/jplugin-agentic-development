@@ -45,6 +45,7 @@ DEFAULT_LIMIT_SECONDS = 120
 POLL_SECONDS = 0.1
 RETURN_LINES_SHOWN = 10
 MISSING_LINES_SHOWN = 5
+END_LINES_TRIED = 10
 CONNECT_SECONDS = 0.3
 
 
@@ -115,7 +116,10 @@ def count_runs(returned: List[str], wanted: List[str]) -> int:
 def distinct_end(lines: List[str]) -> List[str]:
     """The fewest final lines that occur only once. A last line such as `}` can also
     occur near the start, where finding it proves nothing about the end."""
-    return next(lines[-size:] for size in range(1, len(lines) + 1) if count_runs(lines, lines[-size:]) == 1)
+    for size in range(1, min(END_LINES_TRIED, len(lines)) + 1):
+        if count_runs(lines, lines[-size:]) == 1:
+            return lines[-size:]
+    raise NotJudged(f"the last {END_LINES_TRIED} lines of the full output repeat; use an output with a distinct end")
 
 
 def names_word(text: str, word: str) -> bool:
