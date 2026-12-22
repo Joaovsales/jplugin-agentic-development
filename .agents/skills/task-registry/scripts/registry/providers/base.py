@@ -128,7 +128,7 @@ class TrackerProvider(abc.ABC):
     #: URL fragments that identify a task URL belonging to this tracker. Knowing
     #: that `github.com` means GitHub is the provider's knowledge, not the index
     #: parser's — an index that hard-codes it has to be edited for every new
-    #: tracker (AGENTS.md § *SOLID*, open/closed).
+    #: tracker (lens-structure.md § *SOLID*, open/closed).
     url_markers: Sequence[str] = ()
     #: Seconds a just-written task can take to appear in `list_tasks`. `select`
     #: re-reads once after this long when its pool comes back empty; 0 means

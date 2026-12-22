@@ -8,7 +8,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, t
 
 | Layer | What it does |
 |-------|-------------|
-| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
+| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, quality gate, and where the design standards live — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
 | **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
@@ -148,10 +148,13 @@ tasks/solutions/         ← typed learning store (schema in its README.md)
 tasks/history.md         ← session narrative log
 tasks/concepts.md        ← concept glossary (swept once by /memory-maintain, then accreted)
 specs/                   ← feature specification directory
+docs/conventions.md      ← empty template for the project's own conventions, read by /quality-gate
 AGENTS.md               ← project instructions for every harness (/sync adds the shared block)
 CLAUDE.md               ← the single line @AGENTS.md (Claude Code's import)
 .gitignore, .gitattributes, .ignore
 ```
+
+An existing project picks up a file added to the template later, such as `docs/conventions.md`, by re-running `install.sh`, which refreshes the installed copy of `project-template/`, and then `git scaffold`, which adds only what is missing.
 
 The installer also sets `git config --global init.templateDir ~/.git-templates` so new repositories receive the pre-push hook.
 

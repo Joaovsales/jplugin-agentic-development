@@ -40,6 +40,12 @@ this list, not a replacement for it:
 5. **Lean**: code the change did not need, such as a speculative knob, a re-implemented
    standard-library call or a wrapper that only forwards (`AGENTS.md` § *Code Economy*).
 
+**Project conventions.** When the project has `docs/conventions.md` with at least one
+entry (a `- ` list item outside an HTML comment), read it. Changed code that breaks an
+entry is a finding tagged `(lens: structure)`. Where an entry and a lens item disagree,
+the entry wins and the lens item is not reported. A missing file, or one with no
+entries, changes nothing and is not mentioned in your output.
+
 A concern you cannot tie to a cited line and a concrete outcome is not a finding: no
 "consider…", no style taste, no praise and no question back to the reader. Every finding
 carries the four axes, the `evidence:` and `failure:` lines and the anchors of
