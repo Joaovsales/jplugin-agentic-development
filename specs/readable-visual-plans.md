@@ -250,7 +250,7 @@ Constraints: render only from the spec markdown, stdlib Python, no network and n
 - `.agents/skills/system-design-planning/SKILL.md` and `templates/**` — Step 6 calls the new renderer; the template gains ID/Status, Summary, Risks, Open questions and diagram requirements; `content-model.json` is removed.
 - `.agents/skills/plan/SKILL.md` — the spec template's optional Summary, Risks, Open questions and `AC1:` prefix; the editorial guidance; the review-export change-request path.
 - `.agents/skills/slice/SKILL.md`, `scripts/slice.py`, `references/**` — the readiness gate replacing the open-row `[AMBIGUITY]` rule.
-- `design/plan-theme/**` — the plan theme's `DESIGN.md` and the authoring record; the CSS itself ships as `.agents/skills/visual-plan/scripts/plan.css` (#288) (Taste direction, Impeccable findings).
+- `design/plan-theme/**` — the plan theme's `DESIGN.md` and the authoring record (Taste direction, Impeccable findings); the CSS itself ships as `.agents/skills/visual-plan/scripts/plan.css` (#288).
 - `tests/test-plan-render.sh`, `tests/fixtures/plan-render/**` — parser, component, diagram, failure-mode and source-to-render checks over generic fixtures.
 - `tests/test-plan-page.sh` — the Playwright page check and screenshot capture.
 - `tests/test-slice.sh` — the readiness gate.
