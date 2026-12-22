@@ -38,8 +38,16 @@ while retaining an existing user override. It writes no `~/.codex/AGENTS.md`: th
 Codex through the managed block `/sync` writes into each project's `AGENTS.md`
 (a block an earlier adapter rendered into `~/.codex/AGENTS.md` is offered for
 removal by `install.sh`). Existing personal content is preserved and rerunning
-the command is idempotent. Review the hook commands with Codex's `/hooks` command
-before enabling them.
+the command is idempotent. The hook merge names each hook it adds or changes:
+Codex skips those until you trust them in `/hooks`, and the installer approves
+nothing. A pre-rename registration of this adapter is replaced where it stands,
+so the hooks around it keep their positions (when a second copy has to go, the
+hooks it moved are named for review too), and the previous file is kept as
+`~/.codex/hooks.json.jplugin-backup` to undo the change. Other lifecycle scripts
+that look like an older workflow handler (`workflow_session_start.py` and the
+like, which no jplugin release installed) are listed and never edited: if one
+duplicates the jplugin handler for its event, disable that exact entry in
+`/hooks`.
 
 A personal agent file with the same name as a tier role is preserved, and the
 install stops until you rename or remove it.
