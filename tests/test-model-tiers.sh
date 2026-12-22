@@ -53,10 +53,11 @@ assert_prose_contains "$ROUTING" 'global model default' \
   "ModelTier: routing warns against a default that caps Ceiling roles"
 assert_file_not_matches "$ROUTING" 'gpt-[0-9]' \
   "ModelTier: routing reference keeps Codex model IDs in policy"
-for f in .agents/skills/build/SKILL.md; do
-  assert_file_contains "$f" "Ceiling-tier dispatches take no \`model\`" \
-    "ModelTier: $f states the ceiling dispatch rule"
-done
+# The ceiling dispatch rule lives in model-routing.md alone (specs/standards-single-home.md).
+assert_prose_contains "$ROUTING" 'Pass **nothing** for Ceiling' \
+  "ModelTier: model-routing.md states the ceiling dispatch rule"
+assert_file_not_matches .agents/skills/build/SKILL.md 'Ceiling-tier dispatches take no' \
+  "ModelTier: /build no longer restates the ceiling dispatch rule"
 for f in .agents/skills/plan/SKILL.md; do
   assert_file_contains "$f" "ceiling" \
     "ModelTier: $f defers to the ceiling tier"
@@ -164,9 +165,14 @@ done
 # unconditionally — documented and simultaneously negated. Pin it at the sites
 # that actually dispatch, or the rule is not shipped. `wrap-up-session` is not
 # among them: since #188 it dispatches no reviewer at all, so it has no
-# dispatch site left to carry the floor.
+# dispatch site left to carry the floor. `/build` is not either: it reaches the
+# adversarial review only through `/quality-gate`, and its routing restatement
+# moved to model-routing.md (specs/standards-single-home.md), which the
+# ModelTier pins above hold to the floor.
+assert_file_not_matches .agents/skills/build/SKILL.md 'adversarial-review\.md' \
+  "ModelTier: /build dispatches no adversarial review of its own"
 for tree in .agents; do
-  for skill in build plan quality-gate spec-review; do
+  for skill in plan quality-gate spec-review; do
     assert_prose_contains "$tree/skills/$skill/SKILL.md" "planner floor" \
       "ModelTier: $tree $skill states the planner floor at its dispatch"
   done

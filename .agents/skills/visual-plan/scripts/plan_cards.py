@@ -1,6 +1,6 @@
 """Typed cards for a visual plan: one colour, icon, label and border per type.
 
-The class names are the plan theme's component vocabulary (design/plan-theme);
+The class names are the plan theme's component vocabulary (.agents/references/jplugin-theme.css);
 the theme CSS styles them. Every card carries a text label and an aria-hidden icon, so
 no type is told apart by colour alone.
 """

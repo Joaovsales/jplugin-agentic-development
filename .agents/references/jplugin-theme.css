@@ -1,5 +1,7 @@
-/* jplugin plan theme — inlined into every visual plan by plan_render.py beside it.
-   Rules: design/plan-theme/DESIGN.md in the jplugin repository.
+/* jplugin plan theme — the one jplugin page design, inlined into every visual plan
+   (visual-plan/scripts/plan_page.py) and visual recap (visual-recap/scripts/visual-render.py).
+   It sits in the jplugin root's references/ so every install (plugin, ~/.agents) carries it.
+   Rules: design/plan-theme/DESIGN.md.
    Derived from the minimal technical journal prototype (design/prototypes/minimalist/). */
 
 :root {

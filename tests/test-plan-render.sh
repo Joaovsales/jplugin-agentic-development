@@ -102,7 +102,7 @@ assert_contains "$PAGE" 'chip-settled' "legacy: 'settled (operator pick)' reads 
 printf '\n--- theme: the jplugin plan theme is inlined; no design-stack install or project DESIGN.md is read ---\n'
 THEME="$REPO_ROOT/design/plan-theme"
 PAGE="$(cat "$TMP/legacy.html" 2>/dev/null)"
-assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines the skill's scripts/plan.css"
+assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines .agents/references/jplugin-theme.css"
 assert_contains "$PAGE" 'prefers-color-scheme: dark' "theme: the theme carries dark tokens"
 assert_contains "$PAGE" '--paper:' "theme: the theme defines its paper token"
 assert_contains "$PAGE" '@media print' "theme: the theme carries print rules"

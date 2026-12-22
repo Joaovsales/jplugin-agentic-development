@@ -53,6 +53,16 @@ then reports the difference as a defect. List **each spec** with its own criteri
 rather than merging them into a single list, or the reviewer cannot tell which
 contract an unmet criterion belongs to.
 
+## Item 7 is read, not remembered
+
+Before dispatching, the dispatching skill reads
+`<jplugin root>/references/finding-model.md`, the copy installed with that skill, so
+the skill body and the reference come from one release on every harness, and pastes its
+§ *Emission format* into the prompt verbatim. A project's vendored `.agents/references/`
+is never read. When the file is missing, stop before dispatch:
+`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`.
+Never dispatch a reviewer with no output format.
+
 ## Empty is not absent
 
 **Items 2–5 must distinguish **empty** from **absent**.** Pass `deferrals: none`

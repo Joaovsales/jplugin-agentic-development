@@ -171,7 +171,7 @@ for tree in .agents; do
   # specs/github-rest-in-sandboxes.md AC11: no `gh pr` anywhere in the four
   # wrap-up documents -- every such subcommand is GraphQL and fails in the
   # cloud sandbox, so a form that creeps back in is a PR that cannot open there.
-  for doc in "$f" "$ca" "$r" "$tree/skills/wrap-up-session/references/routine-prompts/README.md"; do
+  for doc in "$f" "$ca" "$r" "$tree/skills/task-registry/routine-prompts/README.md"; do
     assert_file_not_matches "$doc" 'gh pr([^a-z_]|$)' \
       "AC11 (REST): $doc names no gh pr subcommand"
   done
