@@ -35,11 +35,11 @@ reference `show` reports, and a `review-debt:` line for the report.
 |---|----------|-----|
 | D1 | The registry's write policy decides external vs local; wrap-up never passes `--approve`. | AGENTS.md: external task creation needs explicit authorization unless the configuration enables it. `upsert` already keeps the work locally and says publication is pending when it may not write. |
 | D2 | The task id is derived (`--derive-id review-finding --source <file> --fold-title --title <title>`), never typed. | The same seam the sweep uses; re-running wrap-up on the same receipt prints the same source and title, so it updates the task instead of filing a second one. |
-| D7 | The recording loop is a script, not a command template in prose. | Finding text is reviewer output about an arbitrary diff; pasted into a quoted shell line, an apostrophe breaks it and crafted text runs. One script is also the one copy the test exercises. |
 | D3 | NITPICKs are listed in `## Review debt` but not recorded. | One issue per nitpick is noise; the issue made them optional. |
 | D4 | A delta receipt reports its own findings plus each ancestor's whose file no descendant delta re-reviewed. | A delta reviews only its paths, so an ancestor's finding elsewhere still stands; one on a re-reviewed path was either fixed or reported again. |
 | D5 | `findings` refuses a tree whose receipt is not valid, with `check`'s stale line and exit 3. | Recording findings from a stale review would file work against a tree nobody reviewed. |
 | D6 | Unattended runs record the same way. | Recording is not approval; an unattended run still never approves a HOLD. |
+| D7 | The recording loop is a script, not a command template in prose. | Finding text is reviewer output about an arbitrary diff; pasted into a quoted shell line, an apostrophe breaks it and crafted text runs. One script is also the one copy the test exercises. |
 
 ## Acceptance Criteria
 
