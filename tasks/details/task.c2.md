@@ -1,4 +1,4 @@
-# C2
+# OpenRouter key limit PATCH + GET verify (C2)
 
 <!-- task-registry:begin -->
 <!-- Managed by /task-registry. Edit the fields, not the markers. -->
