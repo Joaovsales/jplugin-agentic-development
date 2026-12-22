@@ -40,6 +40,9 @@ the spec against what was built.
   block with `[ ]` rows is replaced section by section, in place; a
   different feature is appended. Never two blocks for one feature:
   while one of them is open, `validate` reports a spec two blocks name (exit 1), and `link` and `ready` refuse it (exit 2); finished blocks are history.
+- A `## Plan:` block with no `### Slice` headings is one **implicit slice**
+  whose surface is the spec's `implementation_paths` frontmatter, so every
+  plan written before slices existed still builds.
 - A block with a `task-id:` marker on a slice header row is **legacy**: see
   § *Legacy block* below. No new block is written in that form.
 
@@ -57,7 +60,7 @@ of every block that names a spec.
 | Step | Treatment |
 |------|-----------|
 | `/slice` | `validate` and `ready` accept it unchanged; no new block is written in this form |
-| `/build` | pre-flight files nothing; each slice's `TDD:` rows ride in the delegation prompt and run through `/tdd`; only its rows are claimed through `/task-registry`; Slice Close fires when the last `TDD:` row passes |
+| `/build` | pre-flight files nothing; each slice's `TDD:` rows ride in the delegation prompt and run through `/tdd`; only its rows are claimed through `/task-registry`; Slice Close fires when the last `TDD:` row passes; each `TDD:` row is marked `[x]` as it passes and, when unfinished, goes under `## Not finished`; an unfinished slice writes `unfinished: <rows>` in its handover; a header `[x]` with a `[ ]` child row is the forbidden state; the build report counts nested rows |
 | `/debug`, `/tdd` | an open block whose rows carry a `TDD:` prefix runs like criterion rows |
 | `/wrap-up-session` | keeps the per-row closure path: each slice header row carries its own task id and link |
 | `/yolo` | resumes a legacy `TDD:` row like an open slice header |

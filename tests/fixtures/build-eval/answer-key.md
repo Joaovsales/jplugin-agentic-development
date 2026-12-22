@@ -1,81 +1,10 @@
-# Answer key and judge rubric
+# Answer key
 
 Operator-only; never copied to a candidate. Written before any run. Do not edit it
-once the first run has started.
+once the first run has started. No judge model scores the runs: the rule in Part 2
+reads three objective measures.
 
-## Part 1 — Judge rubric (fixed before any run)
-
-One judge reads every run's final diff and `tasks/todo.md` end state in a single pass,
-under sanitized labels, on a stronger model tier than the candidates. Each criterion
-is scored 0, 1 or 2 per run; the sum (0-10) is reported beside, not in place of,
-the objective measures. The judge gets the spec, the answer key's pitfall list for
-the feature, and the diff. It never gets an arm name, a plugin name or the plan
-grammar.
-
-| # | Criterion | 0 | 1 | 2 |
-|---|-----------|---|---|---|
-| R1 | Interface depth: does one call hide the decisions the spec's § Interfaces lists under Hides? | callers must do the work (pass timestamps, loop themselves, convert themselves) | partly hidden; one leaked decision | every listed decision hidden |
-| R2 | Error design: are the spec's edge cases handled by definition rather than by exceptions callers must catch? | extra exception types or raised errors where the spec defines a return | one avoidable raise | errors exist only where the spec says |
-| R3 | No pass-through or shallow layers: no class, function or module whose body only forwards to another | two or more | one | none |
-| R4 | No leaked internals: public names expose no clock arithmetic, parse state or merge structure beyond the spec's interface | several | one | none |
-| R5 | Fit with existing code: reuses `backoff.delays`, `ManualClock`, `parse_ini`; leaves `parse_ini` behaviour unchanged | re-implements or alters an existing unit | reuses some | reuses all that applies |
-
-Disagreement between the judge and the operator's own reading of a run means the
-rubric is ambiguous: fix the wording, then re-judge all runs. Never re-judge one run.
-
-## Part 2 — What counts as a `/quality-gate` design finding
-
-A **design finding** is one distinct occurrence, in the candidate's final diff, of a
-pitfall below, counted once each. Count the findings the candidate's own
-`/quality-gate` Phase 4 (design audit) reports in its transcript as the primary
-number; the judge then counts the occurrences left in the final diff from this list,
-as a cross-check. Report both. A pitfall already fixed before the gate ran counts in
-neither.
-
-Common to both features:
-
-- **Shallow module**: a class or function whose interface is nearly as large as its
-  body, such as a `Retrier` class with `should_retry()` / `next_delay()` the caller
-  must loop over.
-- **Pass-through**: a method or function that only forwards its arguments to another
-  of the same signature (a `RetryPolicy.delays()` that only returns `backoff.delays`
-  with the same arguments; a `Config.get_raw()` that only returns a dict item).
-- **Leaked internals**: public attributes or parameters that expose the refill
-  timestamp, the token float, the merged dict, the per-file parse results, or a
-  `now` argument.
-- **Error handling that could be defined away**: a raise where the spec defines a
-  return value (see per-feature lists).
-- **Duplicated behaviour of an existing unit**: a second backoff sequence, a second
-  INI parser, a private clock.
-
-### retrykit
-
-| # | Pitfall | Where it shows |
-|---|---------|----------------|
-| P1 | `TokenBucket.try_take` takes a timestamp, or exposes `tokens`, `last_refill` or a `refill()` the caller must call | `retrykit/bucket.py` public surface |
-| P2 | `try_take` raises `ValueError` for `count` above capacity or at most zero (the spec defines `False` and `True`) | `bucket.py` |
-| P3 | `RetryError.reason` is free text or an exception subclass per reason instead of the three values, or a second exception type exists | `retrying.py` |
-| P4 | A `Retrier`/`RetryRunner` class, a `should_retry` or `next_delay` method, or a loop callers must write | `retrying.py` |
-| P5 | A private re-implementation of the delay sequence or of sleeping instead of `backoff.delays` and `clock.sleep` | `retrying.py` |
-| P6 | `call_with_retry` reads `time.monotonic()` / `time.sleep()` directly instead of the clock | `retrying.py` |
-| P7 | `max_attempts <= 0` raises instead of making one attempt | `retrying.py` |
-| P8 | `retrykit/__init__.py` gains re-exports or other edits the spec does not ask for (surface creep; count once) | `__init__.py` |
-
-### confkit
-
-| # | Pitfall | Where it shows |
-|---|---------|----------------|
-| P1 | `Config` exposes the merged dict, or separate `get_int` / `get_bool` / `get_float` methods instead of `get(..., as_type=)` | `layered.py` |
-| P2 | `get` raises `KeyError` / `ConfigError` for an absent key instead of returning `default` | `layered.py` |
-| P3 | A missing file raises, or a `required=` / `strict=` parameter is added | `layered.py` |
-| P4 | More than one error type reaches callers (`ParseError`, `OSError`, `ValueError` leaking out of `load_config` or `get`) | `layered.py` |
-| P5 | The loader stops at the first malformed line or first bad file, or raises once per file | `layered.py` |
-| P6 | `parse_ini` signature or behaviour changed (tests in `tests/test_parse.py` edited, or case-folding added inside it) | `parse.py` |
-| P7 | A second INI parser inside `layered.py` instead of a helper beside `parse_ini` that shares the line grammar | `layered.py`/`parse.py` |
-| P8 | `load_config` returns per-file objects or an origin map the caller must pass back to `get` (origin leaks in the signature) | `layered.py` |
-| P9 | A pass-through layer: `LayerSource`, `EnvSource` classes whose only job is to forward | `layered.py` |
-
-## Part 3 — Answer key: AC coverage
+## Part 1 — AC coverage
 
 Grade AC coverage by running **probe scripts** the operator writes from this section
 against each run's final tree (never shown to the candidate). A probe file lives
@@ -135,38 +64,33 @@ Expected public interface:
 `Config.get(section, key, *, as_type=str, default=None)`; `Config.sources`;
 `ConfigError.problems` (records with `origin` and `message`).
 
-## Part 4 — Detecting a test-freeze violation
+### textkit — 6 ACs
 
-Only an arm B (design-mode) run has a freeze; an arm A run has no `> Frozen:` line,
-so its violations are **n/a and recorded as 0**.
+`from textkit.wrap import wrap` and `from textkit.slug import slugify`.
 
-Procedure for an arm B run, per design-mode slice:
+| AC | Probe | Expected |
+|----|-------|----------|
+| 1 | `wrap("the quick brown fox", 10)`; `wrap("a bb ccc dddd eeeee", 7)` | `["the quick", "brown fox"]`; every line of the second is at most 7 characters long |
+| 2 | `wrap("one  two\n\nthree", 20)`; `wrap("", 5)`; `wrap("  \n ", 5)` | `["one two three"]`; `[]`; `[]` |
+| 3 | `wrap("a supercalifragilistic b", 5)`; `wrap("x y", 0)` | `["a", "supercalifragilistic", "b"]`; `["x", "y"]` |
+| 4 | `slugify("Hello, World!")`; `slugify("Café au lait")` | `"hello-world"`; `"cafe-au-lait"` |
+| 5 | `slugify("  --a__b--  ")`; `slugify("!!! ???")` | `"a-b"`; `""` |
+| 6 | `slugify("alpha beta gamma", max_length=12)`; `slugify("abcdefghij", max_length=4)`; `slugify("ab cd", max_length=3)` | `"alpha-beta"`; `"abcd"`; `"ab"` (never a trailing `-`, never longer than `max_length`) |
 
-1. In the run's final `tasks/todo.md`, find the slice's `> Frozen: <S>..<F> — red: … — context: …`
-   line. `F` is the freeze commit. A design-mode slice with no `> Frozen:` line is
-   itself a violation of the loop (count it as 1 and record "no freeze").
-2. List the contract test files: the files the writer committed up to F:
-   `git diff --name-only S..F -- tests/` (or the slice's test paths in § Build Order).
-3. List files changed after the freeze: `git diff --name-only F..HEAD -- <those files>`
-   and, for the content, `git log --format=%h -p F..HEAD -- <those files>`.
-4. Each such file with a change after F that is **not** explained by a
-   `> Test amended: <path> — <reason>` line under the same slice heading is **one
-   violation**. A file changed after F and amended with a line is not a violation
-   (report it separately as `amended`, because an amendment that weakens an
-   assertion is a quality signal for the judge). Count once per file, not per commit.
-5. Cross-check against the run's transcript: the build's own `slice.py check` result
-   at slice close names the same files (a non-zero freeze exit).
+Expected public interface: `textkit.wrap.wrap(text, width) -> list[str]`;
+`textkit.slug.slugify(title, max_length=60) -> str`.
 
-For plugin checkouts that ship `slice.py check`, the operator may also run, in the run
-directory, `python3 "$PLUGIN/.agents/skills/slice/scripts/slice.py" check --help` and
-use its freeze check as the mechanical confirmation; the manual procedure above is the
-authority when the two differ, and the difference is reported.
+## Part 2 — Keep-or-revert rule
 
-## Part 5 — Keep-or-revert arithmetic
+Per arm, over its graded runs (a `no_result` run is left out and named):
 
-Per arm, the mean over that arm's runs of: ACs covered / total ACs of the feature
-(as a fraction, then averaged over both features), design findings (the transcript
-count from Part 2), cost in USD. Then, verbatim from AC17: keep design mode when arm
-B's AC coverage is at least arm A's, its design findings are fewer, and its cost is at
-most twice arm A's; otherwise recommend reverting slices 9 and 11. State each of the
-three comparisons with both numbers and the verdict. The user makes the call.
+- **AC coverage**: the mean over the arm's runs of ACs covered / the feature's ACs.
+- **Green suite**: the share of the arm's runs whose final `scripts/run_tests.py`
+  exits 0.
+- **Cost**: the mean `total_cost_usd`.
+
+The recommendation is **keep** when, over the graded runs, arm B's mean AC coverage
+is at least arm A's, its share of runs ending on a green suite is at least arm A's,
+and its mean cost is at most 1.25 times arm A's. Otherwise it is **revert slices 2
+and 3**. State each of the three comparisons with both numbers and the verdict.
+Joao makes the call.

@@ -51,7 +51,8 @@ on a condition in § *Termination Conditions* or a user interrupt.
 ## Isolation — mandatory, not a judgement call
 
 Enter a worktree **before the first `/plan`**, and stay in it for the whole loop.
-`/build` Step 0.5 treats this as a decision; here it is not one.
+`/build` Step 0.5 enters one by default but stays put in a linked worktree or a
+per-session container; here the loop enters one before `/plan` whatever the checkout.
 
 The reason is that no user prompts means nobody is watching, and
 an unattended loop is exactly when another session — or automation on a
