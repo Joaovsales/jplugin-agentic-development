@@ -17,6 +17,9 @@ Canonical tiers. Concrete provider model IDs are deliberately **not** repeated h
 | Reviewer | bounded reviews, such as test adequacy | `sonnet` |
 | Scout | search, recon, context building | `haiku` |
 
+Tiers are a cost policy: run each job on the cheapest tier that does it well, and pay for a
+stronger one only when the cheaper one has shown it cannot.
+
 ### Second axis: tool-call intensity and context size
 
 The tiers rank cost and capability. A **local model** does not sort along that

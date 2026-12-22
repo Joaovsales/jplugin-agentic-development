@@ -669,7 +669,7 @@ assert_sweep_empty "task-registry: no skill outside the registry calls a tracker
 for doc in .agents/skills/task-registry/references/configuration.md \
            .agents/skills/task-registry/templates/task-tracking.md \
            docs/task-tracking.md \
-           .agents/skills/wrap-up-session/references/routine-prompts/README.md; do
+           .agents/skills/task-registry/routine-prompts/README.md; do
   assert_file_contains "$doc" 'gh api user' \
     "reachability (AC9): $doc states the requirement as \`gh api user\`"
   assert_file_not_matches "$doc" 'gh auth status' \
@@ -1426,6 +1426,8 @@ assert_eq "" "$(grep -n -E '\$[0-9]' evals/core/README.md)" \
 for f in "$WRAP_SKILL" "$RD_REF"; do
   assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
   assert_file_contains "$f" '`$CODEX_THREAD_ID`' "run ledger: $f passes Codex's own session id, never a minted one (#574)"
+  # #575: Pi exposes its session id, the one the local reader keys a Pi session on.
+  assert_file_contains "$f" '$PI_SESSION_ID' "run ledger: $f passes Pi's own session id, not a minted one"
 done
 assert_file_contains .agents/skills/session-recap/SKILL.md '`~/.codex/sessions`' \
   "session recap: the local setup names the Codex sessions root (#574)"
@@ -1843,15 +1845,17 @@ assert_contains "$OUTPUT_QG" 'Verdict: <GO|HOLD|STOP> — the receipt verdict' \
 # --- split by job: function size is a job count, not a line count -------------
 # specs/review-load-and-failure-cases.md AC6. "Functions >20 LOC -> split" pushed
 # toward shallow helpers that exist only to make a function shorter — the APOSD
-# red flag the same gate reports in Phase 4. Both homes of the rule are pinned,
-# because the gate reads Phase 1.2 and every session reads AGENTS.md.
+# red flag the same gate reports in Phase 4. The structure lens is the rule's one
+# home (specs/standards-single-home.md); AGENTS.md names that lens instead of
+# restating it, so the two cannot drift.
 CLEAN_QG="$(section_body "$QG_LENS/lens-structure.md" '## Clean code' '^#')"
 AGENTS_CORE="$(section_body AGENTS.md '## Core Principles')"
+assert_contains "$CLEAN_QG" 'split by job' "split by job: the /quality-gate structure lens says split by job"
+assert_contains "$CLEAN_QG" 'never by line count' "split by job: the /quality-gate structure lens says never by line count"
+assert_contains "$CLEAN_QG" 'long parameter list' "split by job: the /quality-gate structure lens keeps the parameter rule"
+assert_contains "$AGENTS_CORE" 'quality-gate/references/lens-structure.md' "split by job: AGENTS.md § Core Principles points at the structure lens"
 for body in "$CLEAN_QG" "$AGENTS_CORE"; do
   case "$body" in "$CLEAN_QG") where="/quality-gate structure lens" ;; *) where="AGENTS.md § Core Principles" ;; esac
-  assert_contains "$body" 'split by job' "split by job: $where says split by job"
-  assert_contains "$body" 'never by line count' "split by job: $where says never by line count"
-  assert_contains "$body" 'long parameter list' "split by job: $where keeps the parameter rule"
   assert_not_contains "$body" '20 LOC' "split by job: $where no longer carries a 20-LOC rule"
 done
 
@@ -2156,7 +2160,7 @@ assert_contains "$P1" 'long parameter list signals a shallow interface' "gate fi
 for token in 'interface comment' 'a comment stating a decision or a hidden assumption' 'hidden assumption' 'contradicts the code'; do
   assert_contains "$P2" "$token" "gate fixes: the deslop lens mentions '$token'"
 done
-assert_contains "$AGENTS_CORE" 'a long parameter list signals a shallow interface; fix the interface, not the call site' "gate fixes: AGENTS.md Clean Code carries the D17 parameter rule"
+assert_contains "$P1" 'fix the interface (hide what callers need not pass), not the call site' "gate fixes: the structure lens carries the D17 parameter rule (its one home since standards-single-home)"
 assert_not_contains "$AGENTS_CORE" '≤3 parameters' "gate fixes: AGENTS.md drops the 3-parameter cap"
 assert_contains "$(section_body AGENTS.md '## Quality Gate')" 'its design lens' "gate fixes: AGENTS.md § Quality Gate names the /quality-gate design lens"
 assert_contains "$(flatten .agents/references/finding-model.md)" 'moves a module boundary is never `gated_auto`' "gate fixes: finding-model § Gates says a boundary-moving fix is never gated_auto"

@@ -399,6 +399,60 @@ assert_refused 1 "could not read PR #9" "a PR GitHub cannot report stops stats i
   env PATH="$STUB:$PATH" "$PY" "$SCRIPT" stats --ledger "$L" --github
 end_case
 
+begin_case "lane (specs/go-lane-record.md)"
+R="$(fixture_repo)"
+GO="$(under_test .agents/skills/go/SKILL.md)"
+# The example key line in /go § 2 is the format record reads: pin the two together.
+KEY="$(grep -m1 '^<!-- go lane=' "$GO")"
+assert_eq '<!-- go lane=investigate chain=how,why date=2026-12-22 -->' "$KEY" "/go's lane block example carries the key line"
+mkdir -p "$R/tasks"
+printf '## Lane: fix — old\n<!-- go lane=fix chain=debug,quality-gate,wrap-up-session date=2026-12-01 -->\n1. x\n' > "$R/tasks/todo.md"
+git -C "$R" add tasks/todo.md && git -C "$R" commit -qm base
+LB="$(git -C "$R" rev-parse HEAD)"
+LF="$R/runs/lane-x-${LB:0:12}.json"
+lrec() { run sh -c 'cd "$1" && shift && exec "$@"' sh "$R" "$PY" "$SCRIPT" record --ledger runs --branch lane/x --base "$LB" "$@"; }
+lane_of() { "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("lane"))' "$LF"; }
+lrec --lane-from tasks/todo.md
+assert_exit 0 "--lane-from records"
+assert_eq "None" "$(lane_of)" "a key line already at the base is not this branch's lane"
+printf '## Lane: plan — y\n%s\n1. y\n' "$KEY" >> "$R/tasks/todo.md"
+lrec --lane-from tasks/todo.md
+assert_eq "investigate" "$(lane_of)" "an uncommitted lane block added on the branch sets the lane"
+git -C "$R" commit -qam second
+printf '## Lane: fix — z\n<!-- go lane=fix chain=debug date=2026-12-22 -->\n' >> "$R/tasks/todo.md"
+git -C "$R" commit -qam third
+lrec --lane-from tasks/todo.md
+assert_eq "fix" "$(lane_of)" "the newest key line the branch added wins"
+git -C "$R" reset -q --hard "$LB"
+lrec --lane-from tasks/todo.md --pr 3
+assert_eq "fix" "$(lane_of)" "a later record with no key line added keeps the stored lane"
+lrec --lane perf
+assert_eq "perf" "$(lane_of)" "--lane sets the lane explicitly"
+rm "$R/tasks/todo.md"
+lrec --lane-from tasks/todo.md
+assert_eq "perf" "$(lane_of)" "a missing file adds no lane"
+printf '%s\n' "$KEY" > "$R/tasks/new.md"
+lrec --lane-from tasks/new.md
+assert_eq "investigate" "$(lane_of)" "every line of an untracked file is added"
+assert_refused 1 "is not a commit" "a base that is not a commit is refused" -- \
+  sh -c 'cd "$1" && shift && exec "$@"' sh "$R" "$PY" "$SCRIPT" record --ledger runs --branch lane/x \
+  --base deadbeefdeadbeef --lane-from tasks/new.md
+assert_refused 2 "is not a lane name" "a lane that is not a lane name is refused" -- \
+  "$PY" "$SCRIPT" record --ledger "$R/runs" --branch lane/x --base "$LB" --lane Fix_it
+assert_refused 2 "not allowed with" "--lane and --lane-from together are refused" -- \
+  "$PY" "$SCRIPT" record --ledger "$R/runs" --branch lane/x --base "$LB" --lane fix --lane-from x
+NOGIT="$BOX/nogit"; mkdir -p "$NOGIT"
+assert_refused 1 "--lane-from" "--lane-from outside a git work tree is refused, never skipped" -- \
+  env GIT_CEILING_DIRECTORIES="$BOX" sh -c 'cd "$1" && shift && exec "$@"' sh "$NOGIT" \
+  "$PY" "$SCRIPT" record --ledger runs --branch lane/x --base "$LB" --lane-from todo.md
+"$PY" -c 'import json,sys; p=sys.argv[1]; r=json.load(open(p)); r["lane"]="../x"; json.dump(r, open(p, "w"))' "$LF"
+assert_refused 1 "invalid lane" "a stored lane that is not a lane name is refused on load" -- \
+  "$PY" "$SCRIPT" stats --ledger "$R/runs"
+for doc in .agents/skills/wrap-up-session/SKILL.md .agents/skills/build/references/run-ledger.md; do
+  assert_file_contains "$(under_test "$doc")" "--lane-from tasks/todo.md" "$doc records the run with the /go lane"
+done
+end_case
+
 begin_case "review regressions"
 assert_file_contains .gitignore 'tasks/runs/*.lock' "operational lock files are not committed with run records"
 run "$PY" "$(under_test tests/run-ledger-regressions.py)" "$SCRIPT" \

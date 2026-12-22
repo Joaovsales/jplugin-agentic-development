@@ -106,7 +106,7 @@ for f in .agents/skills/task-registry/lanes/improve.md .agents/skills/task-regis
   assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion" \
     "AC6: $f closes a slice on passing tests"
 done
-IMPROVE_PROMPT=.agents/skills/wrap-up-session/references/routine-prompts/improve.md
+IMPROVE_PROMPT=.agents/skills/task-registry/routine-prompts/improve.md
 assert_file_not_matches "$IMPROVE_PROMPT" 'runs through `/tdd`' "AC6: the improve routine prompt drops 'runs through /tdd'"
 assert_prose_contains "$IMPROVE_PROMPT" "slices \`/build\` closes on a passing test per criterion." \
   "AC6: the improve routine prompt closes a slice on passing tests"
@@ -119,7 +119,7 @@ done
 # Decision 7: the fix lane and the fix routine prompt keep their failing test first.
 assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships without a failing test" \
   "AC6: the fix lane keeps its failing test first"
-assert_file_contains .agents/skills/wrap-up-session/references/routine-prompts/fix.md "/tdd" \
+assert_file_contains .agents/skills/task-registry/routine-prompts/fix.md "/tdd" \
   "AC6: the fix routine prompt still runs the fix through /tdd"
 
 finish

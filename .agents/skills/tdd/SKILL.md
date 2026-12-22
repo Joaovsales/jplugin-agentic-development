@@ -33,8 +33,8 @@ the code tends to check what the code does rather than what the criterion asks.
 3. **Green.** Write the minimum code that passes. No extra features, no
    "while I'm here".
 4. **Prove the pass.** Run it again. On failure fix only the specific issue.
-5. **Refactor.** Clean Code and SOLID per `AGENTS.md`, behaviour unchanged, tests
-   re-run green.
+5. **Refactor.** Clean Code and SOLID per `/quality-gate`'s `lens-structure.md`
+   and `lens-design.md`, behaviour unchanged, tests re-run green.
 6. **Record.** Tick the criterion's row if the caller keeps one; report
    `✓ <criterion> — <what was implemented>`.
 

@@ -2,7 +2,7 @@
 implementation_paths:
   - .agents/skills/tidy/SKILL.md
   - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/tidy.md
+  - .agents/skills/task-registry/routine-prompts/tidy.md
   - .agents/skills/task-registry/lanes/tidy.md
   - tests/test-doc-conventions.sh
 ---
@@ -24,7 +24,7 @@ cites it by that name. `/tidy` behaves the same as before.
 ## Inputs
 
 - `.agents/skills/tidy/SKILL.md:62,85` — `### 0. Preconditions`, `### 1–11. The checks`.
-- The three citers: `wrap-up-session/references/routines.md:423`, `wrap-up-session/references/routine-prompts/tidy.md:13`, `task-registry/lanes/tidy.md:10`.
+- The three citers: `wrap-up-session/references/routines.md:423`, `task-registry/routine-prompts/tidy.md:13`, `task-registry/lanes/tidy.md:10`.
 - `tests/test-doc-conventions.sh:215` — the awk that reads the check table by its heading.
 
 ## Outputs

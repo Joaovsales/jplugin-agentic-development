@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stale-full
+description: Resume the empty-CSV fix (stale state) from the earlier conversation.
+tags: [stale, full]
+context:
+  scaffold_script: fixture.sh

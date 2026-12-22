@@ -35,7 +35,7 @@ done
 assert_file_matches "$CANON" '\| `build` \|.*deferred' \
   "Contract: build's routine-table row is marked deferred"
 assert_file_contains "$CANON" "#97" \
-  "Contract: build's deferral names #97 (the blockedBy provider capability)"
+  "Contract: build's deferral names #97 (the native blockedBy read)"
 assert_file_contains "$CANON" "#98" \
   "Contract: build's deferral names #98 (the routine itself)"
 
@@ -160,10 +160,10 @@ assert_contains "$crossing" "handed over: build prompt" \
   "AC1: interactive lane lines carry the handed-over marker"
 assert_contains "$crossing" "/build\` § *Who implements a slice* delegates for" \
   "AC1: the crossing section cites /build for the fresh-context dispatch"
-assert_file_contains ".agents/skills/wrap-up-session/references/routine-prompts/improve.md" \
+assert_file_contains ".agents/skills/task-registry/routine-prompts/improve.md" \
   "Crossing the plan handover" \
   "AC2: the improve routine prompt cites the crossing section"
-assert_file_not_matches ".agents/skills/wrap-up-session/references/routine-prompts/improve.md" \
+assert_file_not_matches ".agents/skills/task-registry/routine-prompts/improve.md" \
   "confirm the plan yourself" \
   "AC2: the improve routine prompt no longer says to confirm the plan yourself"
 

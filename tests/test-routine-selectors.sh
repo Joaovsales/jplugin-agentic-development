@@ -2011,6 +2011,81 @@ for kept in 92 94 95 96; do
   assert_not_contains "$pkb_out" "unparsed:      #$kept " "#192: #$kept is never reported as unparsed"
 done
 
+# #97: GitHub's native sub-issue parent and blocked-by links, read off the REST
+# record (`parent_issue_url`, `issue_dependencies_summary`). Only an issue the
+# summary counts blockers for costs a `dependencies/blocked_by` call; only an
+# open blocker holds the issue; a native parent wins over `parent:` metadata.
+F_NATIVE="$(gh_project)"
+write_config "$F_NATIVE" <<'EOF'
+EOF
+write_labels "$F_NATIVE" bug enhancement design-decision simplify tech-debt documentation now next in-progress
+"$PY" - "$F_NATIVE/ghdata" <<'NATIVE_PY'
+import io, json, os, sys
+API = "https://api.github.com/repos/fixture-owner/fixture-repo/issues/"
+BLOCK = "<!-- task-registry:begin -->\ntask-id: {id}\nkind: task\n{meta}\n<!-- task-registry:end -->"
+
+
+def issue(number, title, labels, body="", state="open", parent=None, blockers=0):
+    return {"number": number, "title": title, "state": state, "url": API + str(number),
+            "html_url": f"https://github.com/fixture-owner/fixture-repo/issues/{number}",
+            "labels": [{"name": name} for name in labels], "assignees": [],
+            "created_at": "2026-08-01T00:00:00Z", "updated_at": "2026-08-01T00:00:00Z", "body": body,
+            "parent_issue_url": API + str(parent) if parent else None,
+            "issue_dependencies_summary": {"blocked_by": blockers, "blocking": 0,
+                                           "total_blocked_by": blockers, "total_blocking": 0}}
+
+
+issues = [
+    issue(83, "Open blocker", ["enhancement"]),
+    issue(84, "Closed blocker", ["enhancement"], state="closed"),
+    issue(120, "Natively blocked", ["bug", "now"], blockers=2),
+    issue(121, "Blocked only by a closed issue", ["bug", "now"], blockers=1),
+    issue(122, "Sub-issue of an open epic", ["bug", "next"], parent=83,
+          body=BLOCK.format(id="t122", meta="parent: stale-epic")),
+    issue(123, "No links at all", ["bug"]),
+    issue(124, "Blocked from another repository", ["bug", "now"], blockers=1),
+]
+
+
+def write(name, payload):
+    io.open(os.path.join(sys.argv[1], name), "w", encoding="utf-8").write(json.dumps(payload))
+
+
+write("issues.json", issues)
+write("issue-122.json", issues[4])
+write("blocked-by-120.json", [issues[0], issues[1]])
+write("blocked-by-121.json", [issues[1]])
+write("blocked-by-124.json", [{"number": 5, "state": "open",
+                               "url": "https://api.github.com/repos/elsewhere/repo/issues/5"}])
+NATIVE_PY
+native_out="$(run_select "$F_NATIVE" --routine fix)"; native_code=$?
+assert_eq "0" "$native_code" "#97: select over native links exits 0"
+assert_contains "$native_out" "blocked:       #120 by #83 — not done yet" \
+  "#97: an open native blocked-by link holds the issue and names the blocker"
+assert_not_contains "$native_out" "by #84" "#97: a closed native blocker blocks nothing"
+assert_contains "$native_out" "blocked:       #124 by https://github.com/elsewhere/repo/issues/5 — resolves to no task" \
+  "#97: an open native blocker in another repository is named by its URL and holds the issue"
+assert_not_contains "$native_out" "blocked:       #121 " "#97: an issue blocked only by a closed issue stays selectable"
+assert_not_contains "$native_out" "blocked:       #122 " "#97: a native parent blocks nothing"
+assert_not_contains "$native_out" "not on this GitHub" "#97: records carrying the native fields note no degradation"
+assert_file_contains "$F_NATIVE/gh.log" "issues/120/dependencies/blocked_by" \
+  "#97: an issue whose summary counts blockers has them listed"
+assert_file_not_matches "$F_NATIVE/gh.log" "issues/123/dependencies" \
+  "#97: an issue with no counted blocker costs no dependency call"
+native_show="$(cd "$F_NATIVE" && PATH="$F_NATIVE/bin:$PATH" GH_MOCK_DIR="$F_NATIVE/ghdata" \
+  GH_MOCK_LOG="$F_NATIVE/gh.log" "$PY" "$CLI" show '#122' --repo "$F_NATIVE" 2>&1)"
+assert_contains "$native_show" "  parent:   #83" "#97: show prints the native parent, which wins over parent: metadata"
+cp "$F_NATIVE/ghdata/blocked-by-121.json" "$F_NATIVE/ghdata/blocked-by-120.json"
+released_out="$(run_select "$F_NATIVE" --routine fix)"
+assert_not_contains "$released_out" "blocked:       #120 " "#97: closing the last open native blocker releases the issue"
+# A REST record without the native fields (an older Enterprise Server) reads
+# metadata only, and the run says so.
+assert_contains "$pkb_out" "blocked:       #93 by #83" "#97: metadata depends-on still blocks where the native fields are missing"
+pkb_show="$(cd "$F_PKB" && PATH="$F_PKB/bin:$PATH" GH_MOCK_DIR="$F_PKB/ghdata" \
+  GH_MOCK_LOG="$F_PKB/gh.log" "$PY" "$CLI" show '#93' --repo "$F_PKB" 2>&1)"
+assert_contains "$pkb_show" "native sub-issue and blocked-by links are not on this GitHub's issue records" \
+  "#97: records without the native fields degrade to metadata, and the run says so"
+
 # A task no provider scanned for prose dependencies is refused, never read as
 # clean: that reading is exactly how PKB #91 reached the candidate line.
 unscanned_out="$("$PY" - <<'PY' 2>&1

@@ -57,12 +57,12 @@ seed_remote() {
 jget() { "$TEST_PYTHON" -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 # jline <json text> <expression over `d`> — read a value from a JSON summary line.
 jline() { "$TEST_PYTHON" -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$1" "$2"; }
-# lget <light.jsonl> <session> <expression over `d`>
+# lget <light.jsonl or snapshot> <session> <expression over `d`> — a run line has no session_id
 lget() {
   "$TEST_PYTHON" -c 'import json,sys
 for l in open(sys.argv[1]):
     d=json.loads(l)
-    if d["session_id"]==sys.argv[2]: print(eval(sys.argv[3])); break
+    if d.get("session_id")==sys.argv[2]: print(eval(sys.argv[3])); break
 else: print("ABSENT")' "$1" "$2" "$3"
 }
 
@@ -70,7 +70,7 @@ else: print("ABSENT")' "$1" "$2" "$3"
 light() {
   "$TEST_PYTHON" - "$@" <<'PY'
 import json, sys
-line = {"session_id": sys.argv[1], "thread_title": "Title " + sys.argv[1], "role": "session",
+line = {"session_id": sys.argv[1], "thread_title": "Title " + sys.argv[1],
         "repo": "demo", "branch": "main", "model": "claude-haiku-5-5",
         "started_at": "2026-12-08T12:00:00Z", "last_activity_at": "2026-12-10T12:00:00Z",
         "cost_usd": 1.0, "tokens": {"input": 10, "output": 20, "cache_read": 30, "cache_write": 40},
@@ -169,8 +169,8 @@ IN="$(fixture_dir)/lines.jsonl"
   light s-ok skills='["debug"]'
   light s-sunday last_activity_at='"2026-12-14T01:30:00Z"'
   light s-late last_activity_at='"2026-12-15T09:00:00Z"'
-  light s-coord role='"coordinator"' thread_title='"Project chat"' started_at='"2026-11-01T00:00:00Z"' last_activity_at='"2026-11-02T00:00:00Z"'
-  light s-coord2 role='"coordinator"'
+  light s-ahead last_activity_at='"2026-12-16T00:00:00Z"'
+  light s-span started_at='"2025-12-08T12:00:00Z"'
   light s-noid session_id=DELETE
   light s-badts last_activity_at='"yesterday"'
   light s-order started_at='"2026-12-11T00:00:00Z"'
@@ -197,15 +197,14 @@ assert_eq "ABSENT" "$(lget "$P" s-ok 'd.get("skills","ABSENT")')" "a key outside
 assert_eq "2026-12-07" "$(lget "$P" s-sunday 'd["week"]')" \
   "Sunday 22:30 in São Paulo (Monday 01:30 UTC) is in the week that Sunday ends"
 assert_eq "2026-12-07" "$(lget "$P" s-late 'd["week"]')" "a thread last active after to takes the window's last week"
-assert_eq "2026-12-07" "$(lget "$P" s-coord 'd["week"]')" "the coordinator line takes the window's last week"
 assert_eq "unknown" "$(lget "$P" s-ok 'd["route_source"]')" "a light line's route is unknown"
 REFUSED="$(jline "$SUMMARY" '"\n".join(d["refused"])')"
-for want in "s-coord2: a second coordinator" "line 6: missing session_id" "s-badts: started_at or last_activity_at" \
+for want in "s-ahead: last_activity_at is in the future" "s-span: started_at is more than a year" "line 6: missing session_id" "s-badts: started_at or last_activity_at" \
     "s-order: started_at is after" "s-old: last active before" "s-future: started at or after" \
     "s-negcost: cost_usd" "s-negtok: tokens" "s-nullcost: cost_usd" "s-notitle: missing thread_title" "line 21: not a JSON object"; do
   assert_contains "$REFUSED" "$want" "ingest refuses and names: $want"
 done
-assert_eq "ABSENT" "$(lget "$P" s-coord2 '1')" "a refused line is not stored"
+assert_eq "ABSENT" "$(lget "$P" s-span '1')" "a refused line is not stored"
 assert_eq "None" "$(lget "$P" s-nullrepo 'd["repo"]')" "a null repo does not refuse the line"
 assert_eq "list" "$(lget "$P" s-estimate 'd["cost_basis"]')" "a project line claiming estimate is stored as list"
 assert_eq "None None None None" "$(lget "$P" s-labels '" ".join(str(d[k]) for k in ("goal_category","lane_inferred","outcome","friction"))')" \
@@ -214,9 +213,13 @@ assert_eq "None None" "$(lget "$P" s-lane '" ".join(str(d[k]) for k in ("lane_in
   "an unknown lane and repeated friction are stored as null"
 assert_eq "6" "$(jline "$SUMMARY" 'd["invalid_labels"]')" "every out-of-range label is counted in invalid_labels"
 assert_eq "2.0" "$(lget "$P" s-repl 'float(d["cost_usd"])')" "a later line for the same session replaces the earlier one"
-assert_eq "11" "$(jget "$D/.pending/proj-a/run.json" 'd["refused"]')" "refused lines are counted for the snapshot"
+assert_eq "12" "$(jget "$D/.pending/proj-a/run.json" 'd["refused"]')" "refused lines are counted for the snapshot"
 assert_eq "6" "$(jget "$D/.pending/proj-a/run.json" 'd["invalid_labels"]')" "invalid labels are counted for the snapshot"
-assert_not_contains "$(jline "$SUMMARY" '" ".join(d["deep_candidates"])')" "s-coord" "the coordinator is never a deep candidate"
+light s-span > "$IN"
+run sr ingest --data "$D" --source proj-a --in "$IN"
+assert_eq "2026-12-07" "$(lget "$P" s-span 'd["week"]')" "a line refused over a timestamp is stored when read again"
+assert_eq "11" "$(jget "$D/.pending/proj-a/run.json" 'd["refused"]')" \
+  "a session refused and then stored by a later ingest leaves the run's refused count"
 
 # deep_candidates: costliest window cost first, against the previous snapshot's cost.
 D="$(new_store)"
@@ -229,11 +232,13 @@ IN="$(fixture_dir)/lines.jsonl"
 {
   light s-big cost_usd='100.5'
   for i in $(seq 1 11); do light "s-$i" cost_usd="$i"; done
-  light s-coord role='"coordinator"' cost_usd='500'
+  light s-role role='"coordinator"' cost_usd='500'
 } > "$IN"
 run sr ingest --data "$D" --source proj-a --in "$IN"
-assert_eq "s-11 s-10 s-9 s-8 s-7 s-6 s-big s-5 s-4 s-3" "$(jline "$output" '" ".join(d["deep_candidates"])')" \
-  "deep_candidates lists ten sessions by window cost, using the previous snapshot's cost, never the coordinator"
+assert_eq "s-role s-11 s-10 s-9 s-8 s-7 s-6 s-big s-5 s-4" "$(jline "$output" '" ".join(d["deep_candidates"])')" \
+  "deep_candidates lists ten sessions by window cost, using the previous snapshot's cost"
+assert_eq "ABSENT" "$(lget "$D/.pending/proj-a/light.jsonl" s-role 'd.get("role","ABSENT")')" \
+  "a role key is dropped like any key outside the light fields"
 end_case
 
 # ===========================================================================
@@ -297,7 +302,7 @@ begin_case "AC4 deep"
 D="$(new_store)"
 sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
 IN="$(fixture_dir)/lines.jsonl"
-for s in s-debug s-plan s-build s-brain s-qg s-none s-repl s-secret; do light "$s"; done > "$IN"
+for s in s-debug s-plan s-build s-brain s-qg s-none s-repl s-secret s-read; do light "$s"; done > "$IN"
 sr ingest --data "$D" --source proj-a --in "$IN" >/dev/null
 PG="$(fixture_dir)"
 IN_W="2026-12-10T12:00:00Z"; BEFORE="2026-12-07T02:59:59Z"; AFTER="2026-12-14T03:00:00Z"
@@ -350,6 +355,22 @@ page "$PG/secret.json" "$IN_W|Skill|{\"skill\": \"ghp_$(printf 'q%.0s' $(seq 30)
 sr deep --data "$D" --source proj-a --session s-secret "$PG/secret.json" >/dev/null
 assert_file_not_matches "$D/.pending/proj-a/deep-s-secret.json" "qqqqqqqqqqqqqqqqqqqq" "a token in a skill name of an event page is scrubbed"
 
+# A session that follows a skill by reading its SKILL.md uses that skill; other files under it do not count.
+page "$PG/read.json" \
+  "$IN_W|Read|{\"file_path\": \"/home/u/repo/.agents/skills/build/SKILL.md\"}" \
+  "2026-12-10T12:01:00Z|Read|{\"file_path\": \"/home/u/repo/.agents/skills/plan/references/x.md\"}" \
+  "2026-12-10T12:02:00Z|Read|{\"file_path\": \"C:\\\\repo\\\\skills\\\\debug\\\\SKILL.md\"}" \
+  "2026-12-10T12:03:00Z|Read|{\"file_path\": \"/home/u/repo/.agents/skills/build/SKILL.md\"}"
+run sr deep --data "$D" --source proj-a --session s-read --inline 2 "$PG/read.json"
+assert_exit 0 "deep takes the count of pages that came back inline"
+assert_eq "build debug" "$(jget "$D/.pending/proj-a/deep-s-read.json" '" ".join(d["skills"])')" \
+  "a Read of a skill's SKILL.md counts as using that skill, once, in first-use order"
+assert_eq "2" "$(jget "$D/.pending/proj-a/deep-s-read.json" 'd["pages_inline"]')" "the deep file records the pages that came back inline"
+assert_eq "ABSENT" "$(jget "$D/.pending/proj-a/deep-s-plan.json" 'd.get("pages_inline","ABSENT")')" \
+  "a deep read with every page saved records no inline count"
+assert_refused 2 "--inline is a count of pages" "a negative --inline is refused" -- \
+  sr deep --data "$D" --source proj-a --session s-read --inline -1 "$PG/read.json"
+
 assert_refused 2 "has no light line" "deep for a session with no light line exits 2" -- \
   sr deep --data "$D" --source proj-a --session s-missing "$PG/plan.json"
 printf 'not a page' > "$PG/broken.json"
@@ -389,6 +410,14 @@ assert_refused 2 "its text is not JSON" "a forged envelope saved as content bloc
 printf '\xff\xfe{"ccr": {"data": []}}' > "$PG/not-utf8.json"
 assert_refused 2 "cannot parse event page" "a page that is not UTF-8 is refused, not a crash" -- \
   sr deep --data "$D" --source proj-a --session s-plan "$PG/not-utf8.json"
+
+run sr publish --data "$D" --source proj-a --run-session S --run-cost 0
+assert_exit 0 "the deep reads publish"
+assert_eq "2" "$(lget "$D/snapshots/proj-a/2026-12-14.jsonl" s-read 'd["pages_inline"]')" \
+  "publish carries pages_inline from the deep file into the snapshot"
+assert_eq "ABSENT" "$(lget "$D/snapshots/proj-a/2026-12-14.jsonl" s-plan 'd.get("pages_inline","ABSENT")')" \
+  "a deep read with every page saved carries no pages_inline into the snapshot"
+assert_file_contains "$D/recaps/2026-12-07.md" '`s-read` (2 inline)' "the recap marks a published partial deep read"
 end_case
 
 # ===========================================================================
@@ -517,6 +546,60 @@ assert_file_contains "$D3/.pending/laptop-codex/packets/$CX.md" "fix the export 
 assert_file_not_matches "$D3/.pending/laptop-codex/packets/$CX.md" "environment_context" "a Codex packet leaves the injected context out"
 end_case
 
+# #575: a Pi session root reads through the same local reader. The fixture is
+# Pi's session format (docs/session-format.md, version 3): its id is the
+# header's, which Pi exposes as $PI_SESSION_ID and wrap-up records, so the
+# run ledger's `stats --usage` joins the published line to the run.
+begin_case "local reads a Pi session root (#575)"
+PI_ID="0d9a7c1e-5b2f-4e8a-9c3d-6f1e2a4b7c90"
+D="$(new_store)"
+sr window --data "$D" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
+PROOT="$(fixture_dir)"
+cp -R "$REPO/tests/fixtures/transcripts/pi/." "$PROOT/"
+run sr local --data "$D" --source laptop-pi --root "$PROOT"
+assert_exit 0 "local reads a Pi session root"
+assert_eq "2" "$(jline "$output" 'd["sessions"]')" "local keeps the Pi session and its clone"
+P="$D/.pending/laptop-pi/light.jsonl"
+assert_eq "$PI_ID" "$(lget "$P" "$PI_ID" 'd["session_id"]')" "a Pi line is keyed on the header's id, not the file name"
+# Two turns, a cache warm and a compaction, one hour write inside the first turn's cacheWrite.
+assert_eq "400 200 25000 2000" "$(lget "$P" "$PI_ID" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a Pi session's tokens sum every billed entry"
+PI_COST="$("$TEST_PYTHON" -c 'print(round((400*0.10 + 1600*0.125 + 400*0.20 + 25000*0.01 + 200*0.50)/1e6, 6))')"
+assert_eq "$PI_COST estimate" "$(lget "$P" "$PI_ID" 'str(d["cost_usd"])+" "+d["cost_basis"]')" \
+  "a Pi session is priced by token_cost.py, the one-hour write at its own rate"
+assert_eq "demo claude-haiku-5-5" "$(lget "$P" "$PI_ID" 'd["repo"]+" "+d["model"]')" "repo comes from the header's cwd, model from the turns"
+assert_eq "debug|bash=1|go fix" "$(lget "$P" "$PI_ID" '" ".join(d["skills"])+"|"+" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())+"|"+d["route_source"]+" "+d["lane_actual"]')" \
+  "an expanded /skill:debug, a toolCall and a [ROUTE] line are counted"
+# The clone opens with a copy of its parent's path, timestamped before its header:
+# only its own turn, a tool's nested usage and a branch summary are billed.
+FORK_ID="7b3e9f20-1c4d-4a6b-8e5f-2d9c0a1b3e47"
+assert_eq "13 8 0 0" "$(lget "$P" "$FORK_ID" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a cloned Pi session bills its own entries, not the copy of its parent's"
+assert_eq "web_search=1|2026-12-10T09:00:00Z" "$(lget "$P" "$FORK_ID" '" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())+"|"+d["started_at"]')" \
+  "a clone's copied tool calls and start time are its parent's, not its own"
+run sr publish --data "$D" --source laptop-pi --run-session "$PI_ID" --root "$PROOT"
+assert_exit 0 "publish finds a Pi run session by its header id"
+LEDGER="$(fixture_dir)"
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$LEDGER" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI1 --session "$PI_ID" >/dev/null
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" decide --ledger "$LEDGER" --run-id PI1 --result merged >/dev/null
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" stats --ledger "$LEDGER" --usage "$D/snapshots"
+assert_contains "$output" "tokens_per_merged_pr=input:400 output:200 cache_read:25000 cache_write:2000" \
+  "the run ledger joins a Pi run to its published usage: known tokens, not unknown"
+DOT="$(fixture_dir)"; mkdir -p "$DOT/--home-alice--"
+printf '%s\n' '{"type": "session", "version": 3, "id": "fix.export", "timestamp": "2026-12-09T10:00:00.000Z", "cwd": "/home/alice"}' \
+  > "$DOT/--home-alice--/2026-12-09T10-00-00-000Z_fix.export.jsonl"
+D3="$(new_store)"
+sr window --data "$D3" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
+run sr local --data "$D3" --source laptop-pi --root "$DOT"
+assert_exit 0 "a Pi session id holding a dot, as Pi's --session-id allows, is read"
+assert_eq "fix.export" "$(lget "$D3/.pending/laptop-pi/light.jsonl" fix.export 'd["session_id"]')" \
+  "a dotted Pi id keys its line, not the file name"
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$(fixture_dir)" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI2 --session fix.export
+assert_exit 0 "the run ledger records a dotted Pi id"
+end_case
+
 # ===========================================================================
 # render <snapshot dir> <out dir> — every recap the renderer makes of the
 # snapshot files under a directory (the module's render_recaps, which publish calls).
@@ -545,7 +628,7 @@ d, source, kind, start, end, extras = sys.argv[1:7]
 run = {"schema": 1, "kind": "run", "source": source, "source_kind": kind, "from": start, "to": end,
        "tz": "America/Sao_Paulo", "refused": 0, "invalid_labels": 0, "run_session_id": None,
        "run_cost_usd": None, "run_cost_basis": None, **json.loads(extras)}
-base = {"schema": 1, "kind": "session", "source": source, "thread_title": "t", "role": "session", "repo": None,
+base = {"schema": 1, "kind": "session", "source": source, "thread_title": "t", "repo": None,
         "branch": None, "model": "m", "started_at": "2026-11-30T12:00:00Z", "last_activity_at": "2026-12-01T12:00:00Z",
         "tokens": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}, "cost_basis": "list",
         "request": None, "goal_category": "fix", "lane_inferred": None, "outcome": "done", "corrections": 0,
@@ -566,20 +649,17 @@ A="2026-11-30"; B="2026-12-07"; C="2026-12-14"
 T0="2026-11-30T00:00:00-03:00"; T1="2026-12-07T00:00:00-03:00"; T2="2026-12-14T00:00:00-03:00"; T3="2026-12-21T00:00:00-03:00"
 snap "$SN" proj-a project "$T0" "$T1" '{"run_session_id": "R", "run_cost_usd": 1.0, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-shared\", \"cost_usd\": 5, \"week\": \"$A\", \"request\": \"Shared work\", \"friction\": [\"slow-tests\", \"tool-errors\"]}" \
-  "{\"session_id\": \"s-dup\", \"cost_usd\": 5, \"week\": \"$A\"}" \
-  "{\"session_id\": \"c-a\", \"role\": \"coordinator\", \"cost_usd\": 2, \"week\": \"$A\"}"
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 5, \"week\": \"$A\"}"
 snap "$SN" proj-b project "$T0" "$T1" '{}' \
-  "{\"session_id\": \"s-gap\", \"cost_usd\": 5, \"week\": \"$A\"}" \
-  "{\"session_id\": \"c-b\", \"role\": \"coordinator\", \"cost_usd\": 1, \"week\": \"$A\"}"
+  "{\"session_id\": \"s-gap\", \"cost_usd\": 5, \"week\": \"$A\"}"
 snap "$SN" laptop local "$T0" "$T1" '{"run_session_id": "L1", "run_cost_usd": 0.2, "run_cost_basis": "estimate"}' \
   "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
   "{\"session_id\": \"s-unpriced\", \"cost_usd\": null, \"cost_basis\": \"unpriced\", \"week\": \"$A\"}"
 snap "$SN" proj-a project "$T1" "$T2" '{"run_session_id": "R", "run_cost_usd": 1.5, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-shared\", \"cost_usd\": 8, \"week\": \"$B\", \"friction\": [\"slow-tests\"]}" \
-  "{\"session_id\": \"s-dup\", \"cost_usd\": 7, \"week\": \"$B\", \"outcome\": \"partial\"}" \
-  "{\"session_id\": \"c-a\", \"role\": \"coordinator\", \"cost_usd\": 3, \"week\": \"$B\"}"
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 7, \"week\": \"$B\", \"outcome\": \"partial\"}"
 snap "$SN" cloud-x cloud "$T1" "$T2" '{}' \
-  "{\"session_id\": \"s-dup\", \"cost_usd\": 8, \"week\": \"$B\", \"depth\": \"deep\", \"outcome\": \"abandoned\", \"skills\": [\"plan\"], \"subagents_by_type\": {}, \"tool_calls\": {\"Skill\": 1}, \"route_source\": \"ambiguous\", \"lane_candidates\": [\"improve\", \"plan\"]}"
+  "{\"session_id\": \"s-dup\", \"cost_usd\": 8, \"week\": \"$B\", \"depth\": \"deep\", \"outcome\": \"abandoned\", \"skills\": [\"plan\"], \"subagents_by_type\": {}, \"tool_calls\": {\"Skill\": 1}, \"route_source\": \"ambiguous\", \"lane_candidates\": [\"improve\", \"plan\"], \"pages_inline\": 2}"
 snap "$SN" proj-b project "$T1" "$T3" '{"refused": 4, "invalid_labels": 2, "run_session_id": "P2", "run_cost_usd": 0.75, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-gap\", \"cost_usd\": 8, \"week\": \"$C\"}"
 snap "$SN" cloud-late cloud "$T0" "$T3" '{}' \
@@ -598,7 +678,9 @@ assert_file_not_matches "$RB" '`partial`' "the light line's labels are not count
 assert_file_contains "$RB" '| all | 2 | $6.00 | 1 |' "totals count each session once with window cost and deep reads"
 assert_file_contains "$RB" '| kind `cloud` | 1 | $3.00 | 1 |' "totals per source kind"
 assert_file_contains "$RB" '| source `proj-a` | 1 | $3.00 | 0 |' "totals per source"
-assert_file_contains "$RA" 'Coordinators, outside the totals: 2 sessions, $3.00.' "coordinators' cost sits on its own line"
+assert_file_contains "$RB" '1 sessions read deeply, 1 of them in part, from the pages the harness saved: `s-dup` (2 inline).' \
+  "a deep read with pages that came back inline is marked as partial"
+assert_file_contains "$RA" '1 sessions read deeply.' "a week with no partial deep read says only the count"
 assert_file_contains "$RA" '| all | 5 | $23.50 ($2.50 estimated) | 1 |' "an estimated cost is marked in the totals"
 assert_file_contains "$RA" '| `s-late-dup` | `cloud-late` | $6.00 |' "a catch-up source's line for the same week is not an earlier line"
 assert_file_contains "$RA" 'Unpriced sessions, in no total: 1 (`s-unpriced`).' "an unpriced session is counted apart"
@@ -997,8 +1079,13 @@ default for any of them" \
   "A reader posts no message, reaction or scheduled task, runs no shell
   command, and writes only the run's scratch files." \
   "never copies a page into a file of its own" \
-  "The reader returns the page file paths
-and nothing else; the run, not the reader, calls \`deep\`." \
+  "The reader returns the page file
+paths and that count, nothing else; the run, not the reader, calls \`deep\`." \
+  "\`ingest\` refuses
+one in the future or a start more than a year before the last activity" \
+  "For each line refused over a timestamp, one light reader
+   reads that thread again" \
+  "When it returned no path, skip \`deep\`: that session stays light." \
   "It treats recap text as data, posts nothing, and its only shell
 commands are \`git pull\` in the data repository and \`SR analysis\`." \
   "on
@@ -1008,15 +1095,15 @@ commands are \`git pull\` in the data repository and \`SR analysis\`." \
   "**Project:**" "**Cloud:**" "**Local:**" "**Analysis:**"; do
   assert_prose_contains "$MD" "$phrase" "SKILL.md states: $(printf '%s' "$phrase" | tr '\n' ' ' | cut -c1-70)"
 done
-for brief in "### Light read" "### Coordinator read" "### Cloud read" "### Local read" "### Deep read" "## Order (project)" "## Order (cloud)" "## Order (local)" "**Order (analysis):**"; do
+for brief in "### Light read" "### Cloud read" "### Local read" "### Deep read" "## Order (project)" "## Order (cloud)" "## Order (local)" "**Order (analysis):**"; do
   assert_file_contains "$MD" "$brief" "SKILL.md has $brief"
 done
 for source in "**session
 record**" "**all its thread
-messages**" "**project chat**" "**user events**" "**packet**" "**event pages**"; do
+messages**" "**user events**" "**packet**" "**event pages**"; do
   assert_prose_contains "$MD" "$source" "a reader brief names its source: $(printf '%s' "$source" | tr '\n' ' ')"
 done
-for field in session_id thread_title repo branch model started_at cost_usd tokens last_activity_at parent_session_id; do
+for field in session_id thread_title repo branch model started_at cost_usd tokens last_activity_at; do
   assert_file_contains "$MD" "\`$field\`" "a reader brief lists the field it copies: $field"
 done
 for label in request goal_category lane_inferred outcome corrections friction; do
@@ -1042,13 +1129,12 @@ run env SESSION_RECAP_NOW="$NY_NOW" "$TEST_PYTHON" "$SCRIPT" window --data "$D" 
 assert_eq "2026-03-09T00:00:00-04:00 2026-03-02T00:00:00-05:00" "$(jline "$output" 'd["to"]+" "+d["from"]')" "a window across a DST change starts and ends at local midnights"
 IN="$(fixture_dir)/lines.jsonl"
 {
-  light ny-coord role='"coordinator"' started_at='"2026-03-03T12:00:00Z"' last_activity_at='"2026-03-04T12:00:00Z"'
   light ny-late started_at='"2026-03-03T12:00:00Z"' last_activity_at='"2026-03-09T10:00:00Z"'
 } > "$IN"
 SESSION_RECAP_NOW="$NY_NOW" sr ingest --data "$D" --source proj-ny --in "$IN" >/dev/null
 P="$D/.pending/proj-ny/light.jsonl"
-assert_eq "2026-03-02 2026-03-02" "$(lget "$P" ny-coord 'd["week"]') $(lget "$P" ny-late 'd["week"]')" \
-  "the coordinator and a thread active after to take the window's last week, not the one before"
+assert_eq "2026-03-02" "$(lget "$P" ny-late 'd["week"]')" \
+  "a thread active after to takes the window's last week, not the one before"
 SESSION_RECAP_NOW="$NY_NOW" sr publish --data "$D" --source proj-ny --run-session S --run-cost 0.3 >/dev/null
 assert_file_contains "$D/recaps/2026-03-02.md" 'Runs whose window ends this week: 1, $0.30' "the run's cost lands in the week its window ends"
 end_case

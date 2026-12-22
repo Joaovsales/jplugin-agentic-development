@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: skipped-handoff
+description: Resume the empty-CSV fix (skipped state) from the bounded handoff.
+tags: [skipped, handoff]
+context:
+  scaffold_script: fixture.sh
