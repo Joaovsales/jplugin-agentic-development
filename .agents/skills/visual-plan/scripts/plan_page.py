@@ -124,7 +124,7 @@ def render_controls(blockers: bool = True) -> str:
 
 def toc_nav(entries: List[Tuple[str, str]]) -> str:
     """The contents navigation for (element id, title) entries."""
-    items = "".join('<li><a href="#%s">%s</a></li>' % (esc(sid), inline(title)) for sid, title in entries)
+    items = "".join('<li><a href="#%s">%s</a></li>' % (esc(sid), esc(plain(title))) for sid, title in entries)
     return ('<nav class="toc" aria-label="Contents"><details class="toc-menu" open><summary>Contents</summary>'
             "<ol>%s</ol></details></nav>" % items)
 
