@@ -35,7 +35,7 @@ hook writes automatically. Verify the file exists before continuing.
 A reset loses chat history, never disk. Before resetting, confirm everything
 needed to resume lives on disk:
 - `tasks/checkpoint.md` — just written (state + how-to-resume)
-- `tasks/todo.md` and `tasks/plans/<feature>.md` — the task index and the plan, with completion marks
+- `tasks/plans/<feature>.md` — the plan, with completion marks; the task index is `task-registry list`
 - `tasks/solutions/` — typed learnings (grep frontmatter, load only what's relevant)
 - `specs/<feature>.md` — the contract
 
@@ -49,7 +49,7 @@ Emit the minimal resume instruction, then start a clean context:
 ```
 🔄 CONTEXT RESET — resume from disk
 1. Read tasks/checkpoint.md (state + how-to-resume)
-2. Read tasks/todo.md; continue from the first [~] (else [ ]) item
+2. Read the active plan file; continue from its first [~] (else [ ]) item, then `task-registry list`
 3. Grep tasks/solutions/ frontmatter for learnings relevant to the active task
 Do NOT replay prior work — the checkpoint is the source of truth.
 ```

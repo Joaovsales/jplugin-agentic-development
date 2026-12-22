@@ -178,4 +178,26 @@ for tree in $TREES; do
     "GoLanes: $f leaves the mode to the lane's step 1"
 done
 
+
+# --- the lane block lives in a per-branch file (tracker-owned-index AC8, D5) ---
+f="$(under_test .agents/skills/go/SKILL.md)"
+assert_file_contains "$f" 'tasks/lanes/<branch-slug>.md' "GoLanes: /go records its lane block in tasks/lanes/<branch-slug>.md"
+assert_file_not_matches "$f" 'tasks/todo\.md' "GoLanes: /go writes nothing into tasks/todo.md"
+wrap="$(under_test .agents/skills/wrap-up-session/SKILL.md)"
+assert_file_contains "$wrap" '--lane-from tasks/lanes/<branch-slug>.md' \
+  "GoLanes: /wrap-up-session reads the lane back from the branch's lane file"
+LR="$(fixture_repo)"
+git -C "$LR" checkout -q -b Feat/Lane_X
+: > "$LR/README" && git -C "$LR" add README && git -C "$LR" commit -qm base
+LBASE="$(git -C "$LR" rev-parse HEAD)"
+mkdir -p "$LR/tasks/lanes"
+printf '## Lane: fix — a goal\n<!-- go lane=fix chain=debug,quality-gate,wrap-up-session date=2026-12-22 -->\n1. step\n' \
+  > "$LR/tasks/lanes/feat-lane-x.md"
+LEDGER="$(under_test .agents/skills/build/scripts)/run_ledger.py"
+run sh -c 'cd "$1" && shift && exec "$@"' sh "$LR" "$TEST_PYTHON" "$LEDGER" record --ledger runs \
+  --branch Feat/Lane_X --base "$LBASE" --lane-from tasks/lanes/feat-lane-x.md
+assert_exit 0 "GoLanes: run_ledger records from the branch's lane file"
+assert_eq "fix" "$("$TEST_PYTHON" -c 'import glob,json,sys; print(json.load(open(glob.glob(sys.argv[1]+"/runs/*.json")[0])).get("lane"))' "$LR")" \
+  "GoLanes: --lane-from on tasks/lanes/<branch-slug>.md stores the lane"
+
 finish

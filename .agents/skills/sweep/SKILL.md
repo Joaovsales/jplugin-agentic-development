@@ -59,14 +59,15 @@ sweep. Then:
   → exit non-zero naming `/create-verification-skill` (human-run: it needs a live
   proof). The routine branch already exists (spine step 2); leave it as it is and
   open no PR.
-- Write the **step ledger** rows into `tasks/todo.md` under a `## Sweep: <routine>
-  <date>` heading, one `[ ]` row per step below. They are ticked as steps
-  complete; the same rows are copied into the session record at step 6.
+- Keep the **step ledger** in the host's own checklist (TodoWrite on Claude Code,
+  `update_plan` on Codex, Pi's todo), titled `Sweep: <routine> <date>`, one item
+  per step below. They are ticked as steps complete; the ticked list is copied
+  into the session record at step 6. No file holds it.
 
 ### 2. Read the backlog
 
-Read the backlog through `/task-registry`: `task-registry show <id>` for each
-open row of `tasks/todo.md` (there is no bulk read — the index is the list, the
+Read the backlog through `/task-registry`: `task-registry list` for the open
+rows, then `task-registry show <id>` for each (the index is the list, the
 ticket is the detail) and load every **open** task's title, summary, and evidence. This is the **dedupe set**: a candidate whose
 `file:line` already appears in an open task's summary or evidence updates *that*
 task at step 5 instead of minting a new one.
@@ -175,7 +176,7 @@ when a section is empty:
 4. **Unverified** — candidates below the filing bar and why.
 5. **Independence** — the single-witness statement: no sub-agent was dispatched,
    so no finding was promoted on corroboration.
-6. **Step ledger** — the rows from `tasks/todo.md`, ticked.
+6. **Step ledger** — the host checklist's items, ticked.
 
 A clean sweep still writes the record: it is the only place "every mapped feature
 was driven and nothing failed" is stated. It still hands off to wrap-up, and the

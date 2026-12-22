@@ -76,10 +76,9 @@ catch the mechanical drift on the pull request that causes it.
 4. **Doctor** — `python3 .agents/skills/task-registry/scripts/task-registry.py doctor`
    records which provider resolved and whether unattended writes are permitted:
    that is the destination every Tier 2 finding will take (§ *Filing*).
-5. **Ledger rows** — one `[ ]` row per check below under a `## Tidy: <YYYY-MM-DD>`
-   heading in `tasks/todo.md`, ticked as checks complete and copied into the
-   record at the end. Stage `tasks/todo.md` by explicit path only with the record
-   commit, never with a Tier 0 commit.
+5. **Ledger** — one item per check below in the host's own checklist
+   (TodoWrite, `update_plan`, Pi's todo), titled `Tidy: <YYYY-MM-DD>`, ticked as
+   checks complete and copied into the record at the end. No file holds it.
 
 ### The checks
 
@@ -276,7 +275,7 @@ would leave no proof at all.
 **Tier 0 commits** on the current branch, one per concern (Law 9).
 
 **The session record**, `tasks/sweeps/<YYYY-MM-DD>-tidy.md`, committed as the last
-commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
+commit, the ticked ledger copied into it. Six sections as
 `/sweep` defines them, all mandatory, `none` written explicitly when empty:
 
 1. **Scope** — every command run with its exit status; surfaces read; strays
@@ -289,7 +288,7 @@ commit together with the ticked ledger rows in `tasks/todo.md`. Six sections as
    file the project is expected to create; a worktree without forge evidence).
 5. **Independence** — the single-witness statement: no sub-agent was dispatched,
    so no finding was promoted on corroboration.
-6. **Step ledger** — the rows from `tasks/todo.md`, ticked.
+6. **Step ledger** — the host checklist's items, ticked.
 
 A clean pass still writes the record (outside `--report`). The skill then stops: it **opens no pull
 request**; the operator's `/wrap-up-session` does.

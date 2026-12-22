@@ -25,7 +25,7 @@ derives every total from the records and the lines it is given.
 
 `--lane NAME` stores the /go lane that produced the run. `--lane-from PATH`
 reads it instead from the newest `<!-- go lane=<name> chain=… date=… -->` key
-line the branch added to PATH (tasks/todo.md) since `--base`; with none added it
+line the branch added to PATH (tasks/lanes/<branch-slug>.md) since `--base`; with none added it
 keeps the stored lane (specs/go-lane-record.md).
 
 Exit status: 0 done; 1 refused (a final decision, an unknown run, a malformed

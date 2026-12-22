@@ -135,7 +135,7 @@ review exists to keep out. The prompt carries:
 - `review-nonce: <value>`, and the instruction to echo it as the output's first line;
 - the seven items of `<this skill>/../../references/review-dispatch-contract.md` § *The seven items*:
   the diff, every relevant spec's path plus its acceptance criteria verbatim (or
-  `no spec — <reason>`), the closed `tasks/todo.md` entries, the `[AMBIGUITY]`
+  `no spec — <reason>`), the closed task-index entries, the `[AMBIGUITY]`
   batch (the plan file's `> [AMBIGUITY]` lines in `tasks/plans/<feature>.md` when a build
   persisted them, else this run's lines) and `TODO(shortcut):` markers (or
   `deferrals: none`), the introduced-only boundary, and the § *Emission format* of

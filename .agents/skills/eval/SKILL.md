@@ -84,7 +84,7 @@ variant, report totals over every assigned run before any per-protocol slice.
 ## Preconditions belong in the prompt, not the repo
 
 Managed worktrees are cut from the remote default branch, so planted fixture
-state never reaches a candidate. A skill gated on open `tasks/todo.md` items, a
+state never reaches a candidate. A skill gated on open task-index items, a
 failing test, or review comments therefore has nothing to fire on, and scores a
 false "never fired".
 

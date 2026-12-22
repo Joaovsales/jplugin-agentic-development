@@ -103,7 +103,7 @@ pull request exists, with the same `record`:
 
 ```bash
 python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
-  --base "$(git merge-base <base-branch> HEAD)" --session <id> --lane-from tasks/todo.md \
+  --base "$(git merge-base <base-branch> HEAD)" --session <id> --lane-from tasks/lanes/<branch-slug>.md \
   [--pr <n>] [--spec <path>]
 ```
 
@@ -116,7 +116,7 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
   session's id.
 - `--pr <n>` once the pull request exists. A pushed branch whose `pr:` failed
   still records, without it.
-- `--lane-from tasks/todo.md` stores `lane`, the lane of the newest
+- `--lane-from tasks/lanes/<branch-slug>.md` stores `lane`, the lane of the newest
   `<!-- go lane=… -->` key line `/go` added on this branch (`/go` § *2. Record*):
   the working tree is diffed against `--base`, so a block not yet committed
   counts and blocks merged branches left behind do not. With none added — a

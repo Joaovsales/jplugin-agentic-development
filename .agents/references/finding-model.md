@@ -55,7 +55,7 @@ Look for it in this order: the spec's § Edge Cases and § Decisions, the
 deploy or routine config. The reviewer reads these itself; they are not a
 dispatch item. With no source anywhere, write
 `Load assumed: one operator, one process (source: none found)`. Several sessions
-sharing one clone is load too — a shared register such as `tasks/todo.md` can race.
+sharing one clone is load too — a shared register such as a task index file can race.
 
 Check the change against that load for six patterns:
 

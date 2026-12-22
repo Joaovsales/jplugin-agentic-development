@@ -119,7 +119,10 @@ verbatim; the two never disagree, because both read the same lane.
 
 ### 2. Record
 
-Append one block to `tasks/todo.md`: the heading, one key line, then the
+Append one block to `tasks/lanes/<branch-slug>.md` (create it if absent; the
+branch slug is the current branch lowercased, every run of characters outside
+`[a-z0-9]` one `-`, as `specs/per-session-task-files.md` § Inputs defines it):
+the heading, one key line, then the
 playbook's numbered steps copied verbatim from the `lanes <lane>` output, with
 `<ref>` replaced by the goal (or the issue reference, when the registry routed
 it):
@@ -211,5 +214,6 @@ effective chain. Interactive-only lanes ship as written.
   `/wrap-up-session`, `/brainstorm`, `/system-design-planning`, `/how`, `/why`,
   `/checkpoint`).
 - **Called by**: nobody. Interactive entry point only.
-- **Writes**: one lane block per invocation in `tasks/todo.md`, its key line
-  read by `run_ledger.py record --lane-from`. Reads nothing back from it.
+- **Writes**: one lane block per invocation in `tasks/lanes/<branch-slug>.md`,
+  one file per branch so two branches never conflict, under every provider. Its
+  key line is read by `run_ledger.py record --lane-from`. Reads nothing back from it.
