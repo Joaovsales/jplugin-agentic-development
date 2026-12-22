@@ -11,6 +11,8 @@ harness: universal
 ## Overview
 Produce a single self-contained HTML file (no build step, no external assets) that communicates a narrative clearly and looks great. The skill is reusable: design reviews, project summaries, post-mortems, weekly reports, etc.
 
+It keeps its own template on purpose: it is the general-purpose narrative format, with a slides mode and a theme toggle. Visual plans and visual recaps do not use it for their look; they render in the shared jplugin page design (`<jplugin root>/references/jplugin-theme.css`, rules in `design/plan-theme/DESIGN.md`), so a review artifact never picks up this template by accident. Use `/visual-recap` for a branch's diff and `/visual-plan` for a spec.
+
 The skill has two concerns:
 1. **Visual quality** — typography, color, spacing, motion, responsiveness.
 2. **Information disposition** — what goes where, in what order, at what density, so the reader understands fast.

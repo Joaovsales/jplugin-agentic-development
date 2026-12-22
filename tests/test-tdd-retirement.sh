@@ -60,9 +60,9 @@ assert_prose_contains ".agents/skills/task-registry/lanes/fix.md" 'run the fix t
 assert_file_contains ".agents/skills/debug/SKILL.md" "- [ ] <criterion" \
   "Debug: /debug writes plain criterion rows"
 hits="$(grep -rlF 'TDD:' .agents/skills/debug .agents/skills/task-registry/lanes \
-        .agents/skills/wrap-up-session/references/routine-prompts 2>/dev/null || true)"
+        .agents/skills/task-registry/routine-prompts 2>/dev/null || true)"
 assert_eq "" "$hits" "Writers: no lane, routine prompt or /debug names a TDD: row"
-for f in .agents/skills/wrap-up-session/references/routine-prompts/fix.md; do
+for f in .agents/skills/task-registry/routine-prompts/fix.md; do
   assert_file_contains "$f" "/tdd" "Writers: $f says the fix runs through /tdd"
 done
 
