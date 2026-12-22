@@ -36,8 +36,9 @@ Claude Code follows the `@AGENTS.md` import; Pi and Codex read `AGENTS.md` nativ
 The `session-start.sh` hook checks the `workflow` remote once per 24h and prints a
 one-line `🔄 TEMPLATE DRIFT` notice at session start when the managed block, the
 `CLAUDE.md` pointer or `.claude/settings.json` differ from
-`workflow/<default-branch>`. It does **not** modify files — it only nudges
-you to run `/sync`.
+`workflow/<default-branch>`. The line names the version the project last synced
+(`.agents/.jplugin-version`, written in Step 5) and the template's current one.
+It does **not** modify files — it only nudges you to run `/sync`.
 
 A second line, `📦 VENDORED HARNESS FILES`, names a project that still carries
 copies of harness files that differ from the install it runs. The copies are
@@ -232,14 +233,18 @@ script's `--dry-run`:
 ```bash
 SYNC_TMP="$(mktemp -d)"
 git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" > "$SYNC_TMP/AGENTS.md"
+git show "workflow/$WORKFLOW_BRANCH:.claude-plugin/plugin.json" > "$SYNC_TMP/plugin.json"
 python3 "<this skill>/scripts/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
-  --target AGENTS.md --claude-md CLAUDE.md --migrate .claude/project.md --dry-run
+  --target AGENTS.md --claude-md CLAUDE.md --migrate .claude/project.md --dry-run \
+  --plugin-json "$SYNC_TMP/plugin.json" --commit "$(git rev-parse "workflow/$WORKFLOW_BRANCH")"
 ```
 
-In manual-diff mode pass `--source "$WORKFLOW_CLONE/AGENTS.md"` instead. It
+In manual-diff mode pass `--source "$WORKFLOW_CLONE/AGENTS.md"` instead, and the
+Step 5 manual-diff `--plugin-json` and `--commit`. It
 prints `would AGENTS.md: replaced|appended|unchanged`, `would CLAUDE.md:
-written|unchanged` and `would migration: moved <n> section(s), .claude/project.md
-deleted` or `would migration: nothing to move`; show all three lines in the
+written|unchanged`, `would .jplugin-version: written|unchanged` and `would
+migration: moved <n> section(s), .claude/project.md deleted` or `would
+migration: nothing to move`; show all four lines in the
 summary — the migration line is how the user approves the deletion Step 6.6
 performs.
 
@@ -290,9 +295,9 @@ mechanism.
 
 ### Step 5 — Apply Changes
 
-`/sync` checks out no file. It writes three, each through its own path below:
-the managed block and the pointer through the script, and the settings through
-the merge. Neither `AGENTS.md`, `CLAUDE.md` nor `.claude/settings.json` is ever
+`/sync` checks out no file. It writes four, each through its own path below:
+the managed block, the pointer and the version stamp through the script, and the
+settings through the merge. Neither `AGENTS.md`, `CLAUDE.md` nor `.claude/settings.json` is ever
 copied over: each holds text that is the project's own.
 
 **Write the managed block and the pointer.** The script is their only write
@@ -305,13 +310,19 @@ no downstream session ever loads the pointer without the block:
 ```bash
 SYNC_TMP="$(mktemp -d)"
 git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" > "$SYNC_TMP/AGENTS.md"
+git show "workflow/$WORKFLOW_BRANCH:.claude-plugin/plugin.json" > "$SYNC_TMP/plugin.json"
 python3 "<this skill>/scripts/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
-  --target AGENTS.md --claude-md CLAUDE.md
+  --target AGENTS.md --claude-md CLAUDE.md \
+  --plugin-json "$SYNC_TMP/plugin.json" --commit "$(git rev-parse "workflow/$WORKFLOW_BRANCH")"
 ```
 
-In manual-diff mode point `--source` at `"$WORKFLOW_CLONE/AGENTS.md"`. Report its
-two outcome lines (`AGENTS.md: replaced|appended|unchanged`, `CLAUDE.md:
-written|unchanged`). Exit 2 means a malformed marker pair in the project's
+In manual-diff mode point `--source` at `"$WORKFLOW_CLONE/AGENTS.md"`, `--plugin-json`
+at `"$WORKFLOW_CLONE/.claude-plugin/plugin.json"` and `--commit` at
+`"$(git -C "$WORKFLOW_CLONE" rev-parse HEAD)"`. Report its three outcome lines
+(`AGENTS.md: replaced|appended|unchanged`, `CLAUDE.md: written|unchanged`,
+`.jplugin-version: written|unchanged`). `.agents/.jplugin-version` records the
+plugin version and template commit this sync landed; the drift line reads it,
+and it is committed with the sync. Exit 2 means a malformed marker pair in the project's
 `AGENTS.md` (unmatched or duplicated); nothing was written — show the message,
 which names the file and line, and stop the sync there.
 

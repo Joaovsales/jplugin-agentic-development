@@ -183,3 +183,4 @@
 3. `/build` — TDD against the acceptance criteria — **non-skippable**
 4. `/quality-gate` — structural, anti-pattern, and APOSD passes (runs inside the build's Phase 3; the row records where it ran) — **non-skippable**
 5. `/wrap-up-session` — checks the quality receipt, tests, commit, push, and the pull request — **non-skippable**
+- [ ] review_debt.py's publication-pending and failed-upsert branches have no <!-- task-id: review-finding.tests-test-quality-receipt-sh.review-debt-py-s-publication-pending-and-failed-upsert-branches-have-no --> — review_debt.py's publication-pending and failed-upsert branches have no test ([review-finding.tests-test-quality-receipt-sh.review-debt-py-s-publication-pending-and-failed-upsert-branches-have-no](tasks/details/review-finding.tests-test-quality-receipt-sh.review-debt-py-s-publication-pending-and-failed-upsert-branches-have-no.md))

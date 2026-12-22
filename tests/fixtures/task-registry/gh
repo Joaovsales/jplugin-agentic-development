@@ -30,6 +30,7 @@
 # Knobs (env):
 #   GH_MOCK_DIR         directory holding issues.json / labels.json / issue-<n>.json
 #                       / timeline-<n>.json (an issue's REST timeline events)
+#                       / blocked-by-<n>.json (the issues natively blocking issue n)
 #                       / pulls.json (REST pull requests: number, html_url, state,
 #                       merged, draft, body, head{ref,sha}, base{ref}, mergeable)
 #                       / check-runs-<sha>.json and status-<sha>.json (a commit's
@@ -69,6 +70,8 @@
 #                       full and advertises a next one (the runaway guard)
 #   GH_MOCK_FAIL_READS  when set, every read under the repository answers 502,
 #                       the "could not ask" a caller must not read as "not found"
+#   GH_MOCK_NO_SUB_ISSUES when set, `POST issues/<n>/sub_issues` answers 404, the
+#                       way a GitHub without sub-issues does
 #   GH_MOCK_NO_CCR      when set, the `pulls/<n>/ccr/*` routes answer 404, the
 #                       way GitHub does outside the sandbox proxy that adds them
 set -u
@@ -397,6 +400,10 @@ if method == "GET":
         # An issue with no timeline fixture has an empty timeline, the way a
         # fresh issue does; a fixture lists REST timeline events verbatim.
         answer(page(load(f"timeline-{found.group(1)}.json", default=[])))
+    found = re.fullmatch(r"issues/(\d+)/dependencies/blocked_by", route)
+    if found:
+        # An issue's native blockers, REST issue objects verbatim; none by default.
+        answer(page(load(f"blocked-by-{found.group(1)}.json", default=[])))
     found = re.fullmatch(r"issues/(\d+)/comments", route)
     if found:
         if os.environ.get("GH_MOCK_FAIL_COMMENT_READS"):
@@ -491,6 +498,14 @@ if method in ("POST", "PATCH"):
         if "status" in payload and os.environ.get("GH_MOCK_BLANK_STATUS_NAME_WRITE"):
             issue = blank_status_name(issue)
         answer(issue)
+    found = re.fullmatch(r"issues/(\d+)/sub_issues", route)
+    if found and method == "POST":
+        if os.environ.get("GH_MOCK_NO_SUB_ISSUES"):
+            fail(404, "Not Found")
+        payload = require_body("sub_issue_id")
+        if not isinstance(payload["sub_issue_id"], int):
+            fail(422, "sub_issue_id must be the child issue's integer id, not its number")
+        answer({"number": int(found.group(1)), "html_url": issue_url(found.group(1))})
     found = re.fullmatch(r"issues/(\d+)/labels", route)
     if found and method == "POST":
         payload = require_body("labels")

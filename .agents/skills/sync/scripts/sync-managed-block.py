@@ -7,7 +7,13 @@ byte-for-byte, in whichever line-ending convention the file already used.
 This script is that primitive:
 
     python3 sync-managed-block.py --source <template AGENTS.md | -> \
-        --target AGENTS.md [--claude-md CLAUDE.md] [--migrate .claude/project.md] [--dry-run]
+        --target AGENTS.md [--claude-md CLAUDE.md] [--migrate .claude/project.md] \
+        [--plugin-json <template plugin.json> --commit <template sha>] [--dry-run]
+
+`--plugin-json` with `--commit` records what landed in `.agents/.jplugin-version`
+beside the target, as `{"version": ..., "commit": ...}`, so the session banner
+can name the release a project is on (specs/sync-version-stamp.md). It is
+rewritten only when a managed file or the version changes.
 
 `--migrate` moves the project's pre-single-file `.claude/project.md` content
 below the end marker once and deletes the file (specs/single-instruction-file.md
@@ -18,7 +24,7 @@ and written first so the registry finds it in `AGENTS.md`.
 
 Write order is fixed so an interrupted run duplicates and never loses:
 `AGENTS.md` first (block and migrated text), then `CLAUDE.md`, then the
-`project.md` delete last.
+version stamp, then the `project.md` delete last.
 
 Stdlib only, Python 3.8+.
 """
@@ -26,6 +32,7 @@ Stdlib only, Python 3.8+.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -53,6 +60,7 @@ GENERIC_HEADINGS = (
 )
 TASK_TRACKING_HEADING = "### Task Tracking"
 PROJECT_RULES_HEADING = "## Project-Specific Rules"
+STAMP_PATH = os.path.join(".agents", ".jplugin-version")
 TARGETS_RE = re.compile(r"^## Deployment Targets[ \t]*$")
 # Must agree with registry.config.POINTER_RE: the same line has to be found
 # after the move by the reader that resolved it before.
@@ -370,6 +378,34 @@ def append_chunks(target_text: str, chunks: List[List[str]], newline: str) -> st
     return body + newline + rendered + newline
 
 
+def version_stamp(plugin_json: str, commit: str) -> str:
+    """The stamp's text: the template's plugin version and the commit it came from."""
+    try:
+        manifest = json.loads(read_text(plugin_json))
+    except ValueError as exc:
+        raise ManagedBlockError(f"{plugin_json}: not JSON ({exc})") from None
+    version = manifest.get("version") if isinstance(manifest, dict) else None
+    if not isinstance(version, str) or not version:
+        raise ManagedBlockError(f"{plugin_json}: no string \"version\"")
+    if not commit.strip():
+        raise ManagedBlockError("--commit: empty")
+    return json.dumps({"version": version, "commit": commit.strip()}) + "\n"
+
+
+def stamp_due(stamp: str, existing: Optional[str], files_changed: bool) -> bool:
+    """Rewrite the stamp when this run writes AGENTS.md or CLAUDE.md, or the
+    version moved. A template commit that moves neither leaves it, so a
+    scheduled CI sync opens no PR that holds only the stamp. The settings merge
+    runs outside this script, so a settings-only change leaves it too."""
+    if existing is None or files_changed:
+        return True
+    try:
+        recorded = json.loads(existing).get("version")
+    except (ValueError, AttributeError):
+        return True
+    return recorded != json.loads(stamp)["version"]
+
+
 # --- CLI ---------------------------------------------------------------------------
 
 
@@ -383,6 +419,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--claude-md", help="CLAUDE.md pointer file to write alongside the target")
     parser.add_argument("--migrate", metavar="PROJECT_MD",
                         help="pre-single-file project rules file to move below the end marker and delete")
+    parser.add_argument("--plugin-json", help="template .claude-plugin/plugin.json; with --commit, "
+                        "records the landed version in .agents/.jplugin-version beside the target")
+    parser.add_argument("--commit", help="template commit the block was read from (with --plugin-json)")
     parser.add_argument("--dry-run", action="store_true", help="report outcomes without writing")
     return parser
 
@@ -393,6 +432,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         block = extract_source_block(source_label(args.source), read_source_text(args.source))
         existing_target = read_text(args.target) if os.path.exists(args.target) else ""
         pair = locate_marker_pair(args.target, existing_target.splitlines(keepends=True))
+        if bool(args.plugin_json) != bool(args.commit):
+            raise ManagedBlockError("--plugin-json and --commit go together")
+        stamp_path = os.path.join(os.path.dirname(args.target), STAMP_PATH)
+        stamp = version_stamp(args.plugin_json, args.commit) if args.plugin_json else None
+        existing_stamp = read_text(stamp_path) if stamp and os.path.isfile(stamp_path) else None
         if args.claude_md and os.path.isdir(args.claude_md):
             raise ManagedBlockError(f"{args.claude_md}: is a directory")
         newline = detect_newline(existing_target)
@@ -429,6 +473,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"{prefix}{os.path.basename(args.target)}: {target_outcome}")
     if args.claude_md:
         print(f"{prefix}{os.path.basename(args.claude_md)}: {claude_outcome}")
+    write_stamp = stamp is not None and stamp != existing_stamp and stamp_due(
+        stamp, existing_stamp, target_changed or claude_outcome == "written")
+    if stamp is not None:
+        print(f"{prefix}{os.path.basename(STAMP_PATH)}: {'written' if write_stamp else 'unchanged'}")
     if args.migrate:
         if migrate_file is None:
             print(f"{prefix}migration: nothing to move")
@@ -446,6 +494,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             write_text(args.target, new_target)
         if args.claude_md and claude_outcome == "written":
             write_text(args.claude_md, "@AGENTS.md\n")
+        if write_stamp:
+            write_text(stamp_path, stamp)
         if migrate_file is not None:
             os.remove(migrate_file)
     except OSError as exc:
