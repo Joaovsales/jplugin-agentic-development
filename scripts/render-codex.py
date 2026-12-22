@@ -122,13 +122,21 @@ SUSPECTED_HOOK_FILE = re.compile(
 )
 
 
-def _tokens(hook: object) -> list[str]:
+def _scripts(hook: object) -> set[str]:
+    """The script a simple invocation in `hook` runs, read both as POSIX shell
+    words and as Windows words (POSIX quoting drops the backslashes of
+    `C:\\Users\\...`); empty for a compound command or a non-hook."""
     if not isinstance(hook, dict):
-        return []
-    try:
-        return shlex.split(str(hook.get("command", "")))
-    except ValueError:
-        return []
+        return set()
+    text = str(hook.get("command", ""))
+    found = set()
+    for posix in (True, False):
+        try:
+            tokens = [t.strip("\"'") if not posix else t for t in shlex.split(text, posix=posix)]
+        except ValueError:
+            continue
+        found.add(_script(tokens))
+    return found - {""}
 
 
 def _script(tokens: list[str]) -> str:
@@ -192,31 +200,39 @@ def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
     """Point the event's adapter registrations at `command`, in place.
 
     An entry is this adapter's when its one script is the installed adapter file
-    or the event's pre-rename file. The first keeps its position, so the hooks
-    after it keep theirs (Codex keys hook state by position); later copies go.
-    Anything else stays untouched; a suspected duplicate is only named.
+    or the event's pre-rename file. One keeps its position, so the hooks after it
+    keep theirs (Codex keys hook state by position): the entry already current
+    when there is one, else the first. The other copies go. Anything else stays
+    untouched; a suspected duplicate is only named.
     """
     adapter = shlex.split(command)[-1]
     legacy = f"{LEGACY_SLUG}-{EVENT_FILES[event]}"
-    registered = False
+
+    def mine(hook: object) -> bool:
+        return any(script == adapter or _basename(script) == legacy for script in _scripts(hook))
+
+    entries = [hook for group in groups if isinstance(group, dict)
+               and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
+    # The entry that stays: one already current, so its trust survives, else the first.
+    keeper = next((h for h in entries if mine(h) and h.get("command") == command),
+                  next((h for h in entries if mine(h)), None))
+    registered = keeper is not None
     for group in groups:
         if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
             continue
         kept = []
         for hook in group["hooks"]:
             text = str(hook.get("command", "")) if isinstance(hook, dict) else ""
-            script = _script(_tokens(hook))
-            if script != adapter and _basename(script) != legacy:
-                if SUSPECTED_HOOK_FILE.search(text) or legacy in text:
-                    plan.suspected.append(f"  {event}: {text}")
-                kept.append(hook)
-            elif registered:
-                plan.change(event, f"removed duplicate {text}")
-            else:
-                registered = True
+            if hook is keeper:
                 if text != command:
                     plan.change(event, f"replaced {text} with {command}", command)
                     hook = {**hook, "command": command}
+                kept.append(hook)
+            elif mine(hook):
+                plan.change(event, f"removed duplicate {text}")
+            else:
+                if SUSPECTED_HOOK_FILE.search(text) or legacy in text:
+                    plan.suspected.append(f"  {event}: {text}")
                 kept.append(hook)
         group["hooks"] = kept
     groups[:] = [g for g in groups if not (isinstance(g, dict) and g.get("hooks") == [])]

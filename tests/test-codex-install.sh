@@ -477,11 +477,25 @@ assert "already current" in again and "Review:" not in again, again
 
 path.write_bytes(path.with_name("hooks.json.jplugin-backup").read_bytes())
 assert path.read_bytes() == before, "copying the backup back restores the file"
+
+# The current handler beside a pre-rename one is the one kept, where it stands,
+# and a Windows path still identifies the pre-rename file.
+both = path.with_name("both.json")
+both.write_text(json.dumps({"hooks": {
+    "SessionStart": [{"hooks": [h(f"python3 /old/{legacy}-session-start.py")]}, {"hooks": [h("echo mid")]},
+                     {"hooks": [h(start), h("echo after")]}],
+    "PreCompact": [{"hooks": [h(f"bash C:\\Users\\me\\.codex\\hooks\\{legacy}-pre-compact.sh")]}],
+}}))
+subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(both), start, compact, end],
+               check=True, capture_output=True)
+hooks = json.loads(both.read_text())["hooks"]
+assert hooks["SessionStart"] == [{"hooks": [h("echo mid")]}, {"hooks": [h(start), h("echo after")]}], hooks
+assert hooks["PreCompact"] == [{"hooks": [h(compact)]}], hooks
 PY601
 then
-  pass "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing"
+  pass "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing; a current handler is the one kept; Windows paths match"
 else
-  fail "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing"
+  fail "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing; a current handler is the one kept; Windows paths match"
 fi
 
 # An activated disposable venv must not become the installed hook's runtime.
