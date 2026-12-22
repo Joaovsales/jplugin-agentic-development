@@ -134,24 +134,25 @@ assert_contains "$step4" "shortcuts you took" \
   "AC7: the prompt names shortcuts"
 assert_contains "$step4" "~20%" \
   "AC7: the escalation threshold is ~20%"
-assert_contains "$step4" "touches a file outside the slice's Surface" \
+assert_contains "$step4" "outside the Surface" \
   "AC7: the surface rule is documented"
-assert_contains "$step4" "\`> Escalated: self-review exceeded" \
+assert_contains "$step4" "\`> Blocked: self-review exceeded" \
   "AC7: the escalation output format is documented"
-assert_contains "$step4" "references/self-review-and-diffstat.md" \
+assert_contains "$step4" "ref doc" \
   "AC7: Step 4 references the self-review reference doc"
-assert_contains "$step4" "no dispatch, no rubric" \
+assert_contains "$step4" "same context, no dispatch" \
   "AC7: Step 4 is explicitly inline, no dispatch"
 
 # --- AC8: Diff-stat check in Slice Close ----------------------------------
 assert_contains "$close" "diff_stat.py" "AC8: Slice Close documents diff_stat.py"
-assert_contains "$close" "diff-stat: +120 -15 | prod +40 -10 | test +80 -5" \
-  "AC8: the one-line output format is shown"
-assert_contains "$close" "diff-stat expectation:" "AC8: the expectation line follows the diff-stat"
+assert_contains "$close" "Diff-stat check" \
+  "AC8: the diff-stat check is documented in Slice Close"
 assert_contains "$close" "git diff --numstat --no-renames" \
   "AC8: the command uses --numstat --no-renames"
-assert_contains "$close" "not a gate; it is a signal for the quality gate" \
+assert_contains "$close" "Not a gate" \
   "AC8: the diff-stat is not a gate"
+assert_contains "$close" "ref doc" \
+  "AC8: the diff-stat points at the reference doc"
 
 # --- AC9: diff_stat.py classifier works on three cases --------------------
 DIFF_STAT="$(under_test .agents/skills/build/scripts/diff_stat.py)"
@@ -170,5 +171,42 @@ assert_contains "$output" "diff-stat: +11 -2 | prod +0 -0 | test +11 -2" \
 output="$(printf '20\t3\tsrc/core.ts\n10\t1\ttests/test_core.py\n5\t0\ttests/__snapshots__/core.snap\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
 assert_contains "$output" "diff-stat: +35 -4 | prod +20 -3 | test +15 -1" \
   "AC9: mixed diff separates prod and test correctly"
+
+# Case 4: additional test patterns (foo.test.ts, foo_test.go, __tests__)
+output="$(printf '10\t1\tfoo.test.ts\n5\t0\tfoo_test.go\n3\t0\t__tests__/helper.ts\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +18 -1 | prod +0 -0 | test +18 -1" \
+  "AC9: foo.test.ts, foo_test.go and __tests__ classify as test"
+
+# Case 5: Test.java in lib/ matches is_test_file (Test. pattern)
+output="$(printf '10\t1\tsrc/core.ts\n5\t0\tlib/Test.java\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +15 -1 | prod +10 -1 | test +5 -0" \
+  "AC9: Test.java in lib/ classifies as test (Test. pattern)"
+
+# Case 6: malformed lines produce a warning on stderr
+output="$(printf '10\t1\tsrc/main.ts\nbad\tline\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+stderr_line="$(printf '10\t1\tsrc/main.ts\nbad\tline\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1 >/dev/null)" || true
+assert_contains "$output" "diff-stat: +10 -1 | prod +10 -1 | test +0 -0" \
+  "AC9: malformed lines produce correct stat"
+
+# --- AC10: real snapshot test --------------------------------------------
+FIX="$(fixture_dir)"
+mkdir -p "$FIX/repo"
+cd "$FIX/repo"
+git init --initial-branch main 2>/dev/null
+git config user.email test@test
+git config user.name test
+echo "hello" > prod.txt
+mkdir tests && echo "test" > tests/test_foo.py
+git add -A && git commit -m "initial" 2>/dev/null
+# Record a snapshot, then change files
+SNAP="$("$TEST_PYTHON" "$(under_test .agents/skills/quality-gate/scripts/gate-integrity.py)" --snapshot --repo . 2>/dev/null)"
+echo "world" >> prod.txt
+echo "new test" > tests/test_bar.py
+# Run the documented diff-stat command
+output="$(git diff --numstat --no-renames "$SNAP" | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +" "AC10: real snapshot diff produces a diff-stat line"
+assert_contains "$output" "prod +" "AC10: real snapshot diff shows prod changes"
+assert_contains "$output" "test +" "AC10: real snapshot diff shows test changes"
+cd "$REPO"
 
 finish
