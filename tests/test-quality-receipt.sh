@@ -746,6 +746,36 @@ assert_contains "$output" '"summary": "delta finding"' "findings: a delta report
 assert_contains "$output" "$LONG" "findings: a delta keeps the parent's finding on a file it did not re-review"
 assert_not_contains "$output" "parent finding on the re-reviewed file" "findings: a delta drops the parent's finding on a file it re-reviewed"
 
+# --- recording: wrap-up's upsert per MUST-FIX and SHOULD-FIX, run twice -----
+# closure-actions.md § Review debt, through a local store (no tracker, AC5).
+REGISTRY="$(under_test .agents/skills/task-registry/scripts/task-registry.py)"
+CLOSURE_ACTIONS="$(under_test .agents/skills/wrap-up-session/references/closure-actions.md)"
+record_debt() { # record_debt <repo> — one upsert per recordable finding, as wrap-up runs it
+  receipt_in "$1" findings --base main | "$PY" -c 'import json, sys
+for f in json.load(sys.stdin):
+    if f["severity"] in ("MUST-FIX", "SHOULD-FIX"):
+        print("\t".join((f["source"], f["title"], f["summary"], f["severity"], f["location"], f["receipt"])))' |
+  while IFS="$(printf '\t')" read -r source title summary severity location fp; do
+    ( cd "$1" && "$PY" "$REGISTRY" upsert --apply --derive-id review-finding --source "$source" --fold-title \
+        --title "$title" --kind task --summary "$summary" \
+        --evidence "[$severity | confidence: 75 | autofix_class: manual | owner: human] $location — $summary" \
+        --evidence "receipt: $fp" --criterion 'Fix it, or record why it stays' ) || return 1
+  done
+}
+run record_debt "$REPOF"
+assert_exit 0 "recording: every recordable finding upserts into the local store"
+assert_contains "$output" "(local)" "recording: with no tracker the local store is canonical (AC5)"
+DEBT_ROWS="$(grep -c 'task-id: review-finding\.' "$REPOF/tasks/todo.md")"
+assert_eq "4" "$DEBT_ROWS" "recording: one task per MUST-FIX and SHOULD-FIX, none for the NITPICK (AC1, AC2)"
+record_debt "$REPOF" >/dev/null
+assert_eq "$DEBT_ROWS" "$(grep -c 'task-id: review-finding\.' "$REPOF/tasks/todo.md")" \
+  "recording: recording the same receipt again creates no duplicate (AC3)"
+assert_file_contains "$CLOSURE_ACTIONS" "--derive-id review-finding --source '<source>' --fold-title --title '<title>'" \
+  "recording: wrap-up's command derives the id from findings' source and title, as tested here"
+assert_file_contains "$CLOSURE_ACTIONS" "Never
+add \`--approve\`" "recording: wrap-up leaves the external-write decision to the project's policy (D1)"
+assert_file_contains "$CLOSURE_ACTIONS" "## Review debt" "recording: the PR body section is named (AC4)"
+
 # ===========================================================================
 printf '\n--- review contract: a lens set other than the gate'"'"'s (specs/spec-review.md AC1) ---\n'
 # ===========================================================================

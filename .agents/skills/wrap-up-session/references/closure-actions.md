@@ -57,6 +57,38 @@ before the linkage check below runs on the body — the check has to read the
 body as it will actually ship. With no tracker to host a PR, the same
 section lands in the commit message instead.
 
+## Review debt
+
+A valid receipt can still carry findings nobody fixed: SHOULD-FIX under the
+HOLD bar, every finding from gate round 3 on, and those of an approved HOLD.
+The receipt lives under the git common dir and dies with the clone, so record
+each one as a task once `receipt.py check` reads valid, before § *Full suite*
+(rationale: `specs/review-debt.md`). `receipt.py findings` prints them as JSON;
+for each MUST-FIX and SHOULD-FIX run:
+
+```bash
+python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
+  --derive-id review-finding --source '<source>' --fold-title --title '<title>' \
+  --kind task --summary '<summary>' \
+  --evidence '[<severity> | confidence: <confidence> | autofix_class: <autofix_class> | owner: <owner>] <location> — <summary>' \
+  --evidence 'failure: <failure, when the finding has one>' \
+  --evidence 'receipt: <receipt> on <branch> @ <short-sha>' \
+  --criterion 'Fix it, or record why it stays'
+```
+
+Pass `source` and `title` exactly as `findings` printed them: the id derives from
+both, so a re-run updates the same task instead of filing a second one. Never
+add `--approve`: the project's write policy decides whether the task becomes an
+issue or a local row marked `publication pending`, and a project with no
+tracker keeps it in the local store. Unattended runs record the same way.
+NITPICKs are listed, not recorded. A failed upsert is reported on the
+`Review debt:` line and never blocks the push.
+
+The PR body gets a `## Review debt` section, one line per finding:
+`- <severity> <location> — <title> (<the reference upsert printed>)`, a NITPICK
+ending `(not recorded)`. With no findings, leave the section out and report
+`Review debt: none`.
+
 ## Issue linkage
 
 A plan block links one feature issue. Run

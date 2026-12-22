@@ -5,7 +5,6 @@ implementation_paths:
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/wrap-up-session/references/closure-actions.md
   - tests/test-quality-receipt.sh
-  - tests/test-review-debt.sh
 ---
 # Spec — record accepted, unfixed review findings as tasks (#506)
 
@@ -60,4 +59,4 @@ printed, and the report gains a `Review debt:` line.
 | Slice | Scope | Acceptance criteria |
 |-------|-------|---------------------|
 | 1/2 | `receipt.py findings` and its tests | 6, D4 |
-| 2/2 | Wrap-up recording step, PR section, report line; an end-to-end test through a local registry | 1-5 |
+| 2/2 | Wrap-up recording step, PR section, report line; an end-to-end test through a local registry in `tests/test-quality-receipt.sh` | 1-5 |
