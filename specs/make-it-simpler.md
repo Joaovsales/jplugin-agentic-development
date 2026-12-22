@@ -21,8 +21,8 @@ implementation_paths:
   - tests/test-doc-conventions.sh
   - tests/test-task-registry.sh
   - tests/fixtures/make-it-simpler/**
-  - .agents/skills/wrap-up-session/references/routine-prompts/simplify.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/README.md
+  - .agents/skills/task-registry/routine-prompts/simplify.md
+  - .agents/skills/task-registry/routine-prompts/README.md
   - tests/test-sweep-routines.sh
 ---
 

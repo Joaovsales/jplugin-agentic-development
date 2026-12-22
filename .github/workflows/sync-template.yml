@@ -5,8 +5,8 @@ name: Sync jplugin-agentic-development (reusable)
 # with any changes.
 #
 # Written: the AGENTS.md managed block, CLAUDE.md (the @AGENTS.md pointer),
-#   .claude/settings.json
-# Not copied: everything under .agents/ and .claude/agents/. Skills, references,
+#   .claude/settings.json, .agents/.jplugin-version (the version that landed)
+# Not copied: everything else under .agents/ and .claude/agents/. Skills, references,
 #   hooks, git hooks and personas run from the install (the plugin, or ~/.agents)
 #   (specs/plugin-resolved-payload.md). A copy an earlier sync vendored is named in
 #   the PR body; /sync removes it on confirmation, this workflow never deletes.
@@ -86,7 +86,8 @@ jobs:
           # never copied: the project's text below the end marker survives
           # byte-for-byte, and the pointer lands in the same run as the block.
           python3 "$T/.agents/skills/sync/scripts/sync-managed-block.py" \
-            --source "$T/AGENTS.md" --target AGENTS.md --claude-md CLAUDE.md
+            --source "$T/AGENTS.md" --target AGENTS.md --claude-md CLAUDE.md \
+            --plugin-json "$T/.claude-plugin/plugin.json" --commit "$(git -C "$T" rev-parse HEAD)"
           # Preserved, never touched: AGENTS.md below the end marker, CLAUDE.local.md
           rm -rf "$T"
 
@@ -104,7 +105,7 @@ jobs:
             [jplugin-agentic-development@${{ inputs.template_ref }}](https://github.com/Joaovsales/jplugin-agentic-development/tree/${{ inputs.template_ref }})
             (`${{ steps.fetch.outputs.sha }}`).
 
-            **Written:** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.claude/settings.json`
+            **Written:** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.claude/settings.json`, `.agents/.jplugin-version` (the version that landed)
             **Preserved (untouched):** `AGENTS.md` below the end marker, `CLAUDE.local.md`
 
             ${{ steps.apply.outputs.vendored != '' && format('**Vendored harness copies:**{0}. Skills, references, hooks and personas run from the install now, so these copies run nowhere. Run `/sync` in the project once to remove them; it keeps the project''s own skills and `.claude/sync-keep` paths. Retired `.claude/browsers/`, `.claude/skills/` and `.claude/hooks/` copies are listed there too.', steps.apply.outputs.vendored) || '' }}

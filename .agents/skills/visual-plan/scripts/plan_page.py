@@ -1,4 +1,8 @@
-"""Assemble a parsed `Plan` into one self-contained HTML page."""
+"""Assemble a parsed `Plan` into one self-contained HTML page.
+
+The page shell (theme, masthead, contents, sections, disclosure controls, script)
+is the jplugin page design; visual-recap builds its pages from the same pieces.
+"""
 
 import os
 import re
@@ -14,7 +18,8 @@ from plan_model import Plan, not_ready_ids, section_key
 from plan_review import render_review_panel
 
 HERE = Path(__file__).resolve().parent
-THEME_CSS = HERE.parents[3] / "design" / "plan-theme" / "plan.css"
+# <jplugin root>/references/: present in the plugin and in ~/.agents alike
+THEME_CSS = HERE.parents[2] / "references" / "jplugin-theme.css"
 PAGE_JS = HERE / "plan_page.js"
 
 # ids the page itself owns; a section slug never takes one of them
@@ -39,7 +44,7 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<style>{css}</style>
+<style>{css}{extra_css}</style>
 </head>
 <body class="plan">
 <a class="skip" href="#main">Skip to content</a>
@@ -48,7 +53,7 @@ PAGE = """<!doctype html>
 {main}
 </main>
 </div>
-<script>{script}</script>
+{extra_js}<script>{script}</script>
 </body>
 </html>
 """
@@ -106,13 +111,30 @@ def body_sections(plan: Plan) -> List[Tuple[Section, str]]:
     return [(s, sid) for s, sid in pairs if section_key(s.title) not in LEAD_ONLY]
 
 
-def render_controls() -> str:
+def render_controls(blockers: bool = True) -> str:
+    only = ('<button type="button" class="btn" data-action="blockers" aria-pressed="false">Show only blockers</button>'
+            if blockers else "")
     return (
         '<div class="controls" role="toolbar" aria-label="Disclosure">'
         '<button type="button" class="btn" data-action="expand">Expand all</button>'
         '<button type="button" class="btn" data-action="collapse">Collapse all</button>'
-        '<button type="button" class="btn" data-action="blockers" aria-pressed="false">Show only blockers</button>'
-        "</div>"
+        "%s</div>" % only
+    )
+
+
+def toc_nav(entries: List[Tuple[str, str]]) -> str:
+    """The contents navigation for (element id, title) entries."""
+    items = "".join('<li><a href="#%s">%s</a></li>' % (esc(sid), esc(plain(title))) for sid, title in entries)
+    return ('<nav class="toc" aria-label="Contents"><details class="toc-menu" open><summary>Contents</summary>'
+            "<ol>%s</ol></details></nav>" % items)
+
+
+def render_shell(title: str, masthead: str, toc: str, main: str, extra_css: str = "", extra_js: str = "") -> str:
+    """One page in the jplugin design; extra CSS and JS land after the theme and before the page script."""
+    return PAGE.format(
+        title=esc(title), masthead=masthead, css=theme_css(), extra_css=extra_css,
+        toc=toc, main=main, extra_js="<script>%s</script>\n" % extra_js if extra_js else "",
+        script=PAGE_JS.read_text(encoding="utf-8"),
     )
 
 
@@ -125,9 +147,7 @@ def render_toc(plan: Plan, sections: List[Tuple[Section, str]]) -> str:
     if plan.build:
         entries.append(("build-prompt", "Build prompt"))
     entries.append(("review", "Review"))
-    items = "".join('<li><a href="#%s">%s</a></li>' % (esc(sid), inline(title)) for sid, title in entries)
-    return ('<nav class="toc" aria-label="Contents"><details class="toc-menu" open><summary>Contents</summary>'
-            "<ol>%s</ol></details></nav>" % items)
+    return toc_nav(entries)
 
 
 def source_href(plan: Plan) -> str:
@@ -170,8 +190,5 @@ def render_main(plan: Plan, sections: List[Tuple[Section, str]]) -> str:
 
 def render_page(plan: Plan) -> str:
     sections = body_sections(plan)
-    return PAGE.format(
-        title=esc(plain(plan.doc.title)), masthead=render_masthead(plan),
-        css=theme_css(), toc=render_toc(plan, sections), main=render_main(plan, sections),
-        script=PAGE_JS.read_text(encoding="utf-8"),
-    )
+    return render_shell(plain(plan.doc.title), render_masthead(plan), render_toc(plan, sections),
+                        render_main(plan, sections))

@@ -45,14 +45,9 @@ Run these steps in this order, and nothing before step 1:
    `review-nonce: <value>` and `builder-canary: <value>`. A refusal —
    `spec-review refused: <path> not found` or `spec-review refused: <path> has no § Decisions table` — is relayed as
    printed, and the skill stops: nothing is written, and a planner that receives it prints no build prompt.
-2. **Resolve the output format.** Item 7 is read, not remembered. Read
-   `<this skill>/../../references/finding-model.md`, the copy installed with this skill, so the skill body and the
-   reference come from one release on every harness, and paste its § *Emission format* into the prompt verbatim. A
-   project's vendored references directory is never read. When the file is missing, print
-   `review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`,
-   dispatch nothing, and record the review as `not run` with the reason
-   `finding-model.md not found beside this skill — reinstall jplugin` (§ *A review that did not run*). Never dispatch
-   a reviewer with no output format.
+2. **Resolve the output format.** Follow `<this skill>/../../references/review-dispatch-contract.md`
+   § *Item 7 is read, not remembered*. When it refuses, also record the review as `not run` with the reason
+   `finding-model.md not found beside this skill — reinstall jplugin` (§ *A review that did not run*).
 3. **Dispatch the goldfish** once (§ *The reviewer prompt*).
 4. **Check the report.** Save the reviewer's final message to a file outside the worktree (the session's scratch
    directory), write the outcome file there (§ *The outcome file*) with no `answers` yet, and run

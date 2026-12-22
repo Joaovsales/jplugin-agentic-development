@@ -63,12 +63,8 @@ For each changed file (or grouped batch if <5 files), dispatch a general agent (
 - The boundary: review issues **introduced** by this diff; pre-existing structure inside a changed file is out of scope
 - The instruction: "Review ONLY these changed files. Emit every finding in the canonical four-axis format `[SEVERITY | confidence | autofix_class | owner] file:line — description`, with an `evidence:` line quoting the motivating source line for any finding at anchor `75` or `100`, and a `failure:` line on every finding naming the change or read the defect makes harder. Open with `Load assumed:` per `<this skill>/../../references/finding-model.md` § *Expected load*."
 
-**Item 7 is read, not remembered.** Before dispatching, read
-`<this skill>/../../references/finding-model.md`, the copy installed with this skill, so
-the skill body and the reference come from one release on every harness, and paste its
-§ *Emission format* into the prompt verbatim. A project's vendored `.agents/references/`
-is never read. When the file is missing, stop before dispatch:
-`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`. Never dispatch a reviewer with no output format.
+**Item 7 is read, not remembered.** Before dispatching, follow
+`<this skill>/../../references/review-dispatch-contract.md` § *Item 7 is read, not remembered*.
 
 Withhold conclusions — no prior findings, no builder rationale: a reviewer handed
 an opinion returns it as an echo.

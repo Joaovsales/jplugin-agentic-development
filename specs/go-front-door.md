@@ -232,13 +232,16 @@ exists.
 
   ```markdown
   ## Lane: investigate — why does the cache entry survive logout
+  <!-- go lane=investigate chain=how,why date=2026-12-22 -->
   1. Restate the question as a falsifiable claim and name the files it turns on
   2. Read those files; quote the lines that answer it
   3. Trace one live run if the code alone is inconclusive — skip: answered from source
   4. Reply with the cited answer
   ```
 
-  Plain numbered lines, never checkbox rows. The session banner counts
+  The key line under the heading carries the lane, the chain (no spaces) and
+  the date; `run_ledger.py record --lane-from` reads it into the run record
+  (specs/go-lane-record.md). Plain numbered lines, never checkbox rows. The session banner counts
   `^\s*\[ \]` and `^\s*\[~\]`, and `/build` executes every `[ ]` row; a lane
   block matches neither, by design. `/wrap-up-session` folds the block into
   `tasks/history.md` with the rest of the file as it does today. The

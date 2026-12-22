@@ -15,7 +15,8 @@
 # .claude/project.md migration (cases 11-15, D15): everything below the file's
 # header moves in order except the block's four generic sections and the Task
 # Tracking prose, the pointer line goes first, a doubled Deployment Targets
-# table refuses before any write, and a re-run finds nothing to move.
+# table refuses before any write, and a re-run finds nothing to move; the
+# version stamp (cases 23-24, specs/sync-version-stamp.md).
 . "$(dirname "$0")/lib.sh"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -405,5 +406,63 @@ assert_contains "$OUT22" "AGENTS.md: 'Task tracking instructions: docs/b.md' out
 assert_file_contains "$CASE22/AGENTS.md" "old copy" "case22: reported, never edited"
 assert_eq "0" "$(run_script --source "$CASE22/source.md" --target "$CASE22/AGENTS.md" | grep -c "docs/a.md")" \
   "case22: the first pointer is not a duplicate"
+
+# --- case 23: --plugin-json with --commit records the landed version (#534) --
+CASE23="$BOX/case23"; mkdir -p "$CASE23"
+printf '%s\nCONTENT\n%s\n' "$BEGIN" "$END" > "$CASE23/source.md"
+printf '{"name": "jplugin", "version": "1.2.3"}\n' > "$CASE23/plugin.json"
+STAMP23="$CASE23/.agents/.jplugin-version"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" --dry-run \
+  --plugin-json "$CASE23/plugin.json" --commit abc123)"
+assert_contains "$OUT23" "would .jplugin-version: written" "case23: dry-run reports the stamp"
+assert_file_absent "$STAMP23" "case23: dry-run writes no stamp"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit abc123)"
+assert_contains "$OUT23" ".jplugin-version: written" "case23: reports the stamp written"
+assert_eq '{"version": "1.2.3", "commit": "abc123"}' "$(cat "$STAMP23")" \
+  "case23: the stamp names the plugin version and template commit"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit abc123)"
+assert_contains "$OUT23" ".jplugin-version: unchanged" "case23: a re-run reports the stamp unchanged"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit fff999)"
+assert_contains "$OUT23" ".jplugin-version: unchanged" \
+  "case23: a new template commit that moves neither the block nor the version leaves the stamp"
+assert_eq '{"version": "1.2.3", "commit": "abc123"}' "$(cat "$STAMP23")" \
+  "case23: the stamp still names the commit that landed"
+printf '{"version": "1.2.4"}\n' > "$CASE23/plugin.json"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit def456)"
+assert_contains "$OUT23" "AGENTS.md: unchanged" "case23: the block did not move (non-vacuity)"
+assert_eq '{"version": "1.2.4", "commit": "def456"}' "$(cat "$STAMP23")" \
+  "case23: a version bump with an unchanged block still rewrites the stamp"
+printf '%s\nNEW CONTENT\n%s\n' "$BEGIN" "$END" > "$CASE23/source.md"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit 777aaa)"
+assert_contains "$OUT23" "AGENTS.md: replaced" "case23: the block moved (non-vacuity)"
+assert_eq '{"version": "1.2.4", "commit": "777aaa"}' "$(cat "$STAMP23")" \
+  "case23: a new block at the same version rewrites the stamp's commit"
+
+# --- case 24: a half-given or unreadable stamp refuses before any write ------
+CASE24="$BOX/case24"; mkdir -p "$CASE24"
+printf '%s\nCONTENT\n%s\n' "$BEGIN" "$END" > "$CASE24/source.md"
+printf '{"name": "jplugin"}\n' > "$CASE24/plugin.json"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" --commit abc >/dev/null 2>&1
+assert_eq "2" "$?" "case24: --commit without --plugin-json exits 2"
+ERR24="$(run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" --commit abc 2>&1 >/dev/null)"
+assert_contains "$ERR24" 'no string "version"' "case24: a plugin.json without a version is named"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" --commit abc >/dev/null 2>&1
+assert_eq "2" "$?" "case24: a plugin.json without a version exits 2"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" >/dev/null 2>&1
+assert_eq "2" "$?" "case24: --plugin-json without --commit exits 2"
+printf 'not json' > "$CASE24/plugin.json"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" --commit abc >/dev/null 2>&1
+assert_eq "2" "$?" "case24: a plugin.json that is not JSON exits 2"
+assert_file_absent "$CASE24/AGENTS.md" "case24: nothing was written"
+assert_file_absent "$CASE24/.agents/.jplugin-version" "case24: no stamp was written"
 
 finish

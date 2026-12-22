@@ -1,7 +1,7 @@
 ---
 implementation_paths:
   - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/improve.md
+  - .agents/skills/task-registry/routine-prompts/improve.md
   - .agents/skills/go/SKILL.md
   - .agents/skills/task-registry/lanes/improve.md
   - .agents/skills/task-registry/lanes/refactor.md
@@ -126,7 +126,7 @@ fresh session.
 ## Implementation Paths
 
 - `.agents/skills/wrap-up-session/references/routines.md` — the map of crossings and the ownerless-lane rule
-- `.agents/skills/wrap-up-session/references/routine-prompts/improve.md` — the unattended host prompt that reaches the handover
+- `.agents/skills/task-registry/routine-prompts/improve.md` — the unattended host prompt that reaches the handover
 - `.agents/skills/go/SKILL.md` — interactive runs honour the handover
 - `.agents/skills/task-registry/lanes/{improve,refactor,babysit}.md` — planner steps cite the rule
 - `.agents/skills/build/SKILL.md` — who omits `--approve`; every slice dispatched
@@ -139,7 +139,7 @@ Sizing: 5 slices. Ceiling: per `slice/references/sizing.md`. Over: none.
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
 |---|-------|----------|---------|------------|-----|--------|------|
-| 1 | Rule home in routines | § Crossing the plan handover in `routines.md` maps every crossing; the improve routine prompt cites it | `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/wrap-up-session/references/routine-prompts/improve.md`, `tests/test-routines-contract.sh` | — | 1, 2 | `bash tests/test-routines-contract.sh` | 3 files · 2 systems · 2 ACs |
+| 1 | Rule home in routines | § Crossing the plan handover in `routines.md` maps every crossing; the improve routine prompt cites it | `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/task-registry/routine-prompts/improve.md`, `tests/test-routines-contract.sh` | — | 1, 2 | `bash tests/test-routines-contract.sh` | 3 files · 2 systems · 2 ACs |
 | 2 | Go honours the handover | `/go` cites the rule, appends ` — handed over: build prompt`, replies before the prompt; stale "Confirm with 'y'" gone | `.agents/skills/go/SKILL.md`, `tests/test-go-lanes.sh` | — | 3 | `bash tests/test-go-lanes.sh` | 2 files · 2 systems · 1 AC |
 | 3 | Lane planner steps cite the rule | improve, refactor, babysit planner steps cite the rule; "human is asked" wording gone | `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/refactor.md`, `.agents/skills/task-registry/lanes/babysit.md`, `tests/test-go-lanes.sh` | 2 | 4 | `bash tests/test-go-lanes.sh && bash tests/test-lane-catalogue.sh` | 4 files · 2 systems · 1 AC |
 | 4 | Fourth named exception | `AGENTS.md` step 3 names four exceptions; the make-it-simpler pin follows the new sentence | `AGENTS.md`, `tests/test-doc-conventions.sh` | — | 5, 7 | `bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh && git diff --quiet master -- .agents/skills/plan .agents/skills/yolo .agents/skills/auto-push .agents/skills/make-it-simpler` | 2 files · 2 systems · 2 ACs |
@@ -150,7 +150,7 @@ Build prompt:
 ```
 Invoke `/build` for `specs/lane-plan-handover.md`.
 Plan: `## Plan: lane-plan-handover` in `tasks/plans/lane-plan-handover.md`, 5 slices, ready set 1, 2, 4.
-Files: .agents/skills/wrap-up-session/references/routines.md, .agents/skills/wrap-up-session/references/routine-prompts/improve.md, .agents/skills/go/SKILL.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/refactor.md, .agents/skills/task-registry/lanes/babysit.md, .agents/skills/build/SKILL.md, AGENTS.md, tests/test-doc-conventions.sh, tests/test-go-lanes.sh, tests/test-routines-contract.sh.
+Files: .agents/skills/wrap-up-session/references/routines.md, .agents/skills/task-registry/routine-prompts/improve.md, .agents/skills/go/SKILL.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/refactor.md, .agents/skills/task-registry/lanes/babysit.md, .agents/skills/build/SKILL.md, AGENTS.md, tests/test-doc-conventions.sh, tests/test-go-lanes.sh, tests/test-routines-contract.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when the plan's feature row has no link. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.

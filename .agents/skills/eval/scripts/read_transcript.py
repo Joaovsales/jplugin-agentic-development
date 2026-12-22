@@ -51,6 +51,22 @@ use arrives), and only the classification and the result's size are kept — a R
 dropped with its line — so an 800 MB root is a few minutes, not a few
 gigabytes, and a session costs its line count, not its read volume.
 
+A Pi session file is read too, into the same `Transcript`, so a root of Pi
+sessions (`~/.pi/agent/sessions/--<cwd>--/<timestamp>_<id>.jsonl`, Pi's
+docs/session-format.md, session version 3) feeds the same callers. Its first
+line is a header `{"type": "session", "id", "cwd", ...}` — the id is the one
+Pi exposes as `$PI_SESSION_ID` — and every later line is an entry. A
+`message` entry's `message` is `{role, content, ...}`: a `user` content is a
+string or text blocks (a `/skill:<name>` arrives expanded, opening with
+`<skill name="<name>"`), an `assistant` content holds `text`, `thinking` and
+`toolCall` (`id`, `name`, `arguments`) blocks beside `model` and `usage`
+(`input`, `output`, `cacheRead`, `cacheWrite`, `cacheWrite1h` ⊆ `cacheWrite`).
+A `toolResult` message, a `usage` entry and a `compaction` or
+`branch_summary` entry may carry `usage` too, all billed (`_absorb_pi`), except
+the copy of its parent's path a forked or cloned session opens with. Pi
+logs no sub-agent files and no Read metadata, so a Pi `Transcript` has no
+classified calls.
+
 A block this module cannot read raises `TranscriptDrift` with the file and
 line; a root with no transcripts raises `EmptyRoot`. Both are
 `TranscriptError`, which `run()` turns into exit 2 with the message on
@@ -64,6 +80,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 import re
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -82,7 +99,8 @@ TRANSCRIPT_FILE = "transcript.jsonl"
 # The classes an API message is billed by, each at its own rate (`billed_tokens`).
 BILLING_CLASSES = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
 FAST_SUFFIX = "/fast"
-SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 OUTCOME_FILE = "outcome.json"
 
 # `toolUseResult.type` values that are not text and therefore not a read into
@@ -441,8 +459,21 @@ def _first_record_value(transcript_path: str, key: str) -> Optional[str]:
 
 
 def session_id(transcript_path: str) -> str:
-    """A session's id is its transcript's name without `.jsonl`."""
-    return os.path.splitext(os.path.basename(transcript_path))[0]
+    """A session's id: a Pi session's header id, else its transcript's name without `.jsonl`."""
+    header = pi_header(transcript_path)
+    return header["id"] if header else os.path.splitext(os.path.basename(transcript_path))[0]
+
+
+def pi_header(path: str) -> Optional[dict]:
+    """The header of a Pi session file — its first line, `{"type": "session", "id": ...}` — or None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            rec = json.loads(fh.readline())
+    except (OSError, ValueError):
+        return None
+    if isinstance(rec, dict) and rec.get("type") == "session" and isinstance(rec.get("id"), str):
+        return rec
+    return None
 
 
 def subagent_session_id(agent_id: str) -> str:
@@ -616,6 +647,8 @@ class _TranscriptBuilder:
     pending: Dict[str, RawResult] = field(default_factory=dict)
     calls: Dict[str, Call] = field(default_factory=dict)
     message_ids: Set[str] = field(default_factory=set)
+    model: str = "unknown"    # Pi: the last assistant turn's model, billed for usage that names none
+    started: Optional[str] = None    # Pi: the header's timestamp; an entry before it was copied by a fork
 
     def finish(self) -> Transcript:
         self.pending.clear()    # a result whose use never came is in `results` and nowhere else
@@ -651,6 +684,7 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
     if is_subagent is None:
         is_subagent = SUBAGENTS_DIR in path.replace("\\", "/").split("/")
     b = _TranscriptBuilder(path, is_subagent)
+    absorb = _absorb_pi if pi_header(path) else _absorb
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line_no, line in enumerate(fh, 1):
             line = line.strip()
@@ -664,7 +698,7 @@ def parse_transcript(path: str, is_subagent: Optional[bool] = None) -> Transcrip
             if not isinstance(rec, dict):
                 b.malformed += 1
                 continue
-            _absorb(b, rec, line_no)
+            absorb(b, rec, line_no)
     return b.finish()
 
 
@@ -733,12 +767,7 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
                 b.message_ids.add(message_id)
             if not isinstance(usage, dict) and message.get("model") != "<synthetic>":
                 b.no_usage_messages += 1
-            billed = billed_tokens(usage)
-            b.total_tokens += sum(billed.values())
-            if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
-                per_model = b.usage_by_model.setdefault(_model_key(message, usage), dict.fromkeys(BILLING_CLASSES, 0))
-                for cls, count in billed.items():
-                    per_model[cls] += count
+            _bill(b, _model_key(message, usage), billed_tokens(usage))
     if not inline_sidechain:
         _absorb_text(b, kind, rec, content, ts if isinstance(ts, str) else None)
     if not isinstance(content, list):
@@ -777,6 +806,112 @@ def _absorb(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
 
 
 _COMMAND_NAME = re.compile(r"<command-name>\s*([^<\s]+)\s*</command-name>")
+_PI_SKILL = re.compile(r'\A<skill name="([^"]+)"')
+#: Pi entries other than a `message` whose `usage` is billed: an extension's
+#: model work, and the summaries a compaction or a branch switch generates.
+_PI_BILLED_ENTRIES = ("usage", "compaction", "branch_summary")
+
+
+def _absorb_pi(b: _TranscriptBuilder, rec: dict, line_no: int) -> None:
+    """One Pi session entry; the header line gives only its start time (`session_id` reads its id).
+
+    Every entry the session wrote is billed, an abandoned branch's included: Pi
+    keeps them all in one file, and the provider billed each. A `/fork`,
+    `/clone` or `--fork` session opens with a copy of its parent's path, each
+    entry keeping its own timestamp, which is before the new header's: those
+    are the parent's turns, billed in the parent's file, so they are skipped
+    whole. Usage that names no model (a compaction's, a tool's nested work) is
+    billed to the model of the last assistant turn before it."""
+    ts = rec.get("timestamp") if isinstance(rec.get("timestamp"), str) else None
+    kind = rec.get("type")
+    if kind == "session":
+        b.started = ts
+    elif ts and b.started and _copied(ts, b.started):
+        return
+    if ts:
+        b.first_timestamp = b.first_timestamp or ts
+        b.last_timestamp = ts
+    if kind == "compaction":
+        b.compactions += 1
+        b.compaction_lines.append(line_no)
+        b.compact_summary_bytes += len(str(rec.get("summary", "")).encode("utf-8"))
+    if kind in _PI_BILLED_ENTRIES:
+        model = rec.get("model")
+        _bill_pi(b, model if isinstance(model, str) and model else b.model, rec.get("usage"))
+        return
+    message = rec.get("message") if kind == "message" else None
+    if not isinstance(message, dict):
+        return
+    role, content = message.get("role"), message.get("content")
+    if role == "assistant":
+        model, usage = message.get("model"), message.get("usage")
+        if isinstance(model, str) and model:
+            b.model = model
+        if not isinstance(usage, dict):
+            b.no_usage_messages += 1
+        else:
+            b.final_context = sum(_count(usage, k) for k in ("input", "cacheRead", "cacheWrite"))
+            b.first_context = b.final_context if b.first_context is None else b.first_context
+        _bill_pi(b, b.model, usage)
+        for block in content if isinstance(content, list) else ():
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text" and isinstance(block.get("text"), str):
+                b.assistant_texts.append(Utterance(ts, block["text"]))
+            elif block.get("type") == "toolCall":
+                args = block.get("arguments")
+                use = ToolUse(str(block.get("id")), str(block.get("name")), args if isinstance(args, dict) else {},
+                              line_no, ts, False)
+                b.tool_uses.append(use)
+    elif role == "user":
+        text = _block_text(content)
+        if text.strip():
+            b.prompts.append(Utterance(ts, text))
+            skill = _PI_SKILL.match(text)
+            if skill:
+                b.slash_commands.append(Utterance(ts, skill.group(1)))
+    elif role == "toolResult":
+        _bill_pi(b, b.model, message.get("usage"))
+
+
+def _bill_pi(b: _TranscriptBuilder, model: str, usage: object) -> None:
+    _bill(b, model, pi_billed_tokens(usage))
+
+
+def _bill(b: _TranscriptBuilder, model: str, billed: Mapping[str, int]) -> None:
+    """Add one API message's billed tokens to the file's total and to its model's row."""
+    b.total_tokens += sum(billed.values())
+    if any(billed.values()):    # Claude Code's `<synthetic>` turns bill nothing
+        per_model = b.usage_by_model.setdefault(model, dict.fromkeys(BILLING_CLASSES, 0))
+        for cls, count in billed.items():
+            per_model[cls] += count
+
+
+def _copied(ts: str, started: str) -> bool:
+    """True when an entry's timestamp is before its session's header: a fork's copy."""
+    at, start = parse_instant(ts), parse_instant(started)
+    return at is not None and start is not None and at < start
+
+
+def parse_instant(text: object) -> Optional[datetime]:
+    """An aware datetime from an ISO 8601 instant with an offset or `Z`, else None."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        value = datetime.fromisoformat(text.replace("Z", "+00:00") if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    return value if value.tzinfo is not None else None
+
+
+def pi_billed_tokens(usage: object) -> Dict[str, int]:
+    """A Pi `usage` object by `BILLING_CLASSES`: `cacheWrite1h` is the one-hour
+    part of `cacheWrite`, and `reasoning` is already inside `output`."""
+    written = _count(usage, "cacheWrite")
+    hour = min(written, _count(usage, "cacheWrite1h"))
+    return {"input": _count(usage, "input"), "cache_write_5m": written - hour, "cache_write_1h": hour,
+            "cache_read": _count(usage, "cacheRead"), "output": _count(usage, "output")}
+
 
 
 def _absorb_text(b: _TranscriptBuilder, kind: str, rec: dict, content: object, ts: Optional[str]) -> None:

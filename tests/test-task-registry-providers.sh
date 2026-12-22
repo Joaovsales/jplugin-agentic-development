@@ -76,11 +76,10 @@ from registry.providers.base import TrackerProvider, WriteGate, WriteNotAuthoriz
 
 REQUIRED = [
     "discover", "list_tasks", "get_task", "create_task", "update_task",
-    "close_task", "comment", "link_parent", "add_dependency", "resolve_reference",
+    "close_task", "comment", "link_parent", "resolve_reference",
 ]
 CAPABILITIES = [
-    "native_hierarchy", "native_dependencies", "comments", "labels",
-    "offline", "atomic_updates",
+    "comments", "labels", "offline", "atomic_updates",
 ]
 
 print("providers=" + ",".join(sorted(PROVIDER_CLASSES)))
@@ -91,7 +90,6 @@ for name in sorted(PROVIDER_CLASSES):
     caps = [c for c in CAPABILITIES if not hasattr(provider.capabilities, c)]
     print(f"{name}-capabilities-declared=" + str(not caps))
     print(f"{name}-offline=" + str(provider.capabilities.offline))
-    print(f"{name}-native-deps=" + str(provider.capabilities.native_dependencies))
     try:
         provider.gate.authorize("create issue", name)
         print(f"{name}-gate=open-without-apply")
@@ -122,10 +120,6 @@ for provider in github local; do
 done
 assert_contains "$contract_out" "local-offline=True" "Contract: local declares offline support"
 assert_contains "$contract_out" "github-offline=False" "Contract: github declares no offline support"
-assert_contains "$contract_out" "github-native-deps=False" \
-  "Contract: github declares it has no native dependency links"
-assert_contains "$contract_out" "local-native-deps=True" \
-  "Contract: local declares native dependency links"
 assert_contains "$contract_out" "approval-gate-refused=github: refusing to create issue — external writes need approval" \
   "Contract: --apply alone does not satisfy require_write_approval"
 assert_contains "$contract_out" "approved-gate=open" \
@@ -205,13 +199,12 @@ child = provider.create_task(
          priority="high", labels=("area/color", "now"), summary="palette mapping",
          acceptance_criteria=("8-bit sources load", "no colour shift"))
 )
-blocked = provider.create_task(Task(id="recipe.morph-live-grid", title="Morph live grid", kind="feature"))
+blocked = provider.create_task(Task(id="recipe.morph-live-grid", title="Morph live grid", kind="feature",
+                                    depends_on=("recipe.color-lut",)))
 print("external=" + child.external.display() + " " + child.external.url)
 
 link = provider.link_parent(child, parent)
-dep = provider.add_dependency(blocked, child)
 print("parent-native=" + str(link.native))
-print("dep-native=" + str(dep.native))
 provider.comment(child, "Reviewed with the render team")
 provider.close_task(parent, "done")
 
@@ -234,7 +227,6 @@ assert_contains "$local_out" "available=True" "Local: the provider is always ava
 assert_contains "$local_out" "external=local:recipe.color-lut tasks/details/recipe.color-lut.md" \
   "Local: the external reference is the detail file path"
 assert_contains "$local_out" "parent-native=True" "Local: parent links are native to this format"
-assert_contains "$local_out" "dep-native=True" "Local: dependency links are native to this format"
 assert_contains "$local_out" "count=3" "Local: all three tasks round-trip through disk"
 assert_contains "$local_out" "labels=area/color,now" "Local: labels survive the round trip"
 assert_contains "$local_out" "priority=high" "Local: priority survives the round trip"
