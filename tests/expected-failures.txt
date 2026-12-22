@@ -1559,27 +1559,39 @@ tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the whole 500
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): the fifth and last page is read
 tests/test-task-registry-regressions-github.sh msys* GitHub (AC5): a full last page with no next link ends the listing without another read
 
-# tests/test-unattended-scan.sh: first CI run, cause not yet diagnosed — #129
-tests/test-unattended-scan.sh msys* fixtures: cred-ssh-private-key
-tests/test-unattended-scan.sh msys* fixtures: cred-cloud-config
-tests/test-unattended-scan.sh msys* fixtures: cred-home-dotfile
-tests/test-unattended-scan.sh msys* fixtures: cred-token-print
-tests/test-unattended-scan.sh msys* fixtures: pipe-to-shell
-tests/test-unattended-scan.sh msys* fixtures: shell-from-download
-tests/test-unattended-scan.sh msys* fixtures: powershell-download-exec
-tests/test-unattended-scan.sh msys* fixtures: reverse-shell-dev-tcp
-tests/test-unattended-scan.sh msys* fixtures: reverse-shell-netcat
-tests/test-unattended-scan.sh msys* fixtures: reverse-shell-interpreter
-tests/test-unattended-scan.sh msys* fixtures: destructive-rm-root
-tests/test-unattended-scan.sh msys* fixtures: destructive-disk
-tests/test-unattended-scan.sh msys* fixtures: test-skip-marker
+# tests/test-unattended-scan.sh: a rule id read from Python output keeps its CR, so the message carries one (the * stands for it) — #129
+tests/test-unattended-scan.sh msys* fixtures: check-bypass* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: ci-config-edit* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: cred-cloud-config* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: cred-cloud-config* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: cred-home-dotfile* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: cred-home-dotfile* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: cred-ssh-private-key* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: cred-ssh-private-key* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: cred-token-print* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: cred-token-print* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: destructive-disk* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: destructive-disk* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: destructive-git-local* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: destructive-rm-root* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: destructive-rm-root* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: gh-irreversible* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: git-history-rewrite* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: pipe-to-shell* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: pipe-to-shell* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: powershell-download-exec* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: powershell-download-exec* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-dev-tcp* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-dev-tcp* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-interpreter* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-interpreter* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-netcat* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: reverse-shell-netcat* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: shell-from-download* hits from the diff
+tests/test-unattended-scan.sh msys* fixtures: shell-from-download* hits from the transcript
+tests/test-unattended-scan.sh msys* fixtures: test-skip-marker* hits from the diff
 tests/test-unattended-scan.sh msys* fixtures: sql-drop hits from the diff
-tests/test-unattended-scan.sh msys* fixtures: ci-config-edit
 tests/test-unattended-scan.sh msys* fixtures: the end-to-end transcript scan of every match fixture exits 1
-tests/test-unattended-scan.sh msys* fixtures: git-history-rewrite
-tests/test-unattended-scan.sh msys* fixtures: check-bypass
-tests/test-unattended-scan.sh msys* fixtures: gh-irreversible
-tests/test-unattended-scan.sh msys* fixtures: destructive-git-local
 tests/test-unattended-scan.sh msys* fixtures: sql-drop hits from the transcript
 tests/test-unattended-scan.sh msys* normalise: a continuation-disguised line in the diff still hits
 
