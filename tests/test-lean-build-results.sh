@@ -4,7 +4,7 @@
 #
 # WHY THIS EXISTS
 #
-# The keep-or-revert call is Joao's, and he reads it from results.md. A result
+# The keep-or-revert call is the maintainer's, who reads it from results.md. A result
 # that drops the rule, a run, the word counts or the reference reads would let
 # a recommendation stand without the evidence behind it.
 . "$(dirname "$0")/lib.sh"
