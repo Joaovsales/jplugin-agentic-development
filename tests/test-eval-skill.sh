@@ -244,4 +244,54 @@ assert_eq "2026-12-09T10:00:04Z /plugin:build" "$(printf '%s\n' "$TX_OUT" | sed 
 assert_eq "feature-x /work/demo" "$(printf '%s\n' "$TX_OUT" | sed -n 5p)" \
   "read_transcript: a session's branch and working directory come from its first records"
 
+
+# --- 6. read_transcript.py reads a Codex rollout (#574) ------------------------
+# tests/fixtures/codex/sessions/: a rollout captured from Codex CLI 0.179.0
+# against a local stub model (per-response token_usage_record), and a
+# synthetic older one that has only cumulative token_count events.
+CODEX_OUT="$("$TEST_PYTHON" - "$REPO/.agents/skills/eval/scripts" "$(under_test tests/fixtures/codex/sessions)" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import read_transcript as rt
+for s in rt.iter_sessions(sys.argv[2]):
+    t = rt.parse_transcript(s.path)
+    usage = ";".join(f"{m}=" + ",".join(f"{c}:{n}" for c, n in u.items() if n) for m, u in sorted(t.usage_by_model.items()))
+    print(t.session_id, rt.session_id(s.path), usage, t.total_tokens,
+          "|".join(p.text for p in t.prompts), "|".join(a.text for a in t.assistant_texts),
+          "|".join(u.name for u in t.tool_uses), len(t.results), rt.session_cwd(s.path), rt.session_git_branch(s.path), sep=" # ")
+PY
+)"
+OLDER="$(printf '%s\n' "$CODEX_OUT" | sed -n 1p)"; NEWER="$(printf '%s\n' "$CODEX_OUT" | sed -n 2p)"
+assert_eq "2" "$(printf '%s\n' "$CODEX_OUT" | grep -c .)" "codex: iter_sessions finds the rollouts under the date folders"
+assert_contains "$NEWER" "0199f0c1-7a3e-7d20-9b6c-5c0de5f00001 # 0199f0c1-7a3e-7d20-9b6c-5c0de5f00001 #" \
+  "codex: a rollout's session id is the id its name ends with"
+assert_contains "$NEWER" "# gpt-5.5-codex=input:2200,cache_read:800,output:100 # 3100 #" \
+  "codex: each token_usage_record counts once per model, input less cached, the token_count twins ignored"
+assert_contains "$OLDER" "# gpt-5-codex=input:600,cache_read:400,output:50;gpt-5-codex-mini=input:1300,cache_read:200,output:70 # 2620 #" \
+  "codex: an older rollout counts token_count growth against the latest turn_context model, a repeated count once"
+assert_contains "$NEWER" "# fix the export button # All done. # exec_command # 1 # /work/demo # feature-x" \
+  "codex: prompts leave the injected context out; assistant text, tool calls, results, cwd and branch are read"
+assert_contains "$OLDER" "# add a quiet flag # [ROUTE] lane=feature | chain=/plan # shell # 1 # /work/older # main" \
+  "codex: an older rollout's user_message is its prompt"
+CX_DIR="$(fixture_dir)"
+{
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:00Z", "type": "session_meta", "payload": {"id": "0199a000-0000-7000-8000-000000000003", "cwd": "/work/x"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:01Z", "type": "turn_context", "payload": {"model": "gpt-5-codex"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:02Z", "type": "event_msg", "payload": {"type": "user_message", "message": "once"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:02Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "content": [{"type": "text", "text": "once"}]}}}'
+  for t in 2500 300 800; do
+    printf '{"timestamp": "2025-10-02T09:00:03Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": %s, "cached_input_tokens": 0, "output_tokens": 0}}}}\n' "$t"
+  done
+} > "$CX_DIR/rollout-2025-10-02T09-00-00-0199a000-0000-7000-8000-000000000003.jsonl"
+CX_RESUMED="$("$TEST_PYTHON" - "$REPO/.agents/skills/eval/scripts" "$CX_DIR"/rollout-*.jsonl <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import read_transcript as rt
+t = rt.parse_transcript(sys.argv[2])
+print(t.usage_by_model["gpt-5-codex"]["input"], "|".join(p.text for p in t.prompts))
+PY
+)"
+assert_eq "3300 once" "$CX_RESUMED" \
+  "codex: a total that goes back (a resume) counts afresh from zero, and a prompt logged by two event kinds counts once"
+
 finish

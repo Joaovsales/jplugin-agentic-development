@@ -17,7 +17,10 @@ the call, as the session recap keys it:
 `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}` on Claude Code. A
 cloud or project session's remote id is the `cse_…` id the recap's project
 reader stores; a local session has none, and its transcript id is the one the
-local reader stores. Where the harness exposes no id (Pi, Codex), mint one at
+local reader stores. On Codex it is `$CODEX_THREAD_ID`, the id the session's
+rollout is named by, which the local reader stores for a Codex root. On Pi pass
+`$PI_SESSION_ID`, the header id of the session file the local reader stores
+when it reads `~/.pi/agent/sessions`. Where the harness exposes no id, mint one at
 the first ledger write of the session
 (`python3 -c 'import uuid; print(uuid.uuid4())'`) and pass the same one to every
 later write. `record` stores only the id in the run's `sessions`, once however
