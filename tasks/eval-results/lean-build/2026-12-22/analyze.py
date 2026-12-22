@@ -60,7 +60,8 @@ def result_event(events):
 
 
 def words(path):
-    return len(path.read_text().split())
+    import subprocess
+    return int(subprocess.run(["wc", "-w", str(path)], capture_output=True, text=True, check=True, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}).stdout.split()[0])
 
 
 def main():
@@ -134,7 +135,7 @@ def main():
         lines += [f"- {lab} AC{ac}: `{err}`" for lab, ac, err in uncovered]
         lines.append("")
 
-    lines += ["## Size", "", "Word counts (`wc -w`), reported beside the rule and outside it:", "",
+    lines += ["## Size", "", "Word counts (`LC_ALL=C wc -w`, the measure the spec's limits use), reported beside the rule and outside it:", "",
               "| File | Arm A | Arm B |", "|---|---|---|"]
     names = sorted({p.name for arm in (arm_a, arm_b) for p in (arm / ".agents/skills/build/references").glob("*.md")})
     for label, rel in [("SKILL.md", ".agents/skills/build/SKILL.md")] + [(f"references/{n}", f".agents/skills/build/references/{n}") for n in names]:

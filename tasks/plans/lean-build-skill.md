@@ -33,7 +33,14 @@
 > Surface: untouched: build/references/** and most pinning tests (no change needed)
 
 ### Slice 4/5 — Comparison run
-- [ ] Comparison run — twelve runs compare the merge base with the rewritten skill, and the result records a keep or revert recommendation, the word counts and the reference reads
+- [x] Comparison run — twelve runs compare the merge base with the rewritten skill, and the result records a keep or revert recommendation, the word counts and the reference reads
+
+> Dispatched: attempt 1 · gate base a706027 tree · 2026-12-22T20:28Z · returned 2026-12-22T20:42Z
+
+> Handover: landed a706027..HEAD — twelve `claude -p` builds (sonnet 5.6, six at a time, interleaved), all finished; `tasks/eval-results/lean-build/2026-12-22/results.md` recommends **keep**: coverage 1.000 vs 1.000, green 1.000 vs 1.000, cost 1.093× arm A (limit 1.25); both textkit B runs opened parallel-dispatch.md, no unneeded reads, no missed triggers
+> Do not re-derive: raw transcripts, probe output and dollar costs are in /mnt/project-files/lean-build/comparison-2026-12-22/ and comparison-costs-2026-12-22.json, never in the repo; word counts use `LC_ALL=C wc -w` (a UTF-8 locale counts SKILL.md 47 words higher); the first launch was stopped after a minute because the plugin path named the arm, and all twelve were rerun from neutral paths
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: tests/test-lean-build-skill.sh edited (LC_ALL=C on the word count) outside this slice's Surface
 
 ### Slice 5/5 — Worktree default
 - [ ] Worktree default — `/build` enters a worktree by default, stays put on the two signals and carries uncommitted planning files with it

@@ -130,9 +130,9 @@ done
 assert_false "AC4: there are exactly six unconditional rules" -- bash -c "printf '%s' \"\$1\" | grep -q '7\\. '" _ "$RULES"
 
 # --- AC5: the word limits ------------------------------------------------------
-words="$(wc -w < "$SKILL" | tr -d ' ')"
+words="$(LC_ALL=C wc -w < "$SKILL" | tr -d ' ')"
 assert_true "AC5: SKILL.md is at most 3,500 words ($words)" test "$words" -le 3500
-total="$(cat "$SKILL" "$REFS"/*.md | wc -w | tr -d ' ')"
+total="$(cat "$SKILL" "$REFS"/*.md | LC_ALL=C wc -w | tr -d ' ')"
 assert_true "AC5: SKILL.md plus references is at most 9,600 words ($total)" test "$total" -le 9600
 
 finish
