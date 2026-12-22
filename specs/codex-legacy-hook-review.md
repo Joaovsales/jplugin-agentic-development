@@ -1,3 +1,12 @@
+---
+status: built
+implementation_paths:
+  - scripts/render-codex.py
+  - scripts/install-codex.sh
+  - tests/test-codex-install.sh
+  - README.md
+---
+
 # Codex legacy hook review
 
 Issue: #601. Surface: `scripts/render-codex.py` (`--merge-hooks`),
