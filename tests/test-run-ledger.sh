@@ -251,8 +251,8 @@ begin_case "a Codex session"
 # known and the cost stays unknown.
 RECAP="$(under_test .agents/skills/session-recap/scripts/session_recap.py)"
 CODEX_ID="0199f0c1-7a3e-7d20-9b6c-5c0de5f00001"
-DATA="$BOX/codex-data"
-git init -q --bare "$BOX/codex-remote.git" && git clone -q "$BOX/codex-remote.git" "$DATA" 2>/dev/null
+DATA="$(fixture_repo)"    # the recap fetches its data repository first, so it needs a remote
+git clone -q --bare "$DATA" "$BOX/codex-remote.git" 2>/dev/null && git -C "$DATA" remote add origin "$BOX/codex-remote.git"
 SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" window --data "$DATA" --source laptop-codex --kind local --tz America/Sao_Paulo >/dev/null
 run env SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" local --data "$DATA" --source laptop-codex --root "$(under_test tests/fixtures/codex/sessions)"
 assert_exit 0 "the recap's local reader reads a Codex sessions root"
