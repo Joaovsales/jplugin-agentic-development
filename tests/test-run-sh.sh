@@ -192,6 +192,7 @@ assert_file_contains "$WIN" 'actions/setup-python' "ci: tests-windows.yml uses a
 assert_file_contains "$WIN" 'REQUIRE_ALL: "1"' "ci: tests-windows.yml sets REQUIRE_ALL=1"
 assert_file_contains "$WIN" 'REQUIRE_BROWSER: "1"' "ci: tests-windows.yml sets REQUIRE_BROWSER=1"
 assert_file_contains "$WIN" 'run: bash tests/run.sh' "ci: tests-windows.yml runs the suite command verbatim"
+assert_file_contains "$WIN" 'TEST_IN_DOCKER: "0"' "ci: tests-windows.yml runs natively, never in a Linux container"
 assert_file_contains "$WIN" 'cancel-in-progress: true' "ci: tests-windows.yml cancels superseded runs"
 assert_file_not_matches "$WIN" "continue-on-error" "ci: tests-windows.yml never hides a red run"
 

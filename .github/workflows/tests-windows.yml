@@ -71,6 +71,13 @@ jobs:
         env:
           REQUIRE_ALL: "1"
           REQUIRE_BROWSER: "1"
+          # The runner has a Docker daemon (Windows containers), and run.sh
+          # moves a Git Bash run into a Linux container when one answers.
+          # Native is the point of this job.
+          TEST_IN_DOCKER: "0"
+          # Git for Windows' bash 5.3 reports OSTYPE=cygwin; the Windows rows
+          # of tests/expected-failures.txt are written for msys*.
+          TEST_PLATFORM: msys
           # Every spawn is slow under Git Bash; the 300 s default kills files
           # that finish in a fraction of that on Linux.
           TEST_FILE_TIMEOUT: "900"
