@@ -22,7 +22,7 @@ for pair in retrykit:retry-with-budget:1 confkit:layered-config:1 textkit:text-l
   assert_true "AC1: $feat has plans/current.md" test -f "$EVAL/$feat/plans/current.md"
   assert_false "AC1: $feat has no legacy plan" test -e "$EVAL/$feat/plans/legacy.md"
   assert_false "AC1: $feat has no design plan" test -e "$EVAL/$feat/plans/design.md"
-  run env PYTHONDONTWRITEBYTECODE=1 bash -c "cd '$EVAL/$feat' && '$PY' '$SLICE' ready --plan plans/current.md --spec specs/$spec.md"
+  run bash -c "cd '$EVAL/$feat' && '$PY' '$SLICE' ready --plan plans/current.md --spec specs/$spec.md"
   assert_exit 0 "AC1: the staging check exits 0 for $feat"
   got="$(printf '%s\n' "$output" | grep -c '^ready: ')"
   assert_eq "$want" "$got" "AC1: the staging check prints $want ready slice(s) for $feat"
@@ -30,7 +30,7 @@ done
 
 # --- the seeds start green ----------------------------------------------------
 for feat in retrykit confkit textkit; do
-  assert_exit 0 "AC1: the $feat seed suite passes" -- env PYTHONDONTWRITEBYTECODE=1 bash -c "cd '$EVAL/$feat' && '$PY' scripts/run_tests.py"
+  assert_exit 0 "AC1: the $feat seed suite passes" -- bash -c "cd '$EVAL/$feat' && '$PY' scripts/run_tests.py"
 done
 
 # --- the runbook --------------------------------------------------------------
