@@ -1,6 +1,6 @@
 ## Plan: lean-build-skill
 > Spec: specs/lean-build-skill.md
-- [ ] lean-build-skill <!-- task-id: plan.specs-lean-build-skill-md -->
+- [x] lean-build-skill <!-- task-id: plan.specs-lean-build-skill-md -->
 
 ### Slice 1/5 — Comparison fixtures
 - [x] Comparison fixtures — the build-eval fixtures stage one current-format plan for each of three features, one of them with two disjoint ready slices, and the runbook and answer key carry the two arms, the measures, the rule and the unfinished-run handling
