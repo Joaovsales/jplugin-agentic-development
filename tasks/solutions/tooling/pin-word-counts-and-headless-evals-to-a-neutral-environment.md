@@ -8,8 +8,9 @@ applies_when: a test asserts a word limit on a skill file, or a comparison drive
 ---
 
 `wc -w` counts differently by locale: `/build`'s SKILL.md was 3,486 words under
-`LC_ALL=C` and 3,533 under C.UTF-8, because the UTF-8 locale splits on
-non-ASCII punctuation such as `§`, `—` and `→`. A limit like "at most 3,500
+`LC_ALL=C` and 3,533 under C.UTF-8, because the UTF-8 locale counts a
+standalone `§`, `—` or `→` as a word and the C locale does not (`x§y` is one
+word in both). A limit like "at most 3,500
 words" therefore passes on one host and fails on another. Every word-limit pin
 and every script that reports a word count runs `LC_ALL=C wc -w`, and the spec
 names that measure.

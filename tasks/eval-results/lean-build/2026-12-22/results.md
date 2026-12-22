@@ -4,7 +4,7 @@ Spec: `specs/lean-build-skill.md` (slice 4, AC6). Runbook and answer key:
 `tests/fixtures/build-eval/`. Probes: `probes/` beside this file, written before the first run.
 
 Arm A is the plugin at the merge base `0492078`; arm B is the branch after slice 3, `a706027`.
-Every run used the same model (`claude-sonnet-5-6`), the same seed, spec, plan and prompt, a fresh
+Every run used the Builder-tier model, the same seed, spec, plan and prompt, a fresh
 config directory and `--append-system-prompt "$(cat AGENTS.md)"`. Runs went six at a time in the
 interleaved order below.
 

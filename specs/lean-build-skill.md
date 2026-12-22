@@ -175,8 +175,8 @@ with `slice_result=True`.
 `SKILL.md` is at most 3,500 words. `SKILL.md` and `references/*.md` together are
 at most 9,600 words. A kept behaviour is never dropped to meet a limit: the
 wording gets shorter, and the disposition table decides what stays. Words are
-counted with `LC_ALL=C wc -w`, because a UTF-8 locale splits on `§`, `—` and `→`
-and counts more.
+counted with `LC_ALL=C wc -w`, because a UTF-8 locale counts a standalone `§`, `—`
+or `→` as a word and the C locale does not.
 
 ### The comparison
 

@@ -38,12 +38,12 @@
 
 > Dispatched: attempt 1 · gate base a706027 tree · 2026-12-22T20:28Z · returned 2026-12-22T20:40Z
 
-> Handover: landed a706027..HEAD — twelve `claude -p` builds (sonnet 5.6, six at a time, interleaved), all finished; `tasks/eval-results/lean-build/2026-12-22/results.md` recommends **keep**: coverage 1.000 vs 1.000, green 1.000 vs 1.000, cost 1.093× arm A (limit 1.25); both textkit B runs opened parallel-dispatch.md, no unneeded reads, no missed triggers
+> Handover: landed a706027..HEAD — twelve `claude -p` builds (Builder-tier model, six at a time, interleaved), all finished; `tasks/eval-results/lean-build/2026-12-22/results.md` recommends **keep**: coverage 1.000 vs 1.000, green 1.000 vs 1.000, cost 1.093× arm A (limit 1.25); both textkit B runs opened parallel-dispatch.md, no unneeded reads, no missed triggers
 > Do not re-derive: raw transcripts, probe output and dollar costs are in /mnt/project-files/lean-build/comparison-2026-12-22/ and comparison-costs-2026-12-22.json, never in the repo; word counts use `LC_ALL=C wc -w` (a UTF-8 locale counts SKILL.md 47 words higher); the first launch was stopped after a minute because the plugin path named the arm, and all twelve were rerun from neutral paths
 > Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
 > Surface: tests/test-lean-build-skill.sh edited (LC_ALL=C on the word count) outside this slice's Surface
 > [AMBIGUITY] AC6 asks for each run's cost, but project policy keeps dollar figures out of the public repository | options: A) dollars in results.md B) cost as a multiple of arm A's mean in results.md, dollars in the private project folder | picked: B | reason: the rule only reads the ratio, and Joao has not cleared public cost figures
-> [AMBIGUITY] The spec names no model for the twelve runs | options: A) the session's model B) claude-sonnet-5-6, the Builder tier | picked: B | reason: same model in both arms is what the rule needs, and the Builder tier is what a build normally runs on
+> [AMBIGUITY] The spec names no model for the twelve runs | options: A) the session's model B) the Builder-tier model | picked: B | reason: same model in both arms is what the rule needs, and the Builder tier is what a build normally runs on
 > [AMBIGUITY] Word counts differ by locale (SKILL.md 3,486 in C, 3,533 in C.UTF-8) | options: A) UTF-8 count B) C-locale count, as the spec's 5,586 figure was measured | picked: B | reason: the spec's limits and its measured baseline use the C count; the test now pins LC_ALL=C
 
 ### Slice 5/5 — Worktree default
