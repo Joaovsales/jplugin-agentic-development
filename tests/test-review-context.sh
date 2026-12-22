@@ -191,6 +191,9 @@ done
 assert_contains "$(tr -s '[:space:]' ' ' < .agents/references/review-dispatch-contract.md)" \
   "A project's vendored \`.agents/references/\` is never read" \
   "D19: the contract never reads the project's copy"
+assert_contains "$(tr -s '[:space:]' ' ' < .agents/references/review-dispatch-contract.md)" \
+  "pastes its § *Emission format* into the prompt verbatim" \
+  "D19: the contract pastes the emission format verbatim"
 for f in $DISPATCH_SITE_FILES skills/sweep/SKILL.md; do
   f=".agents/$f"
   flat="$(tr -s '[:space:]' ' ' < "$f")"
