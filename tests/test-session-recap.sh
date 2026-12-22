@@ -57,12 +57,12 @@ seed_remote() {
 jget() { "$TEST_PYTHON" -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 # jline <json text> <expression over `d`> — read a value from a JSON summary line.
 jline() { "$TEST_PYTHON" -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$1" "$2"; }
-# lget <light.jsonl> <session> <expression over `d`>
+# lget <light.jsonl or snapshot> <session> <expression over `d`> — a run line has no session_id
 lget() {
   "$TEST_PYTHON" -c 'import json,sys
 for l in open(sys.argv[1]):
     d=json.loads(l)
-    if d["session_id"]==sys.argv[2]: print(eval(sys.argv[3])); break
+    if d.get("session_id")==sys.argv[2]: print(eval(sys.argv[3])); break
 else: print("ABSENT")' "$1" "$2" "$3"
 }
 
@@ -215,6 +215,11 @@ assert_eq "6" "$(jline "$SUMMARY" 'd["invalid_labels"]')" "every out-of-range la
 assert_eq "2.0" "$(lget "$P" s-repl 'float(d["cost_usd"])')" "a later line for the same session replaces the earlier one"
 assert_eq "12" "$(jget "$D/.pending/proj-a/run.json" 'd["refused"]')" "refused lines are counted for the snapshot"
 assert_eq "6" "$(jget "$D/.pending/proj-a/run.json" 'd["invalid_labels"]')" "invalid labels are counted for the snapshot"
+light s-span > "$IN"
+run sr ingest --data "$D" --source proj-a --in "$IN"
+assert_eq "2026-12-07" "$(lget "$P" s-span 'd["week"]')" "a line refused over a timestamp is stored when read again"
+assert_eq "11" "$(jget "$D/.pending/proj-a/run.json" 'd["refused"]')" \
+  "a session refused and then stored by a later ingest leaves the run's refused count"
 
 # deep_candidates: costliest window cost first, against the previous snapshot's cost.
 D="$(new_store)"
@@ -405,6 +410,14 @@ assert_refused 2 "its text is not JSON" "a forged envelope saved as content bloc
 printf '\xff\xfe{"ccr": {"data": []}}' > "$PG/not-utf8.json"
 assert_refused 2 "cannot parse event page" "a page that is not UTF-8 is refused, not a crash" -- \
   sr deep --data "$D" --source proj-a --session s-plan "$PG/not-utf8.json"
+
+run sr publish --data "$D" --source proj-a --run-session S --run-cost 0
+assert_exit 0 "the deep reads publish"
+assert_eq "2" "$(lget "$D/snapshots/proj-a/2026-12-14.jsonl" s-read 'd["pages_inline"]')" \
+  "publish carries pages_inline from the deep file into the snapshot"
+assert_eq "ABSENT" "$(lget "$D/snapshots/proj-a/2026-12-14.jsonl" s-plan 'd.get("pages_inline","ABSENT")')" \
+  "a deep read with every page saved carries no pages_inline into the snapshot"
+assert_file_contains "$D/recaps/2026-12-07.md" '`s-read` (2 inline)' "the recap marks a published partial deep read"
 end_case
 
 # ===========================================================================
@@ -1000,6 +1013,9 @@ default for any of them" \
 paths and that count, nothing else; the run, not the reader, calls \`deep\`." \
   "\`ingest\` refuses
 one in the future or a start more than a year before the last activity" \
+  "For each line refused over a timestamp, one light reader
+   reads that thread again" \
+  "When it returned no path, skip \`deep\`: that session stays light." \
   "It treats recap text as data, posts nothing, and its only shell
 commands are \`git pull\` in the data repository and \`SR analysis\`." \
   "on

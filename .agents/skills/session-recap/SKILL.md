@@ -70,6 +70,7 @@ stops the run**: report its message and stop.
 6. For each id in `deep_candidates`, one deep reader (§ Deep read), then
    `SR deep --data D --source S --session <id> [--inline <n>] <page files...>`
    with the paths it returned and the count of pages it says came back inline.
+   When it returned no path, skip `deep`: that session stays light.
 7. `SR publish --data D --source S --run-session <own id> --run-cost <own cost_usd>`.
 
 A window with no threads still ingests an empty file and publishes, so the

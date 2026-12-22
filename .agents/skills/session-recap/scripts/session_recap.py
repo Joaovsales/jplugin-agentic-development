@@ -623,10 +623,11 @@ def cmd_ingest(args: argparse.Namespace) -> dict:
     lanes = runnable_lanes()
     lines = pending.light()
     refused: List[str] = []
+    # A session refused here and stored by a later ingest of this run is not counted as refused.
+    refused_ids, unnamed = set(run.get("refused_ids", [])), run.get("refused_unnamed", 0)
     invalid = stored = 0
     for n, raw in read_jsonl(args.input):
-        name = raw.get("session_id") if isinstance(raw, dict) and isinstance(raw.get("session_id"), str) \
-            else f"line {n}"
+        sid = raw.get("session_id") if isinstance(raw, dict) and isinstance(raw.get("session_id"), str) else None
         try:
             if run["source_kind"] == "local":
                 sid, labels, bad = label_line(raw, lines, lanes)
@@ -639,14 +640,21 @@ def cmd_ingest(args: argparse.Namespace) -> dict:
                 line.update({"schema": SCHEMA, "kind": "session", "source": source,
                              "week": week_of(parse_instant(line["last_activity_at"]), run),
                              "cost_basis": "list", **UNKNOWN_ROUTE})
-                lines[line["session_id"]] = line
+                sid = line["session_id"]
+                lines[sid] = line
         except LineRefused as exc:
-            refused.append(f"{scrub(name)}: {exc}")
+            refused.append(f"{scrub(sid) if sid is not None else f'line {n}'}: {exc}")
+            if sid is None:
+                unnamed += 1
+            else:
+                refused_ids.add(scrub(sid))
             continue
+        refused_ids.discard(sid)
         invalid += bad
         stored += 1
     pending.save_light(lines)
-    run["refused"] = run.get("refused", 0) + len(refused)
+    run["refused_ids"], run["refused_unnamed"] = sorted(refused_ids), unnamed
+    run["refused"] = len(refused_ids) + unnamed
     run["invalid_labels"] = run.get("invalid_labels", 0) + invalid
     pending.save_run(run)
     candidates = [] if run["source_kind"] == "local" else deep_candidates(args.data, run, lines)
@@ -1447,7 +1455,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--session", required=True)
     s.add_argument("--inline", type=int, default=0,
                    help="pages that came back inline, not saved to a file, so went uncounted")
-    s.add_argument("pages", nargs="+", metavar="PAGE")
+    s.add_argument("pages", nargs="+", metavar="PAGE")   # none saved: the run skips deep
     s.set_defaults(func=cmd_deep)
 
     s = sub.add_parser("local")
