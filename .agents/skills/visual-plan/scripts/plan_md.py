@@ -25,11 +25,27 @@ class SpecError(Exception):
         self.reason = reason
         self.refusals = refusals or [(line, reason)]
 
-    @classmethod
-    def combine(cls, errors: List["SpecError"]) -> "SpecError":
-        """One error carrying every refusal of `errors`, in spec-line order."""
-        refusals = sorted(r for err in errors for r in err.refusals)
-        return cls(refusals[0][0], refusals[0][1], refusals)
+
+
+class Refusals:
+    """Collects SpecErrors so a reader can go on past the first one, then raises
+    them as one SpecError, every refusal in spec-line order."""
+
+    def __init__(self):
+        self.errors: List[SpecError] = []
+
+    def keep(self, read: Callable, *args):
+        """read(*args), or None with its SpecError kept."""
+        try:
+            return read(*args)
+        except SpecError as err:
+            self.errors.append(err)
+            return None
+
+    def raise_any(self) -> None:
+        if self.errors:
+            refusals = sorted((r for err in self.errors for r in err.refusals), key=lambda r: r[0])
+            raise SpecError(refusals[0][0], refusals[0][1], refusals)
 
 
 @dataclass

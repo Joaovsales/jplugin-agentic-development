@@ -44,18 +44,19 @@ assert_failure fail-ac-duplicate 6 "duplicate ID AC1"
 assert_failure fail-blocked-by 8 "Blocked by"
 assert_failure fail-flow-empty 7 "empty node name"
 
-printf '\n--- failures: every malformed section is refused in one run, and --check writes nothing ---\n'
+printf '\n--- failures: every malformed row and section is refused in one run, and --check writes nothing ---\n'
 render fail-many
 assert_eq "1" "$status" "failures: fail-many exits 1"
-assert_contains "$output" "fail-many.md:7: Decisions status must be settled or open, got 'proposed'" "failures: fail-many names the Decisions refusal"
-assert_contains "$output" "fail-many.md:14: Build Order Blocked by must list slice numbers, got '1 to 5'" "failures: and the Build Order refusal"
-assert_contains "$output" "fail-many.md:20: Open questions Blocks must list numbers, got 'the build'" "failures: and the Open questions refusal"
-assert_eq "3" "$(printf '%s\n' "$output" | grep -c '^fail-many.md:')" "failures: one line per refusal, in spec-line order"
+assert_contains "$output" "fail-many.md:7: Decisions status must be settled or open, got 'proposed'" "failures: fail-many names the first Decisions refusal"
+assert_contains "$output" "fail-many.md:8: Decisions status must be settled or open, got 'maybe'" "failures: and the second bad row of the same table"
+assert_contains "$output" "fail-many.md:15: Build Order Blocked by must list slice numbers, got '1 to 5'" "failures: and the Build Order refusal"
+assert_contains "$output" "fail-many.md:21: Open questions Blocks must list numbers, got 'the build'" "failures: and the Open questions refusal"
+assert_eq "7 8 15 21" "$(printf '%s\n' "$output" | sed -n 's/^fail-many\.md:\([0-9]*\): .*/\1/p' | tr '\n' ' ' | sed 's/ $//')" "failures: one line per refusal, in spec-line order"
 assert_file_absent "$TMP/fail-many.html" "failures: fail-many writes no file"
 mkdir -p "$TMP/check" && cp "$FIX/fail-many.md" "$FIX/full.md" "$TMP/check/"
 run in_dir "$TMP/check" "$TEST_PYTHON" "$RENDER" --check fail-many.md
 assert_eq "1" "$status" "check: --check on a malformed spec exits 1"
-assert_eq "3" "$(printf '%s\n' "$output" | grep -c '^fail-many.md:[0-9]*: ')" "check: --check lists every refusal with file:line"
+assert_eq "4" "$(printf '%s\n' "$output" | grep -c '^fail-many.md:[0-9]*: ')" "check: --check lists every refusal with file:line"
 run in_dir "$TMP/check" "$TEST_PYTHON" "$RENDER" --check full.md
 assert_eq "0" "$status" "check: --check on a well-formed spec exits 0"
 assert_eq "fail-many.md full.md" "$(ls "$TMP/check" | tr '\n' ' ' | sed 's/ $//')" "check: --check writes nothing"

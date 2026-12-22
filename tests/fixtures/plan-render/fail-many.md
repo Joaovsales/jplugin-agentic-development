@@ -1,10 +1,11 @@
-# Spec: Three malformed sections, one run
+# Spec: Three malformed sections, two bad rows in one, one run
 
 ## Decisions
 
 | ID | Decision | Status | Why |
 |---|---|---|---|
 | D1 | CSV export | proposed | Opens everywhere |
+| D2 | Weekly run | maybe | Matches the report cycle |
 
 ## Build Order
 

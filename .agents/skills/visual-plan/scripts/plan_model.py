@@ -12,10 +12,10 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from plan_diagrams import parse_diagram
-from plan_md import Block, Document, Section, SpecError, parse_document, plain
+from plan_md import Block, Document, Refusals, Section, parse_document, plain
 from plan_sections import (
     BuildOrder, Criterion, Decision, Question, Risks,
-    parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
+    check_question_blocks, parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
 )
 
 
@@ -261,42 +261,35 @@ def review_status(text: str) -> ReviewStatus:
 
 def analyse(doc: Document, text: str, spec_path: str, out_path: str) -> Plan:
     plan = Plan(doc, spec_path, out_path, spec_sha256(text), review=review_status(text))
-    errors: List[SpecError] = []
-    _read_typed(plan, errors)
+    refusals = Refusals()
+    _read_typed(plan, refusals)
     plan.summary = _summary(doc)
-    _read_diagrams(plan, errors)
-    if errors:
-        raise SpecError.combine(errors)
+    _read_diagrams(plan, refusals)
+    refusals.raise_any()
     return plan
 
 
-def _collect(errors: List[SpecError], read) -> None:
-    """Run one reader; a refusal is kept so the remaining sections are still read."""
-    try:
-        read()
-    except SpecError as err:
-        errors.append(err)
-
-
-def _read_typed(plan: Plan, errors: List[SpecError]) -> None:
+def _read_typed(plan: Plan, refusals: Refusals) -> None:
+    """Read every known section, keeping each refusal so the rest are still read."""
     doc = plan.doc
     build = find(doc, "build order")
-    refused = len(errors)
-    if build and build.blocks:  # empty: not sliced yet
-        _collect(errors, lambda: setattr(plan, "build", parse_build_order(build)))
-    # a refused Build Order has no slice numbers to check Blocks against
-    build_ok = len(errors) == refused
-    numbers = {s.number for s in plan.build.slices} if plan.build else None
+    sliced = bool(build and build.blocks)  # an empty Build Order: not sliced yet
+    if sliced:
+        plan.build = refusals.keep(parse_build_order, build)
     readers = (
-        ("decisions", lambda s: setattr(plan, "decisions", parse_decisions(s))),
-        ("acceptance criteria", lambda s: setattr(plan, "criteria", parse_criteria(s))),
-        ("risks", lambda s: setattr(plan, "risks", parse_risks(s))),
-        ("open questions", lambda s: setattr(plan, "questions", parse_questions(s, numbers, build_ok))),
+        ("decisions", "decisions", parse_decisions),
+        ("acceptance criteria", "criteria", parse_criteria),
+        ("risks", "risks", parse_risks),
+        ("open questions", "questions", parse_questions),
     )
-    for key, read in readers:
+    for key, attr, parse in readers:
         section = find(doc, key)
-        if section:
-            _collect(errors, lambda: read(section))
+        value = refusals.keep(parse, section) if section else None
+        if value is not None:
+            setattr(plan, attr, value)
+    if plan.build is not None or not sliced:  # a refused Build Order has no slice numbers to check against
+        numbers = {s.number for s in plan.build.slices} if plan.build else None
+        refusals.keep(check_question_blocks, plan.questions, numbers)
 
 
 def _summary(doc: Document) -> List[Block]:
@@ -319,7 +312,7 @@ def _code_blocks(blocks: List[Block]):
             yield block
 
 
-def _read_diagrams(plan: Plan, errors: List[SpecError]) -> None:
+def _read_diagrams(plan: Plan, refusals: Refusals) -> None:
     def read(block: Block) -> None:
         diagram = parse_diagram(block.lang, block.text, block.line)
         if diagram is not None:
@@ -328,4 +321,4 @@ def _read_diagrams(plan: Plan, errors: List[SpecError]) -> None:
     for section in [None] + plan.doc.sections:
         blocks = plan.doc.preamble if section is None else section.blocks
         for block in _code_blocks(blocks):
-            _collect(errors, lambda: read(block))
+            refusals.keep(read, block)

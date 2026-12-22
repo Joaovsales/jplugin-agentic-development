@@ -66,7 +66,7 @@ edits from this skill.
    disclosure.
 
 2. **On a refusal**, the renderer prints one `<spec>:<line>: <reason>` line
-   for each malformed known section or diagram (a ragged table row, a
+   for each problem in the known sections and diagrams (a ragged table row, a
    duplicate ID, an unknown status, a diagram line the DSL does not accept) and
    exits 1 without writing the page. Fix them all in the spec — through
    `/plan` when it wrote the spec — and render again. `plan_render.py --check

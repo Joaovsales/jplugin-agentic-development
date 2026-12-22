@@ -7,9 +7,9 @@
 
 The spec is the only content source. Known sections (Summary, Decisions,
 Acceptance Criteria, Build Order, Risks, Open questions, ...) become typed
-components; every other `##` section renders as generic markdown. Malformed
-known sections and diagrams exit 1 with one `<spec>:<line>: <reason>` line
-each and write nothing. Stdlib only: no network, no diagram library.
+components; every other `##` section renders as generic markdown. A malformed
+known section or diagram exits 1 with one `<spec>:<line>: <reason>` line per
+problem and writes nothing. Stdlib only: no network, no diagram library.
 """
 
 import os
