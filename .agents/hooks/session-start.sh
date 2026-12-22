@@ -387,6 +387,8 @@ fi
 #   - Fetches at most once per 24h (cached in .claude/.sync-check-cache)
 #   - 5s network timeout — never hangs the session if offline
 #   - Reports drift count; user runs /sync to review & apply
+#   - Names the version the project last synced (.agents/.jplugin-version,
+#     written by /sync) beside the template's (specs/sync-version-stamp.md)
 #   - AGENTS.md is MANAGED, not checked out: only its block is the template's,
 #     so the block's text is compared, never the path — a template commit
 #     touching its own rules below the end marker is not drift here (D6)
@@ -408,6 +410,7 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
 
   DRIFT_COUNT=0
   WORKFLOW_BRANCH=""
+  TEMPLATE_VERSION=""
 
   if [ "$NEED_FETCH" = "1" ]; then
     WORKFLOW_BRANCH=$(git ls-remote --symref workflow HEAD 2>/dev/null \
@@ -424,19 +427,27 @@ if [ ! -f ".claude/sync-check-dismissed" ] \
       if [ -n "$TEMPLATE_BLOCK" ] && [ "$TEMPLATE_BLOCK" != "$LOCAL_BLOCK" ]; then
         DRIFT_COUNT=$(( DRIFT_COUNT + 1 ))
       fi
+      TEMPLATE_VERSION=$(json_string_field version \
+        "$(git show "workflow/$WORKFLOW_BRANCH:.claude-plugin/plugin.json" 2>/dev/null)")
       # A project with a workflow remote and no .claude/ yet ended the banner here.
       mkdir -p "${WORKFLOW_CHECK_CACHE%/*}"
-      printf '%s\n%s\n' "$DRIFT_COUNT" "$WORKFLOW_BRANCH" > "$WORKFLOW_CHECK_CACHE"
+      printf '%s\n%s\n%s\n' "$DRIFT_COUNT" "$WORKFLOW_BRANCH" "$TEMPLATE_VERSION" > "$WORKFLOW_CHECK_CACHE"
     fi
   else
     DRIFT_COUNT=$(sed -n '1p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null || echo 0)
     WORKFLOW_BRANCH=$(sed -n '2p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null)
     WORKFLOW_BRANCH=${WORKFLOW_BRANCH:-main}
+    TEMPLATE_VERSION=$(sed -n '3p' "$WORKFLOW_CHECK_CACHE" 2>/dev/null)
   fi
 
   if [ "${DRIFT_COUNT:-0}" -gt 0 ]; then
+    SYNC_STAMP=$(cat .agents/.jplugin-version 2>/dev/null || true)
+    SYNCED_VERSION=$(json_string_field version "$SYNC_STAMP")
+    SYNCED_COMMIT=$(json_string_field commit "$SYNC_STAMP")
+    SYNCED_AT="unrecorded version"
+    [ -n "$SYNCED_VERSION" ] && SYNCED_AT="$SYNCED_VERSION (${SYNCED_COMMIT:0:7})"
     echo ""
-    echo "🔄  TEMPLATE DRIFT — $DRIFT_COUNT item(s) differ from workflow/$WORKFLOW_BRANCH (CLAUDE.md, .claude/settings.json, or the AGENTS.md managed block)"
+    echo "🔄  TEMPLATE DRIFT — project at $SYNCED_AT, template at ${TEMPLATE_VERSION:-unknown version}: $DRIFT_COUNT item(s) differ from workflow/$WORKFLOW_BRANCH (CLAUDE.md, .claude/settings.json, or the AGENTS.md managed block)"
     echo "    Run /sync to review and apply updates (or 'touch .claude/sync-check-dismissed' to silence)."
   fi
 fi
