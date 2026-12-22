@@ -157,8 +157,8 @@ class GitHubProvider(TrackerProvider):
         return ProviderStatus(True, f"gh authenticated for {self.repository}")
 
     # -------------------------------------------------------------------- reads
-    def list_tasks(self) -> List[Task]:
-        return [self._to_task(issue) for issue in self._list_issues()]
+    def list_tasks(self, open_only: bool = False) -> List[Task]:
+        return [self._to_task(issue) for issue in self._list_issues("open" if open_only else "all")]
 
     def linked_pr_state(self, task: Task) -> Optional[Dict[str, str]]:
         """The task's cross-referencing pull requests, read off its REST timeline.
@@ -209,7 +209,7 @@ class GitHubProvider(TrackerProvider):
             for repo, issue in closing_references_in(pull.get("body") or "")
         )
 
-    def _list_issues(self) -> List[Dict]:
+    def _list_issues(self, state: str = "all") -> List[Dict]:
         """Every issue in the repository; pull requests dropped, anything partial refused.
 
         REST lists pull requests among the issues, marked by a `pull_request`
@@ -221,7 +221,7 @@ class GitHubProvider(TrackerProvider):
         """
         entries: List[Dict] = []
         seen: set = set()
-        target = self._path(f"issues?state=all&per_page={PAGE_SIZE}&page=1")
+        target = self._path(f"issues?state={state}&per_page={PAGE_SIZE}&page=1")
         for number in range(1, LIST_LIMIT // PAGE_SIZE + 1):
             batch, links = self._linked_page(target, number)
             entries.extend(batch)
@@ -233,7 +233,7 @@ class GitHubProvider(TrackerProvider):
                     f"github: issue page {number} held {len(batch)} entries but GitHub "
                     "advertised a next page — refusing a listing that contradicts itself"
                 )
-            target = self._next_target(following, number)
+            target = self._next_target(following, number, state)
             if target in seen:
                 raise ProviderError("github: the issue listing's next link repeated a page")
             seen.add(target)
@@ -283,7 +283,7 @@ class GitHubProvider(TrackerProvider):
             )
         return batch, links
 
-    def _next_target(self, url: str, number: int) -> str:
+    def _next_target(self, url: str, number: int, state: str = "all") -> str:
         """The `gh api` path of a `rel="next"` URL, accepted only as this repository's issue list.
 
         GitHub names the repository either by `repos/<owner>/<name>` or by the
@@ -303,7 +303,7 @@ class GitHubProvider(TrackerProvider):
         if (
             parts.hostname is None
             or not (same_name or (numeric and numeric.group(1) == self._repository_id))
-            or query.get("state") != ["all"]
+            or query.get("state") != [state]
             or query.get("per_page") != [str(PAGE_SIZE)]
         ):
             raise ProviderError(

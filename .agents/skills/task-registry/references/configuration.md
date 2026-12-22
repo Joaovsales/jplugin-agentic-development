@@ -45,6 +45,20 @@ environment do not select one; only an explicit `provider =` does. A tracker
 that other teams depend on is not something a tool should start writing to
 because it could.
 
+### Where the index lives
+
+| Selection | Index | `tasks/todo.md` |
+|-----------|-------|-----------------|
+| `provider = github` set in the configuration | the tracker's issues; unpublished tasks are `tasks/details/<id>.md` files | not written; a leftover one is still read until `retire-index` removes it |
+| `github` by auto-detection (row 2) | the file index | written as before |
+| `local` | the file index | written as before |
+
+Only a declared provider moves the index, because detection follows whichever
+`gh` login a machine has, and two clones would keep the index in two places
+(`registry/config.py` `index_owner`, the one place the rule is written). Readers
+never branch on it: they run `task-registry list`, which prints the index from
+wherever it lives.
+
 `doctor` prints the selection and the reason:
 
 ```bash
@@ -145,6 +159,8 @@ in_progress = assignee
 
 The offline default. Canonical task detail lives in one file per task under
 `local_detail_dir` (default `tasks/details/`), and `tasks/todo.md` links to them.
+Under a declared GitHub provider the same directory holds only tasks that are not
+published yet, with no row pointing at them (§ *Where the index lives*).
 
 - Fully offline: create, update, close, comment, parent, dependency.
 - Hierarchy and dependencies are **native** to this format, because the format is

@@ -1,7 +1,7 @@
 ---
 name: task-registry
 description: Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine.
-argument-hint: "[show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|escalate <task-reference>|closes <pull-request>]"
+argument-hint: "[list|show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|escalate <task-reference>|closes <pull-request>]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -21,6 +21,14 @@ to no plan, and every plan file under `tasks/plans/`, which holds its feature ro
 and the rows a session added while that plan was active. An update edits the row
 in the file that holds it. An id found in two files refuses the index, as a
 malformed row does.
+
+**Under a declared GitHub provider the tracker is the index.** A project whose
+configuration says `provider = github` keeps no `tasks/todo.md`: open work is the
+repository's open issues, and a task that cannot be published yet is its
+`tasks/details/<id>.md` file alone, with no row anywhere. Plan files keep only
+their feature row. An auto-detected GitHub provider keeps the file, because
+detection follows whichever `gh` login the machine has. Every reader asks
+`list`, so none of them learns which one applies.
 
 ## Iron Laws
 
@@ -50,6 +58,8 @@ All commands take `--repo <path>` (default: cwd) and print a bounded summary.
 
 ```bash
 python3 <this skill>/scripts/task-registry.py doctor
+python3 <this skill>/scripts/task-registry.py list            # open work, wherever the index lives
+python3 <this skill>/scripts/task-registry.py list --offline  # no tracker read (the hooks)
 python3 <this skill>/scripts/task-registry.py show recipe.morph-live-grid
 python3 <this skill>/scripts/task-registry.py upsert <task-id> --apply \
   --title '...' --kind research --spec specs/x.md \
@@ -66,6 +76,7 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | Command | Reads | Local writes | External writes |
 |---------|-------|--------------|-----------------|
 | `doctor` | provider | no | no |
+| `list` | the index: tracker issues and pending records, or the file rows | no | no |
 | `show` | one task | no | no |
 | `upsert` | one task | `--apply` only | `--apply` (+ approval) |
 | `selectors` | config + provider labels | no | no |
@@ -84,6 +95,23 @@ clear — a usage error, a contradictory `[routines]` block, or a selector label
 the tracker does not have. Everything else that yields no routine to start —
 an unknown reference, a closed issue, a tracker that did not answer — exits `1`.
 A nightly wrapper pages on `2` and does not on `1`.
+
+### `list` — open work, wherever the index lives
+
+`list` prints one index row per open, in-progress or blocked task (`--all`: every
+task). Under a file index the rows come from `tasks/todo.md` and the plan files.
+Under a tracker index they come from the tracker's open issues, followed by the
+pending records under a `pending:` line, each `<id> — <title> (tasks/details/<id>.md)`.
+The last line is `<n> open, <m> pending publication`. A record is pending when
+its status is open, in progress or blocked and no row marks it done or links its
+issue; every other details file is history and never counted.
+
+Exit `1` when the tracker cannot be read: the failure is named on a `failed:`
+line and the pending records are still printed. `--offline` reads no tracker and
+never fails on the network: it names where the index lives, then the pending
+records (tracker) or the file rows (file). Only a declared provider can make the
+tracker the index there, so it detects nothing. Like every read, it prints titles
+and links only; a body is `show`.
 
 ### `escalate` — hand unresolved investigation back to a human
 
@@ -202,6 +230,14 @@ A new row goes to `tasks/todo.md` unless the caller names the active plan file
 with `--plan tasks/plans/<feature>.md`; a `--plan` that names no plan file is
 refused. Rows a session adds while a plan is active, such as deferrals, take
 `--plan`, so two branches building two plans never append to the same file.
+
+Under a tracker index `upsert` adds no row anywhere: it writes the issue, or the
+pending `tasks/details/<id>.md` when publication needs approval or the tracker
+is unreachable, and only refreshes a row that already holds the id (a plan's
+feature row). With `--plan`, a published task becomes a sub-issue of the plan's
+feature issue (its `> Issue:` line or linked feature row). A pending task that
+publishes later is created from its record's body, and the record is deleted
+once the issue reads back, so no task is both published and pending.
 
 Omit `--summary` to keep the summary on an existing task update. Supply
 `--summary ''` to clear the index summary. When an update rewrites the row,

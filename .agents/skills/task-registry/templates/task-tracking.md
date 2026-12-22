@@ -14,12 +14,15 @@
 ; github | local. Omit the key entirely to auto-select:
 ; GitHub when a GitHub remote and an authenticated `gh` both exist, else local.
 ; No tracker is ever selected implicitly beyond those two.
+; Declaring `github` here also makes the issues the task index: no
+; tasks/todo.md is written, and `task-registry list` reads open work.
 provider = github
 
 ; GitHub: owner/name. Omitted means "ask gh for the current repo".
 repository = my-org/my-repo
 
-; Paths. Defaults shown.
+; Paths. Defaults shown. `index` is the file index, used unless the
+; provider is declared `github` above.
 index = tasks/todo.md
 backlog = tasks/backlog.md
 local_detail_dir = tasks/details

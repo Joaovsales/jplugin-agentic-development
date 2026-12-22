@@ -673,4 +673,63 @@ assert_eq "2" "$(grep -Ec 'POST .*fixture-repo/issues([[:space:]]|$)' "$F_PUBLIC
 fi
 end_case
 
+# --- list: one read for open work, wherever the index lives -----------------
+# specs/tracker-owned-index.md AC4: under a declared GitHub provider `list`
+# prints the open issues as index rows and the pending records; a failed read
+# exits 1 and still prints the pending records; under the local provider it
+# prints the rows of tasks/todo.md and the plan files.
+if begin_case "list: open issues and pending records, or the file rows"; then
+L="$(registry_repo)"
+write_github_config "$L"
+install_gh_mock "$L"
+git -C "$L" remote add origin https://github.com/fixture-owner/fixture-repo.git
+mkdir -p "$L/tasks/details"
+printf '# An unpublished task\n\n<!-- task-registry:begin -->\ntask-id: pending.one\nkind: task\n<!-- task-registry:end -->\n\n- status: open\n' \
+  > "$L/tasks/details/pending.one.md"
+printf '# A finished record\n\n<!-- task-registry:begin -->\ntask-id: history.one\nkind: task\n<!-- task-registry:end -->\n\n- status: done\n' \
+  > "$L/tasks/details/history.one.md"
+lreg() { (cd "$L" && PATH="$L/bin:$PATH" GH_MOCK_DIR="$L/ghdata" GH_MOCK_LOG="$L/gh.log" "$@"); }
+out="$(lreg reg list --repo "$L" 2>&1)"
+assert_eq "0" "$?" "list (AC4): a complete tracker listing exits 0"
+assert_contains "$out" "index: tracker (github)" "list (AC4): the index owner is named first"
+assert_contains "$out" "Morph live grid recipe" "list (AC4): an open issue is printed as an index row"
+assert_contains "$out" "issues/42)" "list (AC4): the row carries the issue link"
+assert_not_contains "$out" "Colour LUT loader crashes" "list (AC4): a closed issue is left out by default"
+assert_not_contains "$out" "Fix the colour LUT loader" "list (AC4): a pull request is never listed as a task"
+assert_contains "$out" "  pending.one — An unpublished task (tasks/details/pending.one.md)" \
+  "list (AC4): a pending record is listed under pending:"
+assert_not_contains "$out" "history.one" "list (AC4): a done record is history, never listed"
+assert_contains "$out" "2 open, 1 pending publication" "list (AC4): the last line counts open and pending tasks"
+assert_file_contains "$L/gh.log" "issues?state=open&per_page=100&page=1" "list (R1): the tracker is asked for open issues only"
+out="$(lreg reg list --all --repo "$L" 2>&1)"
+assert_contains "$out" "Colour LUT loader crashes" "list (AC4): --all lists closed issues too"
+out="$(lreg env GH_MOCK_FAIL_READS=1 "$PY" "$CLI" list --repo "$L" 2>&1)"
+assert_eq "1" "$?" "list (AC4): a failed tracker read exits 1"
+assert_contains "$out" "failed:" "list (AC4): the failure is named"
+assert_contains "$out" "pending.one" "list (AC4): the pending records are still printed when the tracker fails"
+# A gh that records any call and fails, first on PATH: --offline must never reach it.
+mkdir -p "$L/nogh"
+printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$L" > "$L/nogh/gh" && chmod +x "$L/nogh/gh"
+out="$(cd "$L" && PATH="$L/nogh:$PATH" "$PY" "$CLI" list --offline --repo "$L" 2>&1)"
+assert_eq "0" "$?" "list --offline: exits 0 without a working gh"
+assert_file_absent "$L/nogh/called" "list --offline: never runs gh"
+assert_contains "$out" "index: tracker (github)" "list --offline: names the tracker as the index"
+assert_contains "$out" "1 pending publication" "list --offline: counts the pending records"
+assert_not_contains "$out" "Morph live grid recipe" "list --offline: reads no tracker"
+
+F="$(registry_project)"
+write_index "$F"
+printf '# Tracking\n\n```ini\n[tracker]\nprovider = local\n```\n' > "$F/docs/task-tracking.md"
+mkdir -p "$F/tasks/plans"
+printf '## Plan: p\n> Spec: specs/p.md\n- [~] Plan row <!-- task-id: plan.p --> — in progress\n' > "$F/tasks/plans/p.md"
+out="$(reg list --repo "$F" 2>&1)"
+assert_eq "0" "$?" "list (AC4): the local provider's listing exits 0"
+assert_contains "$out" "index: file" "list (AC4): the local provider's index is the file"
+assert_contains "$out" "task-id: recipe.color-lut" "list (AC4): a tasks/todo.md row is printed"
+assert_contains "$out" "task-id: plan.p" "list (AC4): a plan-file row is printed"
+assert_contains "$out" "task-id: ops.verify-deploy" "list (AC4): a blocked row is open work"
+assert_not_contains "$out" "legacy checkbox row" "list (AC4): a done row is left out by default"
+fi
+end_case
+
 finish

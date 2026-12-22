@@ -176,8 +176,13 @@ class TrackerProvider(abc.ABC):
 
     # -- reads ---------------------------------------------------------------
     @abc.abstractmethod
-    def list_tasks(self) -> List[Task]:
-        ...
+    def list_tasks(self, open_only: bool = False) -> List[Task]:
+        """Every task, or with `open_only` the ones not done or cancelled.
+
+        `open_only` is a hint a tracker can serve with a cheaper query (`list`
+        sets it); a caller still filters, since a tracker's "open" can hold a
+        task the registry reads as blocked or in progress.
+        """
 
     def linked_pr_state(self, task: Task) -> Optional[Dict[str, str]]:
         """What this task's linked pull requests say about it, or None when unknown.
