@@ -562,6 +562,21 @@ On a hit:
 > open row, and writes the pre-migration sha on the file's first line so
 > `git show <sha>:tasks/todo.md` recovers what it deleted.
 
+A project that declares `provider = github` keeps no `tasks/todo.md` at all
+(the issues are its index). When it still has one, print the retirement command
+the same way, and never run it:
+
+```bash
+python3 <this skill>/../task-registry/scripts/task-registry.py doctor 2>/dev/null | grep -q 'leftover index' && echo "leftover index: tasks/todo.md"
+```
+
+> ⚠ This project declares `provider = github`, so `tasks/todo.md` is a leftover
+> index nothing writes. Commit any change to it, run
+> `python3 <this skill>/../task-registry/scripts/task-registry.py retire-index`
+> to read the report, then the same command with `--apply`, and commit the result
+> as one commit. Every open row survives as an open issue or a
+> `tasks/details/<id>.md` pending record.
+
 Silent once the project is migrated.
 
 ### Step 6.6 — Project-File Migration

@@ -44,6 +44,7 @@ from registry.config import (  # noqa: E402
     LEGACY_POINTER_NOTICE,
     ConfigError,
     ConfigPointerError,
+    TRACKER_INDEX,
     Selection,
     index_owner,
     load_config,
@@ -84,11 +85,12 @@ from registry.routines import (  # noqa: E402
     unclassified,
 )
 from registry.redaction import Redactor, redactor_for  # noqa: E402
+from registry.retire import retire_index  # noqa: E402
 from registry.upsert import derive_id, upsert_task  # noqa: E402
 
 COMMANDS = (
     "show", "doctor", "upsert", "selectors", "select", "claim", "workflow", "escalate",
-    "lanes", "closes", "list",
+    "lanes", "closes", "list", "retire-index",
 )
 
 
@@ -372,6 +374,8 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
         return ("\n".join(lines), code)
     if command == "list":
         return registry.list_open(include_all=args.all, offline=args.offline)
+    if command == "retire-index":
+        return retire_index(registry, apply_writes)
     if command == "doctor":
         return _doctor(registry, args.config_fault), (1 if args.config_fault else 0)
     if command == "selectors":
@@ -399,6 +403,18 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
     raise AssertionError(f"no dispatch for command {command!r}")
 
 
+def _index_line(registry: Registry) -> str:
+    """Where the index lives, and the one notice a leftover `tasks/todo.md` earns under a tracker index."""
+    config = registry.config
+    if registry.index_owner != TRACKER_INDEX:
+        return config.index_path
+    line = f"tracker ({registry.provider.name} issues); pending records in {config.local_detail_dir}/"
+    if os.path.isfile(config.path(config.index_path)):
+        line += (f"\nnotice:         {config.index_path} is a leftover index nothing writes; "
+                 "run `task-registry retire-index` (dry run first, then --apply)")
+    return line
+
+
 def _doctor(registry: Registry, fault: Optional[ConfigError] = None) -> str:
     """Answer 'which tracker am I talking to, and why' without touching anything.
 
@@ -419,7 +435,7 @@ def _doctor(registry: Registry, fault: Optional[ConfigError] = None) -> str:
         f"configuration:  {_configuration_line(config, pointer_fault)}",
         *([f"notice:         {LEGACY_POINTER_NOTICE}"]
           if config.pointer_file == LEGACY_POINTER_FILE else []),
-        f"index:          {config.index_path}",
+        f"index:          {_index_line(registry)}",
         f"capabilities:   {registry.provider.capabilities.render()}",
         f"reachable:      {'yes' if status.available else 'no'} — {status.detail}",
         f"write approval: {'required' if config.require_write_approval else 'not required'}"
