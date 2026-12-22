@@ -62,7 +62,8 @@ FINAL = ("merged", "closed")
 OUTCOME_VALUES = (TRUE, FALSE, UNKNOWN)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
-SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 LANE_RE = re.compile(r"[a-z][a-z0-9-]*")
 # The key line /go writes under each lane block's heading (go/SKILL.md § 2. Record).
 LANE_KEY_RE = re.compile(r"<!-- go lane=([a-z][a-z0-9-]*) chain=\S* date=\d{4}-\d{2}-\d{2} -->")

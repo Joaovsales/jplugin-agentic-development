@@ -530,6 +530,60 @@ assert_refused 2 "reads only a local one" "local refuses a project source's wind
   sr local --data "$D2" --source proj-a --root "$ROOT"
 end_case
 
+# #575: a Pi session root reads through the same local reader. The fixture is
+# Pi's session format (docs/session-format.md, version 3): its id is the
+# header's, which Pi exposes as $PI_SESSION_ID and wrap-up records, so the
+# run ledger's `stats --usage` joins the published line to the run.
+begin_case "local reads a Pi session root (#575)"
+PI_ID="0d9a7c1e-5b2f-4e8a-9c3d-6f1e2a4b7c90"
+D="$(new_store)"
+sr window --data "$D" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
+PROOT="$(fixture_dir)"
+cp -R "$REPO/tests/fixtures/transcripts/pi/." "$PROOT/"
+run sr local --data "$D" --source laptop-pi --root "$PROOT"
+assert_exit 0 "local reads a Pi session root"
+assert_eq "2" "$(jline "$output" 'd["sessions"]')" "local keeps the Pi session and its clone"
+P="$D/.pending/laptop-pi/light.jsonl"
+assert_eq "$PI_ID" "$(lget "$P" "$PI_ID" 'd["session_id"]')" "a Pi line is keyed on the header's id, not the file name"
+# Two turns, a cache warm and a compaction, one hour write inside the first turn's cacheWrite.
+assert_eq "400 200 25000 2000" "$(lget "$P" "$PI_ID" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a Pi session's tokens sum every billed entry"
+PI_COST="$("$TEST_PYTHON" -c 'print(round((400*0.10 + 1600*0.125 + 400*0.20 + 25000*0.01 + 200*0.50)/1e6, 6))')"
+assert_eq "$PI_COST estimate" "$(lget "$P" "$PI_ID" 'str(d["cost_usd"])+" "+d["cost_basis"]')" \
+  "a Pi session is priced by token_cost.py, the one-hour write at its own rate"
+assert_eq "demo claude-haiku-5-5" "$(lget "$P" "$PI_ID" 'd["repo"]+" "+d["model"]')" "repo comes from the header's cwd, model from the turns"
+assert_eq "debug|bash=1|go fix" "$(lget "$P" "$PI_ID" '" ".join(d["skills"])+"|"+" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())+"|"+d["route_source"]+" "+d["lane_actual"]')" \
+  "an expanded /skill:debug, a toolCall and a [ROUTE] line are counted"
+# The clone opens with a copy of its parent's path, timestamped before its header:
+# only its own turn, a tool's nested usage and a branch summary are billed.
+FORK_ID="7b3e9f20-1c4d-4a6b-8e5f-2d9c0a1b3e47"
+assert_eq "13 8 0 0" "$(lget "$P" "$FORK_ID" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a cloned Pi session bills its own entries, not the copy of its parent's"
+assert_eq "web_search=1|2026-12-10T09:00:00Z" "$(lget "$P" "$FORK_ID" '" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())+"|"+d["started_at"]')" \
+  "a clone's copied tool calls and start time are its parent's, not its own"
+run sr publish --data "$D" --source laptop-pi --run-session "$PI_ID" --root "$PROOT"
+assert_exit 0 "publish finds a Pi run session by its header id"
+LEDGER="$(fixture_dir)"
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$LEDGER" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI1 --session "$PI_ID" >/dev/null
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" decide --ledger "$LEDGER" --run-id PI1 --result merged >/dev/null
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" stats --ledger "$LEDGER" --usage "$D/snapshots"
+assert_contains "$output" "tokens_per_merged_pr=input:400 output:200 cache_read:25000 cache_write:2000" \
+  "the run ledger joins a Pi run to its published usage: known tokens, not unknown"
+DOT="$(fixture_dir)"; mkdir -p "$DOT/--home-alice--"
+printf '%s\n' '{"type": "session", "version": 3, "id": "fix.export", "timestamp": "2026-12-09T10:00:00.000Z", "cwd": "/home/alice"}' \
+  > "$DOT/--home-alice--/2026-12-09T10-00-00-000Z_fix.export.jsonl"
+D3="$(new_store)"
+sr window --data "$D3" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
+run sr local --data "$D3" --source laptop-pi --root "$DOT"
+assert_exit 0 "a Pi session id holding a dot, as Pi's --session-id allows, is read"
+assert_eq "fix.export" "$(lget "$D3/.pending/laptop-pi/light.jsonl" fix.export 'd["session_id"]')" \
+  "a dotted Pi id keys its line, not the file name"
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$(fixture_dir)" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI2 --session fix.export
+assert_exit 0 "the run ledger records a dotted Pi id"
+end_case
+
 # ===========================================================================
 # render <snapshot dir> <out dir> — every recap the renderer makes of the
 # snapshot files under a directory (the module's render_recaps, which publish calls).
