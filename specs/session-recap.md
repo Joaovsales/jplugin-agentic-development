@@ -85,7 +85,7 @@ sessions being measured, and checking whether a pull request went through
 | Component | Owns (source of truth for) | Reads |
 |-----------|----------------------------|-------|
 | Claude projects and cloud sessions (existing) | Each project's threads, sessions, event logs and project chat; the account's session list | — |
-| Laptop transcripts (existing) | Each machine's local sessions, under `~/.claude/projects` | — |
+| Laptop transcripts (existing) | Each machine's local sessions, under `~/.claude/projects` (Claude Code) or `~/.pi/agent/sessions` (Pi, #575) | — |
 | `/session-recap` (new) | The reading procedure per source kind, the labeling rubric, the order of the run | the project and session tools; packets the script writes; the script's summary lines |
 | `session_recap.py` (new) | The snapshot schema, redaction, the run window, deep counts, the route, the choice of deep reads, the data repository layout, the recaps and the analysis files | lines, event pages and the analysis object from the run; transcripts through `eval/scripts/read_transcript.py` and prices through `eval/scripts/token_cost.py`; the data repository; `task-registry lanes` of its own install |
 | Data repository (new, private, the operator's) | Every source's snapshots, every week's recap and every week's analysis | — |

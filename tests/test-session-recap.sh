@@ -501,6 +501,40 @@ assert_refused 2 "reads only a local one" "local refuses a project source's wind
   sr local --data "$D2" --source proj-a --root "$ROOT"
 end_case
 
+# #575: a Pi session root reads through the same local reader. The fixture is
+# Pi's session format (docs/session-format.md, version 3): its id is the
+# header's, which Pi exposes as $PI_SESSION_ID and wrap-up records, so the
+# run ledger's `stats --usage` joins the published line to the run.
+begin_case "local reads a Pi session root (#575)"
+PI_ID="0d9a7c1e-5b2f-4e8a-9c3d-6f1e2a4b7c90"
+D="$(new_store)"
+sr window --data "$D" --source laptop-pi --kind local --tz "$TZ_NAME" >/dev/null
+PROOT="$(fixture_dir)"
+cp -R "$REPO/tests/fixtures/transcripts/pi/." "$PROOT/"
+run sr local --data "$D" --source laptop-pi --root "$PROOT"
+assert_exit 0 "local reads a Pi session root"
+P="$D/.pending/laptop-pi/light.jsonl"
+assert_eq "$PI_ID" "$(lget "$P" "$PI_ID" 'd["session_id"]')" "a Pi line is keyed on the header's id, not the file name"
+# Two turns, a cache warm and a compaction, one hour write inside the first turn's cacheWrite.
+assert_eq "400 200 25000 2000" "$(lget "$P" "$PI_ID" '" ".join(str(d["tokens"][k]) for k in ("input","output","cache_read","cache_write"))')" \
+  "a Pi session's tokens sum every billed entry"
+PI_COST="$("$TEST_PYTHON" -c 'print(round((400*0.10 + 1600*0.125 + 400*0.20 + 25000*0.01 + 200*0.50)/1e6, 6))')"
+assert_eq "$PI_COST estimate" "$(lget "$P" "$PI_ID" 'str(d["cost_usd"])+" "+d["cost_basis"]')" \
+  "a Pi session is priced by token_cost.py, the one-hour write at its own rate"
+assert_eq "demo claude-haiku-5-5" "$(lget "$P" "$PI_ID" 'd["repo"]+" "+d["model"]')" "repo comes from the header's cwd, model from the turns"
+assert_eq "debug|bash=1|go fix" "$(lget "$P" "$PI_ID" '" ".join(d["skills"])+"|"+" ".join(f"{k}={v}" for k,v in d["tool_calls"].items())+"|"+d["route_source"]+" "+d["lane_actual"]')" \
+  "an expanded /skill:debug, a toolCall and a [ROUTE] line are counted"
+run sr publish --data "$D" --source laptop-pi --run-session "$PI_ID" --root "$PROOT"
+assert_exit 0 "publish finds a Pi run session by its header id"
+LEDGER="$(fixture_dir)"
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" record --ledger "$LEDGER" --branch pi \
+  --base aaaaaaaaaaaa --run-id PI1 --session "$PI_ID" >/dev/null
+"$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" decide --ledger "$LEDGER" --run-id PI1 --result merged >/dev/null
+run "$TEST_PYTHON" "$REPO/.agents/skills/build/scripts/run_ledger.py" stats --ledger "$LEDGER" --usage "$D/snapshots"
+assert_contains "$output" "tokens_per_merged_pr=input:400 output:200 cache_read:25000 cache_write:2000" \
+  "the run ledger joins a Pi run to its published usage: known tokens, not unknown"
+end_case
+
 # ===========================================================================
 # render <snapshot dir> <out dir> — every recap the renderer makes of the
 # snapshot files under a directory (the module's render_recaps, which publish calls).
