@@ -14,7 +14,14 @@
 > Open: a `--plan` deferral that lands pending gets no parent link; it is linked only if a later publishing upsert passes `--plan` again.
 
 ### Slice 2/5 — One read for open work
-- [ ] One read for open work — task-registry list prints the index from the tracker or the files, with pending records
+- [x] One read for open work — task-registry list prints the index from the tracker or the files, with pending records
+
+> Dispatched: attempt 1 · gate base 5189ee5 · 2026-12-22T21:25Z · returned 2026-12-22T21:45Z
+
+> Handover: landed 5189ee5..HEAD — `task-registry list [--all] [--offline]` (`Registry.list_open` in detail.py); `TrackerProvider.list_tasks(open_only=False)`, GitHub asks `state=open` when set; SKILL.md § `list`, configuration.md § *Where the index lives*, progressive-disclosure and the template name the tracker index.
+> Do not re-derive: output starts `index: tracker (github)` or `index: file (tasks/todo.md and tasks/plans/)`, rows are `render_row` lines, pending records follow a `pending:` line as `  <id> — <title> (tasks/details/<id>.md)`, the last line is `<n> open, <m> pending publication` (offline under a tracker: `<m> pending publication`). `--offline` never calls `select_provider`, so it never runs gh; under a file index it prints the open rows, so a hook counts `[ ]`/`[~]`/`[!]` boxes from it.
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/tracker-owned-index.md (the slice 1 close). gate integrity: clean.
 
 ### Slice 3/5 — Offline banner
 - [ ] Offline banner — the hooks print the tracker line and pending count offline, and count local rows correctly
