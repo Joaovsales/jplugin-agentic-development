@@ -399,45 +399,76 @@ assert_contains "$crash_out" "credentials masked" \
 assert_not_contains "$crash_out" "ZmFrZTpsZWFrZWR0b2tlbnZhbHVl" \
   "CLI: an Authorization header in a traceback never reaches the terminal"
 
-# The degraded-link branch is shared provider code, not Jira code: GitHub returns
-# native=False from BOTH link operations, so `LinkResult.render()`'s "inferred"
-# arm is the one every real GitHub link takes. Its only assertions lived in the
-# Jira block Cut 1 deleted, and the surviving link assertions are the local
-# provider's, which are both native=True. Restored here against the gh mock.
-gh_links="$(cd "$F_GH" && PATH="$F_GH/bin:$PATH" GH_MOCK_DIR="$F_GH/ghdata" \
-  GH_MOCK_LOG="$F_GH/gh-links.log" "$PY" - <<'EOF'
+# link_parent on GitHub (#329): a native sub-issue, made with the child's
+# integer REST id; a GitHub without sub-issues (404) stores `parent:` metadata
+# and says the link is inferred; an update never copies a native link it read
+# into the body's metadata block.
+"$PY" - "$F_GH/ghdata" <<'EOF'
+import io, json, os, sys
+API = "https://api.github.com/repos/fixture-owner/fixture-repo/issues/"
+BLOCK = "<!-- task-registry:begin -->\ntask-id: {id}\nkind: task\n<!-- task-registry:end -->"
+for number, task_id, parent in ((142, "links.child", None), (143, "links.epic", None), (144, "links.done", 143)):
+    issue = {"id": 9000 + number, "number": number, "title": task_id, "state": "open",
+             "url": API + str(number),
+             "html_url": f"https://github.com/fixture-owner/fixture-repo/issues/{number}",
+             "labels": [], "assignees": [], "body": BLOCK.format(id=task_id),
+             "parent_issue_url": API + str(parent) if parent else None,
+             "issue_dependencies_summary": {"blocked_by": 1 if number == 142 else 0, "blocking": 0,
+                                            "total_blocked_by": 1 if number == 142 else 0,
+                                            "total_blocking": 0}}
+    io.open(os.path.join(sys.argv[1], f"issue-{number}.json"), "w", encoding="utf-8").write(json.dumps(issue))
+io.open(os.path.join(sys.argv[1], "blocked-by-142.json"), "w", encoding="utf-8").write(json.dumps(
+    [{"number": 143, "state": "open", "url": API + "143"}]))
+EOF
+gh_link_script='
 from registry.config import load_config
-from registry.model import ExternalRef, Task
+from registry.model import ExternalRef
 from registry.providers import build_provider
 from registry.providers.base import WriteGate
 
-BASE = "https://github.com/fixture-owner/fixture-repo/issues"
 provider = build_provider("github", load_config("."), WriteGate(apply=True, require_approval=False))
-# Both ends must be real issues: linking writes through update_task, which
-# refuses a task with no issue reference.
-child = Task(id="recipe.morph-live-grid", title="Morph live grid recipe",
-             external=ExternalRef("github", "42", f"{BASE}/42"))
-parent = Task(id="recipe.color-lut", title="Colour LUT loader",
-              external=ExternalRef("github", "43", f"{BASE}/43"))
-parent_link = provider.link_parent(child, parent)
-dep_link = provider.add_dependency(child, parent)
-print("parent-native=" + str(parent_link.native))
-print("dep-native=" + str(dep_link.native))
-print("parent-render=" + parent_link.render())
-print("dep-render=" + dep_link.render())
+child = provider.get_task(ExternalRef("github", "142"))
+epic = provider.get_task(ExternalRef("github", "143"))
+done = provider.get_task(ExternalRef("github", "144"))
+print("read-deps=" + ",".join(child.depends_on))
+link = provider.link_parent(child, epic)
+print("native=" + str(link.native))
+print("render=" + link.render())
+print("again-native=" + str(provider.link_parent(done, epic).native))
+provider.update_task(child)
 print("limitations=" + "|".join(provider.limitations))
-EOF
-)"
-assert_contains "$gh_links" "parent-native=False" \
-  "GitHub: hierarchy is declared non-native rather than silently claimed"
-assert_contains "$gh_links" "dep-native=False" \
-  "GitHub: dependencies are declared non-native rather than silently claimed"
-assert_contains "$gh_links" "inferred (stored in task metadata)" \
+'
+gh_links="$(cd "$F_GH" && PATH="$F_GH/bin:$PATH" GH_MOCK_DIR="$F_GH/ghdata" \
+  GH_MOCK_LOG="$F_GH/gh-links.log" "$PY" -c "$gh_link_script" 2>&1)"
+assert_contains "$gh_links" "read-deps=#143" "GitHub: an open native blocker is read into depends_on"
+assert_contains "$gh_links" "native=True" "GitHub: link_parent makes a native sub-issue"
+assert_contains "$gh_links" "render=parent: links.child -> links.epic [native]" \
+  "GitHub: the rendered link names both ends and says it is native"
+assert_file_contains "$F_GH/gh-links.log" 'issues/143/sub_issues --input - {"sub_issue_id": 9142}' \
+  "GitHub: the sub-issue POST names the child by its integer REST id"
+assert_contains "$gh_links" "again-native=True" "GitHub: a child already under the parent is reported native"
+assert_eq "1" "$(grep -c 'sub_issues' "$F_GH/gh-links.log")" \
+  "GitHub: a child already under the parent costs no second sub-issue write"
+assert_file_not_matches "$F_GH/gh-links.log" 'depends-on: #143|parent: links' \
+  "GitHub: an update never copies native links into the body's metadata"
+
+gh_fallback="$(cd "$F_GH" && PATH="$F_GH/bin:$PATH" GH_MOCK_DIR="$F_GH/ghdata" GH_MOCK_NO_SUB_ISSUES=1 \
+  GH_MOCK_LOG="$F_GH/gh-fallback.log" "$PY" -c "$gh_link_script" 2>&1)"
+assert_contains "$gh_fallback" "native=False" "GitHub: with no sub-issues the link is declared non-native"
+assert_contains "$gh_fallback" "inferred (stored in task metadata)" \
   "GitHub: a degraded link renders as inferred, naming where the relationship went"
-assert_contains "$gh_links" "parent-render=parent: recipe.morph-live-grid -> recipe.color-lut" \
-  "GitHub: the rendered link names both ends of the relationship"
-assert_contains "$gh_links" "expose no parent link through gh" \
-  "GitHub: the limitation is surfaced, not swallowed"
+assert_contains "$gh_fallback" "this GitHub has no sub-issues" "GitHub: the limitation is surfaced, not swallowed"
+assert_file_contains "$F_GH/gh-fallback.log" 'parent: links.epic' \
+  "GitHub: the fallback writes the parent as metadata"
+assert_file_not_matches "$F_GH/gh-fallback.log" 'depends-on: #143' \
+  "GitHub: the fallback writes only the parent, never the native blockers it read"
+
+gh_conflict="$(cd "$F_GH" && PATH="$F_GH/bin:$PATH" GH_MOCK_DIR="$F_GH/ghdata" GH_MOCK_FAIL_ROUTE=issues/143/sub_issues \
+  GH_MOCK_LOG="$F_GH/gh-conflict.log" "$PY" -c "$gh_link_script" 2>&1)"
+assert_contains "$gh_conflict" "making #142 a sub-issue of #143 failed" \
+  "GitHub: a refusal other than 404 raises instead of falling back"
+assert_file_not_matches "$F_GH/gh-conflict.log" 'parent: links.epic' \
+  "GitHub: a refused sub-issue write leaves the body untouched"
 
 assert_file_contains "$SKILL/templates/task-tracking.md" "## Naming conventions" \
   "Template: projects get a stub for provider-facing title and label conventions"

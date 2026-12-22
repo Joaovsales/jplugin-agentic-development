@@ -3,7 +3,7 @@ implementation_paths:
   - .agents/skills/make-it-simpler/**
   - .agents/skills/task-registry/lanes/simplify.md
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/**
+  - .agents/skills/task-registry/routine-prompts/**
   - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/scripts/routine_branch.py
   - .claude/skills/tidy/SKILL.md

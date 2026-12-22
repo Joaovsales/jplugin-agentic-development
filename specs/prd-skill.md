@@ -147,9 +147,6 @@ Performance, security, scalability, accessibility targets.
 
 ## [CURRENT-PHASE]
 Which phase is active, what's been completed, what's next.
-
-## [CONVENTIONS]
-Naming conventions, patterns, coding standards specific to this project.
 ```
 
 ### Role-Based Context Injection

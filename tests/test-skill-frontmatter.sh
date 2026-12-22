@@ -82,7 +82,7 @@ invokes() {  # <name> <path>... — print the lines that run /<name> as a step
 }
 LOADERS=".agents/skills .claude/skills"
 assert_true "Slash-only: the invocation pattern finds Run \`/make-it-simpler\` (positive control)" -- \
-  test -n "$(invokes make-it-simpler .agents/skills/wrap-up-session/references/routine-prompts/simplify.md)"
+  test -n "$(invokes make-it-simpler .agents/skills/task-registry/routine-prompts/simplify.md)"
 assert_true "Slash-only: the invocation pattern finds invoke \`/start-qa\` (positive control)" -- \
   test -n "$(invokes start-qa .agents/skills/verify-evidence/SKILL.md)"
 for md in .agents/skills/*/SKILL.md .claude/skills/*/SKILL.md; do

@@ -24,7 +24,7 @@ under_test .agents/skills/task-registry >/dev/null
 under_test .agents/skills/sweep >/dev/null
 WRAP=".agents/skills/wrap-up-session"
 CONTRACT="$WRAP/references/routines.md"
-PROMPTS="$WRAP/references/routine-prompts"
+PROMPTS=".agents/skills/task-registry/routine-prompts"
 
 # ============================================================================
 # AC1 — the contract carries both producers

@@ -4,7 +4,7 @@
     run_ledger.py record --branch B --base SHA [--run-id ID] [--spec PATH] [--pr N]
                          [--parent RUN_ID] [--model TIER=NAME]...
                          [--slice "<id> attempts=<n> <outcome line>"]...
-                         [--session ID] [--ledger DIR]
+                         [--session ID] [--lane NAME | --lane-from PATH] [--ledger DIR]
     run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
     run_ledger.py last   --branch B [--ledger DIR]
     run_ledger.py stats  [--github] [--usage PATH]... [--ledger DIR]
@@ -22,6 +22,11 @@ dollar figure, and a record that does is refused (specs/run-ledger-private-usage
 Usage lives in the session recap's private data repository, one snapshot line
 per session; `stats --usage PATH` joins those lines by session id. `stats`
 derives every total from the records and the lines it is given.
+
+`--lane NAME` stores the /go lane that produced the run. `--lane-from PATH`
+reads it instead from the newest `<!-- go lane=<name> chain=… date=… -->` key
+line the branch added to PATH (tasks/todo.md) since `--base`; with none added it
+keeps the stored lane (specs/go-lane-record.md).
 
 Exit status: 0 done; 1 refused (a final decision, an unknown run, a malformed
 record, no run on the branch); 2 usage.
@@ -59,6 +64,9 @@ RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 # A plain name: no separator, never `.` or `..`; Pi's --session-id may hold a `.`.
 SESSION_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+LANE_RE = re.compile(r"[a-z][a-z0-9-]*")
+# The key line /go writes under each lane block's heading (go/SKILL.md § 2. Record).
+LANE_KEY_RE = re.compile(r"<!-- go lane=([a-z][a-z0-9-]*) chain=\S* date=\d{4}-\d{2}-\d{2} -->")
 USAGE_FIELDS = ("tokens", "cost_usd")
 # The session recap's snapshot line (session_recap.py SCHEMA and TOKEN_KEYS; a test pins the match).
 RECAP_SCHEMA = 1
@@ -100,6 +108,12 @@ def _positive_int(value: str) -> int:
 def _session(value: str) -> str:
     if not SESSION_ID_RE.fullmatch(value):
         raise argparse.ArgumentTypeError(f"--session {value!r} is not a session id")
+    return value
+
+
+def _lane(value: str) -> str:
+    if not LANE_RE.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"--lane {value!r} is not a lane name")
     return value
 
 
@@ -152,6 +166,9 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--model", type=_model, action="append")
     rec.add_argument("--slice", type=_slice, action="append")
     rec.add_argument("--session", type=_session)
+    lane = rec.add_mutually_exclusive_group()
+    lane.add_argument("--lane", type=_lane)
+    lane.add_argument("--lane-from", type=Path, metavar="PATH")
 
     dec = sub.add_parser("decide", allow_abbrev=False, help="record the human result of a run's PR")
     dec.add_argument("--run-id", required=True, type=_run_id)
@@ -211,6 +228,8 @@ def load_record(path: Path) -> Dict[str, object]:
             or len({e["id"] for e in sessions}) != len(sessions):
         raise Refused(f"run-ledger: {path}: invalid sessions — expected one {{\"id\": <session id>}} "
                       "entry per session")
+    if "lane" in record and not (isinstance(record["lane"], str) and LANE_RE.fullmatch(record["lane"])):
+        raise Refused(f"run-ledger: {path}: invalid lane — expected a lane name")
     if not isinstance(record.get("candidates", {}), dict):
         raise Refused(f"run-ledger: {path}: invalid candidates — expected an object keyed by slice")
     return record
@@ -322,6 +341,33 @@ def add_candidates(ledger: Path, branch: str, base: str, run_id: Optional[str],
     return run_id
 
 
+def _git(*argv: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *argv], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def lane_added(path: Path, base: str) -> Optional[str]:
+    """The lane of the newest /go key line added to `path` since `base`, or None.
+
+    The working tree against the fork point, so a block not yet committed counts
+    and the blocks merged branches left behind do not. Untracked, every line is added."""
+    for argv in (("rev-parse", "--is-inside-work-tree"), ("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")):
+        probe = _git(*argv)
+        if probe.returncode != 0:
+            raise Refused(f"run-ledger: --lane-from {path}: {probe.stderr.strip() or f'{base} is not a commit'}")
+    if _git("ls-files", "--error-unmatch", "--", str(path)).returncode == 0:
+        diff = _git("diff", "--no-color", "--no-ext-diff", "-U0", base, "--", str(path))
+        if diff.returncode != 0:
+            raise Refused(f"run-ledger: --lane-from {path}: {diff.stderr.strip()}")
+        added = [line[1:] for line in diff.stdout.splitlines()
+                 if line.startswith("+") and not line.startswith("+++")]
+    elif path.is_file():
+        added = path.read_text(encoding="utf-8").splitlines()
+    else:
+        return None
+    lanes = [m.group(1) for m in (LANE_KEY_RE.fullmatch(line.strip()) for line in added) if m]
+    return lanes[-1] if lanes else None
+
+
 def cmd_record(args: argparse.Namespace) -> int:
     run_id = args.run_id or default_run_id(args.branch, args.base)
     if args.parent == run_id:
@@ -333,6 +379,7 @@ def cmd_record(args: argparse.Namespace) -> int:
         "parent_run_id": args.parent,
         "models": dict(args.model) if args.model else None,
         "slices": args.slice,
+        "lane": args.lane or (lane_added(args.lane_from, args.base) if args.lane_from else None),
     }
     # An option left out keeps the stored value; the human fields are not options.
     with run_lock(path):
