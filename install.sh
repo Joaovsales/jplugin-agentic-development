@@ -42,6 +42,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$REPO_DIR/scripts/template-history.sh"
 CLAUDE_HOME="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 GIT_TEMPLATE_DIR="$HOME/.git-templates"
 
@@ -144,31 +145,23 @@ retired_template_agent_names() {
     | awk -F/ '{ sub(/\.md$/, "", $NF); print $NF }' | sort -u
 }
 
-# shipped_template_copy REPO_DIR FILE NAME — whether FILE is byte-identical to a
+# shipped_persona_copy REPO_DIR FILE NAME — whether FILE is byte-identical to a
 # version of persona NAME the template once shipped (under .agents/agents/ or
 # .claude/agents/). Anything else under that name may be the user's own.
-shipped_template_copy() {
-  local repo_dir="$1" file="$2" name="$3" blob
-  blob="$(git -C "$repo_dir" hash-object -- "$file" 2>/dev/null)" || return 1
-  [ -n "$blob" ] || return 1
-  git -C "$repo_dir" log --format= --raw --no-abbrev --no-renames \
-      -- ".agents/agents/$name.md" ".claude/agents/$name.md" 2>/dev/null \
-    | awk '{ print $3; print $4 }' | grep -qx "$blob"
+shipped_persona_copy() {
+  template_shipped_copy "$1" "$2" ".agents/agents/$3.md" \
+    || template_shipped_copy "$1" "$2" ".claude/agents/$3.md"
 }
 
 # deleted_template_paths REPO_DIR PATHSPEC... — every path matching PATHSPEC
 # that history deleted. A shallow clone cannot answer, and says so.
 deleted_template_paths() {
-  local repo_dir="$1"; shift
-  if ! git -C "$repo_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "  NOTE: not a git checkout — retired template names are unknown; only current names are candidates" >&2
+  local gap
+  if gap="$(template_history_missing "$1")"; then
+    echo "  NOTE: $gap — retired template names are unknown; only current names are candidates" >&2
     return 0
   fi
-  if [ "$(git -C "$repo_dir" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
-    echo "  NOTE: shallow clone — retired template names are unknown; only current names are candidates" >&2
-    return 0
-  fi
-  git -C "$repo_dir" log --no-renames --diff-filter=D --name-only --format= -- "$@" 2>/dev/null
+  template_deleted_paths "$@"
 }
 
 # legacy_skill_candidates REPO_DIR — entries under ~/.claude/skills/ whose name
@@ -509,7 +502,7 @@ while IFS= read -r name; do
   [ -n "$name" ] || continue
   for dir in "$CLAUDE_HOME/agents" "$HOME/.agents/agents" "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/agents"; do
     [ -f "$dir/$name.md" ] || continue
-    if shipped_template_copy "$REPO_DIR" "$dir/$name.md" "$name"; then
+    if shipped_persona_copy "$REPO_DIR" "$dir/$name.md" "$name"; then
       stale_personas="$stale_personas$dir/$name.md"$'\n'
     else
       unverified_personas="$unverified_personas$dir/$name.md"$'\n'
