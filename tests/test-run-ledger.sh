@@ -212,11 +212,18 @@ ledger decide --ledger "$L" --run-id W1 --result merged
 ledger record --ledger "$L" --branch n --base dddddddddddd --run-id N1
 ledger decide --ledger "$L" --run-id N1 --result merged
 ledger stats --ledger "$L" --usage "$U"
-assert_contains "$output" "over 1 of 4 merged PRs" "an unpriced session and a run with no session are missing too, never zero"
+assert_contains "$output" "cost_per_merged_pr=2.00 (usage store, 0 of 1 sessions estimated; over 1 of 4 merged PRs)" \
+  "an unpriced session and a run with no session are missing from the cost, never zero"
+assert_contains "$output" "tokens_per_merged_pr=input:6 output:10 cache_read:16 cache_write:20 (over 2 of 4 merged PRs)" \
+  "an unpriced session's tokens still count: a price is not needed to count them (#574)"
 rm "$L/V1.json"
 ledger stats --ledger "$L" --usage "$U"
-assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "with no known PR the cost is unknown with the count"
-assert_contains "$output" "tokens_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "and the tokens too"
+assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "with no priced PR the cost is unknown with the count"
+assert_contains "$output" "tokens_per_merged_pr=input:1 output:1 cache_read:1 cache_write:1 (over 1 of 3 merged PRs)" \
+  "the unpriced PR alone still gives the tokens"
+rm "$L/W1.json"
+ledger stats --ledger "$L" --usage "$U"
+assert_contains "$output" "tokens_per_merged_pr=unknown — usage missing on 2 of 2 merged PRs" "with no PR that has lines the tokens are unknown too"
 end_case
 
 begin_case "usage store refusals"
@@ -234,6 +241,30 @@ for bad in 'not json' '{"session_id":"S","cost_usd":-1,"cost_basis":"list","toke
   assert_refused 1 "$U/x.jsonl:2" "a malformed session line is refused, naming its file and line: $bad" -- \
     "$PY" "$SCRIPT" stats --ledger "$L" --usage "$U"
 done
+end_case
+
+begin_case "a Codex session"
+# #574: a Codex rollout (tests/fixtures/codex/, captured from Codex CLI 0.179.0)
+# reaches the ledger as every session does: the recap's local reader writes its
+# line under the id the rollout names, which is `$CODEX_THREAD_ID` inside Codex,
+# and `stats --usage` joins it. Codex models have no price, so the tokens are
+# known and the cost stays unknown.
+RECAP="$(under_test .agents/skills/session-recap/scripts/session_recap.py)"
+CODEX_ID="0199f0c1-7a3e-7d20-9b6c-5c0de5f00001"
+DATA="$BOX/codex-data"
+git init -q --bare "$BOX/codex-remote.git" && git clone -q "$BOX/codex-remote.git" "$DATA" 2>/dev/null
+SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" window --data "$DATA" --source laptop-codex --kind local --tz America/Sao_Paulo >/dev/null
+run env SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" local --data "$DATA" --source laptop-codex --root "$(under_test tests/fixtures/codex/sessions)"
+assert_exit 0 "the recap's local reader reads a Codex sessions root"
+L="$BOX/codex-ledger"
+ledger record --ledger "$L" --branch cx --base aaaaaaaaaaaa --run-id CX1 --session "$CODEX_ID"
+assert_exit 0 "record takes the Codex session id"
+ledger decide --ledger "$L" --run-id CX1 --result merged
+ledger stats --ledger "$L" --usage "$DATA/.pending/laptop-codex/light.jsonl"
+assert_contains "$output" "tokens_per_merged_pr=input:2200 output:100 cache_read:800 cache_write:0" \
+  "a Codex session's tokens are known: input less cached, cached as cache_read"
+assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 1 of 1 merged PRs" \
+  "a Codex model the price table lacks leaves the cost unknown"
 end_case
 
 begin_case "the join reads the recap's line shape"
