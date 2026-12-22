@@ -178,15 +178,35 @@ done
 # one install, so a project's vendored (possibly stale) .agents/references/ is
 # never consulted; a missing file refuses the dispatch rather than sending a
 # reviewer with no output format. /sweep reads the same reference.
+# The rule lives once, in the contract (#498); each dispatch site cites it.
+for f in .agents/references/review-dispatch-contract.md .agents/skills/sweep/SKILL.md; do
+  flat="$(tr -s '[:space:]' ' ' < "$f")"
+  assert_contains "$flat" 'references/finding-model.md' \
+    "D19: $f reads the reference installed with the skill"
+  assert_contains "$flat" 'the copy installed with' \
+    "D19: $f reads the copy installed with the skill, not the project's"
+  assert_contains "$flat" 'review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin' \
+    "D19: $f refuses when the installed reference is missing"
+done
+assert_contains "$(tr -s '[:space:]' ' ' < .agents/references/review-dispatch-contract.md)" \
+  "A project's vendored \`.agents/references/\` is never read" \
+  "D19: the contract never reads the project's copy"
+assert_contains "$(tr -s '[:space:]' ' ' < .agents/references/review-dispatch-contract.md)" \
+  "pastes its § *Emission format* into the prompt verbatim" \
+  "D19: the contract pastes the emission format verbatim"
 for f in $DISPATCH_SITE_FILES skills/sweep/SKILL.md; do
   f=".agents/$f"
   flat="$(tr -s '[:space:]' ' ' < "$f")"
-  assert_contains "$flat" '<this skill>/../../references/finding-model.md' \
-    "D19: $f reads the reference installed with the skill"
   assert_not_contains "$flat" '${CLAUDE_PLUGIN_ROOT}/.agents/references/' \
     "D19: $f has no lookup order through the project's copy"
-  assert_contains "$flat" 'review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin' \
-    "D19: $f refuses when the installed reference is missing"
+done
+for f in $DISPATCH_SITE_FILES; do
+  f=".agents/$f"
+  flat="$(tr -s '[:space:]' ' ' < "$f")"
+  assert_contains "$flat" 'review-dispatch-contract.md` § *Item 7 is read, not remembered*' \
+    "D19: $f cites the contract's item-7 rule instead of restating it"
+  assert_eq "0" "$(grep -c 'is never read' "$f")" \
+    "D19: $f does not restate the item-7 rule (#498)"
 done
 
 # --- 9. Every finding carries a failure case (AC1) ---------------------------

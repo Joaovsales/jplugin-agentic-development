@@ -56,9 +56,9 @@ one-shot `scripts/migrate-task-registry.py --apply` writes IDs — idempotently.
 ### Layer 2 — provider adapters
 
 A narrow `TrackerProvider` interface (discover, list, get, create, update, close,
-comment, add_labels, link_parent, add_dependency, resolve_reference) plus an explicit
-`Capabilities` record (native_hierarchy, native_dependencies, comments, labels,
-offline, atomic_updates). Two adapters ship: `github` (via the `gh` CLI) and
+comment, add_labels, link_parent, resolve_reference) plus an explicit
+`Capabilities` record (comments, labels, offline, atomic_updates); `add_dependency`
+and the two native-link flags were removed by `specs/github-native-links.md`. Two adapters ship: `github` (via the `gh` CLI) and
 `local` (Markdown files). A `jira` adapter shipped originally and was retired in
 Cut 1 of `specs/workflow-routing.md`: it was never run against a real Jira, so it
 was speculative surface rather than a supported provider. The interface it was

@@ -208,6 +208,8 @@ assert_file_absent "$h/.claude/hooks" \
   "no claude: no copy of session-start.sh lands in ~/.claude/hooks/"
 assert_file_exists "$h/.agents/skills/build/SKILL.md" \
   "no claude: step 2 still delivers ~/.agents/skills/ for Pi and Codex"
+assert_file_exists "$h/.agents/references/jplugin-theme.css" \
+  "no claude: step 2 delivers the shared page theme beside ~/.agents/skills/ (#283)"
 assert_file_absent "$h/.claude/CLAUDE.md" \
   "no claude: install.sh writes no ~/.claude/CLAUDE.md (D17 — a personal one there is the user's own)"
 

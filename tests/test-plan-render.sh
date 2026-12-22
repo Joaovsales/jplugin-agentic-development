@@ -102,7 +102,7 @@ assert_contains "$PAGE" 'chip-settled' "legacy: 'settled (operator pick)' reads 
 printf '\n--- theme: the jplugin plan theme is inlined; no design-stack install or project DESIGN.md is read ---\n'
 THEME="$REPO_ROOT/design/plan-theme"
 PAGE="$(cat "$TMP/legacy.html" 2>/dev/null)"
-assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines the skill's scripts/plan.css"
+assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines .agents/references/jplugin-theme.css"
 assert_contains "$PAGE" 'prefers-color-scheme: dark' "theme: the theme carries dark tokens"
 assert_contains "$PAGE" '--paper:' "theme: the theme defines its paper token"
 assert_contains "$PAGE" '@media print' "theme: the theme carries print rules"
@@ -115,15 +115,16 @@ assert_not_contains "$(cat "$TMP/project/page.html" 2>/dev/null)" 'PROJECT-DESIG
 mkdir -p "$TMP/bare" && cp "$FIX/legacy.md" "$TMP/bare/legacy.md"
 (cd "$TMP/bare" && "$TEST_PYTHON" "$RENDER" legacy.md -o page.html >/dev/null 2>&1)
 assert_eq "$(md5sum < "$TMP/bare/page.html")" "$(md5sum < "$TMP/project/page.html")" "theme: the page is identical with or without a project DESIGN.md"
-# The skill directory alone renders: the theme ships with it, so an install with
-# no repository root around it (~/.agents/skills, a project copy) still works,
-# and `python3 -I` (no script directory on sys.path) still finds the siblings.
-mkdir -p "$TMP/consumer/.agents/skills" "$TMP/consumer/specs"
+# An install laid out like ~/.agents (skills/ beside references/, no repository
+# root around it) renders under `python3 -I`, which leaves the script's own
+# directory off sys.path, so the renderer must find its sibling modules itself.
+mkdir -p "$TMP/consumer/.agents/skills" "$TMP/consumer/.agents/references" "$TMP/consumer/specs"
 cp -R "$(dirname "$(dirname "$RENDER")")" "$TMP/consumer/.agents/skills/visual-plan"
+cp "$REPO_ROOT/.agents/references/jplugin-theme.css" "$TMP/consumer/.agents/references/"
 cp "$FIX/legacy.md" "$TMP/consumer/specs/legacy.md"
 run in_dir "$TMP/consumer" "$TEST_PYTHON" -I .agents/skills/visual-plan/scripts/plan_render.py specs/legacy.md -o specs/legacy.plan.html
-assert_eq "0" "$status" "theme: a lone skill copy renders under python3 -I with no design/ directory"
-assert_contains "$(cat "$TMP/consumer/specs/legacy.plan.html" 2>/dev/null)" '/* jplugin plan theme' "theme: the lone copy inlines its bundled theme"
+assert_eq "0" "$status" "theme: an ~/.agents-shaped install renders under python3 -I with no design/ directory"
+assert_contains "$(cat "$TMP/consumer/specs/legacy.plan.html" 2>/dev/null)" '/* jplugin plan theme' "theme: that install inlines the shared theme"
 assert_file_absent "$TMP/consumer/.agents/skills/visual-plan/scripts/__pycache__" "theme: the render leaves no __pycache__ in the skill"
 # Lowercased through tr: `grep -i` aborts on multibyte input under Git Bash.
 SCRIPTS_LC="$(cat "$REPO_ROOT"/.agents/skills/visual-plan/scripts/*.py | tr 'A-Z' 'a-z')"

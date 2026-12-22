@@ -2380,3 +2380,10 @@ loop, `/auto-push` starts its pre-flight checks, `/sync` starts at its Step 1 an
 ignores the argument, `/setup-deployment` looks for runbooks, `/prd` inspects
 `specs/` and `tasks/`. `/skill-doctor` shows all five with no listing cost.
 Result: PASS
+
+## E2E Walkthrough — Codex legacy lifecycle hooks — 2026-12-22
+
+Issue: #601 (spec `specs/codex-legacy-hook-review.md`, AC1–AC4). Tier: CLI-FUNCTIONAL.
+Harness: the real `scripts/install-codex.sh` in an isolated HOME and CODEX_HOME, run from a project directory outside the checkout.
+Journey: a `hooks.json` holding the pre-rename SessionStart adapter beside a user hook, plus the three `workflow_*` aliases from the issue. `--preview` named the SessionStart replacement, the two additions, each for review in `/hooks`, and the three aliases with event, user scope and exact command; `cmp` showed `hooks.json` unchanged and no backup was written. The real run printed the same plan, `cmp` showed `hooks.json.jplugin-backup` byte-identical to the original, and a third run printed `lifecycle hooks already current` with no review list. The aliases stayed in place.
+Result: PASS

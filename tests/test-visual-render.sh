@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests for the visual-recap HTML post-processor (visual-render.py).
-# Verifies diff coloring and keychange tabset injection on top of the
-# base html-presentation generator output.
+# Tests for the visual-recap renderer (visual-render.py): the recap page uses
+# the shared jplugin page design (#283), colours diff lines and groups
+# keychange sections into a tab set.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -56,25 +56,61 @@ JSON
 assert_exit 0 "visual-render.py exits 0" -- "$TEST_PYTHON" "$RENDER_SCRIPT" --input "$FIXTURE" -o "$OUT"
 
 HEAD="$(sed '/<\/head>/q' "$OUT" 2>/dev/null)"
+PAGE="$(cat "$OUT" 2>/dev/null)"
+THEME="$(under_test .agents/references/jplugin-theme.css)"
+SKILLS="$(under_test .agents/skills)"
 
-# 1. Base generator CSS survived + injected diff CSS present + injected before </head>
-assert_file_contains "$OUT" "--accent" "base generator CSS (--accent) survived"
-assert_file_contains "$OUT" ".diff-add" "injected diff-add CSS present"
-assert_contains "$HEAD" ".diff-add" "injected marker appears before </head>"
+# 1. #283: the recap is the shared jplugin page design, not the legacy html-presentation template
+run "$TEST_PYTHON" -c 'import sys; page, theme = (open(p, encoding="utf-8").read() for p in sys.argv[1:]); sys.exit(0 if theme in page else 1)' "$OUT" "$THEME"
+assert_eq 0 "$status" "shared design: the page inlines .agents/references/jplugin-theme.css verbatim"
+assert_contains "$PAGE" '<header class="masthead">' "shared design: the plan page masthead"
+assert_contains "$PAGE" '<nav class="toc" aria-label="Contents">' "shared design: the plan page contents navigation"
+assert_contains "$PAGE" 'var planReview' "shared design: the plan page script (navigation, deep links, disclosure) is inlined"
+assert_not_contains "$PAGE" 'toggleTheme' "shared design: no legacy theme toggle"
+assert_not_contains "$PAGE" 'nav-sidebar' "shared design: no legacy sidebar"
+assert_not_contains "$PAGE" '--accent-2' "shared design: no legacy html-presentation tokens"
 
-# 2. (AC5) diff-del CSS + diff-coloring JS present
-assert_file_contains "$OUT" ".diff-del" "injected diff-del CSS present"
-assert_file_contains "$OUT" "lang-diff" "diff-coloring JS references lang-diff"
+# 2. diff colouring is rendered into the markup, line by line
+assert_contains "$PAGE" '<span class="diff-add">+added line</span>' "diff: + line marked as an addition"
+assert_contains "$PAGE" '<span class="diff-del">-removed line</span>' "diff: - line marked as a removal"
+assert_contains "$PAGE" '<span class="diff-ctx"> context line</span>' "diff: context line marked as context"
+assert_contains "$HEAD" ".diff-add" "diff: colours are styled in <head>"
 
-# 3. (AC4) tabset markup + tab switch JS present
-assert_file_contains "$OUT" "tab-btn" "tab-btn CSS/markup present"
-assert_file_contains "$OUT" "tabset" "tabset CSS/markup present"
-assert_file_contains "$OUT" "addEventListener" "tab switch JS uses addEventListener"
+# 3. consecutive keychange-* sections become one keyboard-reachable tab set
+assert_contains "$PAGE" 'role="tablist" aria-label="Key changes"' "tabs: one tablist for the key changes"
+assert_contains "$PAGE" 'role="tab" id="tab-keychange-1" aria-controls="keychange-1" aria-selected="true" tabindex="0"' "tabs: the first tab is selected and focusable"
+assert_contains "$PAGE" 'aria-controls="keychange-2" aria-selected="false" tabindex="-1"' "tabs: the second tab is roving-tabindex"
+assert_contains "$PAGE" '<section class="tab-panel" id="keychange-2" role="tabpanel"' "tabs: each key change keeps its id as a panel, so deep links still land"
+assert_contains "$PAGE" "ArrowRight" "tabs: arrow keys move between tabs"
+assert_contains "$PAGE" '<a href="#key-changes">Key changes</a>' "tabs: the contents names the tab set once"
 
-# 4. (AC6) no network refs in <head>
+# 4. no network refs in <head>
 assert_not_contains "$HEAD" "http://" "head has no http:// references"
 assert_not_contains "$HEAD" "https://" "head has no https:// references"
 assert_not_contains "$HEAD" " src=" "head has no external src= attributes"
+
+# 5. source links keep their behaviour; a script URL never becomes a link
+LINKS="$TMP/links.json"
+cat >"$LINKS" <<'JSON'
+{"title": "Links", "sections": [],
+ "references": [{"title": "Upstream", "url": "https://example.com/pr/1"},
+                {"title": "Sneaky", "url": "javascript:alert(1)"}]}
+JSON
+assert_exit 0 "links: renders" -- "$TEST_PYTHON" "$RENDER_SCRIPT" --input "$LINKS" -o "$TMP/links.html"
+LPAGE="$(cat "$TMP/links.html" 2>/dev/null)"
+assert_contains "$LPAGE" '<a href="https://example.com/pr/1" target="_blank" rel="noopener">Upstream</a>' "links: a reference opens in a new tab"
+assert_not_contains "$LPAGE" 'javascript:' "links: a javascript: URL is dropped"
+
+assert_eq "" "$(find "$SKILLS/visual-recap" "$SKILLS/visual-plan" "$SKILLS/html-presentation" -name __pycache__)" \
+  "render: importing the shared shell leaves no __pycache__ in the skill tree"
+
+# 6. a tree without the shared theme fails loudly instead of falling back to another design
+BARE="$TMP/bare"
+mkdir -p "$BARE/.agents/skills"
+cp -r "$SKILLS/visual-recap" "$SKILLS/visual-plan" "$SKILLS/html-presentation" "$BARE/.agents/skills/"
+run "$TEST_PYTHON" "$BARE/.agents/skills/visual-recap/scripts/visual-render.py" --input "$FIXTURE" -o "$TMP/bare.html"
+assert_eq 1 "$status" "missing theme: the render fails"
+assert_contains "$output" "jplugin-theme.css" "missing theme: the error names the missing theme"
 
 # --- Group E: acceptance-criteria smoke tests ---
 
@@ -120,7 +156,7 @@ assert_file_contains "$PLAN_OUT" "CSV export button to the widget dashboard" "(A
 assert_file_contains "$PLAN_OUT" "src/widgets/export.py" "(AC1) file-map filename present"
 assert_file_contains "$PLAN_OUT" "NEW" "(AC1) file-map NEW marker present"
 assert_file_contains "$PLAN_OUT" "archived widgets" "(AC1) open-questions text present"
-assert_file_contains "$PLAN_OUT" "data-theme" "(AC1) data-theme signal present"
+assert_file_contains "$PLAN_OUT" 'prefers-color-scheme: dark' "(AC1) dark theme follows the system"
 assert_file_contains "$PLAN_OUT" '[data-theme="light"]' "(AC1) light-theme CSS signal present"
 
 # (AC3/AC7) recap fixture: file-tree body lists exactly three known entries from
@@ -164,9 +200,5 @@ run "$TEST_PYTHON" "$RENDER_SCRIPT" --input "$FIXTURE" -o "$TMP/cksum-guard-out.
 
 CKSUM_AGENTS_AFTER="$(cksum "$GEN_AGENTS")"
 assert_eq "$CKSUM_AGENTS_BEFORE" "$CKSUM_AGENTS_AFTER" "(AC6) .agents generate-presentation.py untouched by render"
-
-# Regression: pin the base generator's </head> contract that the splice relies on.
-run "$TEST_PYTHON" "$GEN_AGENTS" --input "$FIXTURE" -o "$TMP/base_only.html"
-assert_file_contains "$TMP/base_only.html" "</head>" "base generator still emits </head> (splice contract)"
 
 finish

@@ -8,7 +8,7 @@ implementation_paths:
   - .agents/skills/tdd/SKILL.md
   - .agents/skills/task-registry/lanes/improve.md
   - .agents/skills/task-registry/lanes/build.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/improve.md
+  - .agents/skills/task-registry/routine-prompts/improve.md
   - .agents/skills/yolo/SKILL.md
   - .agents/skills/auto-push/SKILL.md
   - tests/test-slice-close-checks.sh
@@ -173,7 +173,7 @@ exists.
 - `.agents/skills/slice/SKILL.md` — the Build Order template and when to mark a criterion.
 - `.agents/skills/tdd/SKILL.md` — the test-first skill.
 - `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/build.md` — the lane step that says "TDD against the acceptance criteria".
-- `.agents/skills/wrap-up-session/references/routine-prompts/improve.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — their one-line descriptions of what `/build` runs.
+- `.agents/skills/task-registry/routine-prompts/improve.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — their one-line descriptions of what `/build` runs.
 - `tests/test-slice-close-checks.sh` — the new assertions for AC1, AC2 and AC4 to AC6.
 - `tests/test-slice.sh`, `tests/fixtures/slice/**` — AC3: `slice.py` on a Build Order with and without the column.
 - `tests/test-doc-conventions.sh`, `tests/test-tdd-retirement.sh`, `tests/test-skill-contradictions.sh`, `tests/test-routines-contract.sh`, `tests/test-go-lanes.sh` — existing assertions that pin the wording this spec replaces.
@@ -187,14 +187,14 @@ Sizing: 4 slices. Ceiling: per `slice/references/sizing.md`. Over: slices 1, 3 a
 | 1 | Declared checks | `Lint:` and `Typecheck:` lines are documented and run once in Phase 2 and again in Phase 3; nothing is run when none is declared | `AGENTS.md`, `.agents/skills/build/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh` | — | 1, 2 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-instruction-budget.sh` | 4 files · 4 systems · 2 ACs |
 | 2 | Test first column | the Build Order template carries a `Test first` column with the rule for filling it, and `slice.py` accepts a table with or without it | `.agents/skills/slice/SKILL.md`, `tests/test-slice.sh`, `tests/fixtures/slice/**` | — | 3 | `bash tests/test-slice.sh` | 3 files · 2 systems · 1 AC |
 | 3 | Tests at slice close | `/build`, the delegated-slice brief and `/tdd` require a passing test per criterion at slice close and test-first only for marked criteria | `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/delegated-slice.md`, `.agents/skills/tdd/SKILL.md`, `README.md`, `tests/test-slice-close-checks.sh`, `tests/test-tdd-retirement.sh`, `tests/test-skill-contradictions.sh`, `tests/test-doc-conventions.sh` | 1, 2 | 4, 5 | `bash tests/test-slice-close-checks.sh && bash tests/test-tdd-retirement.sh && bash tests/test-skill-contradictions.sh && bash tests/test-doc-conventions.sh && bash tests/test-skills-table.sh` | 8 files · 6 systems · 2 ACs |
-| 4 | Other statements of the rule | the workflow summary, the lanes, the routine prompt, `/yolo` and `/auto-push` describe a slice closing on passing tests | `AGENTS.md`, `README.md`, `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/build.md`, `.agents/skills/wrap-up-session/references/routine-prompts/improve.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh`, `tests/test-routines-contract.sh`, `tests/test-go-lanes.sh` | 3 | 6 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-routines-contract.sh && bash tests/test-go-lanes.sh && bash tests/test-instruction-budget.sh` | 11 files · 9 systems · 1 AC |
+| 4 | Other statements of the rule | the workflow summary, the lanes, the routine prompt, `/yolo` and `/auto-push` describe a slice closing on passing tests | `AGENTS.md`, `README.md`, `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/build.md`, `.agents/skills/task-registry/routine-prompts/improve.md`, `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md`, `tests/test-slice-close-checks.sh`, `tests/test-doc-conventions.sh`, `tests/test-routines-contract.sh`, `tests/test-go-lanes.sh` | 3 | 6 | `bash tests/test-slice-close-checks.sh && bash tests/test-doc-conventions.sh && bash tests/test-routines-contract.sh && bash tests/test-go-lanes.sh && bash tests/test-instruction-budget.sh` | 11 files · 9 systems · 1 AC |
 
 Build prompt:
 
 ```
 Invoke `/build` for `specs/slice-close-checks.md`.
 Plan: `## Plan: slice-close-checks` in `tasks/plans/slice-close-checks.md`, 4 slices, ready set 1, 2.
-Files: AGENTS.md, README.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/delegated-slice.md, .agents/skills/slice/SKILL.md, .agents/skills/tdd/SKILL.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/build.md, .agents/skills/wrap-up-session/references/routine-prompts/improve.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, tests/test-slice-close-checks.sh, tests/test-doc-conventions.sh, tests/test-tdd-retirement.sh, tests/test-skill-contradictions.sh, tests/test-routines-contract.sh, tests/test-go-lanes.sh, tests/test-slice.sh, tests/fixtures/slice/**.
+Files: AGENTS.md, README.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/delegated-slice.md, .agents/skills/slice/SKILL.md, .agents/skills/tdd/SKILL.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/build.md, .agents/skills/task-registry/routine-prompts/improve.md, .agents/skills/yolo/SKILL.md, .agents/skills/auto-push/SKILL.md, tests/test-slice-close-checks.sh, tests/test-doc-conventions.sh, tests/test-tdd-retirement.sh, tests/test-skill-contradictions.sh, tests/test-routines-contract.sh, tests/test-go-lanes.sh, tests/test-slice.sh, tests/fixtures/slice/**.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.

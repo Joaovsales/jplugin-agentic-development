@@ -18,7 +18,7 @@ assert_file_contains "$INSTALL" "CODEX_HOME" \
   "installer: supports CODEX_HOME override"
 assert_file_contains "$INSTALL" ".agents/skills/." \
   "installer: installs canonical skills additively"
-assert_file_contains "$INSTALL" "Review installed hooks with /hooks" \
+assert_file_contains "$RENDERER" "this installer approves nothing" \
   "installer: tells users to review hook registrations"
 assert_file_contains "$REPO/project-template/AGENTS.md" "Project-Specific Rules" \
   "project template: carries a neutral rules section"
@@ -79,7 +79,7 @@ assert_file_exists "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.
   "install: SessionStart adapter is installed"
 assert_files_identical "$REPO/.agents/graphify.pin" "$CODEX_HOME/hooks/graphify.pin" \
   "install: copied SessionStart banner receives the canonical graphify pin"
-assert_contains "$(cat "$BOX/install.log")" "Review installed hooks with /hooks" \
+assert_contains "$(cat "$BOX/install.log")" "until you trust it in /hooks; this installer approves nothing" \
   "install: hook trust remains an explicit user action"
 
 # specs/plugin-resolved-payload.md AC6: the install is a whole jplugin root, so a
@@ -97,6 +97,17 @@ assert_file_exists "$R/skills/quality-gate/../../references/review-dispatch-cont
 assert_file_absent "$PROJECT/.agents" "install: the project vendors nothing"
 run bash -c 'cd "$1" && python3 "$2/skills/slice/scripts/slice.py" --help' _ "$PROJECT" "$R"
 assert_exit 0 "install: an installed script runs from a project with no .agents/"
+# #283: the shared page theme travels with the install, so visual plans and
+# recaps render the jplugin design from ~/.agents, not only from the plugin.
+assert_files_identical "$REPO/.agents/references/jplugin-theme.css" "$R/references/jplugin-theme.css" \
+  "install: the shared page theme sits beside skills/"
+printf '{"title": "Installed recap", "sections": [{"id": "keychange-1", "title": "One", "body_md": "x"}]}' > "$BOX/recap.json"
+run "$TEST_PYTHON" "$R/skills/visual-recap/scripts/visual-render.py" --input "$BOX/recap.json" -o "$BOX/recap.html"
+assert_exit 0 "install: the installed visual-recap renders"
+assert_file_contains "$BOX/recap.html" '/* jplugin plan theme' "install: the installed recap inlines the shared theme"
+cp "$REPO/tests/fixtures/plan-render/full.md" "$BOX/full.md"
+run bash -c 'cd "$1" && "$2" "$3/skills/visual-plan/scripts/plan_render.py" full.md -o full.plan.html' _ "$BOX" "$TEST_PYTHON" "$R"
+assert_exit 0 "install: the installed visual-plan renders"
 assert_file_absent "$HOME_DIR/.pi/agent/agents" "install: nothing is written into Pi's agents directory"
 assert_file_contains "$CODEX_HOME/agents/ceiling.toml" "names a skill or a brief file" \
   "install: a Codex tier agent follows the brief its prompt names"
@@ -403,6 +414,121 @@ else
   fail "hooks: interpreter changes reconcile one exact adapter, preserve unrelated hooks and repeat identically"
 fi
 
+# Issue #601: a mixed hooks.json — the pre-rename adapter on every event, the
+# unverified "workflow_*" aliases seen beside it on a real machine, a compound
+# command that names the pre-rename file (ambiguous), and unrelated hooks.
+if "$TEST_PYTHON" - "$RENDERER" "$BOX" "$LEGACY_SLUG" <<'PY601'
+import json
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+renderer, box, legacy = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+path = box / "mixed hooks" / "hooks.json"
+path.parent.mkdir()
+h = lambda command: {"type": "command", "command": command}
+adapter = lambda name: shlex.quote(str(path.parent / f"jplugin-agentic-development-{name}"))
+start = f"python3 {adapter('session-start.py')}"
+compact = f"bash {adapter('pre-compact.sh')}"
+end = f"bash {adapter('session-end.sh')}"
+aliases = {
+    "SessionStart": "python3 ~/.codex/hooks/workflow_session_start.py",
+    "PreCompact": "bash ~/.codex/hooks/workflow-pre-compact.sh",
+    "SessionEnd": "python3 ~/.codex/hooks/workflow_session_end.py",
+}
+ambiguous = f"bash /mine/wrap.sh && python3 /old/{legacy}-session-start.py"
+original = {
+    "hooks": {
+        "SessionStart": [
+            {"matcher": "startup", "hooks": [h("echo first"), h(f"python3 /old/{legacy}-session-start.py"), h("echo after")]},
+            {"hooks": [h(aliases["SessionStart"]), h(ambiguous)]},
+        ],
+        "PreCompact": [{"hooks": [h(f"bash /old/{legacy}-pre-compact.sh"), h(aliases["PreCompact"])]}],
+        "SessionEnd": [{"hooks": [h(aliases["SessionEnd"]), h("echo bye")]}],
+        "Stop": [{"hooks": [h("echo stop")]}],
+    },
+    "personal": True,
+}
+path.write_text(json.dumps(original))
+before = path.read_bytes()
+args = [sys.executable, str(renderer), "--merge-hooks", str(path), start, compact, end]
+
+preview = subprocess.run(args + ["--preview"], check=True, capture_output=True, text=True).stdout
+assert path.read_bytes() == before, "preview wrote the file"
+assert not (path.parent / "hooks.json.jplugin-backup").exists(), "preview wrote a backup"
+assert "would merge lifecycle hooks" in preview, preview
+for event, command in aliases.items():
+    assert f"{event}: {command}" in preview, (event, preview)
+assert f"SessionStart: {ambiguous}" in preview, preview
+assert "user scope" in preview and "disable that exact entry in /hooks" in preview, preview
+
+run = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+assert path.with_name("hooks.json.jplugin-backup").read_bytes() == before, "backup is the file as it was"
+data = json.loads(path.read_text())
+hooks = data["hooks"]
+commands = lambda event: [x["command"] for g in hooks[event] for x in g["hooks"]]
+# The pre-rename entry is replaced where it stood: the hooks around it keep
+# their positions, so position-keyed hook state in Codex stays theirs.
+assert hooks["SessionStart"][0] == {"matcher": "startup", "hooks": [h("echo first"), h(start), h("echo after")]}, hooks
+assert hooks["SessionStart"][1]["hooks"] == [h(aliases["SessionStart"]), h(ambiguous)], hooks
+assert hooks["PreCompact"] == [{"hooks": [h(compact), h(aliases["PreCompact"])]}], hooks
+assert hooks["SessionEnd"] == [{"hooks": [h(aliases["SessionEnd"]), h("echo bye")]}, {"hooks": [h(end)]}], hooks
+assert hooks["Stop"] == original["hooks"]["Stop"] and data["personal"] is True
+for event, command in (("SessionStart", start), ("PreCompact", compact), ("SessionEnd", end)):
+    assert commands(event).count(command) == 1, (event, commands(event))
+    assert f"{event}: {command}" in run.split("Review")[1], run
+assert "this installer approves nothing" in run and "to undo, copy back" in run, run
+
+after = path.read_bytes()
+again = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+assert path.read_bytes() == after, "re-run changed the file"
+assert path.with_name("hooks.json.jplugin-backup").read_bytes() == before, "re-run replaced the backup"
+assert "already current" in again and "Review" not in again, again
+
+path.write_bytes(path.with_name("hooks.json.jplugin-backup").read_bytes())
+assert path.read_bytes() == before, "copying the backup back restores the file"
+
+# The current handler beside a pre-rename one is the one kept, where it stands,
+# and a Windows path still identifies the pre-rename file.
+both = path.with_name("both.json")
+both.write_text(json.dumps({"hooks": {
+    "SessionStart": [{"hooks": [h(f"python3 /old/{legacy}-session-start.py")]}, {"hooks": [h("echo mid")]},
+                     {"hooks": [h(start), h("echo after")]}],
+    "PreCompact": [{"hooks": [h(f"bash C:\\Users\\me\\.codex\\hooks\\{legacy}-pre-compact.sh")]}],
+}}))
+out = subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(both), start, compact, end],
+                     check=True, capture_output=True, text=True).stdout
+hooks = json.loads(both.read_text())["hooks"]
+assert hooks["SessionStart"] == [{"hooks": [h("echo mid")]}, {"hooks": [h(start), h("echo after")]}], hooks
+assert hooks["PreCompact"] == [{"hooks": [h(compact)]}], hooks
+# Emptying the first group moved every SessionStart hook after it: each is named.
+review = out.split("Review")[1]
+for moved in ("echo mid", start, "echo after"):
+    assert f"SessionStart: {moved} (moved)" in review, out
+
+# A group that was already empty moves nothing: the run reports the hooks current.
+empty = path.with_name("empty.json")
+empty.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": []}, {"hooks": [h("echo mine"), h(start)]}],
+                                       "PreCompact": [{"hooks": [h(compact)]}], "SessionEnd": [{"hooks": [h(end)]}]}}))
+out = subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(empty), start, compact, end],
+                     check=True, capture_output=True, text=True).stdout
+assert "already current" in out and "(moved)" not in out, out
+
+# The backup is the file's bytes, CRLF line endings included.
+crlf = path.with_name("crlf.json")
+crlf.write_bytes(json.dumps({"hooks": {"SessionStart": [{"hooks": [h("echo first")]}]}}, indent=1).replace("\n", "\r\n").encode())
+crlf_before = crlf.read_bytes()
+subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(crlf), start, compact, end],
+               check=True, capture_output=True)
+assert crlf.with_name("crlf.json.jplugin-backup").read_bytes() == crlf_before, "CRLF backup differs"
+PY601
+then
+  pass "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing; a current handler is the one kept; Windows paths match"
+else
+  fail "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing; a current handler is the one kept; Windows paths match"
+fi
+
 # An activated disposable venv must not become the installed hook's runtime.
 if "$TEST_PYTHON" - "$INSTALL" "$BOX" <<'PY510'
 import json
@@ -455,6 +581,9 @@ cp "$RCODEX/agents/code-debugger.toml" "$RBOX/code-debugger.before"
 assert_contains "$(cat "$RBOX/preview.log")" "retired jplugin agents still installed: code-debugger old-agent" \
   "preview: retired managed personas are named before anything is installed"
 assert_files_identical "$RBOX/code-debugger.before" "$RCODEX/agents/code-debugger.toml" "preview: the retired TOML is left unchanged"
+assert_contains "$(cat "$RBOX/preview.log")" "would merge lifecycle hooks in $RCODEX/hooks.json" \
+  "preview: the hook merge is reported (issue #601)"
+assert_file_absent "$RCODEX/hooks.json" "preview: ... and hooks.json is not written"
 ( cd "$RBOX/project" && HOME="$RHOME" CODEX_HOME="$RCODEX" bash "$INSTALL" ) > "$RBOX/install.log" 2>&1 </dev/null
 assert_contains "$(cat "$RBOX/install.log")" "retired jplugin agents still installed: code-debugger old-agent" \
   "install: retired personas under the current and the pre-rename marker are named"

@@ -39,11 +39,7 @@ Every finding any layer emits carries the four axes of the *Finding Model* — `
 
 **Code Graph.** Optional: the measured Claude Code routing/hint treatment showed no lift on 2026-11-16 ([results](tasks/eval-results/code-graph/2026-11-16/results.md)). Use an existing, fresh per-project graph (`graphify-out/graph.json`) when helpful. Bound graph navigation calls with `timeout 20`; a missing, stale, broken, timed-out or empty graph result falls back to Grep, Glob and Read.
 
-**Clean Code** — a function doing several unrelated jobs is split by job, never by line count and never into helpers that exist only to shorten it; a long parameter list signals a shallow interface; fix the interface, not the call site; one abstraction level, meaningful names, DRY and KISS — is the standard the `/quality-gate` structure lens checks.
-
-**APOSD Design.** Hide information behind simple interfaces. Pull complexity downward — callers never learn internal state machines, lock types or schemas. Prefer deep modules over shallow ones. Prefer general-purpose over special-case when it costs no complexity. Define errors out of existence rather than handling them.
-
-**SOLID** — single responsibility, open/closed via strategy or registry, Liskov, small interfaces, injected dependencies — is the standard the `/quality-gate` structure lens checks.
+**Design standards.** Code is reviewed against Clean Code, SOLID and APOSD. The rules live where `/quality-gate` checks them: `<jplugin root>/skills/quality-gate/references/lens-structure.md` and `lens-design.md`.
 
 **Observability Discipline.** Recurring jobs (cron, smoke tests, health checks) report failure only: success is silent (exit 0, no log line); failure is loud (structured error, actionable context, non-zero exit).
 
@@ -109,6 +105,8 @@ You are the owner and long-term maintainer of this codebase, and its design is u
 - **The summary lists every change beyond the request**, small ones included: a renamed helper, deleted dead code, a test or doc you added, and above all any change in how an existing feature behaves. Closing summaries tend to drop the small ones, and reviewers read the summary first.
 
 Follow the surrounding file's naming, error handling and comment density unless improving them is the point, and remove what your change left unused.
+
+A project's own conventions, the ones no linter checks, are in `docs/conventions.md`: read the entries for the area you change.
 
 ## Ambiguity Protocol
 

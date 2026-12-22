@@ -432,6 +432,25 @@ run gate_in "$R" --snapshot
 assert_exit 3 "unsupported snapshot type: an ordinary directory replacing a file is refused"
 assert_contains "$output" "cannot snapshot non-file src/app.py" "unsupported snapshot type: refusal names the directory"
 
+# An untracked nested repository holds no tracked path: snapshot and check go on (#459),
+# unless it sits under a protected path, where the check still fails closed.
+R="$(gi_repo)"
+mv "$(fixture_repo)" "$R/scratch"
+printf 'x\n' > "$R/scratch/file.txt"
+run gate_in "$R" --snapshot
+assert_exit 0 "nested repo snapshot: an untracked nested repository does not stop the snapshot"
+NESTED_TREE="$output"
+printf 'exit 0\n' >> "$R/tests/run.sh"
+run gate_in "$R" --base "$NESTED_TREE"
+assert_contains "$output" "GATE_TAMPERED tests/run.sh" "nested repo check: protected paths are still checked beside a nested repository"
+assert_not_contains "$output" "NOT_CHECKED" "nested repo check: the nested repository is not reported"
+git -C "$R" checkout -q -- tests/run.sh
+mv "$(fixture_repo)" "$R/.github/workflows/vendored"
+printf 'on: push\n' > "$R/.github/workflows/vendored/ci.yml"
+run gate_in "$R" --base "$NESTED_TREE"
+assert_exit 3 "nested repo check: a nested repository under a protected path still fails closed"
+assert_contains "$output" "NOT_CHECKED .github/workflows/vendored/" "nested repo check: the refusal names the protected nested repository"
+
 # A partial symlink read failure must retain findings for other gates.
 R="$(gi_repo)"
 printf '[pytest]\n' > "$R/actual-pytest-config"

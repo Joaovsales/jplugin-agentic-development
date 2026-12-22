@@ -12,5 +12,6 @@ Tag every finding from this lens `(lens: design)`. Read all changed files togeth
 6. **Vague names**: a public name that needs its body read to be understood? → flag.
 7. **Conjoined methods**: methods so coupled one cannot be used without the other? → flag.
 8. **Error design**: an error a caller must handle that the module could define out of existence → flag.
+9. **Special-case interface**: an interface shaped around one caller's case where a general-purpose one costs no more complexity → flag.
 
 The full red-flag catalogue, with severities, is `<this skill>/../software-design-expert-review/references/red-flags.md`; read it when a flag needs its threshold. `/software-design-expert-review` remains the standalone design review outside this gate.

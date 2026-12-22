@@ -653,7 +653,7 @@ def render_html(data: dict[str, Any], mode: str) -> str:
 
 def main() -> None:
     # The reported path is this script's contract with its callers
-    # (visual-render.py captures stdout), so it must not depend on the
+    # (callers capture stdout to find the page), so it must not depend on the
     # platform codec -- which would mangle or reject a non-ASCII path after
     # the HTML itself had already been written correctly.
     sys.stdout.reconfigure(encoding="utf-8")
