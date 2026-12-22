@@ -1,6 +1,6 @@
 ## Plan: standards-single-home
 > Spec: specs/standards-single-home.md
-- [ ] standards-single-home <!-- task-id: plan.specs-standards-single-home-md --> ([plan.specs-standards-single-home-md](tasks/details/plan.specs-standards-single-home-md.md))
+- [x] standards-single-home <!-- task-id: plan.specs-standards-single-home-md --> ([plan.specs-standards-single-home-md](tasks/details/plan.specs-standards-single-home-md.md))
 
 ### Slice 1/4 — Design standards in the lenses
 - [x] Design standards in the lenses — the managed block has one Design standards entry, every rule it stated is in a lens file, and `/tdd` and the provider comments cite the lenses
@@ -33,6 +33,11 @@
 > Surface: undeclared: tasks/plans/standards-single-home.md; untouched: tests/test-doc-conventions.sh
 
 ### Slice 4/4 — Routing out of build
-- [ ] Routing out of build — `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment*
+- [x] Routing out of build — `/build` has no routing section, `model-routing.md` § *Tiers* holds the cost-policy sentence, and the dispatch sentence and the Pi and Codex pointer sit under *Parallel Dispatch Assessment*
 
-> Dispatched: attempt 1 · gate base 761b9f3b2d831b17e3ec5e9584c4ed4ce1f28675 · 2026-12-21T21:00:00Z
+> Dispatched: attempt 1 · gate base 761b9f3b2d831b17e3ec5e9584c4ed4ce1f28675 · 2026-12-21T21:00:00Z · returned 2026-12-22T16:50:00Z
+
+> Handover: landed a0aad81..9181aff — /build loses § Model Routing and § Claude Code Enhancements; the cost-policy sentence sits under model-routing.md § Tiers; the one-message dispatch sentence and the Pi/Codex pointer sit under § Parallel Dispatch Assessment; § When the evidence stops changing is byte-identical to the base
+> Do not re-derive: test-model-tiers now pins the ceiling rule in model-routing.md and drops /build from the planner-floor dispatch loop (it dispatches no adversarial review); master (#600, #604) merged cleanly after this slice, /build is 573 lines and AGENTS.md 15,771 bytes
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: tasks/plans/standards-single-home.md; untouched: tests/test-doc-conventions.sh
