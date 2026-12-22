@@ -144,7 +144,7 @@ Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 
 | Result | Action |
 |--------|--------|
-| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and from gate round 3 (`/quality-gate` § *Rounds*) list the receipt's unresolved findings under `Known limits` |
+| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and record the findings it left unfixed as tasks (`references/closure-actions.md` § *Review debt*) |
 | `receipt: stale record-only base <sha> (tasks/** only)` | Follow `references/closure-actions.md` § *Record-only closure*. The closure loop checks the PR target merge-base before running the full suite. |
 | `receipt: stale verdict HOLD` | The gate already reviewed this tree and left a HOLD — see *Approving a HOLD*. Never re-run the gate for it |
 | `receipt: stale diff-changed parent <fp> delta <path> ...` | Invoke `/quality-gate --scope <delta paths> --parent <fp>` **once** |
@@ -155,7 +155,7 @@ run `receipt.py check` again and trust that second result, not the gate's report
 
 | Second check | Action |
 |--------------|--------|
-| `valid GO` or `valid HOLD-approved` | Proceed to § *Full suite* |
+| `valid GO` or `valid HOLD-approved` | Record its review debt, as the first table says, then proceed to § *Full suite* |
 | `stale verdict HOLD` | *Approving a HOLD* |
 | any other `stale <reason>` (a `STOP` verdict included), or the gate reported `Receipt: none` | STOP wrap-up: report the reason, commit nothing, and end through § *Terminal PR assertion* |
 
@@ -279,6 +279,7 @@ Session wrapped up.
 - Tasks: [X completed, Y pending]
 - Bugs: [N opened, N closed, N still verified — <paths> / no changes]
 - Quality receipt: [<verdict> · <fp8> · policy <v> — reused / <verdict> · <fp8> · policy <v> — re-entered at <full|delta> scope]
+- Review debt: [the `review-debt:` line `review_debt.py` printed]
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]

@@ -66,8 +66,8 @@ Every receipt written on a branch is one round; `receipt.py nonce` prints the
 round this run will record (`round: <n>`). A reviewer asked for problems finds
 two or three more each round, so from round 3 the gate stops hunting: Phase 2
 applies only a `MUST-FIX` the Apply Gate clears, and every other finding stays
-in `unresolved` without deriving HOLD. `/wrap-up-session` lists them in the PR
-body as known limits. A `MUST-FIX` still makes the receipt STOP.
+in `unresolved` without deriving HOLD. `/wrap-up-session` records them as
+tasks (`../wrap-up-session/references/closure-actions.md` § *Review debt*). A `MUST-FIX` still makes the receipt STOP.
 
 A delta round (`--parent`) resumes the reviewer that reviewed the parent, on
 the delta paths only, when this session dispatched it: it already holds the
@@ -302,11 +302,11 @@ The Agent tool's result names the agent id; the transcript is
 
 ## Task Reporting
 
-Findings that outlive this run belong on the task, not in the transcript. When
-the project tracks tasks externally, report them through `/task-registry`
-(comment on the task) rather than calling a provider directly. Findings that were
-auto-applied need no report; the ones that matter here are `owner: human` and
-`owner: release`.
+Findings that outlive this run belong in a task, not in the transcript. The
+gate records only the receipt; `/wrap-up-session` turns every unfixed MUST-FIX
+and SHOULD-FIX in it into a task through `/task-registry`
+(`../wrap-up-session/references/closure-actions.md` § *Review debt*).
+Findings that were auto-applied need no report.
 
 ## Output
 
