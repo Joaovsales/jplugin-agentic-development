@@ -35,10 +35,12 @@ a failure the list does not name, or on a listed failure that now passes.
 - The runner answers `docker info` (Windows containers), so `tests/run.sh`
   would move the run into a Linux container; `TEST_IN_DOCKER=0` keeps it native.
 - Git for Windows' bash 5.3 reports `OSTYPE=cygwin`, which no row names;
-  `TEST_PLATFORM=msys-ci` matches the `msys*` rows.
+  `TEST_PLATFORM=msys-ci` matches the `msys*` and `msys-ci` rows.
 - A failure the dev host shows and the runner does not (its admin account can
   make symlinks, and LF checkouts avoid the CRLF notice mismatch) keeps an
   `msys` row, which matches the dev host only, instead of turning XPASS on CI.
+  A failure seen on the runner and not yet confirmed on the dev host gets an
+  `msys-ci` row, so it cannot turn XPASS on a dev host that passes it.
 - Windows cannot run some checks (symlinks, `chmod 000`, a PTY, POSIX signals,
   Linux containers): they print SKIP, so `REQUIRE_ALL` is not set here; Linux
   CI still sets it.
@@ -70,5 +72,5 @@ a failure the list does not name, or on a listed failure that now passes.
 ## Implementation Paths
 
 - `.github/workflows/tests-windows.yml` — the Windows job.
-- `tests/expected-failures.txt` — the Windows CI rows, `msys` versus `msys*`.
+- `tests/expected-failures.txt` — the Windows CI rows: `msys*`, `msys` and `msys-ci`.
 - `tests/test-run-sh.sh` — assertions on the workflow's contract.
