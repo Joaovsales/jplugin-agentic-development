@@ -1583,3 +1583,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: a compound command naming a pre-rename hook file is no longer deleted; the installer's two fixed closing lines are replaced by the renderer's report.
 - Not done: the Claude Code `~/.claude/settings.json` PreCompact case #601 names as separate; no `install.sh` ever registered it.
 - Learnings captured: 1 (`tasks/solutions/patterns/rewrite-a-codex-hook-in-place-rather-than-delete-and-append.md`).
+### [2026-12-22] — Feature: MCP servers in the weekly session recap (#481)
+- Key changes: the recap's Deep reads section lists each MCP server by calls and by the sessions that called it, rolled up from the `tool_calls` the deep and local readers already record (`mcp__<server>__<tool>` belongs to `<server>`). Spec § Recaps and AC5 name the line.
+- Not done: the sessions count is tested with one deep session per server only (gate nit). Light lines still carry no tool calls, so the line covers the ten costliest project/cloud sessions and every local one.
+- Learnings captured: none.
