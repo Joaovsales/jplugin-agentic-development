@@ -660,6 +660,7 @@ class _TranscriptBuilder:
     codex_model: str = "unknown"
     codex_total: Dict[str, int] = field(default_factory=dict)
     codex_count_usage: Dict[str, Dict[str, int]] = field(default_factory=dict)
+    codex_prompt_kind: Optional[str] = None
 
     def finish(self) -> Transcript:
         if not self.usage_by_model and self.codex_count_usage:    # an older rollout: no per-response records
@@ -882,21 +883,29 @@ def _absorb_codex_event(b: _TranscriptBuilder, payload: dict, ts: Optional[str])
         total = info.get("total_token_usage") if isinstance(info, dict) else None
         if not isinstance(total, dict):
             return    # Codex logs a count with no info before the first response
-        grown = {k: _count(total, k) - b.codex_total.get(k, 0) for k in
-                 ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")}
-        if any(v < 0 for v in grown.values()) or not any(grown.values()):
-            return    # a repeated count, or a total that went back (a resumed session)
-        b.codex_total = {k: _count(total, k) for k in grown}
-        _add_usage(b.codex_count_usage, b.codex_model, codex_billed_tokens(grown))
-    elif kind == "user_message" and isinstance(payload.get("message"), str) and payload["message"].strip():
-        b.prompts.append(Utterance(ts, payload["message"]))
+        now = {k: _count(total, k) for k in
+               ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")}
+        grown = {k: now[k] - b.codex_total.get(k, 0) for k in now}
+        if any(v < 0 for v in grown.values()):
+            grown = now    # the total went back: a resumed session counts afresh from zero
+        b.codex_total = now
+        if any(grown.values()):    # a repeated count adds nothing
+            _add_usage(b.codex_count_usage, b.codex_model, codex_billed_tokens(grown))
+    elif kind == "user_message" and isinstance(payload.get("message"), str):
+        _codex_prompt(b, kind, payload["message"], ts)
     elif kind == "item_completed":
         item = payload.get("item")
         if isinstance(item, dict) and item.get("type") == "UserMessage":
-            text = "".join(c.get("text", "") for c in item.get("content") or () if isinstance(c, dict)
-                           and isinstance(c.get("text"), str))
-            if text.strip():
-                b.prompts.append(Utterance(ts, text))
+            _codex_prompt(b, kind, "".join(c.get("text", "") for c in item.get("content") or ()
+                                           if isinstance(c, dict) and isinstance(c.get("text"), str)), ts)
+
+
+def _codex_prompt(b: _TranscriptBuilder, kind: str, text: str, ts: Optional[str]) -> None:
+    """Keep a prompt from the first event kind that carried one: a Codex that logs
+    both `user_message` and `item_completed` records each prompt in both."""
+    b.codex_prompt_kind = b.codex_prompt_kind or kind
+    if kind == b.codex_prompt_kind and text.strip():
+        b.prompts.append(Utterance(ts, text))
 
 
 def _absorb_codex_item(b: _TranscriptBuilder, payload: dict, line_no: int, ts: Optional[str]) -> None:

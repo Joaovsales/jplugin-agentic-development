@@ -512,26 +512,22 @@ def _usage_stats(merged: List[List[Dict[str, object]]],
         return "unknown — no merged PRs", "unknown — no merged PRs"
     lined = [u for u in (_chain_usage(chain, usage) for chain in merged) if u is not None]
     priced = [chain for chain in lined if all(e["cost_usd"] is not None for e in chain)]
-
-    def missing() -> str:
-        return f"unknown — usage missing on {len(merged)} of {len(merged)} merged PRs"
-
-    def covered(known: list) -> str:
-        return "" if len(known) == len(merged) else f"over {len(known)} of {len(merged)} merged PRs"
-
-    tokens_line = missing()
-    if lined:
-        sessions = [entry for chain in lined for entry in chain]
-        tokens_line = " ".join(f"{c}:{sum(e['tokens'][c] for e in sessions) / len(lined):.0f}" for c in TOKEN_CLASSES)
-        tokens_line += f" ({covered(lined)})" if covered(lined) else ""
-    cost_line = missing()
-    if priced:
-        sessions = [entry for chain in priced for entry in chain]
-        estimated = sum(1 for e in sessions if e["cost_basis"] == "estimate")
-        note = f"usage store, {estimated} of {len(sessions)} sessions estimated"
-        cost_line = f"{sum(e['cost_usd'] for e in sessions) / len(priced):.2f} ({note}" + \
-            (f"; {covered(priced)})" if covered(priced) else ")")
-    return cost_line, tokens_line
+    total = len(merged)
+    if not lined:
+        why = f"unknown — usage missing on {total} of {total} merged PRs"
+        return why, why
+    sessions = [entry for chain in lined for entry in chain]
+    tokens_line = " ".join(f"{c}:{sum(e['tokens'][c] for e in sessions) / len(lined):.0f}" for c in TOKEN_CLASSES)
+    if len(lined) < total:
+        tokens_line += f" (over {len(lined)} of {total} merged PRs)"
+    if not priced:
+        return f"unknown — unpriced on {len(lined)} of {total} merged PRs", tokens_line
+    sessions = [entry for chain in priced for entry in chain]
+    estimated = sum(1 for e in sessions if e["cost_basis"] == "estimate")
+    note = f"usage store, {estimated} of {len(sessions)} sessions estimated"
+    if len(priced) < total:
+        note += f"; over {len(priced)} of {total} merged PRs"
+    return f"{sum(e['cost_usd'] for e in sessions) / len(priced):.2f} ({note})", tokens_line
 
 
 def cmd_stats(args: argparse.Namespace) -> int:

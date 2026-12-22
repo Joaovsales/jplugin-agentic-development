@@ -273,5 +273,25 @@ assert_contains "$NEWER" "# fix the export button # All done. # exec_command # 1
   "codex: prompts leave the injected context out; assistant text, tool calls, results, cwd and branch are read"
 assert_contains "$OLDER" "# add a quiet flag # [ROUTE] lane=feature | chain=/plan # shell # 1 # /work/older # main" \
   "codex: an older rollout's user_message is its prompt"
+CX_DIR="$(fixture_dir)"
+{
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:00Z", "type": "session_meta", "payload": {"id": "0199a000-0000-7000-8000-000000000003", "cwd": "/work/x"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:01Z", "type": "turn_context", "payload": {"model": "gpt-5-codex"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:02Z", "type": "event_msg", "payload": {"type": "user_message", "message": "once"}}'
+  printf '%s\n' '{"timestamp": "2025-10-02T09:00:02Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "UserMessage", "content": [{"type": "text", "text": "once"}]}}}'
+  for t in 2500 300 800; do
+    printf '{"timestamp": "2025-10-02T09:00:03Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": %s, "cached_input_tokens": 0, "output_tokens": 0}}}}\n' "$t"
+  done
+} > "$CX_DIR/rollout-2025-10-02T09-00-00-0199a000-0000-7000-8000-000000000003.jsonl"
+CX_RESUMED="$("$TEST_PYTHON" - "$REPO/.agents/skills/eval/scripts" "$CX_DIR"/rollout-*.jsonl <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import read_transcript as rt
+t = rt.parse_transcript(sys.argv[2])
+print(t.usage_by_model["gpt-5-codex"]["input"], "|".join(p.text for p in t.prompts))
+PY
+)"
+assert_eq "3300 once" "$CX_RESUMED" \
+  "codex: a total that goes back (a resume) counts afresh from zero, and a prompt logged by two event kinds counts once"
 
 finish

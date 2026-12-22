@@ -71,8 +71,9 @@ run-ledger: cost_per_merged_pr=<usd> (usage store, <e> of <s> sessions estimated
 run-ledger: tokens_per_merged_pr=input:<n> output:<n> cache_read:<n> cache_write:<n> | unknown — <reason>
 ```
 
-`<reason>` is one of `no usage store (pass --usage)`, `no merged PRs`, or
-`usage missing on <k> of <n> merged PRs`. The token classes are the recap's
+`<reason>` is one of `no usage store (pass --usage)`, `no merged PRs`,
+`usage missing on <k> of <n> merged PRs`, or, for the cost when every PR that
+has usage has an unpriced line, `unpriced on <k> of <n> merged PRs`. The token classes are the recap's
 four, not the ledger's former five.
 
 ## The join

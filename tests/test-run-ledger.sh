@@ -218,7 +218,7 @@ assert_contains "$output" "tokens_per_merged_pr=input:6 output:10 cache_read:16 
   "an unpriced session's tokens still count: a price is not needed to count them (#574)"
 rm "$L/V1.json"
 ledger stats --ledger "$L" --usage "$U"
-assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "with no priced PR the cost is unknown with the count"
+assert_contains "$output" "cost_per_merged_pr=unknown — unpriced on 1 of 3 merged PRs" "with no priced PR the cost says the usage it has is unpriced"
 assert_contains "$output" "tokens_per_merged_pr=input:1 output:1 cache_read:1 cache_write:1 (over 1 of 3 merged PRs)" \
   "the unpriced PR alone still gives the tokens"
 rm "$L/W1.json"
@@ -263,8 +263,8 @@ ledger decide --ledger "$L" --run-id CX1 --result merged
 ledger stats --ledger "$L" --usage "$DATA/.pending/laptop-codex/light.jsonl"
 assert_contains "$output" "tokens_per_merged_pr=input:2200 output:100 cache_read:800 cache_write:0" \
   "a Codex session's tokens are known: input less cached, cached as cache_read"
-assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 1 of 1 merged PRs" \
-  "a Codex model the price table lacks leaves the cost unknown"
+assert_contains "$output" "cost_per_merged_pr=unknown — unpriced on 1 of 1 merged PRs" \
+  "a Codex model the price table lacks leaves the cost unknown, as unpriced"
 end_case
 
 begin_case "the join reads the recap's line shape"
