@@ -212,11 +212,18 @@ ledger decide --ledger "$L" --run-id W1 --result merged
 ledger record --ledger "$L" --branch n --base dddddddddddd --run-id N1
 ledger decide --ledger "$L" --run-id N1 --result merged
 ledger stats --ledger "$L" --usage "$U"
-assert_contains "$output" "over 1 of 4 merged PRs" "an unpriced session and a run with no session are missing too, never zero"
+assert_contains "$output" "cost_per_merged_pr=2.00 (usage store, 0 of 1 sessions estimated; over 1 of 4 merged PRs)" \
+  "an unpriced session and a run with no session are missing from the cost, never zero"
+assert_contains "$output" "tokens_per_merged_pr=input:6 output:10 cache_read:16 cache_write:20 (over 2 of 4 merged PRs)" \
+  "an unpriced session's tokens still count: a price is not needed to count them (#574)"
 rm "$L/V1.json"
 ledger stats --ledger "$L" --usage "$U"
-assert_contains "$output" "cost_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "with no known PR the cost is unknown with the count"
-assert_contains "$output" "tokens_per_merged_pr=unknown — usage missing on 3 of 3 merged PRs" "and the tokens too"
+assert_contains "$output" "cost_per_merged_pr=unknown — unpriced on 1 of 3 merged PRs" "with no priced PR the cost says the usage it has is unpriced"
+assert_contains "$output" "tokens_per_merged_pr=input:1 output:1 cache_read:1 cache_write:1 (over 1 of 3 merged PRs)" \
+  "the unpriced PR alone still gives the tokens"
+rm "$L/W1.json"
+ledger stats --ledger "$L" --usage "$U"
+assert_contains "$output" "tokens_per_merged_pr=unknown — usage missing on 2 of 2 merged PRs" "with no PR that has lines the tokens are unknown too"
 end_case
 
 begin_case "usage store refusals"
@@ -234,6 +241,30 @@ for bad in 'not json' '{"session_id":"S","cost_usd":-1,"cost_basis":"list","toke
   assert_refused 1 "$U/x.jsonl:2" "a malformed session line is refused, naming its file and line: $bad" -- \
     "$PY" "$SCRIPT" stats --ledger "$L" --usage "$U"
 done
+end_case
+
+begin_case "a Codex session"
+# #574: a Codex rollout (tests/fixtures/codex/, captured from Codex CLI 0.179.0)
+# reaches the ledger as every session does: the recap's local reader writes its
+# line under the id the rollout names, which is `$CODEX_THREAD_ID` inside Codex,
+# and `stats --usage` joins it. Codex models have no price, so the tokens are
+# known and the cost stays unknown.
+RECAP="$(under_test .agents/skills/session-recap/scripts/session_recap.py)"
+CODEX_ID="0199f0c1-7a3e-7d20-9b6c-5c0de5f00001"
+DATA="$(fixture_repo)"    # the recap fetches its data repository first, so it needs a remote
+git clone -q --bare "$DATA" "$BOX/codex-remote.git" 2>/dev/null && git -C "$DATA" remote add origin "$BOX/codex-remote.git"
+SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" window --data "$DATA" --source laptop-codex --kind local --tz America/Sao_Paulo >/dev/null
+run env SESSION_RECAP_NOW="2026-12-15T12:00:00Z" "$PY" "$RECAP" local --data "$DATA" --source laptop-codex --root "$(under_test tests/fixtures/codex/sessions)"
+assert_exit 0 "the recap's local reader reads a Codex sessions root"
+L="$BOX/codex-ledger"
+ledger record --ledger "$L" --branch cx --base aaaaaaaaaaaa --run-id CX1 --session "$CODEX_ID"
+assert_exit 0 "record takes the Codex session id"
+ledger decide --ledger "$L" --run-id CX1 --result merged
+ledger stats --ledger "$L" --usage "$DATA/.pending/laptop-codex/light.jsonl"
+assert_contains "$output" "tokens_per_merged_pr=input:2200 output:100 cache_read:800 cache_write:0" \
+  "a Codex session's tokens are known: input less cached, cached as cache_read"
+assert_contains "$output" "cost_per_merged_pr=unknown — unpriced on 1 of 1 merged PRs" \
+  "a Codex model the price table lacks leaves the cost unknown, as unpriced"
 end_case
 
 begin_case "the join reads the recap's line shape"
@@ -366,6 +397,60 @@ PY
 ledger record --ledger "$L" --branch g9 --base "$B" --pr 9
 assert_refused 1 "could not read PR #9" "a PR GitHub cannot report stops stats instead of counting it open" -- \
   env PATH="$STUB:$PATH" "$PY" "$SCRIPT" stats --ledger "$L" --github
+end_case
+
+begin_case "lane (specs/go-lane-record.md)"
+R="$(fixture_repo)"
+GO="$(under_test .agents/skills/go/SKILL.md)"
+# The example key line in /go § 2 is the format record reads: pin the two together.
+KEY="$(grep -m1 '^<!-- go lane=' "$GO")"
+assert_eq '<!-- go lane=investigate chain=how,why date=2026-12-22 -->' "$KEY" "/go's lane block example carries the key line"
+mkdir -p "$R/tasks"
+printf '## Lane: fix — old\n<!-- go lane=fix chain=debug,quality-gate,wrap-up-session date=2026-12-01 -->\n1. x\n' > "$R/tasks/todo.md"
+git -C "$R" add tasks/todo.md && git -C "$R" commit -qm base
+LB="$(git -C "$R" rev-parse HEAD)"
+LF="$R/runs/lane-x-${LB:0:12}.json"
+lrec() { run sh -c 'cd "$1" && shift && exec "$@"' sh "$R" "$PY" "$SCRIPT" record --ledger runs --branch lane/x --base "$LB" "$@"; }
+lane_of() { "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("lane"))' "$LF"; }
+lrec --lane-from tasks/todo.md
+assert_exit 0 "--lane-from records"
+assert_eq "None" "$(lane_of)" "a key line already at the base is not this branch's lane"
+printf '## Lane: plan — y\n%s\n1. y\n' "$KEY" >> "$R/tasks/todo.md"
+lrec --lane-from tasks/todo.md
+assert_eq "investigate" "$(lane_of)" "an uncommitted lane block added on the branch sets the lane"
+git -C "$R" commit -qam second
+printf '## Lane: fix — z\n<!-- go lane=fix chain=debug date=2026-12-22 -->\n' >> "$R/tasks/todo.md"
+git -C "$R" commit -qam third
+lrec --lane-from tasks/todo.md
+assert_eq "fix" "$(lane_of)" "the newest key line the branch added wins"
+git -C "$R" reset -q --hard "$LB"
+lrec --lane-from tasks/todo.md --pr 3
+assert_eq "fix" "$(lane_of)" "a later record with no key line added keeps the stored lane"
+lrec --lane perf
+assert_eq "perf" "$(lane_of)" "--lane sets the lane explicitly"
+rm "$R/tasks/todo.md"
+lrec --lane-from tasks/todo.md
+assert_eq "perf" "$(lane_of)" "a missing file adds no lane"
+printf '%s\n' "$KEY" > "$R/tasks/new.md"
+lrec --lane-from tasks/new.md
+assert_eq "investigate" "$(lane_of)" "every line of an untracked file is added"
+assert_refused 1 "is not a commit" "a base that is not a commit is refused" -- \
+  sh -c 'cd "$1" && shift && exec "$@"' sh "$R" "$PY" "$SCRIPT" record --ledger runs --branch lane/x \
+  --base deadbeefdeadbeef --lane-from tasks/new.md
+assert_refused 2 "is not a lane name" "a lane that is not a lane name is refused" -- \
+  "$PY" "$SCRIPT" record --ledger "$R/runs" --branch lane/x --base "$LB" --lane Fix_it
+assert_refused 2 "not allowed with" "--lane and --lane-from together are refused" -- \
+  "$PY" "$SCRIPT" record --ledger "$R/runs" --branch lane/x --base "$LB" --lane fix --lane-from x
+NOGIT="$BOX/nogit"; mkdir -p "$NOGIT"
+assert_refused 1 "--lane-from" "--lane-from outside a git work tree is refused, never skipped" -- \
+  env GIT_CEILING_DIRECTORIES="$BOX" sh -c 'cd "$1" && shift && exec "$@"' sh "$NOGIT" \
+  "$PY" "$SCRIPT" record --ledger runs --branch lane/x --base "$LB" --lane-from todo.md
+"$PY" -c 'import json,sys; p=sys.argv[1]; r=json.load(open(p)); r["lane"]="../x"; json.dump(r, open(p, "w"))' "$LF"
+assert_refused 1 "invalid lane" "a stored lane that is not a lane name is refused on load" -- \
+  "$PY" "$SCRIPT" stats --ledger "$R/runs"
+for doc in .agents/skills/wrap-up-session/SKILL.md .agents/skills/build/references/run-ledger.md; do
+  assert_file_contains "$(under_test "$doc")" "--lane-from tasks/todo.md" "$doc records the run with the /go lane"
+done
 end_case
 
 begin_case "review regressions"

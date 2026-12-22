@@ -9,7 +9,7 @@ for tree in .agents; do
   build="$tree/skills/build/SKILL.md"
   verify="$tree/skills/verify-evidence/SKILL.md"
   wrap="$tree/skills/wrap-up-session/SKILL.md"
-  prompt="$tree/skills/wrap-up-session/references/routine-prompts/fix.md"
+  prompt="$tree/skills/task-registry/routine-prompts/fix.md"
 
   assert_file_matches "$debug" '^### Canonical unattended escalation owner' \
     "AC2: $tree/debug defines one escalation owner"

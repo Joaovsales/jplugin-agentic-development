@@ -15,6 +15,8 @@ Where a routine *lives* is out of scope: an Orca prompt, a Docker job, a Claude
 skill, a shell script — any host works, because this document is the whole
 contract. What is emphatically **in** scope is the step list, for the reason in
 *The step ledger* below.
+The prompt each host runs is one file per routine in
+`<jplugin root>/skills/task-registry/routine-prompts/`.
 
 ## Why there is no autonomy computation
 
@@ -59,15 +61,12 @@ daily for consumers and weekly for producers.
 
 ### `build` is deferred and must not be scheduled
 
-`build`'s selector needs `blockedBy` read through `/task-registry`, and the
-GitHub provider does not request that field — it hardcodes
-`native_dependencies=False` on the deliberate grounds that claiming an inferred
-link as native is the one thing capability degradation must never do.
+`build`'s selector needs `blockedBy` read through `/task-registry`. The GitHub
+provider reads GitHub's native blocked-by links into the same blockers
+`depends-on:` metadata fills (#97), so every routine already skips an issue with
+an open native blocker. **#98** tracks the `build` routine itself.
 
-- **#97** revisits that capability with a runtime probe.
-- **#98** tracks the `build` routine itself.
-
-Until both land, a `routine/build/...` branch parses and round-trips correctly
+Until it lands, a `routine/build/...` branch parses and round-trips correctly
 but no scheduler fires it. The branch parser is general over routine names, so
 adding `build` never touches the regex — but it is not a documentation-only
 change either. A new routine is a new lane file with `routine:` set in
@@ -360,8 +359,8 @@ and carries last week's still-open PR forward into the new one. A week where not
 
 Listed so the deferral is legible, not so it can be run. Identical to `improve`
 except that step 4a reads the merged linked spec instead of writing one, and
-selection additionally requires `blockedBy` to be empty — the capability #97
-tracks.
+selection additionally requires `blockedBy` to be empty — the blockers #97
+reads.
 
 ## Producers
 

@@ -664,12 +664,9 @@ SK="$(tr -s '[:space:]' ' ' < "$SKILL")"
 assert_prose_contains "$SKILL" "**Input:** one argument, the path to a spec" "AC7: the skill takes one argument"
 assert_prose_contains "$SKILL" "Run these steps in this order, and nothing before step 1: 1. **Begin.** \`python3 <this skill>/scripts/spec_review.py begin <spec>\`" \
   "AC7: begin is the first thing the skill does"
-assert_contains "$SK" 'Read `<this skill>/../../references/finding-model.md`, the copy installed with this skill' "AC7: finding-model.md is read beside the skill"
-assert_contains "$SK" "project's vendored references directory is never read" "AC7: the project's copy is never read"
-assert_contains "$SK" 'review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin' \
-  "AC7: a missing finding-model.md beside the skill prints the refusal"
+assert_contains "$SK" 'review-dispatch-contract.md` § *Item 7 is read, not remembered*. When it refuses' \
+  "AC7: finding-model.md is read beside the skill, as the contract's item-7 rule says (#498)"
 assert_contains "$SK" 'record the review as `not run` with the reason `finding-model.md not found beside this skill — reinstall jplugin`' "AC7: a missing reference is recorded as not run"
-assert_contains "$SK" "paste its § *Emission format* into the prompt verbatim" "AC7: the emission format is pasted verbatim"
 assert_contains "$SK" "Dispatch a general agent in a **fresh context, never a fork**" "AC7: a general agent is dispatched in a fresh context, never a fork"
 assert_contains "$SK" "§ *Agents*" "AC7: the agent per harness is read from model-routing.md § Agents, not named here"
 assert_not_contains "$SK" "\`critic\`" "AC7: no retired persona is named (#572)"

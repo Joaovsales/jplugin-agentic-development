@@ -17,7 +17,10 @@ the call, as the session recap keys it:
 `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}` on Claude Code. A
 cloud or project session's remote id is the `cse_…` id the recap's project
 reader stores; a local session has none, and its transcript id is the one the
-local reader stores. Where the harness exposes no id (Pi, Codex), mint one at
+local reader stores. On Codex it is `$CODEX_THREAD_ID`, the id the session's
+rollout is named by, which the local reader stores for a Codex root. On Pi pass
+`$PI_SESSION_ID`, the header id of the session file the local reader stores
+when it reads `~/.pi/agent/sessions`. Where the harness exposes no id, mint one at
 the first ledger write of the session
 (`python3 -c 'import uuid; print(uuid.uuid4())'`) and pass the same one to every
 later write. `record` stores only the id in the run's `sessions`, once however
@@ -101,7 +104,8 @@ pull request exists, with the same `record`:
 
 ```bash
 python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" \
-  --base "$(git merge-base <base-branch> HEAD)" --session <id> [--pr <n>] [--spec <path>]
+  --base "$(git merge-base <base-branch> HEAD)" --session <id> --lane-from tasks/todo.md \
+  [--pr <n>] [--spec <path>]
 ```
 
 - **No `--slice`.** A run with an empty `slices` list is valid and counted; a
@@ -113,6 +117,12 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
   session's id.
 - `--pr <n>` once the pull request exists. A pushed branch whose `pr:` failed
   still records, without it.
+- `--lane-from tasks/todo.md` stores `lane`, the lane of the newest
+  `<!-- go lane=… -->` key line `/go` added on this branch (`/go` § *2. Record*):
+  the working tree is diffed against `--base`, so a block not yet committed
+  counts and blocks merged branches left behind do not. With none added — a
+  build session started from a build prompt, a routine — the stored lane stays,
+  or the record has none.
 - Pass `--spec` only when the session has a spec and no earlier record carries
   it.
 

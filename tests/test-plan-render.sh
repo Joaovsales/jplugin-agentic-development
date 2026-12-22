@@ -38,11 +38,29 @@ assert_failure fail-duplicate-id 8 "duplicate ID D3"
 assert_failure fail-flow-line 7 "unsupported flow line"
 assert_failure fail-sequence-end 8 "end without alt"
 assert_failure fail-question-blocks 7 "slice 9"
+assert_contains "$output" "fail-question-blocks.md:8: Open questions Blocks must list numbers" "failures: a bad Blocks row does not hide another row's missing slice"
 assert_failure fail-build-cycle 7 "cycle"
 assert_failure fail-ac-duplicate 6 "duplicate ID AC1"
 # the page refuses the Blocked by cells /slice validate refuses: one grammar for both
 assert_failure fail-blocked-by 8 "Blocked by"
 assert_failure fail-flow-empty 7 "empty node name"
+
+printf '\n--- failures: every malformed row and section is refused in one run, and --check writes nothing ---\n'
+render fail-many
+assert_eq "1" "$status" "failures: fail-many exits 1"
+assert_contains "$output" "fail-many.md:7: Decisions status must be settled or open, got 'proposed'" "failures: fail-many names the first Decisions refusal"
+assert_contains "$output" "fail-many.md:8: Decisions status must be settled or open, got 'maybe'" "failures: and the second bad row of the same table"
+assert_contains "$output" "fail-many.md:15: Build Order Blocked by must list slice numbers, got '1 to 5'" "failures: and the Build Order refusal"
+assert_contains "$output" "fail-many.md:21: Open questions Blocks must list numbers, got 'the build'" "failures: and the Open questions refusal"
+assert_eq "7 8 15 21" "$(printf '%s\n' "$output" | sed -n 's/^fail-many\.md:\([0-9]*\): .*/\1/p' | tr '\n' ' ' | sed 's/ $//')" "failures: one line per refusal, in spec-line order"
+assert_file_absent "$TMP/fail-many.html" "failures: fail-many writes no file"
+mkdir -p "$TMP/check" && cp "$FIX/fail-many.md" "$FIX/full.md" "$TMP/check/"
+run in_dir "$TMP/check" "$TEST_PYTHON" "$RENDER" --check fail-many.md
+assert_eq "1" "$status" "check: --check on a malformed spec exits 1"
+assert_eq "4" "$(printf '%s\n' "$output" | grep -c '^fail-many.md:[0-9]*: ')" "check: --check lists every refusal with file:line"
+run in_dir "$TMP/check" "$TEST_PYTHON" "$RENDER" --check full.md
+assert_eq "0" "$status" "check: --check on a well-formed spec exits 0"
+assert_eq "fail-many.md full.md" "$(ls "$TMP/check" | tr '\n' ' ' | sed 's/ $//')" "check: --check writes nothing"
 
 render legacy
 assert_eq "0" "$status" "render: legacy exits 0"
@@ -84,7 +102,7 @@ assert_contains "$PAGE" 'chip-settled' "legacy: 'settled (operator pick)' reads 
 printf '\n--- theme: the jplugin plan theme is inlined; no design-stack install or project DESIGN.md is read ---\n'
 THEME="$REPO_ROOT/design/plan-theme"
 PAGE="$(cat "$TMP/legacy.html" 2>/dev/null)"
-assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines design/plan-theme/plan.css"
+assert_contains "$PAGE" '/* jplugin plan theme' "theme: the page inlines .agents/references/jplugin-theme.css"
 assert_contains "$PAGE" 'prefers-color-scheme: dark' "theme: the theme carries dark tokens"
 assert_contains "$PAGE" '--paper:' "theme: the theme defines its paper token"
 assert_contains "$PAGE" '@media print' "theme: the theme carries print rules"
@@ -97,6 +115,17 @@ assert_not_contains "$(cat "$TMP/project/page.html" 2>/dev/null)" 'PROJECT-DESIG
 mkdir -p "$TMP/bare" && cp "$FIX/legacy.md" "$TMP/bare/legacy.md"
 (cd "$TMP/bare" && "$TEST_PYTHON" "$RENDER" legacy.md -o page.html >/dev/null 2>&1)
 assert_eq "$(md5sum < "$TMP/bare/page.html")" "$(md5sum < "$TMP/project/page.html")" "theme: the page is identical with or without a project DESIGN.md"
+# An install laid out like ~/.agents (skills/ beside references/, no repository
+# root around it) renders under `python3 -I`, which leaves the script's own
+# directory off sys.path, so the renderer must find its sibling modules itself.
+mkdir -p "$TMP/consumer/.agents/skills" "$TMP/consumer/.agents/references" "$TMP/consumer/specs"
+cp -R "$(dirname "$(dirname "$RENDER")")" "$TMP/consumer/.agents/skills/visual-plan"
+cp "$REPO_ROOT/.agents/references/jplugin-theme.css" "$TMP/consumer/.agents/references/"
+cp "$FIX/legacy.md" "$TMP/consumer/specs/legacy.md"
+run in_dir "$TMP/consumer" "$TEST_PYTHON" -I .agents/skills/visual-plan/scripts/plan_render.py specs/legacy.md -o specs/legacy.plan.html
+assert_eq "0" "$status" "theme: an ~/.agents-shaped install renders under python3 -I with no design/ directory"
+assert_contains "$(cat "$TMP/consumer/specs/legacy.plan.html" 2>/dev/null)" '/* jplugin plan theme' "theme: that install inlines the shared theme"
+assert_file_absent "$TMP/consumer/.agents/skills/visual-plan/scripts/__pycache__" "theme: the render leaves no __pycache__ in the skill"
 # Lowercased through tr: `grep -i` aborts on multibyte input under Git Bash.
 SCRIPTS_LC="$(cat "$REPO_ROOT"/.agents/skills/visual-plan/scripts/*.py | tr 'A-Z' 'a-z')"
 for scripts_needle in 'design.md' 'design-stack' '.claude/skills' 'impeccable' 'taste'; do
@@ -601,6 +630,14 @@ for heading in '## Summary' '## Risks' '## Open questions'; do
   assert_file_contains "$REPO_ROOT/.agents/skills/plan/SKILL.md" "$heading" "template: /plan's template offers $heading"
 done
 assert_file_contains "$REPO_ROOT/.agents/skills/plan/SKILL.md" '- AC1:' "template: /plan's criteria carry AC ids"
+
+VP_SKILL="$REPO_ROOT/.agents/skills/visual-plan/SKILL.md"
+printf '\n--- contract: the table grammar the renderer enforces is written down for spec authors ---\n'
+for needle in '## Table contract' '`settled` or `open`' 'bare slice numbers, comma-separated' 'never prose such as `1 to 5`' 'never prose such as `the build`' '`H`, `M` or `L`' '`AC<n>: <text>`' 'plan_render.py --check'; do
+  assert_file_contains "$VP_SKILL" "$needle" "contract: visual-plan SKILL.md states $needle"
+done
+assert_file_contains "$VP_SKILL" 'written by hand' "contract: /visual-plan triggers on a hand-written spec presented for approval"
+assert_file_contains "$REPO_ROOT/AGENTS.md" 'Before asking approval of any spec, however written, run `/visual-plan`.' "contract: AGENTS.md ties any spec approval to the visual plan"
 
 for heading in '## Palette' '## Typography' '## Layout' '## Motion' '## Accessibility' '## Component vocabulary' '## Authoring record'; do
   assert_file_contains "$THEME/DESIGN.md" "$heading" "theme: design/plan-theme/DESIGN.md has $heading"

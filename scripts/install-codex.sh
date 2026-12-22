@@ -60,7 +60,20 @@ PYTHON_BIN="$("$PYTHON_BIN" -c 'import sys; print(getattr(sys, "_base_executable
 RENDER_ARGS=(--agents "$CODEX_HOME/agents" --config "$CODEX_HOME/config.toml")
 if [ -n "$MODE" ]; then RENDER_ARGS+=("$MODE"); fi
 "$PYTHON_BIN" "$RENDERER" "${RENDER_ARGS[@]}"
+# The lifecycle hook commands, merged into $CODEX_HOME/hooks.json by the real run
+# and reported, without writing, by --preview.
+printf -v start_hook '%q %q' "$PYTHON_BIN" \
+  "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py"
+printf -v compact_hook 'bash %q' \
+  "$CODEX_HOME/hooks/jplugin-agentic-development-pre-compact.sh"
+printf -v end_hook 'bash %q' \
+  "$CODEX_HOME/hooks/jplugin-agentic-development-session-end.sh"
+merge_hooks() {
+  "$PYTHON_BIN" "$RENDERER" --merge-hooks "$CODEX_HOME/hooks.json" \
+    "$start_hook" "$compact_hook" "$end_hook" "$@"
+}
 if [ "$MODE" = --preview ]; then
+  merge_hooks --preview
   bash "$REPO_DIR/scripts/prune-superseded.sh" --list "$REPO_DIR" "$AGENTS_HOME/skills" .agents/skills
   exit 0
 fi
@@ -98,14 +111,6 @@ chmod +x \
   "$CODEX_HOME/hooks/jplugin-agentic-development-session-end.sh" \
   "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py"
 
-printf -v start_hook '%q %q' "$PYTHON_BIN" \
-  "$CODEX_HOME/hooks/jplugin-agentic-development-session-start.py"
-printf -v compact_hook 'bash %q' \
-  "$CODEX_HOME/hooks/jplugin-agentic-development-pre-compact.sh"
-printf -v end_hook 'bash %q' \
-  "$CODEX_HOME/hooks/jplugin-agentic-development-session-end.sh"
-"$PYTHON_BIN" "$RENDERER" --merge-hooks "$CODEX_HOME/hooks.json" \
-  "$start_hook" "$compact_hook" "$end_hook"
-
-printf 'merged lifecycle hooks in %s\n' "$CODEX_HOME/hooks.json"
-printf 'Review installed hooks with /hooks before enabling them.\n'
+# The renderer names each hook it adds or changes for review in /hooks, and any
+# suspected duplicate handler for the user to disable there; it trusts nothing.
+merge_hooks

@@ -61,8 +61,8 @@ blocking. Then run `/memory-maintain` (it self-gates).
 A bug found this session gets a `tasks/solutions/bugs/` document (status `open`,
 per `/debug`'s template); a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker.
 If `tasks/project-context.md` exists and the manifests, new directories or
-`git diff --name-only <base-branch>...HEAD` diverge from its `[ARCHITECTURE]` or
-`[CONVENTIONS]`, update it and flag the affected PRD sections for review.
+`git diff --name-only <base-branch>...HEAD` diverge from its `[ARCHITECTURE]`,
+update it and flag the affected PRD sections for review.
 
 ### Shortcut ledger
 
@@ -144,7 +144,7 @@ Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 
 | Result | Action |
 |--------|--------|
-| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and from gate round 3 (`/quality-gate` § *Rounds*) list the receipt's unresolved findings under `Known limits` |
+| `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and record the findings it left unfixed as tasks (`references/closure-actions.md` § *Review debt*) |
 | `receipt: stale record-only base <sha> (tasks/** only)` | Follow `references/closure-actions.md` § *Record-only closure*. The closure loop checks the PR target merge-base before running the full suite. |
 | `receipt: stale verdict HOLD` | The gate already reviewed this tree and left a HOLD — see *Approving a HOLD*. Never re-run the gate for it |
 | `receipt: stale diff-changed parent <fp> delta <path> ...` | Invoke `/quality-gate --scope <delta paths> --parent <fp>` **once** |
@@ -155,7 +155,7 @@ run `receipt.py check` again and trust that second result, not the gate's report
 
 | Second check | Action |
 |--------------|--------|
-| `valid GO` or `valid HOLD-approved` | Proceed to § *Full suite* |
+| `valid GO` or `valid HOLD-approved` | Record its review debt, as the first table says, then proceed to § *Full suite* |
 | `stale verdict HOLD` | *Approving a HOLD* |
 | any other `stale <reason>` (a `STOP` verdict included), or the gate reported `Receipt: none` | STOP wrap-up: report the reason, commit nothing, and end through § *Terminal PR assertion* |
 
@@ -221,7 +221,7 @@ from `references/routines.md` § *Draft and linkage*, with the executed step lis
 --body-file <draft>` and repair what it lists (§ *PR re-sync* there), then run
 `python3 <this skill>/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*).
 
-**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" --session <id> [--pr <n>]` — `<id>` is `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}`, the id the session recap keys its private usage on, or on a harness without one the id this session minted at its first ledger write (`<this skill>/../build/references/run-ledger.md` § *The session*); no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. When `git status --porcelain tasks/runs/` shows a change, commit the record alone (`chore(tasks): record the run`) and push it with § *Commit and push* step 2's command, so it merges with the PR: CI's `wrap-up-check` reads a PR with no record as one that skipped wrap-up. That push is the last one: it neither re-syncs the PR nor records the run again. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; `run_ledger.py stats --github` reads the merge from GitHub, so nobody records it.
+**A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" --session <id> --lane-from tasks/todo.md [--pr <n>]` — `<id>` is `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}`, the id the session recap keys its private usage on, `$CODEX_THREAD_ID` on Codex, `$PI_SESSION_ID` on Pi, or on a harness without one the id this session minted at its first ledger write (`<this skill>/../build/references/run-ledger.md` § *The session*); `--lane-from` stores the lane of the newest `/go` key line this branch added there, and nothing when it added none; no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. When `git status --porcelain tasks/runs/` shows a change, commit the record alone (`chore(tasks): record the run`) and push it with § *Commit and push* step 2's command, so it merges with the PR: CI's `wrap-up-check` reads a PR with no record as one that skipped wrap-up. That push is the last one: it neither re-syncs the PR nor records the run again. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; `run_ledger.py stats --github` reads the merge from GitHub, so nobody records it.
 
 CI's `wrap-up-check` workflow (`scripts/pr_wrapup_check.py`) fails a PR that changes code without this run record in its diff and the `Quality receipt:` line in its body; a change too small for the gate passes with a body line `Wrap-up: skipped — <reason>` instead.
 
@@ -279,6 +279,7 @@ Session wrapped up.
 - Tasks: [X completed, Y pending]
 - Bugs: [N opened, N closed, N still verified — <paths> / no changes]
 - Quality receipt: [<verdict> · <fp8> · policy <v> — reused / <verdict> · <fp8> · policy <v> — re-entered at <full|delta> scope]
+- Review debt: [the `review-debt:` line `review_debt.py` printed]
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]

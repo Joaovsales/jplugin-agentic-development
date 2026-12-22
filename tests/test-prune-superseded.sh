@@ -103,4 +103,43 @@ assert_contains "$OUT" "has no full git history" "no git: says why nothing was c
 run bash "$PRUNE" "$T" "$H7" .agents --keep
 assert_exit 2 "usage: --keep without a path is refused"
 
+# A CRLF checkout: path-scoped attributes write the installed copy with CRLF,
+# and it still matches the LF blob the template shipped (#553). A hash without
+# --path reads the installed file's own path, misses the attribute, and keeps it.
+printf '.agents/** text eol=crlf\n' > "$T/.gitattributes"
+git -C "$T" config core.safecrlf false
+mkdir -p "$T/.agents/crlf"; printf 'line one\nline two\n' > "$T/.agents/crlf/doc.md"
+commit v6
+git -C "$T" rm -rq .agents/crlf
+commit v7
+H8="$(fixture_dir)"; mkdir -p "$H8/crlf"; printf 'line one\r\nline two\r\n' > "$H8/crlf/doc.md"
+bash "$PRUNE" "$T" "$H8" .agents >/dev/null 2>&1
+assert_file_absent "$H8/crlf/doc.md" "crlf: an unchanged copy from a CRLF checkout is removed"
+
+# The shared history helpers install.sh calls for retired personas.
+. "$REPO/scripts/template-history.sh"
+mkdir -p "$T/.agents/agents"; printf 'persona v1\n' > "$T/.agents/agents/p.md"
+commit v8
+H9="$(fixture_dir)"; printf 'persona v1\r\n' > "$H9/p.md"
+assert_true "shipped copy: a CRLF copy matches through the path's attributes" -- \
+  template_shipped_copy "$T" "$H9/p.md" .agents/agents/p.md
+printf 'mine\n' > "$H9/mine.md"
+assert_false "shipped copy: a file the template never shipped there does not match" -- \
+  template_shipped_copy "$T" "$H9/mine.md" .agents/agents/p.md
+# A version that only a merge commit carried (a conflict resolution) still counts.
+git -C "$T" checkout -qb side
+printf 'persona side\n' > "$T/.agents/agents/p.md"; commit side
+git -C "$T" checkout -q -
+printf 'persona main\n' > "$T/.agents/agents/p.md"; commit main
+git -C "$T" -c user.name=t -c user.email=t@t -c commit.gpgsign=false merge -q side >/dev/null 2>&1 || true
+printf 'persona merged\n' > "$T/.agents/agents/p.md"; commit merged
+printf 'persona merged\n' > "$H9/merged.md"
+assert_true "shipped copy: a version only a merge carried matches" -- \
+  template_shipped_copy "$T" "$H9/merged.md" .agents/agents/p.md
+assert_contains "$(template_deleted_paths "$T" .agents)" ".agents/crlf/doc.md" \
+  "deleted paths: a deleted file is listed"
+assert_eq "not a git checkout" "$(template_history_missing "$NOGIT")" "history: a plain directory is not a checkout"
+assert_eq "shallow clone" "$(template_history_missing "$SHALLOW")" "history: a shallow clone is named"
+assert_false "history: a full clone has nothing missing" -- template_history_missing "$T"
+
 finish

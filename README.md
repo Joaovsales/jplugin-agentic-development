@@ -8,7 +8,7 @@ A reusable, project-agnostic configuration system that enforces **spec-driven, t
 
 | Layer | What it does |
 |-------|-------------|
-| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, Clean Code, SOLID, quality gate — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
+| **AGENTS.md** (managed block) | Core rules: Spec → Plan → Build workflow, quality gate, and where the design standards live — one file read by Claude Code (through the `@AGENTS.md` line in `CLAUDE.md`), Pi and Codex; `/sync` rewrites only the block |
 | **Skills** (`.agents/skills/`) | Cross-harness workflows for planning, building, verification, review, learning, synchronization, and project-specific verification recipes |
 | **Agents** | None of its own: skills dispatch general agents by tier and name the brief they follow (`.agents/references/model-routing.md`) |
 | **Hooks** (`.agents/hooks/`) | Session banner, checkpoint flush and unpushed-commit warning, registered once by the plugin's `hooks/hooks.json` |
@@ -38,8 +38,16 @@ while retaining an existing user override. It writes no `~/.codex/AGENTS.md`: th
 Codex through the managed block `/sync` writes into each project's `AGENTS.md`
 (a block an earlier adapter rendered into `~/.codex/AGENTS.md` is offered for
 removal by `install.sh`). Existing personal content is preserved and rerunning
-the command is idempotent. Review the hook commands with Codex's `/hooks` command
-before enabling them.
+the command is idempotent. The hook merge names each hook it adds or changes:
+Codex skips those until you trust them in `/hooks`, and the installer approves
+nothing. A pre-rename registration of this adapter is replaced where it stands,
+so the hooks around it keep their positions (when a second copy has to go, the
+hooks it moved are named for review too), and the previous file is kept as
+`~/.codex/hooks.json.jplugin-backup` to undo the change. Other lifecycle scripts
+that look like an older workflow handler (`workflow_session_start.py` and the
+like, which no jplugin release installed) are listed and never edited: if one
+duplicates the jplugin handler for its event, disable that exact entry in
+`/hooks`.
 
 A personal agent file with the same name as a tier role is preserved, and the
 install stops until you rename or remove it.
@@ -140,10 +148,13 @@ tasks/solutions/         ← typed learning store (schema in its README.md)
 tasks/history.md         ← session narrative log
 tasks/concepts.md        ← concept glossary (swept once by /memory-maintain, then accreted)
 specs/                   ← feature specification directory
+docs/conventions.md      ← empty template for the project's own conventions, read by /quality-gate
 AGENTS.md               ← project instructions for every harness (/sync adds the shared block)
 CLAUDE.md               ← the single line @AGENTS.md (Claude Code's import)
 .gitignore, .gitattributes, .ignore
 ```
+
+An existing project picks up a file added to the template later, such as `docs/conventions.md`, by re-running `install.sh`, which refreshes the installed copy of `project-template/`, and then `git scaffold`, which adds only what is missing.
 
 The installer also sets `git config --global init.templateDir ~/.git-templates` so new repositories receive the pre-push hook.
 
@@ -434,7 +445,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for a slice's Test first criteria and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
 | `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
 | `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
-| `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use after /plan has already written specs/<feature>.md. |  |
+| `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use before asking anyone to approve a spec, whether /plan wrote it or it was written by hand. |  |
 | `/visual-recap` | Turn a completed branch's git diff into a self-contained HTML visual recap — narrative, file-tree, and annotated key changes. Use after implementation to produce a richer review artifact than a plain diff. |  |
 | `/why` | Use for 'why does X work this way', 'why we picked Y', design rationale, regressions, postmortems, or data-backed thresholds. Returns a cited read on decisions and tradeoffs. Use how for runtime behavior. |  |
 | `/wrap-up-session` | Close the session — learnings, spec reconciliation, the quality-receipt check, the full suite, then a clean commit, push and pull request. Use at the end of any coding session. |  |
