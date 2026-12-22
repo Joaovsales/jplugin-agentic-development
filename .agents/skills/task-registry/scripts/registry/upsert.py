@@ -19,11 +19,13 @@ project already set.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Tuple
 
-from .index import IndexRefresh, load_task_index, refuse_problems, render_row
+from .config import FILE_INDEX, TRACKER_INDEX
+from .index import IndexRefresh, feature_issue_ref, is_pending, load_task_index, read_text, refuse_problems, render_row
 from .model import DEFAULT_KIND, Task, is_valid_id, slugify_id
 from .providers.base import ProviderError, ProviderUnavailable, preserve_labels
 from .routines import is_escalated
@@ -206,15 +208,25 @@ def _load_index(config, plan: Optional[str] = None, report_skipped: bool = False
     return refuse_problems(load_task_index(config.path, config.index_path, plan), report_skipped)
 
 
-def _sync_index(config, task: Task, *, refresh: Optional[IndexRefresh] = None, plan: Optional[str] = None) -> str:
+#: The index outcome of a write under a tracker index that found no row to refresh.
+NO_ROW = "no index row (the tracker is the index)"
+
+
+def _sync_index(
+    config, task: Task, *, refresh: Optional[IndexRefresh] = None, plan: Optional[str] = None, append: bool = True
+) -> str:
     """Add or refresh the one compact row that points at this task, in the file that holds it.
 
-    A new row goes to `plan` when the caller named the active plan file, else to `tasks/todo.md`.
+    A new row goes to `plan` when the caller named the active plan file, else to
+    `tasks/todo.md`. `append` false (a tracker index) only refreshes a row that
+    already holds the id, such as a plan's feature row, and never adds one.
     """
     index = _load_index(config, plan).writer_for(task.id)
     if refresh is not None:
         return index.apply_refresh(task.id, refresh)
     row = index.by_id(task.id)
+    if row is None and not append:
+        return NO_ROW
     if row is None:
         index.append_row(task)
         outcome = "row added"
@@ -251,6 +263,7 @@ def _upsert_task_result(
 
     config, provider = registry.config, registry.provider
     gate = provider.gate
+    tracker = getattr(registry, "index_owner", FILE_INDEX) == TRACKER_INDEX
     # Before the provider is touched at all. AC-19 requires the refusal to precede
     # *any* provider write, and the two index reads below are both incidental: one
     # is skipped on the external path, the other runs after `_persist`. Loading
@@ -266,6 +279,7 @@ def _upsert_task_result(
         published = row.task.external if row else None
         lookup = published if destination == EXTERNAL else None
         existing = _existing(target, task.id, lookup)
+        pending = _pending_record(config, gate, task.id) if tracker and destination == EXTERNAL else None
     except (ProviderError, ProviderUnavailable) as exc:
         line = f"upsert: cannot establish whether {task.id} already exists: {exc}"
         return UpsertResult(UpsertDisposition.FAILED, detail=str(exc), lines=(line,), code=1)
@@ -275,6 +289,10 @@ def _upsert_task_result(
         return preserved
     merge = _merge_blocker if preserve_existing else _merge
     merged, action = merge(existing, task)
+    if existing is None and pending is not None:
+        # Publishing a pending record: its body is the base the issue is created
+        # from, and a field this call leaves empty keeps the record's value.
+        merged, _ = merge(pending.with_(external=None), _filled_from(pending, task))
     # Pending local storage keeps the already-published issue address.
     if published is not None and published.provider == provider.name:
         merged = merged.with_(external=published)
@@ -295,7 +313,8 @@ def _upsert_task_result(
         # The applied line reports what happened ("created"); the preview reports
         # what would happen, and reads as a typo in the past tense.
         intent = {"created": "create", "updated": "update", "reopened": "reopen"}[action]
-        line = f"upsert: would {intent} {merged.id} ({destination}); index row would be synced"
+        sync = "no index row (the tracker is the index)" if tracker and row is None else "index row would be synced"
+        line = f"upsert: would {intent} {merged.id} ({destination}); {sync}"
         return UpsertResult(UpsertDisposition.PREVIEW, task=merged, detail=line, lines=(line,))
 
     if preserve_existing:
@@ -323,16 +342,93 @@ def _upsert_task_result(
         return _persist_failure(merged, destination, existing, exc)
 
     if preserve_existing:
-        return _structured_success(config, target, destination, action, written)
+        return _structured_success(config, target, destination, action, written, append=not tracker)
 
-    lines = [f"upsert: {action} {written.id} ({destination}); {_sync_index(config, written, refresh=refresh, plan=plan)}"]
+    index_outcome = _sync_index(config, written, refresh=refresh, plan=plan, append=not tracker)
+    lines = [f"upsert: {action} {written.id} ({destination}); {index_outcome}"]
+    code = 0
+    if tracker and destination == EXTERNAL:
+        code = _after_publication(config, target, written, plan, lines)
     if destination == LOCAL_PENDING:
         lines.append(
             f"upsert: external publication pending — {provider.name} "
             f"{'is unreachable' if not status.available else 'requires approval'}; "
             "the local record is canonical until it is published"
         )
-    return UpsertResult(UpsertDisposition(destination), task=written, readback=written, lines=tuple(lines), code=0)
+    return UpsertResult(UpsertDisposition(destination), task=written, readback=written, lines=tuple(lines), code=code)
+
+
+#: Body fields a publishing upsert takes from the pending record when it passes none.
+PENDING_BODY_FIELDS = (
+    "summary", "acceptance_criteria", "evidence", "reproduction", "proposed_fix", "spec_path", "source_path", "labels",
+)
+
+
+def _filled_from(pending: Task, incoming: Task) -> Task:
+    """`incoming` with each empty body field taken from `pending`."""
+    filled = {name: getattr(pending, name) for name in PENDING_BODY_FIELDS if not getattr(incoming, name)}
+    if incoming.kind == DEFAULT_KIND:
+        filled["kind"] = pending.kind
+    return incoming.with_(**filled)
+
+
+def _pending_record(config, gate, task_id: str) -> Optional[Task]:
+    """The unpublished `tasks/details/<id>.md` record of `task_id`, or None."""
+    local = _local_provider(config, gate)
+    reference = local.resolve_reference(task_id)
+    if reference is None:
+        return None
+    record = local.get_task(reference)
+    return record if is_pending(record) else None
+
+
+def _after_publication(config, provider, written: Task, plan: Optional[str], lines: List[str]) -> int:
+    """Under a tracker index: drop the published task's pending file, link its feature issue.
+
+    The pending file is deleted only after the issue reads back with this task's
+    id, so a task is never both published and pending, nor lost (D2, AC7). With
+    `--plan`, the issue becomes a sub-issue of the plan's feature issue (D3).
+    Returns the exit code: 1 when the readback or the link failed.
+    """
+    code = 0
+    try:
+        readback = provider.get_task(written.external) if written.external else None
+    except (ProviderError, ProviderUnavailable) as exc:
+        readback, code = None, 1
+        lines.append(f"upsert: readback of {written.id} failed, its pending record is kept: {exc}")
+    local = _local_provider(config, provider.gate)
+    reference = local.resolve_reference(written.id)
+    if readback is not None and readback.id == written.id and reference is not None:
+        if is_pending(local.get_task(reference)):
+            os.remove(config.path(reference.url))
+            lines.append(f"upsert: published {written.id}; removed its pending record {reference.url}")
+    if plan:
+        code = max(code, _link_feature(config, provider, written, plan, lines))
+    return code
+
+
+def _link_feature(config, provider, written: Task, plan: str, lines: List[str]) -> int:
+    """Make `written` a sub-issue of `plan`'s feature issue, when the plan links one."""
+    found = feature_issue_ref(read_text(config.path(plan)), written.spec_path)
+    if found is None:
+        lines.append(f"upsert: {plan} links no feature issue; {written.id} has no parent")
+        return 0
+    ref_text, feature_id = found
+    if feature_id == written.id or written.external is None:
+        return 0
+    try:
+        reference = provider.resolve_reference(ref_text)
+        if reference is None:
+            lines.append(f"upsert: {plan}'s feature link {ref_text} names no {provider.name} issue")
+            return 1
+        parent = Task(id=feature_id or slugify_id("issue", reference.id), title=ref_text, external=reference)
+        result = provider.link_parent(written, parent)
+    except (ProviderError, ProviderUnavailable) as exc:
+        lines.append(f"upsert: could not link {written.id} under {ref_text}: {exc}")
+        return 1
+    how = "sub-issue" if result.native else "parent metadata"
+    lines.append(f"upsert: linked {written.id} under {ref_text} ({how})")
+    return 0
 
 
 def _preserved_result(existing: Optional[Task], config) -> Optional[UpsertResult]:
@@ -355,7 +451,7 @@ def _persist_failure(task, destination, existing, exc: Exception) -> UpsertResul
     return UpsertResult(disposition, task=task, detail=str(exc), lines=(line,), code=1)
 
 
-def _structured_success(config, target, destination, action, written) -> UpsertResult:
+def _structured_success(config, target, destination, action, written, append: bool = True) -> UpsertResult:
     try:
         readback = _existing(target, written.id, written.external)
     except (ProviderError, ProviderUnavailable) as exc:
@@ -371,7 +467,7 @@ def _structured_success(config, target, destination, action, written) -> UpsertR
     preserved = _preserved_result(readback, config)
     disposition = preserved.disposition if preserved else UpsertDisposition(destination)
     try:
-        index_outcome = _sync_index(config, authoritative)
+        index_outcome = _sync_index(config, authoritative, append=append)
     except Exception as exc:
         line = f"upsert: {action} {written.id} ({destination}); index sync failed: {exc}"
         return UpsertResult(disposition, task=written, readback=authoritative, detail=str(exc), lines=(line,), code=1)

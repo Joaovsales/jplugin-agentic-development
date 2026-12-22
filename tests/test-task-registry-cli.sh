@@ -662,8 +662,11 @@ for id in new.fresh new.prewritten; do
   apply="$(fixture_github "$id" --title 'New issue' --summary 'Publication summary' --apply --approve 2>&1)"
   assert_eq "0" "$?" "upsert $id: creates the new GitHub issue"
   assert_contains "$apply" "created $id" "upsert $id: reports provider creation"
-  assert_eq "1" "$(grep -Fc "task-id: $id --> — Publication summary ([#" "$index")" \
-    "upsert $id: one row holds the supplied summary and new issue link"
+  # A declared GitHub provider is the index (specs/tracker-owned-index.md AC1):
+  # the fresh task gets no row, the prewritten one is refreshed with its link.
+  rows=1; [ "$id" = new.fresh ] && rows=0
+  assert_eq "$rows" "$(grep -Fc "task-id: $id --> — Publication summary ([#" "$index")" \
+    "upsert $id: a prewritten row holds the summary and new issue link; a fresh task adds none"
 done
 assert_eq "2" "$(grep -Ec 'POST .*fixture-repo/issues([[:space:]]|$)' "$F_PUBLICATION/gh.log")" \
   "upsert new issues: one creation each for the fresh and prewritten rows"

@@ -571,6 +571,66 @@ def load_task_index(
     return TaskIndexSet([primary, *plans], target)
 
 
+#: A details-file status that still asks for work.
+ACTIVE_STATUSES = ("open", "in_progress", "blocked")
+ISSUE_LINE_RE = re.compile(r"^>\s*Issue:\s*(?P<ref>\S+)")
+SLICE_HEADING_RE = re.compile(r"^###\s*Slice\s+\d+/\d+")
+PLAN_HEADING_RE = re.compile(r"^##\s+Plan:")
+SPEC_LINE_RE = re.compile(r"^>\s*Spec:\s*(?P<path>\S+)")
+
+
+def is_pending(task: Task, row: Optional[IndexRow] = None) -> bool:
+    """Whether a `tasks/details/<id>.md` record is unpublished work, not history.
+
+    The one predicate `list`, the hooks and `doctor` count with. A record is
+    history when it or its index row (`row`, the one holding its id, if any) is
+    done or cancelled, or when the row links it to a tracker issue: its status
+    then lives in that issue.
+    """
+    if task.status not in ACTIVE_STATUSES:
+        return False
+    if row is None:
+        return True
+    linked = row.task.external is not None and row.task.external.provider != "local"
+    return row.task.status in ACTIVE_STATUSES and not linked
+
+
+def feature_issue_ref(plan_text: str, spec_path: Optional[str] = None) -> Optional[Tuple[str, Optional[str]]]:
+    """The feature link of a plan block: `(ref, task_id)`, or None when it has none.
+
+    The link is the block's `> Issue: <ref>` line (task_id None) or its feature
+    row, the row above the first `### Slice` heading (its link and task id). The
+    block is the one whose `> Spec:` names `spec_path`, else the file's first.
+    The plan grammar's owner is `/slice` (`slice.py`); this reads the one fact
+    an upsert needs from it.
+    """
+    blocks: List[List[str]] = []
+    for line in plan_text.splitlines():
+        if PLAN_HEADING_RE.match(line):
+            blocks.append([])
+        elif blocks:
+            blocks[-1].append(line)
+    if spec_path:
+        named = [b for b in blocks if any((m := SPEC_LINE_RE.match(l)) and m.group("path") == spec_path for l in b)]
+        blocks = named or blocks
+    if not blocks:
+        return None
+    head: List[str] = []
+    for line in blocks[0]:
+        if SLICE_HEADING_RE.match(line):
+            break
+        head.append(line)
+    for line in head:
+        match = ISSUE_LINE_RE.match(line)
+        if match:
+            return match.group("ref"), None
+    rows = TaskIndex("plan", "\n".join(head)).rows
+    for row in rows:
+        if row.task.external is not None and row.task.external.provider != "local":
+            return (row.task.external.url or row.task.external.id), row.task.id
+    return None
+
+
 def refuse_problems(index, report_skipped: bool = False):
     """`index` (a :class:`TaskIndex` or :class:`TaskIndexSet`) a caller intends to *act* on, refusing a half-parsed one.
 

@@ -44,6 +44,8 @@ from registry.config import (  # noqa: E402
     LEGACY_POINTER_NOTICE,
     ConfigError,
     ConfigPointerError,
+    Selection,
+    index_owner,
     load_config,
     select_provider,
     skill_on_disk,
@@ -301,7 +303,8 @@ def _run(argv, redact) -> int:
         print(f"task-registry: {exc}", file=sys.stderr)
         return 2
 
-    registry = Registry(config, provider, selection_reason=reason)
+    owner = index_owner(Selection(provider_name, reason, bool(args.provider) or selection.explicit))
+    registry = Registry(config, provider, selection_reason=reason, index_owner=owner)
     try:
         args.config_fault = config_fault
         output, code = _dispatch(args, config, registry, apply_writes)

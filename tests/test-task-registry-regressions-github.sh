@@ -479,4 +479,79 @@ assert_not_contains "$(cat "$SKILL/templates/task-tracking.md")" '<PLAN-ID> —'
 fi
 end_case
 
+# --- tracker index: a declared GitHub provider keeps no tasks/todo.md ---------
+# specs/tracker-owned-index.md AC1, AC2, AC7: under `provider = github` declared
+# in the configuration, an upsert writes the issue (or a pending details file)
+# and never a row; `--plan` makes the new issue a sub-issue of the feature issue.
+if begin_case "tracker index: upsert writes issues and pending files, never rows"; then
+tracker_fixture() {
+  local d approval="$1"
+  d="$(registry_repo)"
+  printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\nrequire_write_approval = %s\n```\n' \
+    "$approval" > "$d/docs/task-tracking.md"
+  install_gh_mock "$d"
+  git_init_github_remote "$d"
+  mkdir -p "$d/tasks/plans"
+  printf '%s' "$d"
+}
+treg() { local d="$1"; shift; (cd "$d" && PATH="$d/bin:$PATH" GH_MOCK_DIR="$d/ghdata" GH_MOCK_LOG="$d/gh.log" reg "$@" --repo "$d"); }
+
+# Approval is required unless the operator trusts project policy, so writes pass --approve.
+T="$(tracker_fixture true)"
+out="$(treg "$T" upsert tracker.new-task --title "A new task" --apply --approve 2>&1)"
+assert_contains "$out" "created tracker.new-task (external); no index row (the tracker is the index)" \
+  "tracker (AC1): a new task becomes an issue and no row"
+assert_file_contains "$T/gh.log" "api --method POST repos/fixture-owner/fixture-repo/issues --input -" \
+  "tracker (AC1): the issue is created through POST /issues"
+assert_file_absent "$T/tasks/todo.md" "tracker (AC1): tasks/todo.md stays absent after an upsert"
+assert_file_absent "$T/tasks/details/tracker.new-task.md" "tracker (AC1): a published task leaves no details file"
+
+P="$(tracker_fixture true)"
+out="$(treg "$P" upsert tracker.pending --title "Needs approval" --summary "Kept until approved." --apply 2>&1)"
+assert_contains "$out" "created tracker.pending (local-pending); no index row (the tracker is the index)" \
+  "tracker (AC1): with approval required the task is a pending details file and no row"
+assert_contains "$out" "external publication pending" "tracker (AC1): the pending publication is reported"
+assert_file_exists "$P/tasks/details/tracker.pending.md" "tracker (AC1): the pending record is written"
+assert_file_absent "$P/tasks/todo.md" "tracker (AC1): tasks/todo.md stays absent for a pending task"
+assert_file_not_matches "$P/gh.log" "--method POST" "tracker (AC1): a pending task makes no tracker write"
+
+# AC7: the same task published later loses its pending file once the issue reads back.
+out="$(treg "$P" upsert tracker.pending --title "Needs approval" --apply --approve 2>&1)"
+assert_contains "$out" "created tracker.pending (external)" "tracker (AC7): the approved upsert publishes the pending task"
+assert_contains "$out" "removed its pending record tasks/details/tracker.pending.md" \
+  "tracker (AC7): the published task's pending record is removed after the readback"
+assert_file_absent "$P/tasks/details/tracker.pending.md" "tracker (AC7): no details file is left for a published task"
+assert_file_contains "$P/gh.log" "Kept until approved." "tracker (AC7): the issue is created from the pending record's body"
+
+# AC2: a deferral recorded with --plan adds no plan row and becomes a sub-issue
+# of the plan's `> Issue:` feature issue.
+printf '## Plan: feat\n> Spec: specs/feat.md\n> Issue: #42\n\n### Slice 1/1 — only\n- [ ] only — the slice\n' \
+  > "$T/tasks/plans/feat.md"
+before="$(cat "$T/tasks/plans/feat.md")"
+out="$(treg "$T" upsert feat.deferral --title "Deferred from feat" --plan tasks/plans/feat.md --apply --approve 2>&1)"
+assert_eq "$before" "$(cat "$T/tasks/plans/feat.md")" "tracker (AC2): --plan adds no row to the plan file"
+assert_contains "$out" "linked feat.deferral under #42 (sub-issue)" "tracker (AC2): the deferral is linked under the feature issue"
+assert_file_contains "$T/gh.log" "api --method POST repos/fixture-owner/fixture-repo/issues/42/sub_issues" \
+  "tracker (AC2): the link is a native sub-issue POST on the feature issue"
+
+# AC2: the feature's own upsert still refreshes its feature row with the new link.
+printf '## Plan: solo\n> Spec: specs/solo.md\n- [ ] solo <!-- task-id: plan.solo -->\n\n### Slice 1/1 — only\n- [ ] only — the slice\n' \
+  > "$T/tasks/plans/solo.md"
+out="$(treg "$T" upsert plan.solo --title "solo" --spec specs/solo.md --apply --approve 2>&1)"
+assert_contains "$out" "row refreshed" "tracker (AC2): the feature's own upsert refreshes its feature row"
+assert_file_contains "$T/tasks/plans/solo.md" "github.com/fixture-owner/fixture-repo/issues/" \
+  "tracker (AC2): the feature row carries the issue link"
+assert_eq "6" "$(wc -l < "$T/tasks/plans/solo.md" | tr -d ' ')" "tracker (AC2): the plan file gains no row"
+assert_file_absent "$T/tasks/todo.md" "tracker (AC2): no command of this case writes tasks/todo.md"
+
+# D1: an auto-detected GitHub provider keeps the file index and its rows.
+A="$(registry_repo)"
+install_gh_mock "$A"
+git_init_github_remote "$A"
+out="$(treg "$A" upsert auto.task --title "Auto-detected" --apply --approve 2>&1)"
+assert_contains "$out" "row added" "tracker (D1): an auto-detected GitHub provider still adds the index row"
+assert_file_contains "$A/tasks/todo.md" "task-id: auto.task" "tracker (D1): the row lands in tasks/todo.md"
+fi
+end_case
+
 finish
