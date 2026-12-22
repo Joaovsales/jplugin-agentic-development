@@ -400,6 +400,12 @@ assert_eq "perf" "$(lane_of)" "--lane sets the lane explicitly"
 rm "$R/tasks/todo.md"
 lrec --lane-from tasks/todo.md
 assert_eq "perf" "$(lane_of)" "a missing file adds no lane"
+printf '%s\n' "$KEY" > "$R/tasks/new.md"
+lrec --lane-from tasks/new.md
+assert_eq "investigate" "$(lane_of)" "every line of an untracked file is added"
+assert_refused 1 "is not a commit" "a base that is not a commit is refused" -- \
+  sh -c 'cd "$1" && shift && exec "$@"' sh "$R" "$PY" "$SCRIPT" record --ledger runs --branch lane/x \
+  --base deadbeefdeadbeef --lane-from tasks/new.md
 assert_refused 2 "is not a lane name" "a lane that is not a lane name is refused" -- \
   "$PY" "$SCRIPT" record --ledger "$R/runs" --branch lane/x --base "$LB" --lane Fix_it
 assert_refused 2 "not allowed with" "--lane and --lane-from together are refused" -- \
