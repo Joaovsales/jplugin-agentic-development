@@ -153,6 +153,7 @@ assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
 GO_INVOCATION='(^|[^A-Za-z0-9_/.-])/go([^A-Za-z0-9_/-]|$)'
 HOST_ROOTS=".agents/skills/sweep .claude/skills/tidy .agents/skills/yolo .agents/skills/auto-push
   .agents/skills/wrap-up-session/references .agents/skills/task-registry/lanes
+  .agents/skills/task-registry/routine-prompts
   .agents/hooks"
 # A negative sweep passes on nothing if a root moved or the regex is dead, so
 # every root is asserted present and the skill's own file is the positive

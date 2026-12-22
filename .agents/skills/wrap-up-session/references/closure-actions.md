@@ -57,6 +57,30 @@ before the linkage check below runs on the body — the check has to read the
 body as it will actually ship. With no tracker to host a PR, the same
 section lands in the commit message instead.
 
+## Review debt
+
+A valid receipt can still carry findings nobody fixed: SHOULD-FIX under the
+HOLD bar, every finding from gate round 3 on, and those of an approved HOLD.
+The receipt lives under the git common dir and dies with the clone, so once
+`receipt.py check` reads valid, before § *Full suite*, record them
+(rationale: `specs/review-debt.md`):
+
+```bash
+python3 <this skill>/scripts/review_debt.py --context '<branch> @ <short-sha>'
+```
+
+It upserts one task through `/task-registry` per MUST-FIX and SHOULD-FIX, its
+id derived from the finding's file and title so a re-run updates instead of
+duplicating, and lists NITPICKs without recording them. It never passes
+`--approve`: the project's write policy decides whether a task becomes an issue
+or a local row pending publication, and a project with no tracker keeps it in
+the local store. Unattended runs record the same way.
+
+Its stdout is the PR body's `## Review debt` section, one line per finding with
+the task's reference; paste it verbatim, and leave the section out when stdout
+is empty. Its stderr `review-debt:` line is the report's `Review debt:` line.
+Exit 1 (an upsert failed) is reported there and never blocks the push.
+
 ## Issue linkage
 
 A plan block links one feature issue. Run

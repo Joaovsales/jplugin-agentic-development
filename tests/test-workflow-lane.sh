@@ -26,7 +26,7 @@ cd "$REPO"
 LANE=".agents/skills/task-registry/lanes/workflow.md"
 LENS=".agents/skills/sweep/references/lens-workflow.md"
 ENGINE=".agents/skills/eval/scripts/workflow-incidence.py"
-PROMPT=".agents/skills/wrap-up-session/references/routine-prompts/workflow.md"
+PROMPT=".agents/skills/task-registry/routine-prompts/workflow.md"
 CANON=".agents/skills/wrap-up-session/references/routines.md"
 py_module .agents/skills/task-registry/scripts >/dev/null
 
@@ -76,7 +76,7 @@ assert_file_matches "$CANON" '^### `workflow` — steps' "contract: workflow has
 assert_file_matches "$CANON" '^\| `routine/workflow/<YYYYMMDD>-sweep` \|' "contract: the linkage table has the workflow row"
 assert_file_exists "$PROMPT" "prompt: the routine prompt exists"
 assert_prose_contains "$PROMPT" "manual" "prompt: the first run is manual"
-assert_prose_contains ".agents/skills/wrap-up-session/references/routine-prompts/README.md" "manual run" \
+assert_prose_contains ".agents/skills/task-registry/routine-prompts/README.md" "manual run" \
   "prompt README: scheduling waits for a reviewed manual run"
 assert_eq "routine/workflow/20261120-sweep" \
   "$("$TEST_PYTHON" .agents/skills/wrap-up-session/scripts/routine_branch.py format workflow 20261120 sweep 2>&1)" \

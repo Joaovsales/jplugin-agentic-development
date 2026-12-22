@@ -16,7 +16,7 @@ implementation_paths:
 
 # Spec — Category Routines
 
-> Status: implemented. `build` remains deferred to #97/#98; see *Scope*.
+> Status: implemented. `build` remains deferred to #98; see *Scope*.
 > Blast radius: template-wide. Ships to every consumer via `/sync` and `install.sh`.
 > Supersedes: `specs/issue-lane-routing.md`
 
@@ -77,11 +77,9 @@ ends at a pull request a human reviews.
 ### Scope
 
 `build` is specified here but **not implemented in the first change**. Its
-selector needs `blockedBy` read through `/task-registry`, and the GitHub provider
-reads no dependency field off the REST issue, and `capabilities` hardcodes
-`native_dependencies=False` on the deliberate grounds (`GitHubProvider.capabilities`) that
-claiming an inferred link as native is the one thing capability degradation must
-never do. Issue #97 revisits that with a runtime probe; #98 tracks `build` itself.
+selector needs `blockedBy` read through `/task-registry`. Since #97
+(`specs/github-native-links.md`) the GitHub provider reads open native blocked-by
+links into `depends_on`; #98 tracks `build` itself.
 
 Deferring costs little and buys a lot. `plan`, `fix` and `improve` need nothing
 from #97, and they carry the whole point of this spec — deleting 923 LOC of policy
@@ -292,7 +290,7 @@ the daily unattended runner — #93 verbatim, in the highest-risk consumer.
 | Input | Source | Trust |
 |---|---|---|
 | Candidate issues, labels, claim | `/task-registry` | title/body untrusted, labels trusted |
-| Dependency state (`build` only — deferred, #97) | `gh --json blockedBy` via the registry | trusted; **not yet supplied** |
+| Dependency state (`build` only — deferred, #98) | open native blocked-by links via the registry (#97) | trusted |
 | Linked PR state | each candidate's cross-referencing pull requests, read off its REST timeline through the registry after the kind and claim filters (payload shape: `specs/github-rest-in-sandboxes.md` § Design) | trusted; a timeline that cannot be read or paged to the end fails `select` |
 | Kind/priority/claim vocabulary | project `task-tracking.md` | trusted |
 | Routine + issue number | current branch name | trusted |
@@ -332,7 +330,7 @@ the daily unattended runner — #93 verbatim, in the highest-risk consumer.
   read as done), prints `blocked: <issue> by <ref>`; with no `depends-on:`, a
   prose `Parent: #N` / `Depends on #N` / `Blocked by #N` naming an issue that is
   not closed (open, or one the tracker cannot resolve) prints `unparsed:`. An open `parent:` blocks nothing. Native `blockedBy` (#97)
-  is not read yet; when it is, it feeds the same `depends_on` path.
+  feeds the same `depends_on` path.
 - **No candidate found** — exit silently and successfully. A routine with nothing
   to do is not a failure.
 - **A mandatory step could not run** — its row stays in `tasks/todo.md` and the PR
