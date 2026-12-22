@@ -8,12 +8,11 @@ applies_when: a hook test fails on one machine, on an untouched master too, and 
 ---
 
 `git init` copies the directory `init.templateDir` names into every new repository,
-fixture repositories included. On a host where `install.sh` filled that template with
-`hooks/jplugin`, the assertion that a project's own hook "gets no scanner copy"
-(`tests/test-session-start.sh:692`) fails, because the copy came from the template and
-not from the hook under test.
+fixture repositories included. On a host where `install.sh` had filled that template
+with `hooks/jplugin`, the assertion that a project's own hook "gets no scanner copy"
+failed in `tests/test-session-start.sh`: the copy came from the template, not from the
+hook under test. The two fixtures of that case now remove `hooks/jplugin` first.
 
-To tell it apart from a regression, run the file with a neutral template:
-`mkdir -p /tmp/tpl/hooks && GIT_TEMPLATE_DIR=/tmp/tpl bash tests/run.sh tests/test-session-start.sh`.
-Keep the empty `hooks/` directory: with no `hooks/` at all, five other assertions of that
-file fail, because the fixtures write into it.
+Fix the fixture that asserts on a hook's absence, not the environment of the run. Setting
+`GIT_TEMPLATE_DIR` to an empty template for the whole suite turned that file green and
+made `tests/test-install-sh.sh` fail, because it tests the template itself.
