@@ -67,7 +67,7 @@ round this run will record (`round: <n>`). A reviewer asked for problems finds
 two or three more each round, so from round 3 the gate stops hunting: Phase 2
 applies only a `MUST-FIX` the Apply Gate clears, and every other finding stays
 in `unresolved` without deriving HOLD. `/wrap-up-session` records them as
-tasks (its `references/closure-actions.md` § *Review debt*). A `MUST-FIX` still makes the receipt STOP.
+tasks (`../wrap-up-session/references/closure-actions.md` § *Review debt*). A `MUST-FIX` still makes the receipt STOP.
 
 A delta round (`--parent`) resumes the reviewer that reviewed the parent, on
 the delta paths only, when this session dispatched it: it already holds the
@@ -308,9 +308,9 @@ is never read. When the file is missing, stop before dispatch:
 
 Findings that outlive this run belong in a task, not in the transcript. The
 gate records only the receipt; `/wrap-up-session` turns every unfixed MUST-FIX
-and SHOULD-FIX in it into a task through `/task-registry` (its
-`references/closure-actions.md` § *Review debt*). Findings that were
-auto-applied need no report.
+and SHOULD-FIX in it into a task through `/task-registry`
+(`../wrap-up-session/references/closure-actions.md` § *Review debt*).
+Findings that were auto-applied need no report.
 
 ## Output
 
