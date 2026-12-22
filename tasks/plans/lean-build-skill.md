@@ -3,13 +3,34 @@
 - [ ] lean-build-skill <!-- task-id: plan.specs-lean-build-skill-md -->
 
 ### Slice 1/5 — Comparison fixtures
-- [ ] Comparison fixtures — the build-eval fixtures stage one current-format plan for each of three features, one of them with two disjoint ready slices, and the runbook and answer key carry the two arms, the measures, the rule and the unfinished-run handling
+- [x] Comparison fixtures — the build-eval fixtures stage one current-format plan for each of three features, one of them with two disjoint ready slices, and the runbook and answer key carry the two arms, the measures, the rule and the unfinished-run handling
+
+> Dispatched: attempt 1 · gate base 0492078 tree · 2026-12-22T20:14Z · returned 2026-12-22T20:16Z
+
+> Handover: landed 0492078..222c709 — three build-eval features each stage one `plans/current.md` (current grammar); `textkit` added (two disjoint slices: `wrap`, `slugify`); runbook and answer key rewritten with the two arms, the measures, the 1.25 rule and unfinished-run handling
+> Do not re-derive: the runbook stages the plan with `mv plans/current.md tasks/plans/$SPEC.md`; children need `--append-system-prompt "$(cat AGENTS.md)"` because a cloud child does not load CLAUDE.md; the answer key's Part 1 is the probe source (retrykit 9, confkit 10, textkit 6 ACs)
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none undeclared for this slice's own files
 
 ### Slice 2/5 — Rare cases in references
-- [ ] Rare cases in references — every moved row is in its new file: three new reference files hold parallel dispatch, crash resume and routine branches, `plan-block.md` holds the implicit slice and the legacy-block actions, `SKILL.md` names each conditional reference with its condition, and every citation follows its text
+- [x] Rare cases in references — every moved row is in its new file: three new reference files hold parallel dispatch, crash resume and routine branches, `plan-block.md` holds the implicit slice and the legacy-block actions, `SKILL.md` names each conditional reference with its condition, and every citation follows its text
+
+> Dispatched: attempt 1 · gate base 222c709 tree · 2026-12-22T20:16Z · returned 2026-12-22T20:20Z
+
+> Handover: landed 222c709..8d1dd14 — `references/parallel-dispatch.md`, `resume.md`, `routine-branches.md` hold the moved text verbatim under their old headings; `plan-block.md` holds the implicit slice and the four legacy-block actions; review-dispatch-contract cites the new file
+> Do not re-derive: tests that pinned moved text now pin it in its new file (doc-conventions, model-tiers, tdd-retirement, slice-close-checks, standards-single-home, routine-escalation-handoff); gate-integrity reports those repoints as ASSERTION_DELETED findings, exit 0
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: untouched: yolo, auto-push, verify-evidence, system-design-planning, routines.md, closure-actions.md (their citations needed no change)
 
 ### Slice 3/5 — Goals, reasons and the report
-- [ ] Goals, reasons and the report — `SKILL.md` matches the disposition table, states outcomes with reasons and the six unconditional rules, lists the report's contents, and meets the word limits
+- [x] Goals, reasons and the report — `SKILL.md` matches the disposition table, states outcomes with reasons and the six unconditional rules, lists the report's contents, and meets the word limits
+
+> Dispatched: attempt 1 · gate base 8d1dd14 tree · 2026-12-22T20:20Z · returned 2026-12-22T20:27Z
+
+> Handover: landed 8d1dd14..a706027 — SKILL.md rewritten to 3,486 words (references total 9,042); six unconditional rules up front; report is six contents plus the two proofs; AC classification and evidence merged into one table
+> Do not re-derive: arm B for slice 4 is a706027; arm A is the merge base 0492078; Step 0.5's four conditions are still in place for slice 5 to replace
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: untouched: build/references/** and most pinning tests (no change needed)
 
 ### Slice 4/5 — Comparison run
 - [ ] Comparison run — twelve runs compare the merge base with the rewritten skill, and the result records a keep or revert recommendation, the word counts and the reference reads
