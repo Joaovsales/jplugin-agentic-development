@@ -4,12 +4,12 @@ implementation_paths:
   - .agents/skills/sweep/references/lens-janitor.md
   - .agents/skills/sweep/references/lens-architect.md
   - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/README.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/janitor.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/architect.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/fix.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/improve.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/plan.md
+  - .agents/skills/task-registry/routine-prompts/README.md
+  - .agents/skills/task-registry/routine-prompts/janitor.md
+  - .agents/skills/task-registry/routine-prompts/architect.md
+  - .agents/skills/task-registry/routine-prompts/fix.md
+  - .agents/skills/task-registry/routine-prompts/improve.md
+  - .agents/skills/task-registry/routine-prompts/plan.md
   - .agents/skills/wrap-up-session/scripts/routine_branch.py
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/task-registry/**
@@ -209,7 +209,7 @@ issue.
 
 ### Routine prompts ship with the harness
 
-`.agents/skills/wrap-up-session/references/routine-prompts/<name>.md` for
+`.agents/skills/task-registry/routine-prompts/<name>.md` for
 `janitor`, `architect`, `fix`, `improve`, `plan`. Each is under 25 lines,
 project-agnostic (no repository names, no paths outside the harness), names the
 routine and the one skill it invokes, and says sub-agent dispatch is not

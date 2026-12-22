@@ -669,7 +669,7 @@ assert_sweep_empty "task-registry: no skill outside the registry calls a tracker
 for doc in .agents/skills/task-registry/references/configuration.md \
            .agents/skills/task-registry/templates/task-tracking.md \
            docs/task-tracking.md \
-           .agents/skills/wrap-up-session/references/routine-prompts/README.md; do
+           .agents/skills/task-registry/routine-prompts/README.md; do
   assert_file_contains "$doc" 'gh api user' \
     "reachability (AC9): $doc states the requirement as \`gh api user\`"
   assert_file_not_matches "$doc" 'gh auth status' \

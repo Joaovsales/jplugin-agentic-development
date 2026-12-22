@@ -154,6 +154,9 @@ attribute from those files: which lanes are routines, what each selects on,
 which are producers or deferred, and what each runs. `workflow` answers with a
 lane's chain; `lanes` prints the whole catalogue so `/go` can match a goal
 against each lane's `cues:` and copy its steps into `tasks/todo.md`.
+The prompt an operator pastes into the scheduler for each routine lives beside
+them, one file per routine under `routine-prompts/` (its `README.md` maps
+routine, tier and cadence).
 
 The chain printed is the **effective** one — the project's `[routines.skills]`
 entry for a consumer lane, the shipped chain otherwise — so `lanes` and
