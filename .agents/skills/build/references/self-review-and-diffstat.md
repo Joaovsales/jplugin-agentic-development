@@ -1,53 +1,70 @@
-# Static Self-Review and Diff-Stat in /build
+# Static self-review and diff-stat in /build
 
-Two light checks before a slice closes, in the build session's own context.
+`/build` § *Step 4 — Static Self-Review* reviews a slice once more in the context that built it, and
+Slice Close records how much the slice changed. This file holds the measuring
+commands and the `> Blocked:` line.
 
-## Static Self-Review
+## Measuring the self-review
 
-### The snapshot
-
-Before the prompt, capture the working tree state:
-
-```bash
-python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot
-```
-
-After the self-review, diff against it:
+`<pre-tree>` is the snapshot Step 4 took before the prompt; `<gate-base>` is the
+slice's, from its `> Dispatched:` line. After the edits and the green re-run:
 
 ```bash
-git diff --numstat --no-renames <pre-tree> | python3 <this skill>/../build/scripts/diff_stat.py
+# the slice as it stood before the self-review
+git diff --numstat --no-renames <gate-base> <pre-tree> | python3 <this skill>/scripts/diff_stat.py
+# the self-review's own edits
+python3 <this skill>/scripts/diff_stat.py --base <pre-tree>
+# the files it touched
+git diff --name-only --no-renames <pre-tree> "$(python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot)"
 ```
 
-### Escalation rule
+`<N>` is the self-review's added plus deleted lines as a percentage of the
+slice's added plus deleted lines. Exit 1 from `diff_stat.py` means no number:
+fix the base and run it again, never read it as zero.
 
-If the self-review's diff exceeds ~20% of the slice's total diff (against the gate base), or touches
-a file outside the slice's Surface, write `> Blocked: self-review exceeded <N>% (<add>+<del>) or
-touched <path>` and leave the header `[ ]`. `slice.py ready` honours `> Blocked:` and will not
-re-offer the slice; the reviewer receives it through the blocked chain.
+Always compare two trees. `git diff <pre-tree>` alone ignores untracked files: it
+misses a new file and reports one the snapshot holds as deleted.
 
-**Why 20%.** A genuine clean-up on a well-sized slice rarely adds or removes more than a fifth of the
-slice's own diff. Above that, the self-review is changing design, not cleaning it. The threshold is a
-heuristic; the reviewer judges.
+## When it is a redesign
 
-### Relation to /make-it-simpler
+Over about 20%, or a touched file outside the slice's Surface, the edits are a
+second design rather than a clean-up. Write this under the slice heading, on one
+line, and take the blocked exit of `/build` § *Step 1 — Implement the Slice*:
 
-The prompt is the same as `/make-it-simpler`'s, but scoped to a single slice's diff and run in the
-same build context — no separate skill invocation, no rubric.
+```
+> Blocked: self-review changed <N>% of the slice (+<add> -<del>), files outside the Surface: <paths or none> | tried: the self-review; its edits are in the tree | needs: accept them, or restore tree <pre-tree> — the user decides
+```
 
-## Diff-Stat Check
+`slice.py ready` refuses the whole plan (exit 2) when `tried:` or `needs:` is
+missing or empty. With all three fields it holds back this slice and those
+waiting on it, and lists the rest.
 
-### The classifier
+The line reaches the user through the Phase 6 report, which opens with what is
+blocked and why. `/quality-gate` is not told about it: Phases 1.5 to 5 cover
+closed slices. The user unblocks the slice by deleting the line.
 
-`diff_stat.py` (under `<this skill>/scripts/`) reads `git diff --numstat` from stdin or from a
-`--base` argument. It classifies each file path using the same logic as `gate-integrity.py`'s
-`is_test_file`: a file is **test** when its path includes a test directory (`test`, `tests`, `spec`,
-`__tests__`) or its filename matches `test_`, `-test`, `_test.`, `.test.`, `.spec.` or `Test.`.
-Everything else is **prod**.
+The 20% is a judgment, not a measurement: a clean-up of a session-sized slice
+rarely rewrites a fifth of it.
 
-It warns on malformed lines and exits 2 on usage errors. `git diff` errors are passed through.
+## The diff-stat at Slice Close
 
-### Output
+`python3 <this skill>/scripts/diff_stat.py --base <gate-base>` prints one line for the
+handover's `> Surface:` line:
 
-One line: `diff-stat: +<add> -<del> | prod +<padd> -<pdel> | test +<tadd> -<tdel>`. The agent
-states an expectation: `diff-stat expectation: <matches request | prod-heavy | test-heavy>`.
-This is not a gate — it is a signal for the quality gate reviewer.
+```
+diff-stat: +<add> -<del> | prod +<add> -<del> | test +<add> -<del>
+```
+
+Add `— as expected`, `— prod-heavy` or `— test-heavy` for the size of the request.
+Nothing stops on it. A parallel batch shares one gate base, so these numbers, and
+the slice size behind `<N>`, cover the batch.
+
+A file is test when `gate-integrity.py`'s `is_test_file` says so, or when it lies
+under a `fixtures/` or `__snapshots__/` directory. The rest is prod, including
+`foo-test.js`, which `is_test_file` does not match. Binary files count as 0 lines.
+
+## Relation to /make-it-simpler
+
+The prompt is a shorter copy of `/make-it-simpler`'s, not a call to it: it drops
+that skill's slow-path and always-loaded-bulk checks, and its bar, commits and
+before-and-after proof. Use `/make-it-simpler` for a whole branch.

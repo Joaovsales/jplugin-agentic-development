@@ -122,91 +122,104 @@ assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships
 assert_file_contains .agents/skills/task-registry/routine-prompts/fix.md "/tdd" \
   "AC6: the fix routine prompt still runs the fix through /tdd"
 
-# --- AC7: Step 4 — Static Self-Review step exists in /build --------------
-step4="$(section_body "$BUILD" '### Step 4' '^### ')"
-assert_contains "$step4" "Review your complete body of work. Identify missed opportunities for simplicity and apply them." \
-  "AC7: Step 4 contains the self-review prompt"
-assert_contains "$step4" "Reuse code that makes sense to be shared. Remove code that is now dead." \
-  "AC7: the prompt names reuse and dead-code removal"
-assert_contains "$step4" "Find leftovers from" \
-  "AC7: the prompt names leftovers"
-assert_contains "$step4" "shortcuts you took" \
-  "AC7: the prompt names shortcuts"
-assert_contains "$step4" "~20%" \
-  "AC7: the escalation threshold is ~20%"
-assert_contains "$step4" "outside the Surface" \
-  "AC7: the surface rule is documented"
-assert_contains "$step4" "\`> Blocked: self-review exceeded" \
-  "AC7: the escalation output format is documented"
-assert_contains "$step4" "ref doc" \
-  "AC7: Step 4 references the self-review reference doc"
-assert_contains "$step4" "same context, no dispatch" \
-  "AC7: Step 4 is explicitly inline, no dispatch"
+# --- AC7: the self-review runs here, before Slice Close, and can stop the slice
+SELF_REVIEW="$(under_test .agents/skills/build/references/self-review-and-diffstat.md)"
+SLICE="$(under_test .agents/skills/slice/scripts/slice.py)"
+step4="$(section_body "$BUILD" '### Step 4' '^### ' | sed 's/ > / /g')"
+for token in 'Review your complete body of work. Identify missed opportunities for simplicity and apply them. Reuse code that makes sense to be shared. Remove code that is now dead. Find leftovers from previous attempts. Find shortcuts you took.' \
+             'In this context (no dispatch)' \
+             'python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot' \
+             '<this skill>/references/self-review-and-diffstat.md' \
+             'Phase 6 report'; do
+  assert_contains "$step4" "$token" "AC7: Step 4 says '$token'"
+done
 
-# --- AC8: Diff-stat check in Slice Close ----------------------------------
-assert_contains "$close" "diff_stat.py" "AC8: Slice Close documents diff_stat.py"
-assert_contains "$close" "Diff-stat check" \
-  "AC8: the diff-stat check is documented in Slice Close"
-assert_contains "$close" "git diff --numstat --no-renames" \
-  "AC8: the command uses --numstat --no-renames"
-assert_contains "$close" "Not a gate" \
-  "AC8: the diff-stat is not a gate"
-assert_contains "$close" "ref doc" \
-  "AC8: the diff-stat points at the reference doc"
+# The documented line, placeholders filled, in a real plan: slice.py must hold
+# back that slice and its dependents and still list the independent one.
+BLK=tests/fixtures/slice/ready-blocked
+FIX="$(fixture_repo)"
+blocked_line="$(grep '^> Blocked: ' "$SELF_REVIEW" | tr -d '\r' | sed -E 's/<[^>]+>/7/g')"
+awk -v line="$blocked_line" '/^> Blocked:/ && !done { print line; done = 1; next } { print }' \
+  "$BLK/todo-slice1-blocked.md" > "$FIX/plan.md"
+assert_file_contains "$FIX/plan.md" "> Blocked: self-review changed 7%" "AC7: the plan under test carries the documented line"
+run "$TEST_PYTHON" "$SLICE" ready --plan "$FIX/plan.md" --spec "$BLK/spec.md"
+assert_exit 0 "AC7: slice.py ready accepts the documented > Blocked: line"
+assert_contains "$output" "blocked: 1 one" "AC7: the escalated slice is blocked"
+assert_contains "$output" "waits: 2 two on blocked 1" "AC7: its dependent waits"
+assert_contains "$output" "ready: 4 four" "AC7: an independent slice stays ready"
 
-# --- AC9: diff_stat.py classifier works on three cases --------------------
+# --- AC9: diff_stat.py tells production from test, and says when it cannot ---
 DIFF_STAT="$(under_test .agents/skills/build/scripts/diff_stat.py)"
+stat_of() { printf "$1" | "$TEST_PYTHON" "$DIFF_STAT" 2>&1; }
 
-# Case 1: production only
-output="$(printf '10\t1\tsrc/main.ts\n5\t0\tsrc/utils.js\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +15 -1 | prod +15 -1 | test +0 -0" \
-  "AC9: production-only diff shows all prod, zero test"
+assert_eq "diff-stat: +15 -1 | prod +15 -1 | test +0 -0" \
+  "$(stat_of '10\t1\tsrc/main.ts\n5\t0\tsrc/utils.js\n')" "AC9: production only"
+assert_eq "diff-stat: +11 -2 | prod +0 -0 | test +11 -2" \
+  "$(stat_of '8\t2\ttests/test_main.py\n3\t0\ttests/data.json\n')" "AC9: tests only"
+assert_eq "diff-stat: +30 -4 | prod +20 -3 | test +10 -1" \
+  "$(stat_of '20\t3\tsrc/core.ts\n10\t1\ttests/test_core.py\n')" "AC9: production and tests apart"
+assert_eq "diff-stat: +23 -1 | prod +0 -0 | test +23 -1" \
+  "$(stat_of '10\t1\tfoo.test.ts\n5\t0\tfoo_test.go\n3\t0\t__tests__/helper.ts\n5\t0\tlib/FooTest.java\n')" \
+  "AC9: every name is_test_file matches is test"
+assert_eq "diff-stat: +7 -0 | prod +0 -0 | test +7 -0" \
+  "$(stat_of '3\t0\tsrc/fixtures/user.json\n4\t0\tsrc/__snapshots__/core.snap\n')" \
+  "AC9: fixtures/ and __snapshots__/ outside a test directory are test"
+assert_eq "diff-stat: +4 -0 | prod +4 -0 | test +0 -0" \
+  "$(stat_of '1\t0\tfoo-test.js\n3\t0\tsrc/fixtures.py\n-\t-\tlogo.png\n')" \
+  "AC9: foo-test.js and a file named fixtures are production, a binary counts as 0"
 
-# Case 2: tests only
-output="$(printf '8\t2\ttests/test_main.py\n3\t0\ttests/fixtures/data.json\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +11 -2 | prod +0 -0 | test +11 -2" \
-  "AC9: test-only diff shows all test, zero prod"
+warning="$(printf '10\t1\tsrc/main.ts\nbad\tline\nx\ty\tz\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1 >/dev/null)"
+assert_eq "diff-stat: 2 malformed line(s) skipped" "$warning" "AC9: malformed lines are named on stderr"
 
-# Case 3: mixed production and tests
-output="$(printf '20\t3\tsrc/core.ts\n10\t1\ttests/test_core.py\n5\t0\ttests/__snapshots__/core.snap\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +35 -4 | prod +20 -3 | test +15 -1" \
-  "AC9: mixed diff separates prod and test correctly"
+run "$TEST_PYTHON" "$DIFF_STAT"
+assert_exit 1 "AC9: an empty pipe, which a failed git diff leaves, is an error"
+assert_not_contains "$output" "+0 -0" "AC9: an empty pipe prints no zero"
 
-# Case 4: additional test patterns (foo.test.ts, foo_test.go, __tests__)
-output="$(printf '10\t1\tfoo.test.ts\n5\t0\tfoo_test.go\n3\t0\t__tests__/helper.ts\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +18 -1 | prod +0 -0 | test +18 -1" \
-  "AC9: foo.test.ts, foo_test.go and __tests__ classify as test"
+# --- AC10: the commands as the docs print them, on a slice with every kind of edit
+SKILL_DIR="$REPO/.agents/skills/build"
+python3() { command "$TEST_PYTHON" "$@"; }
+# doc_run <documented command> — fill in its placeholders and run it in $FIX.
+doc_run() {
+  local cmd="${1//<this skill>/\"\$SKILL_DIR\"}"
+  cmd="${cmd//<gate-base>/$GATE_BASE}"
+  (cd "$FIX" && eval "${cmd//<pre-tree>/$PRE_TREE}")
+}
+doc_line() { grep -F -- "$1" "$SELF_REVIEW" | grep '^[gp]' | head -1 | tr -d '\r'; }
+SNAPSHOT="$(printf '%s' "$step4" | grep -oE 'python3 [^`]*gate-integrity\.py[^`]*')"
+SLICE_STAT="$(printf '%s' "$close" | grep -oE 'python3 [^`]*diff_stat\.py[^`]*')"
+numbered() { seq 1 "$1" | sed "s/^/$2 /"; }
 
-# Case 5: Test.java in lib/ matches is_test_file (Test. pattern)
-output="$(printf '10\t1\tsrc/core.ts\n5\t0\tlib/Test.java\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +15 -1 | prod +10 -1 | test +5 -0" \
-  "AC9: Test.java in lib/ classifies as test (Test. pattern)"
+FIX="$(fixture_repo)" GATE_BASE="" PRE_TREE=""
+mkdir "$FIX/src" "$FIX/tests"
+numbered 10 base > "$FIX/src/a.py"
+git -C "$FIX" add -A && git -C "$FIX" commit -qm base
+numbered 5 earlier > "$FIX/src/earlier.py"        # untracked before the slice starts
+GATE_BASE="$(doc_run "$SNAPSHOT")"
+numbered 40 committed >> "$FIX/src/a.py"
+git -C "$FIX" commit -qam work
+numbered 20 uncommitted >> "$FIX/src/a.py"
+numbered 30 untracked > "$FIX/tests/test_new.py"
+numbered 100 large > "$FIX/src/large.py"
+PRE_TREE="$(doc_run "$SNAPSHOT")"
 
-# Case 6: malformed lines produce a warning on stderr
-output="$(printf '10\t1\tsrc/main.ts\nbad\tline\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-stderr_line="$(printf '10\t1\tsrc/main.ts\nbad\tline\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1 >/dev/null)" || true
-assert_contains "$output" "diff-stat: +10 -1 | prod +10 -1 | test +0 -0" \
-  "AC9: malformed lines produce correct stat"
+assert_eq "diff-stat: +190 -0 | prod +160 -0 | test +30 -0" "$(doc_run "$SLICE_STAT" 2>&1)" \
+  "AC10: Slice Close counts committed, uncommitted and untracked lines, and nothing from before the slice"
+assert_eq "diff-stat: +0 -0 | prod +0 -0 | test +0 -0" "$(doc_run "$(doc_line '--base <pre-tree>')" 2>&1)" \
+  "AC10: a self-review that changed nothing is zero, with untracked files in the tree"
 
-# --- AC10: real snapshot test --------------------------------------------
-FIX="$(fixture_dir)"
-mkdir -p "$FIX/repo"
-cd "$FIX/repo"
-git init --initial-branch main 2>/dev/null
-git config user.email test@test
-git config user.name test
-echo "hello" > prod.txt
-mkdir tests && echo "test" > tests/test_foo.py
-git add -A && git commit -m "initial" 2>/dev/null
-# Record a snapshot, then change files
-SNAP="$("$TEST_PYTHON" "$(under_test .agents/skills/quality-gate/scripts/gate-integrity.py)" --snapshot --repo . 2>/dev/null)"
-echo "world" >> prod.txt
-echo "new test" > tests/test_bar.py
-# Run the documented diff-stat command
-output="$(git diff --numstat --no-renames "$SNAP" | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
-assert_contains "$output" "diff-stat: +" "AC10: real snapshot diff produces a diff-stat line"
-assert_contains "$output" "prod +" "AC10: real snapshot diff shows prod changes"
-assert_contains "$output" "test +" "AC10: real snapshot diff shows test changes"
-cd "$REPO"
+numbered 200 outside > "$FIX/outside.py"
+rm "$FIX/src/large.py"
+assert_eq "diff-stat: +190 -0 | prod +160 -0 | test +30 -0" "$(doc_run "$(doc_line '<gate-base> <pre-tree>')" 2>&1)" \
+  "AC10: the slice's size is measured as it stood before the self-review"
+assert_eq "diff-stat: +200 -100 | prod +200 -100 | test +0 -0" "$(doc_run "$(doc_line '--base <pre-tree>')" 2>&1)" \
+  "AC10: the self-review's own edits include a new and a deleted untracked file"
+assert_eq "outside.py src/large.py" "$(doc_run "$(doc_line '--name-only')" 2>&1 | tr '\n' ' ' | sed 's/ $//')" \
+  "AC10: the touched files name the new one outside the Surface"
+
+GATE_BASE=no-such-base
+run doc_run "$SLICE_STAT"
+assert_exit 1 "AC10: a bad base is an error"
+assert_contains "$output" "diff-stat: not computed" "AC10: a bad base says so"
+assert_not_contains "$output" "+0 -0" "AC10: a bad base prints no zero"
 
 finish
