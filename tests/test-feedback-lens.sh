@@ -34,7 +34,7 @@ run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" one "$(printf 
 assert_exit 0 "success: a diff inside a hook's JSON reply is read"
 run "$PY" "$PROBE" success --changes hook.txt -- "$PY" -c "$HOOK" two "saved"
 assert_exit 1 "success: a hook's JSON reply without the diff fires"
-run env PYTHONUTF8=0 PYTHONIOENCODING=cp1252 "$PY" "$PROBE" success --changes mark.txt -- "$PY" -c 'import sys; open("mark.txt", "w").write("done"); sys.stdout.buffer.write(b"\xe2\x9c\x93 done\n")'
+run env PYTHONIOENCODING=cp1252 "$PY" "$PROBE" success --changes mark.txt -- "$PY" -c 'import sys; open("mark.txt", "w").write("done"); sys.stdout.buffer.write(b"\xe2\x9c\x93 done\n")'
 assert_exit 0 "success: a return the console code page cannot encode keeps its verdict"
 
 begin_case truncation
