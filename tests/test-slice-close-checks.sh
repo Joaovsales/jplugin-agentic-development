@@ -122,4 +122,53 @@ assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships
 assert_file_contains .agents/skills/task-registry/routine-prompts/fix.md "/tdd" \
   "AC6: the fix routine prompt still runs the fix through /tdd"
 
+# --- AC7: Step 4 — Static Self-Review step exists in /build --------------
+step4="$(section_body "$BUILD" '### Step 4' '^### ')"
+assert_contains "$step4" "Review your complete body of work. Identify missed opportunities for simplicity and apply them." \
+  "AC7: Step 4 contains the self-review prompt"
+assert_contains "$step4" "Reuse code that makes sense to be shared. Remove code that is now dead." \
+  "AC7: the prompt names reuse and dead-code removal"
+assert_contains "$step4" "Find leftovers from" \
+  "AC7: the prompt names leftovers"
+assert_contains "$step4" "shortcuts you took" \
+  "AC7: the prompt names shortcuts"
+assert_contains "$step4" "~20%" \
+  "AC7: the escalation threshold is ~20%"
+assert_contains "$step4" "touches a file outside the slice's Surface" \
+  "AC7: the surface rule is documented"
+assert_contains "$step4" "\`> Escalated: self-review exceeded" \
+  "AC7: the escalation output format is documented"
+assert_contains "$step4" "references/self-review-and-diffstat.md" \
+  "AC7: Step 4 references the self-review reference doc"
+assert_contains "$step4" "no dispatch, no rubric" \
+  "AC7: Step 4 is explicitly inline, no dispatch"
+
+# --- AC8: Diff-stat check in Slice Close ----------------------------------
+assert_contains "$close" "diff_stat.py" "AC8: Slice Close documents diff_stat.py"
+assert_contains "$close" "diff-stat: +120 -15 | prod +40 -10 | test +80 -5" \
+  "AC8: the one-line output format is shown"
+assert_contains "$close" "diff-stat expectation:" "AC8: the expectation line follows the diff-stat"
+assert_contains "$close" "git diff --numstat --no-renames" \
+  "AC8: the command uses --numstat --no-renames"
+assert_contains "$close" "not a gate; it is a signal for the quality gate" \
+  "AC8: the diff-stat is not a gate"
+
+# --- AC9: diff_stat.py classifier works on three cases --------------------
+DIFF_STAT="$(under_test .agents/skills/build/scripts/diff_stat.py)"
+
+# Case 1: production only
+output="$(printf '10\t1\tsrc/main.ts\n5\t0\tsrc/utils.js\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +15 -1 | prod +15 -1 | test +0 -0" \
+  "AC9: production-only diff shows all prod, zero test"
+
+# Case 2: tests only
+output="$(printf '8\t2\ttests/test_main.py\n3\t0\ttests/fixtures/data.json\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +11 -2 | prod +0 -0 | test +11 -2" \
+  "AC9: test-only diff shows all test, zero prod"
+
+# Case 3: mixed production and tests
+output="$(printf '20\t3\tsrc/core.ts\n10\t1\ttests/test_core.py\n5\t0\ttests/__snapshots__/core.snap\n' | "$TEST_PYTHON" "$DIFF_STAT" 2>&1)" || true
+assert_contains "$output" "diff-stat: +35 -4 | prod +20 -3 | test +15 -1" \
+  "AC9: mixed diff separates prod and test correctly"
+
 finish

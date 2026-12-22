@@ -203,6 +203,26 @@ slice was delegated; § *When the evidence stops changing* bounds it. A dispatch
 `## Not finished` stopped at its first stall: write its `Tried` lines and own the one reset. The affected-test command
 runs once, at Slice Close, the only place a header is marked `[x]`.
 
+### Step 4 — Static Self-Review
+
+Before Slice Close, run the static self-review on the slice's diff — one prompt in the same context,
+no dispatch, no rubric.
+
+> Review your complete body of work. Identify missed opportunities for simplicity and apply them.
+> Reuse code that makes sense to be shared. Remove code that is now dead. Find leftovers from
+> previous attempts. Find shortcuts you took.
+
+Apply what the review finds and re-run the affected-test command. Then run the escalation check:
+
+> If the self-review's diff changes more than ~20% of the slice's line count (`git diff --numstat`
+> against the gate base), or touches a file outside the slice's Surface, it is a second design, not
+> a clean-up. Stop, leave the header `[ ]`, and write
+> `> Escalated: self-review exceeded <N>% (<add>+<del>) or touched <path> outside Surface` under
+> the slice heading. Do not close the slice. The reviewer (§ Phase 3) receives the escalation.
+
+Read `<this skill>/references/self-review-and-diffstat.md` for the full rule, the threshold and its
+rationale.
+
 ### Slice Close
 
 Slice Close fires when the slice's work returns with every acceptance criterion of the slice exercised by a passing
@@ -227,6 +247,27 @@ the check can run.
 against the slice's gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
 Exit 1 (`GATE_TAMPERED`) stops the slice: the header stays `[ ]`, the handover records `unfinished: GATE_TAMPERED <paths>`.
 Exit 3 goes on `> Surface:` as `gate integrity: not checked — <reason>`, never as clean (`references/gate-integrity.md`).
+
+**Diff-stat check.** After the integrity check, run the diff-stat classifier against the slice's gate base:
+
+```bash
+git diff --numstat --no-renames <gate-base>...HEAD | python3 <this skill>/scripts/diff_stat.py
+```
+
+It prints one line classifying the diff into production and test lines:
+
+```
+diff-stat: +120 -15 | prod +40 -10 | test +80 -5
+```
+
+Read the output and state whether the ratio matches the request size in one line after it:
+
+```
+diff-stat expectation: <matches request | prod-heavy for request size | test-heavy for request size>
+```
+
+This is not a gate; it is a signal for the quality gate reviewer. See
+`<this skill>/references/self-review-and-diffstat.md` § *Diff-Stat Check*.
 
 Write a `> Handover:` blockquote under the slice heading, after its rows and above any `> [AMBIGUITY]` lines already there — two to five lines, each with its own prefix:
 
