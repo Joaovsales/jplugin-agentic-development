@@ -21,8 +21,9 @@ at most three recommendations for the harness. The contract is
 - `--source` is this source's slug, `[a-z0-9][a-z0-9-]{0,39}`, the same every week.
 - `--kind` is `project`, `cloud`, `local` or `analysis`.
 - `--tz` is an IANA zone, needed on the data repository's first run only.
-- `--root` is the transcript directory a local run reads: `~/.claude/projects` for
-  Claude Code, `~/.pi/agent/sessions` for Pi (the same reader reads both).
+- `--root` is the transcript directory a local run reads: `~/.claude/projects`
+  for Claude Code, `~/.codex/sessions` (`$CODEX_HOME/sessions`) for Codex,
+  `~/.pi/agent/sessions` for Pi (the same reader reads all three).
 - `--harness` is a checkout of the harness the analysis reads.
 
 Every argument comes from the scheduled task that runs the skill. There is no
@@ -207,8 +208,11 @@ after it ends.
 - **Local:** one scheduled job on the laptop, with a clone of the data
   repository, running
   `/session-recap --data <clone> --source <laptop-slug> --kind local --root ~/.claude/projects`
-  (a desktop scheduled task, or cron running `claude -p` with that prompt). A
-  laptop that also runs Pi adds a second local source, `--source <laptop-pi-slug>
+  (a desktop scheduled task, or cron running `claude -p` with that prompt).
+  A laptop that also runs Codex adds a second job, with a slug of its own and
+  `--root ~/.codex/sessions`, run by Codex itself (`codex exec` with that
+  prompt), so the run's own session is a rollout under the root it reads.
+  A laptop that also runs Pi adds another local source, `--source <laptop-pi-slug>
   --root ~/.pi/agent/sessions`, so Pi sessions' usage reaches the store too.
 - **Analysis:** one scheduled task on Monday afternoon, after every source, on
   the strongest model (set on the scheduled task itself), in an environment
