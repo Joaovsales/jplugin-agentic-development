@@ -120,6 +120,19 @@ if [ -d tasks/plans ] && [ -f "$SLICE_PY" ]; then
   fi
 fi
 
+# Where the task index lives, read offline (specs/tracker-owned-index.md D6):
+# `task-registry list --offline` makes no network call, and its first line names
+# the index. Under a declared GitHub provider the issues are the index and the
+# banner shows only the pending count; the rule itself stays in the registry.
+REGISTRY_PY="$(dirname "${BASH_SOURCE[0]}")/../skills/task-registry/scripts/task-registry.py"
+INDEX_LIST=""
+TRACKER_INDEX=0
+LIST_PY="$(command -v python3 || command -v python || true)"
+if [ -n "$LIST_PY" ] && [ -f "$REGISTRY_PY" ]; then
+  INDEX_LIST=$("$LIST_PY" "$REGISTRY_PY" list --offline --repo . 2>/dev/null || true)
+  case "$INDEX_LIST" in "index: tracker"*) TRACKER_INDEX=1 ;; esac
+fi
+
 if [ "$HOOK_SOURCE" = "compact" ]; then
   echo ""
   echo "$DIVIDER"
@@ -133,8 +146,9 @@ if [ "$HOOK_SOURCE" = "compact" ]; then
   fi
   # The first `[~]`, else the first `[ ]`, row across tasks/todo.md and the
   # active plan file, in that order (specs/per-session-task-files.md).
+  # Under a tracker index only the active plan file: tasks/todo.md is not the index.
   TASK_FILES=""
-  [ -f "tasks/todo.md" ] && TASK_FILES="tasks/todo.md"
+  [ "$TRACKER_INDEX" = 0 ] && [ -f "tasks/todo.md" ] && TASK_FILES="tasks/todo.md"
   [ -n "$ACTIVE_PLAN" ] && TASK_FILES="$TASK_FILES $ACTIVE_PLAN"
   if [ -n "$TASK_FILES" ]; then
     # shellcheck disable=SC2086  # two known paths, neither holding a space
@@ -196,7 +210,11 @@ fi
 
 # ── Active Tasks ─────────────────────────────────────────────────────────────
 TODO_FILE="tasks/todo.md"
-if [ -f "$TODO_FILE" ]; then
+if [ "$TRACKER_INDEX" = 1 ]; then
+  PENDING_PUB=$(printf '%s\n' "$INDEX_LIST" | sed -n 's/^\([0-9][0-9]*\) pending publication$/\1/p' | tail -1)
+  echo ""
+  echo "📋  TASKS  GitHub issues — task-registry list · ${PENDING_PUB:-0} pending publication in tasks/details/"
+elif [ -f "$TODO_FILE" ]; then
   # Rows inside a legacy `route-lane` block (the old router's checkbox lane
   # record) are not tasks: they are left out of the counts and the list, and
   # /memory-maintain rewrites the block to numbered lane lines. Only paired
@@ -213,10 +231,10 @@ if [ -f "$TODO_FILE" ]; then
     END { print (bad || open) ? 0 : 1 }' "$TODO_FILE")
   TASK_ROWS=$(awk -v b="$LANE_BEGIN" -v e="$LANE_END" -v paired="$LANE_PAIRED" '
     paired && index($0, b) { lane = 1 }
-    !lane && /^[[:space:]]*\[[ ~]\]/ { print }
+    !lane && /^[[:space:]]*(- )?\[[ ~]\]/ { print }
     paired && index($0, e) { lane = 0 }' "$TODO_FILE")
-  PENDING=$(printf '%s\n' "$TASK_ROWS" | grep -c '^\s*\[ \]' || true)
-  IN_PROGRESS=$(printf '%s\n' "$TASK_ROWS" | grep -c '^\s*\[~\]' || true)
+  PENDING=$(printf '%s\n' "$TASK_ROWS" | grep -cE '^[[:space:]]*(- )?\[ \]' || true)
+  IN_PROGRESS=$(printf '%s\n' "$TASK_ROWS" | grep -cE '^[[:space:]]*(- )?\[~\]' || true)
   echo ""
   echo "📋  ACTIVE TASKS  (tasks/todo.md) — $PENDING pending, $IN_PROGRESS in-progress"
   echo "────────────────────────────────"

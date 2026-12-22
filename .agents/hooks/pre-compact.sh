@@ -43,6 +43,13 @@ write_checkpoint() {
       plan=""
     fi
   fi
+  # Where the task index lives, offline (specs/tracker-owned-index.md D6).
+  local registry_py index_list="" tracker=0
+  registry_py="$(dirname "${BASH_SOURCE[0]}")/../skills/task-registry/scripts/task-registry.py"
+  if [ -n "$py" ] && [ -f "$registry_py" ]; then
+    index_list=$("$py" "$registry_py" list --offline --repo . 2>/dev/null || true)
+    case "$index_list" in "index: tracker"*) tracker=1 ;; esac
+  fi
   spec=""
   [ -n "$plan" ] && spec=$(grep -oE '^> *Spec: *specs/[A-Za-z0-9._/-]+\.md' "$plan" 2>/dev/null | head -1 | grep -oE 'specs/.*' || true)
 
@@ -58,11 +65,17 @@ write_checkpoint() {
     if [ -n "$status" ]; then echo "$status"; else echo "(working tree clean)"; fi
     echo '```'
     echo ""
-    echo "## In-Progress & Pending Tasks (tasks/todo.md)"
-    if [ -f tasks/todo.md ]; then
-      grep -E '^[[:space:]]*\[([ ~])\]' tasks/todo.md 2>/dev/null | head -30 || echo "(none)"
+    if [ "$tracker" = 1 ]; then
+      echo "## Open Work (GitHub issues — task-registry list)"
+      printf '%s\n' "$index_list" | sed -n '/^pending:$/,$p' | head -31
+      printf '%s\n' "$index_list" | grep -qE '^pending:$' || printf '%s\n' "$index_list" | tail -1
     else
-      echo "(no tasks/todo.md)"
+      echo "## In-Progress & Pending Tasks (tasks/todo.md)"
+      if [ -f tasks/todo.md ]; then
+        grep -E '^[[:space:]]*(- )?\[([ ~])\]' tasks/todo.md 2>/dev/null | head -30 || echo "(none)"
+      else
+        echo "(no tasks/todo.md)"
+      fi
     fi
     echo ""
     echo "## Active Plan"
@@ -79,9 +92,15 @@ write_checkpoint() {
     if [ -n "$spec" ]; then echo "- $spec"; else echo "(none discovered)"; fi
     echo ""
     echo "## How to Resume"
-    echo "1. Read this file, \`tasks/todo.md\` and the active plan file"
-    echo "2. Grep \`tasks/solutions/\` frontmatter (problem_type, module, tags) for relevant learnings"
-    echo "3. Continue from the first \`[~]\` (or \`[ ]\`) item in \`tasks/todo.md\`, then in the active plan"
+    if [ "$tracker" = 1 ]; then
+      echo "1. Read this file and the active plan file"
+      echo "2. Grep \`tasks/solutions/\` frontmatter (problem_type, module, tags) for relevant learnings"
+      echo "3. Continue from the active plan's first open slice, then \`task-registry list\`"
+    else
+      echo "1. Read this file, \`tasks/todo.md\` and the active plan file"
+      echo "2. Grep \`tasks/solutions/\` frontmatter (problem_type, module, tags) for relevant learnings"
+      echo "3. Continue from the first \`[~]\` (or \`[ ]\`) item in \`tasks/todo.md\`, then in the active plan"
+    fi
   } > tasks/checkpoint.md 2>/dev/null || return 0
 }
 
