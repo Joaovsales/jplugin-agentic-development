@@ -126,13 +126,9 @@ def _base_entries(repo: str, base: str) -> Dict[str, Tuple[str, str]]:
 
 
 def _working_paths(repo: str) -> List[str]:
-    """Tracked and untracked, non-ignored paths of the working tree.
-
-    git lists an untracked nested repository as one `dir/` entry; it holds no
-    path of this repository, so it is left out rather than refused.
-    """
+    """Tracked and untracked, non-ignored paths of the working tree."""
     out = _git(repo, "ls-files", "-z", "-c", "-o", "--exclude-standard")
-    return sorted({path for path in out.split("\0") if path and not path.endswith("/")})
+    return sorted({path for path in out.split("\0") if path})
 
 
 def _blob_ids(algorithm: str, data: bytes) -> FrozenSet[str]:
@@ -483,6 +479,10 @@ def snapshot(repo: str) -> str:
                 raise NotChecked(f"cannot snapshot unmerged gitlink {path}")
             gitlinks[path] = oid
     for path in _working_paths(repo):
+        if path.endswith("/"):
+            # An untracked nested repository holds no path of this repository; check() still
+            # refuses one that sits under a protected path, so leaving it out hides nothing.
+            continue
         if path in gitlinks:
             entries.append(f"{GITLINK_MODE} {gitlinks[path]}\t{path}\0")
             continue
