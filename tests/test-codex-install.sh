@@ -496,6 +496,14 @@ review = out.split("Review")[1]
 for moved in ("echo mid", start, "echo after"):
     assert f"SessionStart: {moved} (moved)" in review, out
 
+# A group that was already empty moves nothing: the run reports the hooks current.
+empty = path.with_name("empty.json")
+empty.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": []}, {"hooks": [h("echo mine"), h(start)]}],
+                                       "PreCompact": [{"hooks": [h(compact)]}], "SessionEnd": [{"hooks": [h(end)]}]}}))
+out = subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(empty), start, compact, end],
+                     check=True, capture_output=True, text=True).stdout
+assert "already current" in out and "(moved)" not in out, out
+
 # The backup is the file's bytes, CRLF line endings included.
 crlf = path.with_name("crlf.json")
 crlf.write_bytes(json.dumps({"hooks": {"SessionStart": [{"hooks": [h("echo first")]}]}}, indent=1).replace("\n", "\r\n").encode())

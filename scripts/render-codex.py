@@ -227,6 +227,7 @@ def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
             continue
         kept = []
         shift = groups_shift
+        removed = False
         for hook in group["hooks"]:
             text = str(hook.get("command", "")) if isinstance(hook, dict) else ""
             if hook is keeper:
@@ -238,7 +239,7 @@ def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
                 kept.append(hook)
             elif mine(hook):
                 plan.change(event, f"removed duplicate {text}")
-                shift = True
+                shift = removed = True
             else:
                 if SUSPECTED_HOOK_FILE.search(text) or legacy in text:
                     plan.suspected.append(f"  {event}: {text}")
@@ -246,7 +247,7 @@ def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
                     plan.review.append(f"  {event}: {text} (moved)")
                 kept.append(hook)
         group["hooks"] = kept
-        groups_shift = groups_shift or not kept
+        groups_shift = groups_shift or (removed and not kept)
     groups[:] = [g for g in groups if not (isinstance(g, dict) and g.get("hooks") == [])]
     if not registered:
         groups.append({"hooks": [{"type": "command", "command": command}]})
