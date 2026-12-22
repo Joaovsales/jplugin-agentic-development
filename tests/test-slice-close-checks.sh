@@ -57,7 +57,7 @@ assert_contains "$step2" "names the test that exercises it" \
   "AC4: the per-slice compliance check names the test for each criterion"
 assert_contains "$close" "exercised by a passing test, and each \`Test first\` criterion run through \`/tdd\`" \
   "AC4: Slice Close fires on a passing test per criterion, /tdd only for Test first"
-assert_prose_contains "$BUILD" "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first." \
+assert_prose_contains "$(under_test .agents/skills/build/references/parallel-dispatch.md)" "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first." \
   "AC4: the delegation prompt requires a passing test per criterion and leaves the order to the builder"
 assert_prose_contains "$DELEGATED" "Every acceptance criterion in the brief needs a test that passes when you return" \
   "AC4: the delegated-slice brief requires a passing test per criterion"
