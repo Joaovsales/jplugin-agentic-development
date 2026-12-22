@@ -16,7 +16,7 @@ implementation_paths:
 
 # Spec — Category Routines
 
-> Status: implemented. `build` remains deferred to #97/#98; see *Scope*.
+> Status: implemented. `build` remains deferred to #98; see *Scope*.
 > Blast radius: template-wide. Ships to every consumer via `/sync` and `install.sh`.
 > Supersedes: `specs/issue-lane-routing.md`
 
