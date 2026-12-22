@@ -50,7 +50,9 @@ Both or neither; one alone is a usage error (exit 2, nothing written).
   before any write, naming the file.
 - Block unchanged but version moved: the stamp is still rewritten.
 - Block, pointer and version all unchanged, only the template commit moved: the
-  stamp is left as it is, so a scheduled CI sync opens no stamp-only PR.
+  stamp is left as it is, so a scheduled CI sync opens no stamp-only PR. A
+  settings-only change is written by the separate merge, which the script does
+  not see, so it too leaves the stamp naming the earlier commit.
 - The cached drift path (no fetch within 24h) reads the template version from
   the cache's third line; an old two-line cache reads `unknown version`.
 
@@ -67,8 +69,9 @@ Both or neither; one alone is a usage error (exit 2, nothing written).
 
 ## Acceptance Criteria
 
-1. After `sync-managed-block.py --plugin-json P --commit C`, `.agents/.jplugin-version`
-   holds P's version and C.
+1. After `sync-managed-block.py --plugin-json P --commit C` that writes `AGENTS.md` or
+   `CLAUDE.md`, finds no stamp, or finds a different version, `.agents/.jplugin-version`
+   holds P's version and C; otherwise it is left as it was.
 2. `--dry-run` writes no stamp; one flag without the other exits 2 with nothing written;
    a `plugin.json` without a version exits 2 with nothing written.
 3. The `TEMPLATE DRIFT` line names the project's recorded version and commit and the

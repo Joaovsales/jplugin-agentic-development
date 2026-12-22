@@ -436,6 +436,12 @@ OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
 assert_contains "$OUT23" "AGENTS.md: unchanged" "case23: the block did not move (non-vacuity)"
 assert_eq '{"version": "1.2.4", "commit": "def456"}' "$(cat "$STAMP23")" \
   "case23: a version bump with an unchanged block still rewrites the stamp"
+printf '%s\nNEW CONTENT\n%s\n' "$BEGIN" "$END" > "$CASE23/source.md"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit 777aaa)"
+assert_contains "$OUT23" "AGENTS.md: replaced" "case23: the block moved (non-vacuity)"
+assert_eq '{"version": "1.2.4", "commit": "777aaa"}' "$(cat "$STAMP23")" \
+  "case23: a new block at the same version rewrites the stamp's commit"
 
 # --- case 24: a half-given or unreadable stamp refuses before any write ------
 CASE24="$BOX/case24"; mkdir -p "$CASE24"

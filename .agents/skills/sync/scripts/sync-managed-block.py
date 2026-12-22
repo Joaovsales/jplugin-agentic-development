@@ -393,9 +393,10 @@ def version_stamp(plugin_json: str, commit: str) -> str:
 
 
 def stamp_due(stamp: str, existing: Optional[str], files_changed: bool) -> bool:
-    """Rewrite the stamp when this sync lands something: a managed file or a new
-    version. A template commit that moves neither leaves it, so a scheduled CI
-    sync opens no PR that holds only the stamp."""
+    """Rewrite the stamp when this run writes AGENTS.md or CLAUDE.md, or the
+    version moved. A template commit that moves neither leaves it, so a
+    scheduled CI sync opens no PR that holds only the stamp. The settings merge
+    runs outside this script, so a settings-only change leaves it too."""
     if existing is None or files_changed:
         return True
     try:
