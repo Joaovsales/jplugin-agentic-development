@@ -1,5 +1,5 @@
 ---
-status: draft
+status: built
 issue: 550
 implementation_paths:
   - .agents/skills/task-registry/scripts/task-registry.py
@@ -55,7 +55,7 @@ implementation_paths:
 
 # Spec: The tracker is the task index under a declared GitHub provider
 
-> Origin: #550 (folds in #552, closed as superseded) · Designed 2026-12-22 · Review status: **draft**
+> Origin: #550 (folds in #552, closed as superseded) · Designed 2026-12-22 · Review status: **built** 2026-12-22 (D1, D2, D3, D5 confirmed by the owner)
 > Visual: specs/tracker-owned-index.plan.html
 > Review: run 1 · 8 findings — 8 applied, 0 declined, 0 open · spec 3757524233f9 · tracker-owned-index.review.md
 

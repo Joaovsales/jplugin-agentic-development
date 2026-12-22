@@ -1575,3 +1575,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: a compound command naming a pre-rename hook file is no longer deleted; the installer's two fixed closing lines are replaced by the renderer's report.
 - Not done: the Claude Code `~/.claude/settings.json` PreCompact case #601 names as separate; no `install.sh` ever registered it.
 - Learnings captured: 1 (`tasks/solutions/patterns/rewrite-a-codex-hook-in-place-rather-than-delete-and-append.md`).
+### [2026-12-22] — Feature: a declared GitHub provider owns the task index (#550, #552)
+- Key changes: `task-registry list` (`--all`, `--offline`) prints open work wherever the index lives; under an explicit `provider = github`, `upsert` writes issues and `tasks/details/<id>.md` pending records, never `tasks/todo.md` rows, links plan deferrals as sub-issues of the feature issue, and deletes a pending record once published. `retire-index` converts a leftover `tasks/todo.md` in one run. Hooks read `list --offline`; the session banner counts pending records and its file-index count now matches bulleted rows. /go lane blocks go to `tasks/lanes/<branch-slug>.md`; /sweep and /tidy ledgers go to the host checklist. This repo's `tasks/todo.md` is retired (recover with `git show dad90d0:tasks/todo.md`). Spec: `specs/tracker-owned-index.md`.
+- Behaviour changes: an auto-detected GitHub provider keeps `tasks/todo.md`; `/wrap-up-session` reads the lane from the branch's lane file.
+- Not done: publishing the never-published local records as issues waits on the owner's OK.
+- Learnings captured: tooling/check-a-quality-receipt-with-the-receipt-script-that-wrote-it.md
