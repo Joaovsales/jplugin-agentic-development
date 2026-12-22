@@ -14,7 +14,7 @@ from plan_model import Plan, not_ready_ids, section_key
 from plan_review import render_review_panel
 
 HERE = Path(__file__).resolve().parent
-THEME_CSS = HERE.parents[3] / "design" / "plan-theme" / "plan.css"
+THEME_CSS = HERE / "plan.css"  # ships with the skill, so every install renders
 PAGE_JS = HERE / "plan_page.js"
 
 # ids the page itself owns; a section slug never takes one of them

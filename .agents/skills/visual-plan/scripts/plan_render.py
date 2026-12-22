@@ -2,21 +2,24 @@
 """Render a spec's markdown into a self-contained visual plan page.
 
     plan_render.py <spec.md> -o <out.html>
+    plan_render.py --check <spec.md>     # validate only: list every refusal, write nothing
     plan_render.py --hash <spec.md>      # the 12-character SHA-256 prefix the page shows
 
 The spec is the only content source. Known sections (Summary, Decisions,
 Acceptance Criteria, Build Order, Risks, Open questions, ...) become typed
-components; every other `##` section renders as generic markdown. A malformed
-known section or diagram exits 1 with `<spec>:<line>: <reason>` and writes
-nothing. Stdlib only: no network, no diagram library.
+components; every other `##` section renders as generic markdown. Malformed
+known sections and diagrams exit 1 with one `<spec>:<line>: <reason>` line
+each and write nothing. Stdlib only: no network, no diagram library.
 """
 
+import os
 import sys
 
 sys.dont_write_bytecode = True  # a render must not leave __pycache__ in the skill
+# `python3 -I` leaves the script's own directory off sys.path; the siblings live there.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import argparse  # noqa: E402
-import os  # noqa: E402
 
 from plan_md import SpecError  # noqa: E402
 from plan_model import read_plan, spec_sha256  # noqa: E402
@@ -28,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("spec", help="path to specs/<feature>.md")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("-o", "--output", help="path of the HTML page to write")
+    target.add_argument("--check", action="store_true", help="validate the spec, list every refusal, write nothing")
     target.add_argument("--hash", action="store_true", help="print the spec's SHA-256 prefix and exit")
     return parser
 
@@ -54,9 +58,14 @@ def main(argv=None) -> int:
         if args.hash:
             print(spec_sha256(read_spec(args.spec))[:12])
             return 0
+        if args.check:
+            read_plan(args.spec)
+            print("✓ Spec renders: %s" % args.spec)
+            return 0
         written = render_file(args.spec, args.output)
     except SpecError as err:
-        print("%s:%d: %s" % (args.spec, err.line, err.reason), file=sys.stderr)
+        for line, reason in err.refusals:
+            print("%s:%d: %s" % (args.spec, line, reason), file=sys.stderr)
         return 1
     except OSError as err:
         print("%s: %s" % (args.spec, err), file=sys.stderr)

@@ -310,12 +310,14 @@ def _level(row: Dict[str, str], col: str, no: int) -> str:
 
 # -------------------------------------------------------- open questions ---
 
-def parse_questions(section: Section, slice_numbers: Optional[set]) -> List[Question]:
+def parse_questions(section: Section, slice_numbers: Optional[set], check_slices: bool = True) -> List[Question]:
+    """`slice_numbers` None means the spec is unsliced; `check_slices` False skips the
+    cross-check when the Build Order itself was refused."""
     table = _one_table(section)
     out = []
     for n, (no, row) in enumerate(_records(section, table), start=1):
         blocks = _numbers(_pick(row, "blocks"), no, "Open questions Blocks")
-        for b in blocks:
+        for b in blocks if check_slices else ():
             if slice_numbers is None or b not in slice_numbers:
                 raise SpecError(no, "Open questions Blocks names slice %d, which the Build Order lacks" % b)
         out.append(Question(_norm_id(_pick(row, "id"), "Q", n), _pick(row, "question"), blocks,

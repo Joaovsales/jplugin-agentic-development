@@ -1,8 +1,8 @@
 # Plan theme
 
 The one visual language every visual plan uses, in every project. It is owned by
-jplugin, inlined from [`plan.css`](plan.css) by
-`.agents/skills/visual-plan/scripts/plan_render.py`, and never reads a project's own
+jplugin, inlined from [`plan.css`](../../.agents/skills/visual-plan/scripts/plan.css), which ships
+beside its renderer `plan_render.py` so every install can render, and never reads a project's own
 `DESIGN.md` or a user-scope design-stack install: a reviewer learns the shapes once and
 reads every project's plans with them (specs/readable-visual-plans.md, D3).
 

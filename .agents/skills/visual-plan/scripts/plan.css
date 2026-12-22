@@ -1,5 +1,5 @@
-/* jplugin plan theme — inlined into every visual plan by
-   .agents/skills/visual-plan/scripts/plan_render.py. Rules: design/plan-theme/DESIGN.md.
+/* jplugin plan theme — inlined into every visual plan by plan_render.py beside it.
+   Rules: design/plan-theme/DESIGN.md in the jplugin repository.
    Derived from the minimal technical journal prototype (design/prototypes/minimalist/). */
 
 :root {

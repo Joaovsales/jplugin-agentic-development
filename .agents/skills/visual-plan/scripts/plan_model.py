@@ -1,8 +1,9 @@
 """The parsed visual plan: every known section read, validated and cross-checked.
 
-`analyse` is the one place a spec's typed content is read. It raises
-`SpecError` on the first malformed known section or diagram, so the page
-renderer only ever sees a plan that parsed completely.
+`analyse` is the one place a spec's typed content is read. It reads every
+known section and diagram, then raises one `SpecError` listing each malformed
+one, so an author fixes them all in one pass and the page renderer only ever
+sees a plan that parsed completely.
 """
 
 import hashlib
@@ -11,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from plan_diagrams import parse_diagram
-from plan_md import Block, Document, Section, parse_document, plain
+from plan_md import Block, Document, Section, SpecError, parse_document, plain
 from plan_sections import (
     BuildOrder, Criterion, Decision, Question, Risks,
     parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
@@ -96,7 +97,7 @@ def not_ready_ids(plan: Plan) -> List[str]:
 
 
 def read_plan(spec_path: str, out_path: str = "") -> Plan:
-    """Parse and analyse a spec file; raises SpecError on a malformed known section."""
+    """Parse and analyse a spec file; raises one SpecError listing every malformed known section."""
     with open(spec_path, encoding="utf-8") as fh:
         text = fh.read()
     return analyse(parse_document(text), text, spec_path, out_path)
@@ -260,27 +261,42 @@ def review_status(text: str) -> ReviewStatus:
 
 def analyse(doc: Document, text: str, spec_path: str, out_path: str) -> Plan:
     plan = Plan(doc, spec_path, out_path, spec_sha256(text), review=review_status(text))
-    _read_typed(plan)
+    errors: List[SpecError] = []
+    _read_typed(plan, errors)
     plan.summary = _summary(doc)
-    _read_diagrams(plan)
+    _read_diagrams(plan, errors)
+    if errors:
+        raise SpecError.combine(errors)
     return plan
 
 
-def _read_typed(plan: Plan) -> None:
+def _collect(errors: List[SpecError], read) -> None:
+    """Run one reader; a refusal is kept so the remaining sections are still read."""
+    try:
+        read()
+    except SpecError as err:
+        errors.append(err)
+
+
+def _read_typed(plan: Plan, errors: List[SpecError]) -> None:
     doc = plan.doc
     build = find(doc, "build order")
-    plan.build = parse_build_order(build) if build and build.blocks else None  # empty: not sliced yet
+    refused = len(errors)
+    if build and build.blocks:  # empty: not sliced yet
+        _collect(errors, lambda: setattr(plan, "build", parse_build_order(build)))
+    # a refused Build Order has no slice numbers to check Blocks against
+    build_ok = len(errors) == refused
     numbers = {s.number for s in plan.build.slices} if plan.build else None
     readers = (
         ("decisions", lambda s: setattr(plan, "decisions", parse_decisions(s))),
         ("acceptance criteria", lambda s: setattr(plan, "criteria", parse_criteria(s))),
         ("risks", lambda s: setattr(plan, "risks", parse_risks(s))),
-        ("open questions", lambda s: setattr(plan, "questions", parse_questions(s, numbers))),
+        ("open questions", lambda s: setattr(plan, "questions", parse_questions(s, numbers, build_ok))),
     )
     for key, read in readers:
         section = find(doc, key)
         if section:
-            read(section)
+            _collect(errors, lambda: read(section))
 
 
 def _summary(doc: Document) -> List[Block]:
@@ -303,10 +319,13 @@ def _code_blocks(blocks: List[Block]):
             yield block
 
 
-def _read_diagrams(plan: Plan) -> None:
+def _read_diagrams(plan: Plan, errors: List[SpecError]) -> None:
+    def read(block: Block) -> None:
+        diagram = parse_diagram(block.lang, block.text, block.line)
+        if diagram is not None:
+            plan.diagrams[block.line] = diagram
+
     for section in [None] + plan.doc.sections:
         blocks = plan.doc.preamble if section is None else section.blocks
         for block in _code_blocks(blocks):
-            diagram = parse_diagram(block.lang, block.text, block.line)
-            if diagram is not None:
-                plan.diagrams[block.line] = diagram
+            _collect(errors, lambda: read(block))
