@@ -637,7 +637,7 @@ snap "$SN" proj-a project "$T0" "$T1" '{"run_session_id": "R", "run_cost_usd": 1
 snap "$SN" proj-b project "$T0" "$T1" '{}' \
   "{\"session_id\": \"s-gap\", \"cost_usd\": 5, \"week\": \"$A\"}"
 snap "$SN" laptop local "$T0" "$T1" '{"run_session_id": "L1", "run_cost_usd": 0.2, "run_cost_basis": "estimate"}' \
-  "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
+  "{\"session_id\": \"s-local\", \"cost_usd\": 2.5, \"cost_basis\": \"estimate\", \"week\": \"$A\", \"depth\": \"deep\", \"skills\": [\"debug\"], \"subagents_by_type\": {\"Explore\": 2}, \"tool_calls\": {\"Bash\": 1, \"mcp__Notion__notion-search\": 2, \"mcp__Notion__notion-fetch\": 1, \"mcp__memory__memory_read\": 4}, \"route_source\": \"go\", \"lane_actual\": \"fix\", \"lane_inferred\": \"improve\"}" \
   "{\"session_id\": \"s-unpriced\", \"cost_usd\": null, \"cost_basis\": \"unpriced\", \"week\": \"$A\"}"
 snap "$SN" proj-a project "$T1" "$T2" '{"run_session_id": "R", "run_cost_usd": 1.5, "run_cost_basis": "list"}' \
   "{\"session_id\": \"s-shared\", \"cost_usd\": 8, \"week\": \"$B\", \"friction\": [\"slow-tests\"]}" \
@@ -682,6 +682,9 @@ assert_file_contains "$RA" '- goal_category: `fix` 6' "goal categories are count
 assert_file_contains "$RA" '- outcome: `done` 6' "outcomes are counted"
 assert_file_contains "$RA" '- Skills, by sessions: `debug` 1' "deep skills are counted"
 assert_file_contains "$RA" '- Sub-agent types, by dispatches: `Explore` 2' "deep sub-agent types are counted"
+assert_file_contains "$RA" '- MCP servers, by calls (sessions): `memory` 4 (1), `Notion` 3 (1)' \
+  "deep tool calls roll up per MCP server, with the sessions that used it"
+assert_file_contains "$RB" '- MCP servers, by calls (sessions): none' "a week with no MCP call says none"
 assert_file_contains "$RA" '`s-local` inferred `improve`, took `fix`' "a lane mismatch is listed"
 assert_file_contains "$RA" 'Sources: `cloud-late` (cloud), `laptop` (local), `proj-a` (project), `proj-b` (project), `proj-c` (project).' "coverage names the sources that cover the week"
 assert_file_contains "$RB" '`proj-b` (project)' "a catch-up window covers every week it spans"

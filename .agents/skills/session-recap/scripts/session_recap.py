@@ -1037,6 +1037,15 @@ def run_costs(snapshots: Sequence[Snapshot]) -> Dict[str, Optional[Tuple[float, 
     return costs
 
 
+MCP_TOOL = re.compile(r"mcp__(.+?)__.")
+
+
+def mcp_server(tool: str) -> Optional[str]:
+    """The server an MCP tool name belongs to (`mcp__<server>__<tool>`), or None for any other tool."""
+    found = MCP_TOOL.match(tool)
+    return found.group(1) if found else None
+
+
 def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str, List[Observation]],
                  analysis: Optional[Mapping[str, str]], tz: ZoneInfo) -> str:
     entries = week_entries(week, history)
@@ -1088,11 +1097,19 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
     deep = [e for e in entries if e.deep]
     skills: Dict[str, int] = {}
     agents: Dict[str, int] = {}
+    mcp: Dict[str, Tuple[int, int]] = {}
     for e in deep:
         for s in e.line.get("skills") or []:
             skills[s] = skills.get(s, 0) + 1
         for kind, n in (e.line.get("subagents_by_type") or {}).items():
             agents[kind] = agents.get(kind, 0) + n
+        used = set()
+        for tool, n in (e.line.get("tool_calls") or {}).items():
+            server = mcp_server(tool)
+            if server:
+                calls, sessions = mcp.get(server, (0, 0))
+                mcp[server] = (calls + n, sessions + (server not in used))
+                used.add(server)
     mismatches = [e for e in deep if e.line.get("lane_actual") is not None
                   and e.line.get("lane_inferred") != e.line.get("lane_actual")]
     partial = [e for e in deep if e.line.get("pages_inline")]
@@ -1102,6 +1119,9 @@ def render_recap(week: str, snapshots: Sequence[Snapshot], history: Mapping[str,
                if partial else "") + ".", "",
             "- Skills, by sessions: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(skills.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
             "- Sub-agent types, by dispatches: " + (", ".join(f"{code(k)} {v}" for k, v in sorted(agents.items(), key=lambda kv: (-kv[1], kv[0]))) or "none"),
+            "- MCP servers, by calls (sessions): " + (", ".join(
+                f"{code(k)} {calls} ({sessions})" for k, (calls, sessions)
+                in sorted(mcp.items(), key=lambda kv: (-kv[1][0], kv[0]))) or "none"),
             "- Lane inferred differs from lane taken: " + (", ".join(
                 f"{code(e.session_id)} inferred {code(e.line.get('lane_inferred'))}, took {code(e.line.get('lane_actual'))}"
                 for e in mismatches) or "none"), ""]

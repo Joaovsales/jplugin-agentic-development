@@ -283,7 +283,7 @@ the snapshots and the headers of `analyses/` alone:
 - The ten costliest sessions by window cost, each with its source, request, outcome and friction.
 - The three most frequent friction values, each with its sessions.
 - Goal categories and outcomes, as counts.
-- From deep lines: skills and sub-agent types by count, the sessions read in part with their inline page counts, and each session where `lane_inferred` differs from a non-null `lane_actual`.
+- From deep lines: skills and sub-agent types by count, MCP servers by calls and by the sessions that called them (a tool named `mcp__<server>__<tool>` belongs to `<server>`), the sessions read in part with their inline page counts, and each session where `lane_inferred` differs from a non-null `lane_actual`.
 - What the recap cost: each run's cost is its `run_cost_usd` minus that of the source's previous run line with the same `run_session_id`, so a standing recap thread is not counted again every week. The sum covers the runs whose window ends in the week, with the estimated part marked and the count of runs that reported none. Once the week's analysis exists, its cost from the file's header is shown on its own line.
 - Coverage: the sources whose snapshots cover the week, the refused lines and invalid labels of each run whose window ends in the week (a run spanning several weeks shows them once, in its last week), and a fixed note that scheduled-task sessions are not listed.
 - Every label string sits inside an inline code span whose backtick run is longer than any in the string, so model-written text cannot become a link or an image.
