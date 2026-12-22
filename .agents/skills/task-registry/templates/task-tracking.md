@@ -24,10 +24,6 @@ index = tasks/todo.md
 backlog = tasks/backlog.md
 local_detail_dir = tasks/details
 
-; native | metadata | auto. `auto` uses the provider's native links when it has
-; them and falls back to task metadata when it does not, reporting which.
-dependency_strategy = auto
-
 ; true  — `--apply` alone is not enough; external writes also need `--approve`
 ; false — `--apply` is sufficient, but ONLY when the operator also exports
 ;         TASK_REGISTRY_TRUSTED_CONFIG=1. This is a floor: a file in the

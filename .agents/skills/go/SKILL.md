@@ -119,12 +119,14 @@ verbatim; the two never disagree, because both read the same lane.
 
 ### 2. Record
 
-Append one block to `tasks/todo.md`, the playbook's numbered steps copied
-verbatim from the `lanes <lane>` output, with `<ref>` replaced by the goal (or
-the issue reference, when the registry routed it):
+Append one block to `tasks/todo.md`: the heading, one key line, then the
+playbook's numbered steps copied verbatim from the `lanes <lane>` output, with
+`<ref>` replaced by the goal (or the issue reference, when the registry routed
+it):
 
 ```markdown
 ## Lane: investigate — why does the cache entry survive logout
+<!-- go lane=investigate chain=how,why date=2026-12-22 -->
 1. Restate the question as a falsifiable claim and name the files it turns on
 2. `/how why does the cache entry survive logout` — the question asks how it works or where it belongs; its explanation answers it — optional — skip: one file, answered from source
 3. `/why why does the cache entry survive logout` — the question asks why it is this way; its cited read answers it — optional — skip: asks for runtime behaviour, not design rationale
@@ -133,6 +135,13 @@ the issue reference, when the registry routed it):
 6. Reply with the cited answer
 7. `/checkpoint` — keep the answer on disk, only if the human asks — optional
 ```
+
+The key line is exactly `<!-- go lane=<lane> chain=<chain> date=<YYYY-MM-DD> -->`:
+the `[ROUTE]` line's lane, its chain with the spaces after the commas removed
+(`chain=` stays empty for a chain with no skill), and today's date.
+`/wrap-up-session` hands the file to `run_ledger.py record --lane-from`, which
+stores the newest lane this branch added in the run record, so the key line is
+never edited or reformatted.
 
 Plain numbered lines. Never checkbox rows: the session banner counts every
 `[ ]` row in that file as open work, so a checkbox lane row would read as a
@@ -202,5 +211,5 @@ effective chain. Interactive-only lanes ship as written.
   `/wrap-up-session`, `/brainstorm`, `/system-design-planning`, `/how`, `/why`,
   `/checkpoint`).
 - **Called by**: nobody. Interactive entry point only.
-- **Writes**: one lane block per invocation in `tasks/todo.md`. Reads nothing
-  back from it.
+- **Writes**: one lane block per invocation in `tasks/todo.md`, its key line
+  read by `run_ledger.py record --lane-from`. Reads nothing back from it.

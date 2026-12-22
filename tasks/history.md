@@ -1559,3 +1559,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behaviour changes: `visual-render.py --mode` is gone (recaps were always report mode); section icons are not drawn; contents entries are plain text on plans too.
 - Not done: `tests/test-plan-page.sh` has no way to point at a Chromium binary when the Python playwright's own browser is missing (the recap check takes `PLAN_PAGE_EXECUTABLE`).
 - Learnings captured: tasks/solutions/architecture/a-runtime-asset-lives-in-the-jplugin-root.md
+### [2026-12-22] — Fix: Codex legacy lifecycle hooks and /hooks review guidance (#601)
+- Key changes: `render-codex.py --merge-hooks` keeps one jplugin handler per event by rewriting a pre-rename or stale entry in place (the current one wins over an older copy), names any hook a removed copy moved, and lists unverified `workflow_*` lifecycle scripts and compound commands with their event and exact command, never editing them. `--preview` reports the merge without writing (`install-codex.sh --preview` now includes it); a real run writes only on change and keeps `hooks.json.jplugin-backup` as a byte copy. Each added or changed handler is named for review in `/hooks`; the installer approves nothing. Spec: `specs/codex-legacy-hook-review.md`.
+- Behavior change: a compound command naming a pre-rename hook file is no longer deleted; the installer's two fixed closing lines are replaced by the renderer's report.
+- Not done: the Claude Code `~/.claude/settings.json` PreCompact case #601 names as separate; no `install.sh` ever registered it.
+- Learnings captured: 1 (`tasks/solutions/patterns/rewrite-a-codex-hook-in-place-rather-than-delete-and-append.md`).

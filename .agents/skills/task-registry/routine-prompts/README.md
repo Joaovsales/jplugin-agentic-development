@@ -1,6 +1,6 @@
 # Routine prompts
 
-One file per routine in `routines.md`. Each is the **entire** prompt an
+One file per routine in `<jplugin root>/skills/wrap-up-session/references/routines.md`. Each is the **entire** prompt an
 unattended routine runs — copy it into the scheduler verbatim. The prompt names
 the routine and the one skill that carries its logic; it is project-agnostic.
 Producer skills run inline. A consumer's `/debug` and `/build` dispatch
@@ -63,4 +63,4 @@ Configure once per project:
   scheduling anything.
 
 The same checklist is the *Unattended routines* section of
-`<this skill>/../task-registry/references/configuration.md`.
+`<jplugin root>/skills/task-registry/references/configuration.md`.

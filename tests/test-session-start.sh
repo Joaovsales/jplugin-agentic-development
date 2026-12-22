@@ -757,6 +757,27 @@ assert_contains "$output" "TEMPLATE DRIFT" \
 assert_contains "$output" "1 item(s) differ" \
   "Drift: the block counts as one item"
 
+# --- The drift line names the synced and the template versions (#534) -------
+# specs/sync-version-stamp.md: /sync writes .agents/.jplugin-version; the line
+# reads it, and the template's plugin.json, on the fetch and the cached path.
+assert_contains "$output" "project at unrecorded version, template at unknown version:" \
+  "Drift: no stamp and no template plugin.json -> both named as unknown"
+mkdir -p "$TEMPLATE/.claude-plugin"
+printf '{\n  "name": "jplugin",\n  "version": "2.0.0"\n}\n' > "$TEMPLATE/.claude-plugin/plugin.json"
+git -C "$TEMPLATE" add -A && git -C "$TEMPLATE" commit -qm release
+mkdir -p "$PROJECT/.agents"
+printf '{"version": "1.9.0", "commit": "abcdef1234567890"}\n' > "$PROJECT/.agents/.jplugin-version"
+drift_banner "$PROJECT"
+assert_contains "$output" "TEMPLATE DRIFT — project at 1.9.0 (abcdef1), template at 2.0.0: 1 item(s) differ" \
+  "Drift: the line names the project's synced version and commit and the template's version"
+startup "$PROJECT" CLAUDE_CONFIG_DIR="$DCFG"
+assert_contains "$output" "project at 1.9.0 (abcdef1), template at 2.0.0:" \
+  "Drift: the cached path names the template's version too"
+printf '1\nmaster\n' > "$PROJECT/.claude/.sync-check-cache"
+startup "$PROJECT" CLAUDE_CONFIG_DIR="$DCFG"
+assert_contains "$output" "project at 1.9.0 (abcdef1), template at unknown version:" \
+  "Drift: a two-line cache written before the version line reads the template as unknown"
+
 # --- A vendored harness file is not drift; the vendoring line names it (AC8) --
 # specs/plugin-resolved-payload.md. The harness runs from the install, so a
 # copy under .agents/ differs from the template without being anything /sync

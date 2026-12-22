@@ -3,7 +3,7 @@
 quality receipt that `/quality-gate` and `/wrap-up-session` trade instead of
 re-reviewing an unchanged diff (specs/quality-receipt-closure.md).
 
-Five subcommands:
+Six subcommands:
 
   * **fingerprint** — hash the `tasks/**`-excluded diff between the branch's
     merge-base and the current working tree (tracked + untracked, not
@@ -14,6 +14,9 @@ Five subcommands:
     branch's latest-receipt pointer under the git common dir.
   * **check** — read-only: is the stored receipt (or its delta chain) still
     valid for the current tree and policy?
+  * **findings** — print, as JSON, the findings a valid receipt's review chain
+    left unfixed, each with its `source` file and a short `title`, for
+    `/wrap-up-session` to record as tasks (specs/review-debt.md).
   * **approve** — record a human's approval of a HOLD receipt.
   * **nonce** — mint this branch's review nonce and builder canary, the pair
     `review_evidence.py` checks a reviewer's transcript against, and print the
@@ -517,8 +520,12 @@ def stale_against_pointer(base: str, tree: str, policy: str) -> str:
     return f"{reason} delta {' '.join(delta)}" if delta else reason
 
 
-def cmd_check(args: argparse.Namespace) -> None:
-    base, tree, fingerprint = compute_fingerprint(args.base)
+def valid_receipt(explicit_base: Optional[str]) -> Tuple[Dict, str, str]:
+    """The receipt that covers the current tree, its label and policy.
+
+    Prints `receipt: stale <reason>` and exits 3 when there is none, so every
+    caller refuses a stale tree the same way."""
+    base, tree, fingerprint = compute_fingerprint(explicit_base)
     try:
         if fingerprint == EMPTY_DIFF_FINGERPRINT:
             if tree != _git("rev-parse", f"{base}^{{tree}}"):
@@ -528,12 +535,64 @@ def cmd_check(args: argparse.Namespace) -> None:
         receipt = load_receipt(fingerprint)
         if receipt is None:
             raise Stale(stale_against_pointer(base, tree, policy))
-        label = check_own_receipt(receipt, policy)
+        return receipt, check_own_receipt(receipt, policy), policy
     except Stale as stale:
         print(f"receipt: stale {stale}")
         sys.exit(3)
-    print(f"receipt: valid {label} {fingerprint[:8]} policy {policy}")
+
+
+def cmd_check(args: argparse.Namespace) -> None:
+    receipt, label, policy = valid_receipt(args.base)
+    print(f"receipt: valid {label} {receipt['fingerprint'][:8]} policy {policy}")
     print_inline_reviews(receipt)
+
+
+# --------------------------------------------------------------------------
+# findings
+# --------------------------------------------------------------------------
+
+_LINE_SUFFIX = re.compile(r":\d[\d,\-]*$")
+TITLE_LIMIT = 72
+
+
+def _source(location: str) -> str:
+    """`path:12` or `path:12-20` -> `path`; a bare path is its own source."""
+    return _LINE_SUFFIX.sub("", location)
+
+
+def _title(summary: str) -> str:
+    """The summary's first line, cut at a word to TITLE_LIMIT characters."""
+    lines = summary.strip().splitlines()
+    line = lines[0].strip() if lines else ""
+    if len(line) <= TITLE_LIMIT:
+        return line
+    return line[:TITLE_LIMIT].rsplit(" ", 1)[0].rstrip(" ,;:-")
+
+
+def open_findings(receipt: Dict) -> List[Dict]:
+    """Every finding the receipt's review chain left unfixed.
+
+    A delta reviews only its own paths, so an ancestor's finding still stands
+    unless a descendant delta re-reviewed its file: that review either reported
+    it again or found it fixed (specs/review-debt.md D4)."""
+    findings, reviewed = [], set()
+    for link in _receipt_chain(receipt):
+        for finding in link.get("unresolved", []):
+            source = _source(finding["location"])
+            if source in reviewed:
+                continue
+            findings.append({**finding, "source": source, "title": _title(finding["summary"]) or source,
+                             "receipt": str(link.get("fingerprint"))[:8]})
+        scope = link.get("scope")
+        if not isinstance(scope, list):
+            break
+        reviewed.update(scope)
+    return findings
+
+
+def cmd_findings(args: argparse.Namespace) -> None:
+    receipt, _, _ = valid_receipt(args.base)
+    print(json.dumps(open_findings(receipt), indent=1))
 
 
 # --------------------------------------------------------------------------
@@ -603,6 +662,10 @@ def build_parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check")
     check.add_argument("--base")
     check.set_defaults(func=cmd_check)
+
+    findings = sub.add_parser("findings")
+    findings.add_argument("--base")
+    findings.set_defaults(func=cmd_findings)
 
     approve = sub.add_parser("approve")
     approve.add_argument("--fingerprint", required=True)

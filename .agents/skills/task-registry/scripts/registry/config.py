@@ -184,7 +184,6 @@ class Config:
     index_path: str = "tasks/todo.md"
     backlog_path: str = "tasks/backlog.md"
     local_detail_dir: str = "tasks/details"
-    dependency_strategy: str = "auto"
     require_write_approval: bool = True
     allow_label_creation: bool = False
     offline_reads: str = "degrade"
@@ -423,7 +422,6 @@ def load_config(
         index_path=(tracker.get("index") or "tasks/todo.md").strip(),
         backlog_path=(tracker.get("backlog") or "tasks/backlog.md").strip(),
         local_detail_dir=(tracker.get("local_detail_dir") or "tasks/details").strip(),
-        dependency_strategy=(tracker.get("dependency_strategy") or "auto").strip().lower(),
         require_write_approval=require_approval,
         allow_label_creation=_as_bool(tracker.get("allow_label_creation"), False),
         offline_reads=(tracker.get("offline_reads") or "degrade").strip().lower(),
