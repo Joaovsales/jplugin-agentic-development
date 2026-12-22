@@ -189,7 +189,7 @@ Instructions:
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
 Constraints:
-- Decision 5: build only after PR 626 has merged; if `.agents/skills/build/references/routine-branches.md` is missing on master, stop and report.
+- Decision 5: PR 626 merged as 9c084e7 and the spec was checked against it; if `.agents/skills/build/references/routine-branches.md` is already gone on master, stop and report.
 - Decision 1: add no new quality-gate input contract; the receipt is the shared hand-off.
 - Leave `tasks/eval-results/lean-build/2026-12-22/` and `tests/test-lean-build-results.sh` as they are.
 ```
