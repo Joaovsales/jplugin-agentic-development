@@ -105,7 +105,7 @@ jobs:
             [jplugin-agentic-development@${{ inputs.template_ref }}](https://github.com/Joaovsales/jplugin-agentic-development/tree/${{ inputs.template_ref }})
             (`${{ steps.fetch.outputs.sha }}`).
 
-            **Written:** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.claude/settings.json`
+            **Written:** the `AGENTS.md` managed block, `CLAUDE.md` (the `@AGENTS.md` pointer), `.claude/settings.json`, `.agents/.jplugin-version` (the version that landed)
             **Preserved (untouched):** `AGENTS.md` below the end marker, `CLAUDE.local.md`
 
             ${{ steps.apply.outputs.vendored != '' && format('**Vendored harness copies:**{0}. Skills, references, hooks and personas run from the install now, so these copies run nowhere. Run `/sync` in the project once to remove them; it keeps the project''s own skills and `.claude/sync-keep` paths. Retired `.claude/browsers/`, `.claude/skills/` and `.claude/hooks/` copies are listed there too.', steps.apply.outputs.vendored) || '' }}

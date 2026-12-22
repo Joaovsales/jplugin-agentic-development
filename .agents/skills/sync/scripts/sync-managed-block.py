@@ -59,10 +59,10 @@ GENERIC_HEADINGS = (
 )
 TASK_TRACKING_HEADING = "### Task Tracking"
 PROJECT_RULES_HEADING = "## Project-Specific Rules"
+STAMP_PATH = os.path.join(".agents", ".jplugin-version")
 TARGETS_RE = re.compile(r"^## Deployment Targets[ \t]*$")
 # Must agree with registry.config.POINTER_RE: the same line has to be found
 # after the move by the reader that resolved it before.
-STAMP_PATH = os.path.join(".agents", ".jplugin-version")
 POINTER_RE = re.compile(r"Task tracking instructions:\s*([^\s`<>]+)", re.IGNORECASE)
 
 
