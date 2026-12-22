@@ -341,7 +341,7 @@ def add_candidates(ledger: Path, branch: str, base: str, run_id: Optional[str],
 
 
 def _git(*argv: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *argv], capture_output=True, text=True)
+    return subprocess.run(["git", *argv], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def lane_added(path: Path, base: str) -> Optional[str]:

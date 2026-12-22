@@ -70,7 +70,7 @@ knows it.
 
 ## Implementation Paths
 
-- `.agents/skills/build/scripts/run_ledger.py`: `--lane`, `--lane-from`, `_lane_from_diff`, `load_record` check.
+- `.agents/skills/build/scripts/run_ledger.py`: `--lane`, `--lane-from`, `lane_added`, `load_record` check.
 - `.agents/skills/go/SKILL.md` § 2: the key line.
 - `.agents/skills/wrap-up-session/SKILL.md`, `.agents/skills/build/references/run-ledger.md`: the record call.
 - `specs/run-ledger.md` § Entities: the `lane` row.
