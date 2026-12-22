@@ -279,7 +279,7 @@ Session wrapped up.
 - Tasks: [X completed, Y pending]
 - Bugs: [N opened, N closed, N still verified — <paths> / no changes]
 - Quality receipt: [<verdict> · <fp8> · policy <v> — reused / <verdict> · <fp8> · policy <v> — re-entered at <full|delta> scope]
-- Review debt: [<n> recorded — <k> publication pending / none]
+- Review debt: [the `review-debt:` line `review_debt.py` printed]
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]

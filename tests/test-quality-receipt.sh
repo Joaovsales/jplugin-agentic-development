@@ -746,35 +746,44 @@ assert_contains "$output" '"summary": "delta finding"' "findings: a delta report
 assert_contains "$output" "$LONG" "findings: a delta keeps the parent's finding on a file it did not re-review"
 assert_not_contains "$output" "parent finding on the re-reviewed file" "findings: a delta drops the parent's finding on a file it re-reviewed"
 
-# --- recording: wrap-up's upsert per MUST-FIX and SHOULD-FIX, run twice -----
+# --- recording: wrap-up's review_debt.py, run twice ------------------------
 # closure-actions.md § Review debt, through a local store (no tracker, AC5).
-REGISTRY="$(under_test .agents/skills/task-registry/scripts/task-registry.py)"
-CLOSURE_ACTIONS="$(under_test .agents/skills/wrap-up-session/references/closure-actions.md)"
-record_debt() { # record_debt <repo> — one upsert per recordable finding, as wrap-up runs it
-  receipt_in "$1" findings --base main | "$PY" -c 'import json, sys
-for f in json.load(sys.stdin):
-    if f["severity"] in ("MUST-FIX", "SHOULD-FIX"):
-        print("\t".join((f["source"], f["title"], f["summary"], f["severity"], f["location"], f["receipt"])))' |
-  while IFS="$(printf '\t')" read -r source title summary severity location fp; do
-    ( cd "$1" && "$PY" "$REGISTRY" upsert --apply --derive-id review-finding --source "$source" --fold-title \
-        --title "$title" --kind task --summary "$summary" \
-        --evidence "[$severity | confidence: 75 | autofix_class: manual | owner: human] $location — $summary" \
-        --evidence "receipt: $fp" --criterion 'Fix it, or record why it stays' ) || return 1
-  done
-}
-run record_debt "$REPOF"
-assert_exit 0 "recording: every recordable finding upserts into the local store"
-assert_contains "$output" "(local)" "recording: with no tracker the local store is canonical (AC5)"
-DEBT_ROWS="$(grep -c 'task-id: review-finding\.' "$REPOF/tasks/todo.md")"
-assert_eq "4" "$DEBT_ROWS" "recording: one task per MUST-FIX and SHOULD-FIX, none for the NITPICK (AC1, AC2)"
-record_debt "$REPOF" >/dev/null
-assert_eq "$DEBT_ROWS" "$(grep -c 'task-id: review-finding\.' "$REPOF/tasks/todo.md")" \
-  "recording: recording the same receipt again creates no duplicate (AC3)"
-assert_file_contains "$CLOSURE_ACTIONS" "--derive-id review-finding --source '<source>' --fold-title --title '<title>'" \
-  "recording: wrap-up's command derives the id from findings' source and title, as tested here"
-assert_file_contains "$CLOSURE_ACTIONS" "Never
-add \`--approve\`" "recording: wrap-up leaves the external-write decision to the project's policy (D1)"
-assert_file_contains "$CLOSURE_ACTIONS" "## Review debt" "recording: the PR body section is named (AC4)"
+REVIEW_DEBT="$(under_test .agents/skills/wrap-up-session/scripts/review_debt.py)"
+debt_rows() { grep -c 'task-id: review-finding\.' "$REPOF/tasks/todo.md"; }
+( cd "$REPOF" && "$PY" "$REVIEW_DEBT" --context 'feature @ abc1234' ) > "$BOX/debt.out" 2> "$BOX/debt.err"
+assert_eq "0" "$?" "recording: every recordable finding upserts into the local store"
+assert_file_contains "$BOX/debt.err" "review-debt: 4 recorded — 0 publication pending, 0 failed" \
+  "recording: the summary line counts what was recorded"
+assert_eq "4" "$(debt_rows)" "recording: one task per MUST-FIX and SHOULD-FIX, none for the NITPICK (AC1, AC2)"
+DEBT_ID="$(sed -n 's/.*task-id: \(review-finding\.feature-txt[^ ]*\) .*/\1/p' "$REPOF/tasks/todo.md")"
+assert_file_contains "$BOX/debt.out" "## Review debt" "recording: stdout is the PR body section (AC4)"
+assert_file_contains "$BOX/debt.out" "- SHOULD-FIX feature.txt:2 — delta finding (local:$DEBT_ID)" \
+  "recording: each recorded finding's line carries its location, title and task reference (AC4)"
+assert_file_contains "$BOX/debt.out" "- NITPICK lib/other.py — a nitpick (not recorded)" \
+  "recording: a NITPICK is listed but not recorded (D3)"
+assert_file_contains "$REPOF/tasks/details/$DEBT_ID.md" "receipt: " "recording: the task's evidence names the receipt"
+( cd "$REPOF" && "$PY" "$REVIEW_DEBT" ) >/dev/null 2>&1
+assert_eq "4" "$(debt_rows)" "recording: recording the same receipt again creates no duplicate (AC3)"
+
+# Finding text is reviewer output about an arbitrary diff: it reaches the
+# registry as argv, so quotes and shell syntax are stored, never run.
+REPOQ="$(feature_repo)"
+Q_SUMMARY="AC2 isn't tested; touch \$HOME/pwned"
+OUTCOME_REPO="$REPOQ"
+FP_OUT_Q="$(receipt_in "$REPOQ" fingerprint --base main)"
+make_outcome "$BOX/outcome-q.json" "$(fp_field 2 "$FP_OUT_Q")" no 0 GO 0 '"full"' ""
+"$PY" -c 'import json, sys
+o = json.load(open(sys.argv[1])); o["unresolved"] = [json.loads(sys.argv[2])]
+json.dump(o, open(sys.argv[1], "w"))' "$BOX/outcome-q.json" \
+  "$(finding_json SHOULD-FIX q.sh:1 "$Q_SUMMARY")"
+receipt_in "$REPOQ" write --outcome "$BOX/outcome-q.json" >/dev/null
+run bash -c 'cd "$1" && HOME="$2" "$3" "$4"' _ "$REPOQ" "$BOX/qhome" "$PY" "$REVIEW_DEBT"
+assert_exit 0 "recording: a finding with a quote and shell syntax records"
+assert_file_absent "$BOX/qhome/pwned" "recording: finding text is never run by a shell"
+assert_contains "$output" "$Q_SUMMARY" "recording: finding text is kept verbatim"
+
+assert_refused 3 "receipt: stale" "recording: a tree with no valid receipt records nothing" -- \
+  bash -c 'cd "$1" && printf x > stale.txt && "$2" "$3"' _ "$REPOQ" "$PY" "$REVIEW_DEBT"
 
 # ===========================================================================
 printf '\n--- review contract: a lens set other than the gate'"'"'s (specs/spec-review.md AC1) ---\n'

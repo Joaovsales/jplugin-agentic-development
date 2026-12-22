@@ -61,33 +61,25 @@ section lands in the commit message instead.
 
 A valid receipt can still carry findings nobody fixed: SHOULD-FIX under the
 HOLD bar, every finding from gate round 3 on, and those of an approved HOLD.
-The receipt lives under the git common dir and dies with the clone, so record
-each one as a task once `receipt.py check` reads valid, before § *Full suite*
-(rationale: `specs/review-debt.md`). `receipt.py findings` prints them as JSON;
-for each MUST-FIX and SHOULD-FIX run:
+The receipt lives under the git common dir and dies with the clone, so once
+`receipt.py check` reads valid, before § *Full suite*, record them
+(rationale: `specs/review-debt.md`):
 
 ```bash
-python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
-  --derive-id review-finding --source '<source>' --fold-title --title '<title>' \
-  --kind task --summary '<summary>' \
-  --evidence '[<severity> | confidence: <confidence> | autofix_class: <autofix_class> | owner: <owner>] <location> — <summary>' \
-  --evidence 'failure: <failure, when the finding has one>' \
-  --evidence 'receipt: <receipt> on <branch> @ <short-sha>' \
-  --criterion 'Fix it, or record why it stays'
+python3 <this skill>/scripts/review_debt.py --context '<branch> @ <short-sha>'
 ```
 
-Pass `source` and `title` exactly as `findings` printed them: the id derives from
-both, so a re-run updates the same task instead of filing a second one. Never
-add `--approve`: the project's write policy decides whether the task becomes an
-issue or a local row marked `publication pending`, and a project with no
-tracker keeps it in the local store. Unattended runs record the same way.
-NITPICKs are listed, not recorded. A failed upsert is reported on the
-`Review debt:` line and never blocks the push.
+It upserts one task through `/task-registry` per MUST-FIX and SHOULD-FIX, its
+id derived from the finding's file and title so a re-run updates instead of
+duplicating, and lists NITPICKs without recording them. It never passes
+`--approve`: the project's write policy decides whether a task becomes an issue
+or a local row pending publication, and a project with no tracker keeps it in
+the local store. Unattended runs record the same way.
 
-The PR body gets a `## Review debt` section, one line per finding:
-`- <severity> <location> — <title> (<the reference upsert printed>)`, a NITPICK
-ending `(not recorded)`. With no findings, leave the section out and report
-`Review debt: none`.
+Its stdout is the PR body's `## Review debt` section, one line per finding with
+the task's reference; paste it verbatim, and leave the section out when stdout
+is empty. Its stderr `review-debt:` line is the report's `Review debt:` line.
+Exit 1 (an upsert failed) is reported there and never blocks the push.
 
 ## Issue linkage
 
