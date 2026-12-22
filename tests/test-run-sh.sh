@@ -185,6 +185,15 @@ assert_file_contains "$WORKFLOW" 'pip install playwright' "ci: tests.yml install
 assert_file_contains "$WORKFLOW" 'playwright install --with-deps chromium' "ci: tests.yml installs chromium"
 assert_file_contains "$WORKFLOW" '~/.cache/ms-playwright' "ci: tests.yml caches the chromium download"
 assert_file_contains "$WORKFLOW" 'run: bash tests/run.sh' "ci: the suite command is verbatim, parallelism comes from the environment"
+WIN="$REPO/.github/workflows/tests-windows.yml"
+assert_file_contains "$WIN" 'runs-on: windows-latest' "ci: tests-windows.yml runs on a Windows runner (#130)"
+assert_file_contains "$WIN" 'shell: bash' "ci: tests-windows.yml runs the suite under Git Bash"
+assert_file_contains "$WIN" 'actions/setup-python' "ci: tests-windows.yml uses a native Python"
+assert_file_contains "$WIN" 'REQUIRE_ALL: "1"' "ci: tests-windows.yml sets REQUIRE_ALL=1"
+assert_file_contains "$WIN" 'REQUIRE_BROWSER: "1"' "ci: tests-windows.yml sets REQUIRE_BROWSER=1"
+assert_file_contains "$WIN" 'run: bash tests/run.sh' "ci: tests-windows.yml runs the suite command verbatim"
+assert_file_contains "$WIN" 'cancel-in-progress: true' "ci: tests-windows.yml cancels superseded runs"
+assert_file_not_matches "$WIN" "continue-on-error" "ci: tests-windows.yml never hides a red run"
 
 # --- TEST_PYTHON resolution ---------------------------------------------------
 LIB="$REPO/tests/lib.sh"
