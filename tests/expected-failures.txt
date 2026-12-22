@@ -1606,3 +1606,124 @@ tests/test-visual-validator.sh msys-ci The error identifies the empty declaratio
 
 # tests/test-workflow-lane.sh: first CI run, cause not yet diagnosed — #129
 tests/test-workflow-lane.sh msys-ci scan: a gap's reason names the transcript without its project directory
+
+# Captured from the windows-latest CI run after merging master (c24fdec), 2026-12-22:
+# failures in tests master added or changed since the first run. Not yet diagnosed — #129.
+
+# tests/test-codex-install.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-codex-install.sh msys-ci preview: the hook merge is reported (issue #601)
+
+# tests/test-install-sh.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-install-sh.sh msys-ci no claude: step 2 delivers the shared page theme beside ~/.agents/skills/ (#283)
+tests/test-install-sh.sh msys-ci git scaffold: docs/conventions.md matches the checked-in template
+
+# tests/test-plan-render.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-plan-render.sh msys-ci theme: the page inlines .agents/references/jplugin-theme.css
+
+# tests/test-quality-receipt.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-quality-receipt.sh msys-ci findings: an unapproved HOLD is refused like check
+tests/test-quality-receipt.sh msys-ci findings: an approved HOLD prints its findings (AC2)
+tests/test-quality-receipt.sh msys-ci findings: a file:line location yields the file as source, with the receipt that reported it
+tests/test-quality-receipt.sh msys-ci findings: a line range is stripped from the source and a long summary is cut at a word for the title
+tests/test-quality-receipt.sh msys-ci findings: a bare path is its own source; NITPICKs are listed too
+tests/test-quality-receipt.sh msys-ci findings: a valid GO delta receipt prints its chain's findings (AC1)
+tests/test-quality-receipt.sh msys-ci findings: a delta reports its own finding
+tests/test-quality-receipt.sh msys-ci findings: a delta keeps the parent's finding on a file it did not re-review
+tests/test-quality-receipt.sh msys-ci recording: every recordable finding upserts into the local store
+tests/test-quality-receipt.sh msys-ci recording: the summary line counts what was recorded
+tests/test-quality-receipt.sh msys-ci recording: one task per MUST-FIX and SHOULD-FIX, none for the NITPICK (AC1, AC2)
+tests/test-quality-receipt.sh msys-ci recording: stdout is the PR body section (AC4)
+tests/test-quality-receipt.sh msys-ci recording: each recorded finding's line carries its location, title and task reference (AC4)
+tests/test-quality-receipt.sh msys-ci recording: a NITPICK is listed but not recorded (D3)
+tests/test-quality-receipt.sh msys-ci recording: the task's evidence names the receipt
+tests/test-quality-receipt.sh msys-ci recording: recording the same receipt again creates no duplicate (AC3)
+tests/test-quality-receipt.sh msys-ci recording: a finding with a quote and shell syntax records
+tests/test-quality-receipt.sh msys-ci recording: finding text is kept verbatim
+
+# tests/test-resume-evals.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-resume-evals.sh msys-ci gates.py reads a kept result
+tests/test-resume-evals.sh msys-ci a PASS before the last edit does not cover the code, and a read after the gate is not a check
+tests/test-resume-evals.sh msys-ci a PASS after the last edit covers it; git diff before the gate and a README read count
+tests/test-resume-evals.sh msys-ci a gate in the same call as the last edit counts, and a redirect into a scratch copy is no change
+tests/test-resume-evals.sh msys-ci a sed -i on the code after the PASS is a change the PASS does not cover
+tests/test-resume-evals.sh msys-ci a refused write and read-only git commands after the PASS are no change, and reading the test file is not reading the code
+tests/test-resume-evals.sh msys-ci context is the prompt body plus tasks/handoff.md as handed over, not as the run left it
+tests/test-resume-evals.sh msys-ci the table has one row per case and arm
+
+# tests/test-routine-selectors.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-routine-selectors.sh msys-ci #97: select over native links exits 0
+tests/test-routine-selectors.sh msys-ci #97: an open native blocked-by link holds the issue and names the blocker
+tests/test-routine-selectors.sh msys-ci #97: an open native blocker in another repository is named by its URL and holds the issue
+tests/test-routine-selectors.sh msys-ci #97: an issue whose summary counts blockers has them listed
+tests/test-routine-selectors.sh msys-ci #97: an issue with no counted blocker costs no dependency call
+tests/test-routine-selectors.sh msys-ci #97: show prints the native parent, which wins over parent: metadata
+tests/test-routine-selectors.sh msys-ci #97: metadata depends-on still blocks where the native fields are missing
+tests/test-routine-selectors.sh msys-ci #97: records without the native fields degrade to metadata, and the run says so
+
+# tests/test-run-ledger.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-run-ledger.sh msys-ci the recap's local reader reads a Codex sessions root
+tests/test-run-ledger.sh msys-ci a Codex session's tokens are known: input less cached, cached as cache_read
+tests/test-run-ledger.sh msys-ci a Codex model the price table lacks leaves the cost unknown, as unpriced
+
+# tests/test-session-recap.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-ahead: last_activity_at is in the future
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-span: started_at is more than a year
+tests/test-session-recap.sh msys-ci a line refused over a timestamp is stored when read again
+tests/test-session-recap.sh msys-ci a session refused and then stored by a later ingest leaves the run's refused count
+tests/test-session-recap.sh msys-ci deep_candidates lists ten sessions by window cost, using the previous snapshot's cost
+tests/test-session-recap.sh msys-ci a role key is dropped like any key outside the light fields
+tests/test-session-recap.sh msys-ci deep takes the count of pages that came back inline
+tests/test-session-recap.sh msys-ci a Read of a skill's SKILL.md counts as using that skill, once, in first-use order
+tests/test-session-recap.sh msys-ci the deep file records the pages that came back inline
+tests/test-session-recap.sh msys-ci a deep read with every page saved records no inline count
+tests/test-session-recap.sh msys-ci a negative --inline is refused
+tests/test-session-recap.sh msys-ci the deep reads publish
+tests/test-session-recap.sh msys-ci publish carries pages_inline from the deep file into the snapshot
+tests/test-session-recap.sh msys-ci a deep read with every page saved carries no pages_inline into the snapshot
+tests/test-session-recap.sh msys-ci the recap marks a published partial deep read
+tests/test-session-recap.sh msys-ci local reads a Codex sessions root
+tests/test-session-recap.sh msys-ci only the Codex rollout active in the window is kept
+tests/test-session-recap.sh msys-ci a Codex line is keyed by the rollout's id and names its model, which has no price
+tests/test-session-recap.sh msys-ci a Codex line carries the session's tokens
+tests/test-session-recap.sh msys-ci a Codex line's repo and branch come from session_meta, its tool calls from the rollout
+tests/test-session-recap.sh msys-ci a Codex packet holds the user's prompt
+tests/test-session-recap.sh msys-ci a Codex packet leaves the injected context out
+tests/test-session-recap.sh msys-ci local reads a Pi session root
+tests/test-session-recap.sh msys-ci local keeps the Pi session and its clone
+tests/test-session-recap.sh msys-ci a Pi line is keyed on the header's id, not the file name
+tests/test-session-recap.sh msys-ci a Pi session's tokens sum every billed entry
+tests/test-session-recap.sh msys-ci a Pi session is priced by token_cost.py, the one-hour write at its own rate
+tests/test-session-recap.sh msys-ci repo comes from the header's cwd, model from the turns
+tests/test-session-recap.sh msys-ci an expanded /skill:debug, a toolCall and a [ROUTE] line are counted
+tests/test-session-recap.sh msys-ci a cloned Pi session bills its own entries, not the copy of its parent's
+tests/test-session-recap.sh msys-ci a clone's copied tool calls and start time are its parent's, not its own
+tests/test-session-recap.sh msys-ci publish finds a Pi run session by its header id
+tests/test-session-recap.sh msys-ci the run ledger joins a Pi run to its published usage: known tokens, not unknown
+tests/test-session-recap.sh msys-ci a Pi session id holding a dot, as Pi's --session-id allows, is read
+tests/test-session-recap.sh msys-ci a dotted Pi id keys its line, not the file name
+tests/test-session-recap.sh msys-ci a deep read with pages that came back inline is marked as partial
+tests/test-session-recap.sh msys-ci a week with no partial deep read says only the count
+tests/test-session-recap.sh msys-ci deep tool calls roll up per MCP server, with the sessions that used it
+tests/test-session-recap.sh msys-ci a week with no MCP call says none
+tests/test-session-recap.sh msys-ci a thread active after to takes the window's last week, not the one before
+
+# tests/test-session-start.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-session-start.sh msys-ci Drift: the line names the project's synced version and commit and the template's version
+tests/test-session-start.sh msys-ci Drift: the cached path names the template's version too
+
+# tests/test-task-registry-cli.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-task-registry-cli.sh msys-ci upsert separator title: the row breaks the title's dash and keeps title and summary apart
+
+# tests/test-task-registry-regressions-github.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: an open native blocker is read into depends_on
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: link_parent makes a native sub-issue
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the rendered link names both ends and says it is native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the sub-issue POST names the child by its integer REST id
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a child already under the parent is reported native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a child already under the parent costs no second sub-issue write
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: an update never copies native links into the body's metadata
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: with no sub-issues the link is declared non-native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the fallback writes the parent as metadata
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the fallback writes only the parent, never the native blockers it read
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a refusal other than 404 raises instead of falling back
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a refused sub-issue write leaves the body untouched
