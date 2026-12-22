@@ -424,6 +424,12 @@ assert_eq '{"version": "1.2.3", "commit": "abc123"}' "$(cat "$STAMP23")" \
 OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
   --plugin-json "$CASE23/plugin.json" --commit abc123)"
 assert_contains "$OUT23" ".jplugin-version: unchanged" "case23: a re-run reports the stamp unchanged"
+OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
+  --plugin-json "$CASE23/plugin.json" --commit fff999)"
+assert_contains "$OUT23" ".jplugin-version: unchanged" \
+  "case23: a new template commit that moves neither the block nor the version leaves the stamp"
+assert_eq '{"version": "1.2.3", "commit": "abc123"}' "$(cat "$STAMP23")" \
+  "case23: the stamp still names the commit that landed"
 printf '{"version": "1.2.4"}\n' > "$CASE23/plugin.json"
 OUT23="$(run_script --source "$CASE23/source.md" --target "$CASE23/AGENTS.md" \
   --plugin-json "$CASE23/plugin.json" --commit def456)"
@@ -440,6 +446,12 @@ assert_eq "2" "$?" "case24: --commit without --plugin-json exits 2"
 ERR24="$(run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
   --plugin-json "$CASE24/plugin.json" --commit abc 2>&1 >/dev/null)"
 assert_contains "$ERR24" 'no string "version"' "case24: a plugin.json without a version is named"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" --commit abc >/dev/null 2>&1
+assert_eq "2" "$?" "case24: a plugin.json without a version exits 2"
+run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
+  --plugin-json "$CASE24/plugin.json" >/dev/null 2>&1
+assert_eq "2" "$?" "case24: --plugin-json without --commit exits 2"
 printf 'not json' > "$CASE24/plugin.json"
 run_script --source "$CASE24/source.md" --target "$CASE24/AGENTS.md" \
   --plugin-json "$CASE24/plugin.json" --commit abc >/dev/null 2>&1

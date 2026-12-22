@@ -49,6 +49,8 @@ Both or neither; one alone is a usage error (exit 2, nothing written).
 - `plugin.json` unreadable, not JSON or without a string `version`: exit 2
   before any write, naming the file.
 - Block unchanged but version moved: the stamp is still rewritten.
+- Block, pointer and version all unchanged, only the template commit moved: the
+  stamp is left as it is, so a scheduled CI sync opens no stamp-only PR.
 - The cached drift path (no fetch within 24h) reads the template version from
   the cache's third line; an old two-line cache reads `unknown version`.
 

@@ -773,6 +773,10 @@ assert_contains "$output" "TEMPLATE DRIFT — project at 1.9.0 (abcdef1), templa
 startup "$PROJECT" CLAUDE_CONFIG_DIR="$DCFG"
 assert_contains "$output" "project at 1.9.0 (abcdef1), template at 2.0.0:" \
   "Drift: the cached path names the template's version too"
+printf '1\nmaster\n' > "$PROJECT/.claude/.sync-check-cache"
+startup "$PROJECT" CLAUDE_CONFIG_DIR="$DCFG"
+assert_contains "$output" "project at 1.9.0 (abcdef1), template at unknown version:" \
+  "Drift: a two-line cache written before the version line reads the template as unknown"
 
 # --- A vendored harness file is not drift; the vendoring line names it (AC8) --
 # specs/plugin-resolved-payload.md. The harness runs from the install, so a

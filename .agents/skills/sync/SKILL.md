@@ -233,14 +233,18 @@ script's `--dry-run`:
 ```bash
 SYNC_TMP="$(mktemp -d)"
 git show "workflow/$WORKFLOW_BRANCH:AGENTS.md" > "$SYNC_TMP/AGENTS.md"
+git show "workflow/$WORKFLOW_BRANCH:.claude-plugin/plugin.json" > "$SYNC_TMP/plugin.json"
 python3 "<this skill>/scripts/sync-managed-block.py" --source "$SYNC_TMP/AGENTS.md" \
-  --target AGENTS.md --claude-md CLAUDE.md --migrate .claude/project.md --dry-run
+  --target AGENTS.md --claude-md CLAUDE.md --migrate .claude/project.md --dry-run \
+  --plugin-json "$SYNC_TMP/plugin.json" --commit "$(git rev-parse "workflow/$WORKFLOW_BRANCH")"
 ```
 
-In manual-diff mode pass `--source "$WORKFLOW_CLONE/AGENTS.md"` instead. It
+In manual-diff mode pass `--source "$WORKFLOW_CLONE/AGENTS.md"` instead, and the
+Step 5 manual-diff `--plugin-json` and `--commit`. It
 prints `would AGENTS.md: replaced|appended|unchanged`, `would CLAUDE.md:
-written|unchanged` and `would migration: moved <n> section(s), .claude/project.md
-deleted` or `would migration: nothing to move`; show all three lines in the
+written|unchanged`, `would .jplugin-version: written|unchanged` and `would
+migration: moved <n> section(s), .claude/project.md deleted` or `would
+migration: nothing to move`; show all four lines in the
 summary — the migration line is how the user approves the deletion Step 6.6
 performs.
 

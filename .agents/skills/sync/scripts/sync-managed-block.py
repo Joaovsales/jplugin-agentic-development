@@ -12,7 +12,8 @@ This script is that primitive:
 
 `--plugin-json` with `--commit` records what landed in `.agents/.jplugin-version`
 beside the target, as `{"version": ..., "commit": ...}`, so the session banner
-can name the release a project is on (specs/sync-version-stamp.md).
+can name the release a project is on (specs/sync-version-stamp.md). It is
+rewritten only when a managed file or the version changes.
 
 `--migrate` moves the project's pre-single-file `.claude/project.md` content
 below the end marker once and deletes the file (specs/single-instruction-file.md
@@ -391,6 +392,19 @@ def version_stamp(plugin_json: str, commit: str) -> str:
     return json.dumps({"version": version, "commit": commit.strip()}) + "\n"
 
 
+def stamp_due(stamp: str, existing: Optional[str], files_changed: bool) -> bool:
+    """Rewrite the stamp when this sync lands something: a managed file or a new
+    version. A template commit that moves neither leaves it, so a scheduled CI
+    sync opens no PR that holds only the stamp."""
+    if existing is None or files_changed:
+        return True
+    try:
+        recorded = json.loads(existing).get("version")
+    except (ValueError, AttributeError):
+        return True
+    return recorded != json.loads(stamp)["version"]
+
+
 # --- CLI ---------------------------------------------------------------------------
 
 
@@ -458,8 +472,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"{prefix}{os.path.basename(args.target)}: {target_outcome}")
     if args.claude_md:
         print(f"{prefix}{os.path.basename(args.claude_md)}: {claude_outcome}")
+    write_stamp = stamp is not None and stamp != existing_stamp and stamp_due(
+        stamp, existing_stamp, target_changed or claude_outcome == "written")
     if stamp is not None:
-        print(f"{prefix}{os.path.basename(STAMP_PATH)}: {'unchanged' if stamp == existing_stamp else 'written'}")
+        print(f"{prefix}{os.path.basename(STAMP_PATH)}: {'written' if write_stamp else 'unchanged'}")
     if args.migrate:
         if migrate_file is None:
             print(f"{prefix}migration: nothing to move")
@@ -477,7 +493,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             write_text(args.target, new_target)
         if args.claude_md and claude_outcome == "written":
             write_text(args.claude_md, "@AGENTS.md\n")
-        if stamp is not None and stamp != existing_stamp:
+        if write_stamp:
             write_text(stamp_path, stamp)
         if migrate_file is not None:
             os.remove(migrate_file)
