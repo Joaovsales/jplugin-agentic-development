@@ -7,9 +7,9 @@ malformed fails loudly; nothing here guesses past a broken row.
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from plan_md import Block, Section, SpecError, plain
+from plan_md import Block, Refusals, Section, SpecError, plain
 
 LEVELS = ("H", "M", "L")
 
@@ -92,14 +92,25 @@ def _one_table(section: Section) -> Block:
     return tables[0]
 
 
-def _records(section: Section, table: Block) -> List[Tuple[int, Dict[str, str]]]:
-    """Header-keyed rows; a row whose cell count differs from the header fails."""
+def _records(section: Section, table: Block, refusals: Refusals) -> List[Tuple[int, Dict[str, str]]]:
+    """Header-keyed rows; a row whose cell count differs from the header is refused and left out."""
     header = [plain(c).lower() for c in table.rows[0]]
     out = []
     for row, no in zip(table.rows[1:], table.row_lines[1:]):
         if len(row) != len(header):
-            raise SpecError(no, "%s row has %d cells, the header has %d" % (section.title, len(row), len(header)))
+            refusals.add(no, "%s row has %d cells, the header has %d" % (section.title, len(row), len(header)))
+            continue
         out.append((no, dict(zip(header, row))))
+    return out
+
+
+def _rows(section: Section, table: Block, read: Callable) -> list:
+    """read(row, line, n) for every row, refusing every bad row and duplicate ID in one SpecError."""
+    refusals = Refusals()
+    out = [refusals.keep(read, row, no, n) for n, (no, row) in enumerate(_records(section, table, refusals), start=1)]
+    out = [item for item in out if item is not None]
+    refusals.keep(_unique, out)
+    refusals.raise_any()
     return out
 
 
@@ -111,11 +122,12 @@ def _pick(row: Dict[str, str], *names: str) -> str:
 
 
 def _unique(items: Sequence, what: str = "ID") -> None:
-    seen = set()
+    refusals, seen = Refusals(), set()
     for item in items:
         if item.id in seen:
-            raise SpecError(item.line, "duplicate %s %s" % (what, item.id))
+            refusals.add(item.line, "duplicate %s %s" % (what, item.id))
         seen.add(item.id)
+    refusals.raise_any()
 
 
 def _norm_id(raw: str, prefix: str, n: int) -> str:
@@ -133,11 +145,7 @@ def parse_decisions(section: Section) -> List[Decision]:
     sdp = "recommended" in header
     title_col = "decision" if sdp or "question" not in header else "question"
     chosen_col = "recommended" if sdp else ("decision" if title_col == "question" else "")
-    out = []
-    for n, (no, row) in enumerate(_records(section, table), start=1):
-        out.append(_decision(row, no, n, title_col, chosen_col))
-    _unique(out)
-    return out
+    return _rows(section, table, lambda row, no, n: _decision(row, no, n, title_col, chosen_col))
 
 
 def _decision(row: Dict[str, str], no: int, n: int, title_col: str, chosen_col: str) -> Decision:
@@ -166,16 +174,17 @@ def parse_criteria(section: Section) -> List[Criterion]:
     items = [item for b in section.blocks if b.kind == "list" for item in b.items]
     if not items:
         raise SpecError(section.line, "Acceptance Criteria has no list items")
-    out = []
+    refusals, out = Refusals(), []
     for n, item in enumerate(items, start=1):
         m = _AC.match(item.text)
         if m:
             out.append(Criterion(re.sub(r"[\s-]", "", m.group(1)).upper(), m.group(2).strip(), item.line))
         elif _AC_BAD.match(item.text):
-            raise SpecError(item.line, "Acceptance Criteria prefix must be AC<number>:")
+            refusals.add(item.line, "Acceptance Criteria prefix must be AC<number>:")
         else:
             out.append(Criterion("AC%d" % n, re.sub(r"^\[[ xX]\]\s*", "", item.text), item.line))
-    _unique(out)
+    refusals.keep(_unique, out)
+    refusals.raise_any()
     return out
 
 
@@ -213,19 +222,24 @@ def _blocked_by(cell: str, no: int) -> Tuple[int, ...]:
 
 def parse_build_order(section: Section) -> BuildOrder:
     table = _one_table(section)
-    slices = []
-    for no, row in _records(section, table):
-        num = plain(_pick(row, "#", "slice #", "n"))
-        if not num.isdigit():
-            raise SpecError(no, "Build Order slice number must be an integer, got %r" % num)
-        slices.append(Slice(
-            int(num), _pick(row, "slice", "name"), no, row,
-            _blocked_by(_pick(row, "blocked by"), no),
-            tuple("AC%d" % n for n in _numbers(_pick(row, "acs"), no, "Build Order ACs")),
-        ))
+    refusals = Refusals()
+    rows = [refusals.keep(_slice, row, no) for no, row in _records(section, table, refusals)]
+    refusals.raise_any()  # the graph checks below need every row read
+    slices = [s for s in rows if s is not None]
     _check_slices(slices)
     intro = [b for b in section.blocks if b is not table and b.kind != "code" and not _is_prompt_label(b)]
     return BuildOrder(slices, _prompt(section), intro)
+
+
+def _slice(row: Dict[str, str], no: int) -> Slice:
+    num = plain(_pick(row, "#", "slice #", "n"))
+    if not num.isdigit():
+        raise SpecError(no, "Build Order slice number must be an integer, got %r" % num)
+    refusals = Refusals()
+    blocked_by = refusals.keep(_blocked_by, _pick(row, "blocked by"), no)
+    acs = refusals.keep(_numbers, _pick(row, "acs"), no, "Build Order ACs")
+    refusals.raise_any()
+    return Slice(int(num), _pick(row, "slice", "name"), no, row, blocked_by, tuple("AC%d" % n for n in acs))
 
 
 def _is_prompt_label(block) -> bool:
@@ -290,14 +304,15 @@ def parse_risks(section: Section) -> Risks:
     for block in section.blocks:
         if block.kind == "para" and _NONE.match(plain(block.text)):
             return Risks([], _NONE.match(plain(block.text)).group(1))
-    table = _one_table(section)
-    out = []
-    for n, (no, row) in enumerate(_records(section, table), start=1):
-        lik, imp = _level(row, "likelihood", no), _level(row, "impact", no)
-        out.append(Risk(_norm_id(_pick(row, "id"), "R", n), _pick(row, "risk"), lik, imp,
-                        _pick(row, "mitigation"), _pick(row, "slice"), no))
-    _unique(out)
-    return Risks(out)
+    return Risks(_rows(section, _one_table(section), _risk))
+
+
+def _risk(row: Dict[str, str], no: int, n: int) -> Risk:
+    refusals = Refusals()
+    lik, imp = refusals.keep(_level, row, "likelihood", no), refusals.keep(_level, row, "impact", no)
+    refusals.raise_any()
+    return Risk(_norm_id(_pick(row, "id"), "R", n), _pick(row, "risk"), lik, imp,
+                _pick(row, "mitigation"), _pick(row, "slice"), no)
 
 
 def _level(row: Dict[str, str], col: str, no: int) -> str:
@@ -311,14 +326,13 @@ def _level(row: Dict[str, str], col: str, no: int) -> str:
 # -------------------------------------------------------- open questions ---
 
 def parse_questions(section: Section, slice_numbers: Optional[set]) -> List[Question]:
-    table = _one_table(section)
-    out = []
-    for n, (no, row) in enumerate(_records(section, table), start=1):
+    """Every slice a question blocks must be in `slice_numbers` (empty when the spec is
+    unsliced); None skips that check, for a Build Order that was itself refused."""
+    def question(row: Dict[str, str], no: int, n: int) -> Question:
         blocks = _numbers(_pick(row, "blocks"), no, "Open questions Blocks")
-        for b in blocks:
-            if slice_numbers is None or b not in slice_numbers:
-                raise SpecError(no, "Open questions Blocks names slice %d, which the Build Order lacks" % b)
-        out.append(Question(_norm_id(_pick(row, "id"), "Q", n), _pick(row, "question"), blocks,
-                            _pick(row, "needed from"), no))
-    _unique(out)
-    return out
+        missing = [b for b in blocks if slice_numbers is not None and b not in slice_numbers]
+        if missing:
+            raise SpecError(no, "Open questions Blocks names slice %d, which the Build Order lacks" % missing[0])
+        return Question(_norm_id(_pick(row, "id"), "Q", n), _pick(row, "question"), blocks,
+                        _pick(row, "needed from"), no)
+    return _rows(section, _one_table(section), question)

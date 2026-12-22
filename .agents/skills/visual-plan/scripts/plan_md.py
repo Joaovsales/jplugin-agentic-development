@@ -14,12 +14,41 @@ from typing import Callable, List, Optional, Tuple
 
 
 class SpecError(Exception):
-    """A spec that cannot be rendered as written: carries the spec line."""
+    """A spec that cannot be rendered as written: carries the spec line.
 
-    def __init__(self, line: int, reason: str):
+    `refusals` lists every (line, reason) found; `line` and `reason` are the
+    first, so a caller that reports one refusal reports the earliest."""
+
+    def __init__(self, line: int, reason: str, refusals: Optional[List[Tuple[int, str]]] = None):
         super().__init__(reason)
         self.line = line
         self.reason = reason
+        self.refusals = refusals or [(line, reason)]
+
+
+
+class Refusals:
+    """Collects SpecErrors so a reader can go on past the first one, then raises
+    them as one SpecError, every refusal in spec-line order."""
+
+    def __init__(self):
+        self.errors: List[SpecError] = []
+
+    def add(self, line: int, reason: str) -> None:
+        self.errors.append(SpecError(line, reason))
+
+    def keep(self, read: Callable, *args):
+        """read(*args), or None with its SpecError kept."""
+        try:
+            return read(*args)
+        except SpecError as err:
+            self.errors.append(err)
+            return None
+
+    def raise_any(self) -> None:
+        if self.errors:
+            refusals = sorted((r for err in self.errors for r in err.refusals), key=lambda r: r[0])
+            raise SpecError(refusals[0][0], refusals[0][1], refusals)
 
 
 @dataclass
