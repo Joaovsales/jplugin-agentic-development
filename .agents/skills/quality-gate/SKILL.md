@@ -295,12 +295,8 @@ planner alias only when the session model is below planner tier. Never pass
 The Agent tool's result names the agent id; the transcript is
 `subagents/agent-<id>.jsonl` under the session's project directory.
 
-**Item 7 is read, not remembered.** Before dispatching, read
-`<this skill>/../../references/finding-model.md`, the copy installed with this skill, so
-the skill body and the reference come from one release on every harness, and paste its
-§ *Emission format* into the prompt verbatim. A project's vendored `.agents/references/`
-is never read. When the file is missing, stop before dispatch:
-`review dispatch refused: finding-model.md not found beside this skill — reinstall jplugin`. Never dispatch a reviewer with no output format.
+**Item 7 is read, not remembered.** Before dispatching, follow
+`<this skill>/../../references/review-dispatch-contract.md` § *Item 7 is read, not remembered*.
 
 ---
 
