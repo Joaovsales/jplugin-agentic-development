@@ -78,8 +78,8 @@ knows it.
 
 ## Build Order
 
-| Slice | Covers | Surface | Test first |
-|-------|--------|---------|------------|
-| 1/1 | AC1–AC4 | the paths above | no |
+Sizing: 1 slice. The option, its reader and the two docs that call it change together.
 
-One slice: the option, its reader and the two docs that call it change together.
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | Lane in the run record | `/go` key line, `record --lane` / `--lane-from`, wrap-up passes it | `.agents/skills/build/scripts/run_ledger.py`, `.agents/skills/go/SKILL.md`, `.agents/skills/wrap-up-session/SKILL.md`, `.agents/skills/build/references/run-ledger.md`, `specs/run-ledger.md`, `tests/test-run-ledger.sh` | — | 1, 2, 3, 4 | `bash tests/run.sh tests/test-run-ledger.sh` | 6 files · 3 systems · 4 ACs |
