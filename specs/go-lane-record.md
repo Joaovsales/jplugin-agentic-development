@@ -1,3 +1,12 @@
+---
+implementation_paths:
+  - .agents/skills/build/scripts/run_ledger.py
+  - .agents/skills/go/SKILL.md
+  - .agents/skills/wrap-up-session/SKILL.md
+  - .agents/skills/build/references/run-ledger.md
+  - tests/test-run-ledger.sh
+---
+
 # Record the /go lane in the run record
 
 > Issue #536. Contract it extends: `specs/run-ledger.md` § Entities.

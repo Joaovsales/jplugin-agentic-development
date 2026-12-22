@@ -93,7 +93,8 @@ commits and handovers are already written, and Phase 6 reports the error.
 ```text
 run_ledger.py record --branch B --base SHA [--run-id ID] [--spec PATH] [--pr N]
                      [--parent RUN_ID] [--model TIER=NAME]... [--slice "<id> attempts=<n> <outcome line>"]...
-                     [--session ID] [--ledger DIR]                              -> 0 recorded | 2 usage
+                     [--session ID] [--lane NAME | --lane-from PATH] [--ledger DIR]
+                                                                               -> 0 recorded | 1 refused | 2 usage
 run_ledger.py decide --run-id ID --result merged|changes_requested|closed [--ledger DIR]
                                                                                -> 0 recorded/unchanged | 1 refused | 2 usage
 run_ledger.py last --branch B [--ledger DIR]                                    -> 0 prints run id | 1 none/error
