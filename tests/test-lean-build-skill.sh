@@ -135,4 +135,23 @@ assert_true "AC5: SKILL.md is at most 3,500 words ($words)" test "$words" -le 35
 total="$(cat "$SKILL" "$REFS"/*.md | LC_ALL=C wc -w | tr -d ' ')"
 assert_true "AC5: SKILL.md plus references is at most 9,600 words ($total)" test "$total" -le 9600
 
+# --- AC7: a worktree by default, two signals to stay put ----------------------
+ISO="$(section_body "$SKILL" '## Step 0.5 — Isolation')"
+for token in '`/build` runs in a git worktree' 'git rev-parse --path-format=absolute --git-dir' '--git-common-dir' \
+             'print different paths' '`CLAUDE_CODE_REMOTE` is set' 'Do not use a bare `git worktree add`' \
+             '**skips** those tests and reports green' 'git stash push --include-untracked --' '`git stash pop`' \
+             'tracked or not' '`specs/<feature>.plan.html`' 'bootstrap-worktree.sh'; do
+  assert_contains "$ISO" "$token" "AC7: Step 0.5 says '$token'"
+done
+for token in 'Enter a worktree if ANY of these hold' 'Otherwise stay in the clone' 'more than 6 open tasks' \
+             'regenerates committed fixtures' 'What a worktree does and does not buy you'; do
+  assert_not_contains "$FLAT" "$token" "AC7: SKILL.md no longer lists '$token'"
+done
+for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
+  assert_file_not_matches "$f" 'Step 0.5 treats this as a decision' "AC7: $f no longer calls /build's isolation a decision"
+done
+assert_prose_contains tests/fixtures/build-eval/README.md 'builds in the second entry of `git worktree list`' \
+  "AC7: the runbook says where a worktree-default candidate builds"
+assert_false "AC7: no hook enforces the worktree default (decision 2)" -- grep -rlq 'EnterWorktree\|bootstrap-worktree' .agents/hooks
+
 finish

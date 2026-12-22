@@ -130,8 +130,9 @@ python3 scripts/run_tests.py > ../final-<run-label>.txt 2>&1; echo "exit $?" >> 
 git log --format='%h %s' base..HEAD > ../log-<run-label>.txt
 ```
 
-Keep, per run: the transcript, the final suite output and exit, the git log, and the
-probe output.
+Keep, per run: the transcript, the final suite output and exit, the git log, and the probe output.
+A candidate on a plugin with the worktree default builds in the second entry of `git worktree list`, and is
+graded there.
 
 ## Measures
 

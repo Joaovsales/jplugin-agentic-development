@@ -12,8 +12,8 @@ between slices, because the build prompt already authorized the whole plan; it s
 
 ## Rules without a condition
 
-Every other rule here says when it applies and why. These six always hold, because a script enforces each or
-breaking it loses work:
+Every other rule here says when it applies and why. These six always hold: a script enforces each, or breaking it
+loses work.
 
 1. A slice header is marked `[x]` only after `slice_outcome.py` exits 0 and the handover is written.
 2. A test is not deleted, skipped or weakened to pass; `GATE_TAMPERED` stops the slice.
@@ -80,23 +80,22 @@ blocker line. A stall after the reset ends the work with this line under the sli
 
 ## Step 0.5 — Isolation
 
-Decide **before** the green baseline whether this build runs in a git worktree; `/wrap-up-session`
-§ *Worktree integration* merges and removes it. **Enter a worktree if ANY of these hold:**
+`/build` runs in a git worktree, so another session's checkout in the same clone cannot rewrite its files. Enter one before the baseline — through the harness's own worktree tool (`EnterWorktree` on Claude Code;
+this skill instructing it is what authorises that tool) or `<this skill>/scripts/bootstrap-worktree.sh <branch>` —
+unless one of these holds, and then say so in one line:
 
-- Invoked from `/yolo`, `/auto-push`, or an unattended routine run — nobody is watching to notice a stray checkout
-- Another agent session is active in this clone
-- The plan regenerates committed fixtures or snapshots
-- The plan file has more than 6 open tasks (long enough to straddle a merge)
+- The checkout is already a linked worktree: `git rev-parse --path-format=absolute --git-dir` and the same command
+  with `--git-common-dir` print different paths.
+- The session runs in a container provisioned for it alone: on Claude Code, `CLAUDE_CODE_REMOTE` is set.
 
-**Otherwise stay in the clone** and say so in one line: a short supervised build does not earn the setup cost.
+Do not use a bare `git worktree add`: a fresh worktree has no dependencies and no environment files (`node_modules`,
+`.env*`), so a suite that gates on them **skips** those tests and reports green. The script links both. Count the tests, not the exit code.
 
-**How:** prefer the harness-native `EnterWorktree` tool — this skill instructing it is what authorises that tool —
-else `<this skill>/scripts/bootstrap-worktree.sh <branch>`. Do not use a bare `git worktree add`: a fresh worktree has
-no `node_modules` and no `.env*`, and a suite that gates on an env file will **skip** those tests and report green.
-The script links both and warns when it cannot. Count the tests, not the exit code.
-
-**What a worktree does and does not buy you.** It prevents *interference*, one agent's `checkout` rewriting files under
-another's session. It does nothing for *merge conflicts*, so merge `main` in frequently.
+The spec, the plan file, the plan page (`specs/<feature>.plan.html`) and the review record
+(`specs/<feature>.review.md`) travel with the build. When any of them is uncommitted in the main checkout, tracked or
+not, run `git stash push --include-untracked -- <those of the four that exist>` before entering and `git stash pop`
+in the worktree, leaving the main checkout without them. `/wrap-up-session` § *Worktree integration* merges and
+removes the worktree.
 
 ## Pre-Flight Checks
 
@@ -110,8 +109,7 @@ another's session. It does nothing for *merge conflicts*, so merge `main` in fre
    `JPLUGIN_BATCH_ID` gets `skip` and leaves the full suite to the coordinator. A solo session gets `full`: a **green
    baseline** once through `<this skill>/scripts/cached-suite.sh -- <full-suite command>`, the `Full suite: <command>`
    line below the `AGENTS.md` end marker verbatim (else the project's runner). A green run of the same command and tree is reused.
-   `/yolo` and `/auto-push` leave the baseline to this step. Fix a red baseline or flag it before any slice starts,
-   because a later failure could not be told apart from one the build caused.
+   `/yolo` and `/auto-push` leave the baseline to this step. Fix a red baseline or flag it before any slice starts: a later failure could not be told from one the build caused.
 4. Resolve the **affected-test command** every later checkpoint runs: the `Affected tests: <command with {base}>`
    line, `{base}` replaced by the base SHA (here `bash tests/affected.sh --run {base}`), also run through
    `cached-suite.sh -- <affected-test command>`. When a project declares none, run the test files covering the changed paths and name them.
@@ -153,7 +151,7 @@ prose. A script `test -f` cannot find (`.agents/` is a dot-directory) stops the 
 python3 <this skill>/../slice/scripts/slice.py ready --plan tasks/plans/<feature>.md --spec <spec>
 ```
 
-It prints each ready slice with its surface and every intersecting pair; a slice carrying `> Blocked:` prints as
+It prints each ready slice, its surface and every intersecting pair; a slice carrying `> Blocked:` prints as
 `blocked: <n> <name>` and every slice its `Blocked by` chain reaches as `waits: <n> <name> on blocked <m>` — neither
 is dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiting slices stay `[ ]` and incomplete. Phases 1.5–5 run over closed slices only. An intersecting pair with no blocker
 between them is a plan defect, serialized in table order and reported.

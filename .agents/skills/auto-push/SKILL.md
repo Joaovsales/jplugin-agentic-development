@@ -20,7 +20,8 @@ The single approval gate is the whole point. After it, you don't ask again.
 ## Isolation — mandatory once the gate is passed
 
 Enter a worktree **before `/plan`**, so the branch the user approves is the
-branch that ships. `/build` Step 0.5 treats this as a decision; here it is not.
+branch that ships. `/build` Step 0.5 enters one by default, but only once the build starts;
+here the worktree comes before `/plan`.
 
 The approval gate is what makes this unattended. Everything after it — build,
 review, tests, commit, push — runs with nobody watching, which is exactly when a
