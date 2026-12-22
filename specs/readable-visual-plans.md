@@ -219,7 +219,7 @@ Constraints: render only from the spec markdown, stdlib Python, no network and n
 ## Acceptance Criteria
 
 - AC1: `plan_render.py <spec> -o <html>` renders from the spec markdown alone, with a stdlib-only markdown subset parser; `/visual-plan`, `/slice` (so every `/plan` run) and `/system-design-planning` call it, and `/system-design-planning` no longer builds `content-model.json` or requires diagrams and tables in `text` fences.
-- AC2: Unknown `##` sections render as generic markdown; a malformed Decisions, Acceptance Criteria, Build Order, Risks or Open questions section, a duplicate ID, or an unsupported diagram line exits 1 with `<spec>:<line>: <reason>` and writes no file.
+- AC2: Unknown `##` sections render as generic markdown; a malformed Decisions, Acceptance Criteria, Build Order, Risks or Open questions section, a duplicate ID, or an unsupported diagram line exits 1 with one `<spec>:<line>: <reason>` line per problem and writes no file (every refusal in one run since #486).
 - AC3: Each component in the § Behavior table renders with a distinct colour, icon, text label and border style; a fixture check confirms every component type is present and that no two types share the same icon and label.
 - AC4: Decisions in both shapes render as cards with ID, status chip and chosen option visible and rationale, other options and "Wrong when" inside a disclosure; specs without ID or status columns auto-number and default to `settled`.
 - AC5: Each AC renders with its ID and the slices that name it in the Build Order `ACs` column; an AC no slice names carries an **uncovered** badge and appears in Blockers.
@@ -237,7 +237,7 @@ Constraints: render only from the spec markdown, stdlib Python, no network and n
 - AC17: The page header names its source spec with a relative link and the spec's SHA-256 prefix, embeds no copy of the markdown, and makes no network requests while viewing or navigating.
 - AC18: Review controls on AC, decision, risk, question and slice cards persist in `localStorage` keyed by the spec's SHA-256 prefix; **Export review** copies the block format in § Behavior; a failing `localStorage` leaves the page working and says marks will not persist.
 - AC19: `/plan`'s change-request path applies an exported review block — answers, picks and questioned items — to the spec and re-runs `/slice`, and refuses a block whose hash does not match the current spec, naming both hashes.
-- AC20: Every page uses the jplugin plan theme inlined from `design/plan-theme/`, whose `DESIGN.md` records palette, typography, layout, motion, accessibility and the component vocabulary; rendering reads no design-stack install and no project `DESIGN.md`.
+- AC20: Every page uses the jplugin plan theme inlined from `.agents/skills/visual-plan/scripts/plan.css` (moved out of `design/plan-theme/` by #288, so a lone skill install renders); `design/plan-theme/DESIGN.md` records palette, typography, layout, motion, accessibility and the component vocabulary; rendering reads no design-stack install and no project `DESIGN.md`.
 - AC21: A spec written before this change renders without error, with auto-numbered IDs, the summary fallback, and ASCII diagrams in collapsed text-diagram disclosures.
 - AC22: Source-to-render checks over the generic fixtures confirm every AC sentence, decision row, contract signature, numeric limit and table row in the spec appears in the HTML.
 - AC23: A Playwright check drives every fixture page at 1440 and 390 px in light and dark themes — disclosures, keyboard controls, deep links, mobile menu dismissal, prompt copy, source link, review export, console errors, page overflow — and writes screenshots; the PR records the owner's review of those screenshots.
@@ -250,7 +250,7 @@ Constraints: render only from the spec markdown, stdlib Python, no network and n
 - `.agents/skills/system-design-planning/SKILL.md` and `templates/**` — Step 6 calls the new renderer; the template gains ID/Status, Summary, Risks, Open questions and diagram requirements; `content-model.json` is removed.
 - `.agents/skills/plan/SKILL.md` — the spec template's optional Summary, Risks, Open questions and `AC1:` prefix; the editorial guidance; the review-export change-request path.
 - `.agents/skills/slice/SKILL.md`, `scripts/slice.py`, `references/**` — the readiness gate replacing the open-row `[AMBIGUITY]` rule.
-- `design/plan-theme/**` — the plan theme's `DESIGN.md`, CSS source and the authoring record (Taste direction, Impeccable findings).
+- `design/plan-theme/**` — the plan theme's `DESIGN.md` and the authoring record; the CSS itself ships as `.agents/skills/visual-plan/scripts/plan.css` (#288) (Taste direction, Impeccable findings).
 - `tests/test-plan-render.sh`, `tests/fixtures/plan-render/**` — parser, component, diagram, failure-mode and source-to-render checks over generic fixtures.
 - `tests/test-plan-page.sh` — the Playwright page check and screenshot capture.
 - `tests/test-slice.sh` — the readiness gate.
