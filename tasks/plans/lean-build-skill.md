@@ -43,4 +43,11 @@
 > Surface: tests/test-lean-build-skill.sh edited (LC_ALL=C on the word count) outside this slice's Surface
 
 ### Slice 5/5 — Worktree default
-- [ ] Worktree default — `/build` enters a worktree by default, stays put on the two signals and carries uncommitted planning files with it
+- [x] Worktree default — `/build` enters a worktree by default, stays put on the two signals and carries uncommitted planning files with it
+
+> Dispatched: attempt 1 · gate base a098af6 tree · 2026-12-22T20:44Z · returned 2026-12-22T20:50Z
+
+> Handover: landed a098af6..e1933ac — Step 0.5 enters a worktree by default and stays put on a linked worktree (git-dir differs from git-common-dir) or `CLAUDE_CODE_REMOTE`; uncommitted planning files travel by `git stash push --include-untracked`; yolo and auto-push reworded; the runbook names the second `git worktree list` entry
+> Do not re-derive: SKILL.md is 3,489 words (`LC_ALL=C wc -w`), references total 9,052; no hook was added (decision 2)
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: untouched: tests/test-skill-references.sh, tests/test-doc-conventions.sh
