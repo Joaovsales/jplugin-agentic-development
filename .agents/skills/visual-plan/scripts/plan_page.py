@@ -14,7 +14,8 @@ from plan_model import Plan, not_ready_ids, section_key
 from plan_review import render_review_panel
 
 HERE = Path(__file__).resolve().parent
-THEME_CSS = HERE.parents[3] / "design" / "plan-theme" / "plan.css"
+# <jplugin root>/references/: present in the plugin and in ~/.agents alike
+THEME_CSS = HERE.parents[2] / "references" / "jplugin-theme.css"
 PAGE_JS = HERE / "plan_page.js"
 
 # ids the page itself owns; a section slug never takes one of them
