@@ -1,8 +1,9 @@
 """The parsed visual plan: every known section read, validated and cross-checked.
 
-`analyse` is the one place a spec's typed content is read. It raises
-`SpecError` on the first malformed known section or diagram, so the page
-renderer only ever sees a plan that parsed completely.
+`analyse` is the one place a spec's typed content is read. It reads every
+known section and diagram, then raises one `SpecError` listing each malformed
+one, so an author fixes them all in one pass and the page renderer only ever
+sees a plan that parsed completely.
 """
 
 import hashlib
@@ -11,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from plan_diagrams import parse_diagram
-from plan_md import Block, Document, Section, parse_document, plain
+from plan_md import Block, Document, Refusals, Section, parse_document, plain
 from plan_sections import (
     BuildOrder, Criterion, Decision, Question, Risks,
     parse_build_order, parse_criteria, parse_decisions, parse_questions, parse_risks,
@@ -96,7 +97,7 @@ def not_ready_ids(plan: Plan) -> List[str]:
 
 
 def read_plan(spec_path: str, out_path: str = "") -> Plan:
-    """Parse and analyse a spec file; raises SpecError on a malformed known section."""
+    """Parse and analyse a spec file; raises one SpecError listing every malformed known section."""
     with open(spec_path, encoding="utf-8") as fh:
         text = fh.read()
     return analyse(parse_document(text), text, spec_path, out_path)
@@ -260,27 +261,34 @@ def review_status(text: str) -> ReviewStatus:
 
 def analyse(doc: Document, text: str, spec_path: str, out_path: str) -> Plan:
     plan = Plan(doc, spec_path, out_path, spec_sha256(text), review=review_status(text))
-    _read_typed(plan)
+    refusals = Refusals()
+    _read_typed(plan, refusals)
     plan.summary = _summary(doc)
-    _read_diagrams(plan)
+    _read_diagrams(plan, refusals)
+    refusals.raise_any()
     return plan
 
 
-def _read_typed(plan: Plan) -> None:
+def _read_typed(plan: Plan, refusals: Refusals) -> None:
+    """Read every known section, keeping each refusal so the rest are still read."""
     doc = plan.doc
     build = find(doc, "build order")
-    plan.build = parse_build_order(build) if build and build.blocks else None  # empty: not sliced yet
-    numbers = {s.number for s in plan.build.slices} if plan.build else None
+    sliced = bool(build and build.blocks)  # an empty Build Order: not sliced yet
+    if sliced:
+        plan.build = refusals.keep(parse_build_order, build)
+    # the slices a question may block; None when a refused Build Order leaves them unknown
+    numbers = {s.number for s in plan.build.slices} if plan.build else (None if sliced else set())
     readers = (
-        ("decisions", lambda s: setattr(plan, "decisions", parse_decisions(s))),
-        ("acceptance criteria", lambda s: setattr(plan, "criteria", parse_criteria(s))),
-        ("risks", lambda s: setattr(plan, "risks", parse_risks(s))),
-        ("open questions", lambda s: setattr(plan, "questions", parse_questions(s, numbers))),
+        ("decisions", "decisions", parse_decisions),
+        ("acceptance criteria", "criteria", parse_criteria),
+        ("risks", "risks", parse_risks),
+        ("open questions", "questions", lambda s: parse_questions(s, numbers)),
     )
-    for key, read in readers:
+    for key, attr, parse in readers:
         section = find(doc, key)
-        if section:
-            read(section)
+        value = refusals.keep(parse, section) if section else None
+        if value is not None:
+            setattr(plan, attr, value)
 
 
 def _summary(doc: Document) -> List[Block]:
@@ -303,10 +311,13 @@ def _code_blocks(blocks: List[Block]):
             yield block
 
 
-def _read_diagrams(plan: Plan) -> None:
+def _read_diagrams(plan: Plan, refusals: Refusals) -> None:
+    def read(block: Block) -> None:
+        diagram = parse_diagram(block.lang, block.text, block.line)
+        if diagram is not None:
+            plan.diagrams[block.line] = diagram
+
     for section in [None] + plan.doc.sections:
         blocks = plan.doc.preamble if section is None else section.blocks
         for block in _code_blocks(blocks):
-            diagram = parse_diagram(block.lang, block.text, block.line)
-            if diagram is not None:
-                plan.diagrams[block.line] = diagram
+            refusals.keep(read, block)

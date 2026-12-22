@@ -71,8 +71,9 @@ run-ledger: cost_per_merged_pr=<usd> (usage store, <e> of <s> sessions estimated
 run-ledger: tokens_per_merged_pr=input:<n> output:<n> cache_read:<n> cache_write:<n> | unknown — <reason>
 ```
 
-`<reason>` is one of `no usage store (pass --usage)`, `no merged PRs`, or
-`usage missing on <k> of <n> merged PRs`. The token classes are the recap's
+`<reason>` is one of `no usage store (pass --usage)`, `no merged PRs`,
+`usage missing on <k> of <n> merged PRs`, or, for the cost when every PR that
+has usage has an unpriced line, `unpriced on <k> of <n> merged PRs`. The token classes are the recap's
 four, not the ledger's former five.
 
 ## The join
@@ -86,8 +87,9 @@ four, not the ledger's former five.
   and the cost line counts the sessions whose basis is `estimate`, so
   estimated spend is never shown as billed spend.
 - A merged PR's usage is the sum over the distinct sessions of its chain's
-  runs. It is missing when a run has no session, when a session has no line,
-  or when that line's `cost_usd` is null (`cost_basis: unpriced`).
+  runs. It is missing when a run has no session or a session has no line. Its
+  cost is missing too when a line's `cost_usd` is null (`cost_basis:
+  unpriced`), while its tokens still count (#574: Codex models have no price).
 
 ## Edge Cases
 

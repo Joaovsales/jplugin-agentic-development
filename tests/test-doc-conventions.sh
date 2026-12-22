@@ -1433,7 +1433,12 @@ assert_eq "" "$(grep -n -E '\$[0-9]' evals/core/README.md)" \
   "eval baseline: no dollar amount in evals/core/README.md, cost is a with/without ratio (#594 AC6)"
 for f in "$WRAP_SKILL" "$RD_REF"; do
   assert_file_contains "$f" "$SESSION_ID" "run ledger: $f passes the recap's session id"
+  assert_file_contains "$f" '`$CODEX_THREAD_ID`' "run ledger: $f passes Codex's own session id, never a minted one (#574)"
+  # #575: Pi exposes its session id, the one the local reader keys a Pi session on.
+  assert_file_contains "$f" '$PI_SESSION_ID' "run ledger: $f passes Pi's own session id, not a minted one"
 done
+assert_file_contains .agents/skills/session-recap/SKILL.md '`~/.codex/sessions`' \
+  "session recap: the local setup names the Codex sessions root (#574)"
 for token in 'stats --github --usage <data repository>' 'refuses a record that carries' "session recap's data"; do
   assert_file_contains "$RD_REF" "$token" "run ledger: the reference says usage lives in the recap's store ('$token')"
 done

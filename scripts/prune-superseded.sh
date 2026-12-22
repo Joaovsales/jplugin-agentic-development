@@ -33,21 +33,15 @@ while [ $# -gt 0 ]; do
   keep+=("${2%/}"); shift 2
 done
 [ -d "$dest" ] || exit 0
-if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-   || [ "$(git -C "$repo" rev-parse --is-shallow-repository)" = true ]; then
-  echo "  NOTE: $repo has no full git history — files under $dest that the template no longer ships were not checked"
+. "$(dirname "${BASH_SOURCE[0]}")/template-history.sh"
+if gap="$(template_history_missing "$repo")"; then
+  echo "  NOTE: $repo has no full git history ($gap) — files under $dest that the template no longer ships were not checked"
   exit 0
 fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-gitq() { git -C "$repo" -c core.quotePath=false "$@"; }
-
-# Every "<blob> <path>" the template ever held under the prefix; -m includes
-# versions that exist only in a merge commit.
-gitq log -m --format= --raw --no-abbrev --no-renames -- "$prefix" \
-  | awk -F'\t' '{ split($1, m, " "); print m[3] " " $2; print m[4] " " $2 }' \
-  | sort -u > "$work/shipped"
+template_shipped_versions "$repo" "$prefix" > "$work/shipped"
 
 : > "$work/remove"; : > "$work/edited"
 while IFS= read -r path; do
@@ -56,13 +50,12 @@ while IFS= read -r path; do
   for k in ${keep[@]+"${keep[@]}"}; do case "$path" in "$k"/*) continue 2 ;; esac; done
   installed="$dest/${path#"$prefix"/}"
   [ -f "$installed" ] && [ ! -L "$installed" ] || continue
-  # --path hashes it as the checkout would store it, so a CRLF checkout still matches.
-  if grep -qxF "$(git -C "$repo" hash-object --path="$path" -- "$installed") $path" "$work/shipped"; then
+  if grep -qxF "$(template_blob "$repo" "$installed" "$path") $path" "$work/shipped"; then
     printf '%s\n' "$installed" >> "$work/remove"
   else
     printf '%s\n' "$installed" >> "$work/edited"
   fi
-done < <(gitq log --full-history --no-renames --diff-filter=D --name-only --format= -- "$prefix" | sort -u)
+done < <(template_deleted_paths "$repo" "$prefix")
 
 if [ -s "$work/remove" ] && [ "$list_only" = 1 ]; then
   echo "  would remove $(wc -l < "$work/remove" | tr -d ' ') file(s) under $dest that the template no longer ships:"

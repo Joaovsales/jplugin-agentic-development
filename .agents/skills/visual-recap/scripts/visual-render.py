@@ -1,190 +1,247 @@
 #!/usr/bin/env python3
-"""HTML post-processor for the visual-plan/visual-recap skills.
+"""Render a visual recap model (JSON) into one self-contained HTML page.
 
-Wraps html-presentation/scripts/generate-presentation.py: runs the base
-generator to produce the report/slide HTML, then splices in one inline
-<style>/<script> block that adds two purely-visual behaviors on top of the
-base output:
+The page is built from visual-plan's page shell (plan_page.render_shell and its
+pieces): the shared theme (<jplugin root>/references/jplugin-theme.css), the
+masthead, contents, section and disclosure markup and the page script, so a
+recap and a plan read alike. Only the content is recap-specific: the html-presentation JSON
+schema, its markdown subset (html-presentation's md_to_html), ``+``/``-``
+colouring for fenced ``diff`` blocks, and one tab set per run of consecutive
+``keychange-*`` sections.
 
-  - diff coloring for fenced ```diff code blocks (+/- lines)
-  - a tabset for consecutive "keychange-*" sections
-
-Output remains fully self-contained: no network calls, no CDN references,
-only inline <style>/<script>.
+No network calls, no external assets: only inline <style>/<script>.
 """
 
 from __future__ import annotations
 
 import argparse
-import subprocess
+import html
+import importlib.util
+import json
+import re
 import sys
-import tempfile
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Callable, Dict, List
+from urllib.parse import urlsplit
 
-INJECTED_STYLE = """
-<style>
-.diff-add { color: var(--accent-2); }
-.diff-del { color: var(--warn); }
-.diff-ctx { color: var(--text-secondary); }
+sys.dont_write_bytecode = True  # never leave __pycache__ in an installed skill tree
+SKILLS = Path(__file__).resolve().parents[2]
+GENERATOR = SKILLS / "html-presentation" / "scripts" / "generate-presentation.py"
+sys.path.insert(0, str(SKILLS / "visual-plan" / "scripts"))
+import plan_page as shell  # noqa: E402  (the shared page shell, beside this skill)
 
-.tabset { margin: 1rem 0; }
-.tab-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-.tab-btn {
-  background: none; cursor: pointer; border: 1px solid var(--border);
-  border-radius: 6px; padding: 0.4rem 0.9rem; color: var(--text-secondary);
-  font-size: 0.9rem;
+KEYCHANGE = "keychange-"
+
+RECAP_CSS = """
+.diff-add { color: var(--c-criterion); }
+.diff-del { color: var(--c-blocker); }
+.diff-ctx { color: var(--muted); }
+.tab-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.tab-btns[hidden] { display: none; }
+.tab-btns .btn { white-space: normal; text-align: left; line-height: 1.3; max-width: 100%; }
+.tab-btns .btn[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tab-panel { border-top: 1px solid var(--line); }
+.tab-panel[hidden] { display: none; }
+.code-block { margin: 0 0 24px; }
+.code-block figcaption { display: flex; justify-content: space-between; gap: 12px; font: 12px/1.4 var(--mono); color: var(--muted); }
+.code-block pre { margin-top: 6px; }
+.refs { list-style: none; padding: 0; }
+.refs li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.meta-line span + span::before { content: " · "; }
+@media print {
+  .tab-panel[hidden] { display: block !important; }
+  .tab-btns { display: none !important; }
 }
-.tab-btn.active { color: var(--accent); border-color: var(--accent); }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
-</style>
 """.strip()
 
-INJECTED_SCRIPT = """
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  colorDiffBlocks();
-  buildKeychangeTabs();
-});
-
-function colorDiffBlocks() {
-  document.querySelectorAll('pre code.lang-diff').forEach(function (block) {
-    var lines = block.textContent.split('\\n');
-    block.textContent = '';
-    lines.forEach(function (line, i) {
-      var span = document.createElement('span');
-      if (line.startsWith('+')) {
-        span.className = 'diff-add';
-      } else if (line.startsWith('-')) {
-        span.className = 'diff-del';
-      } else {
-        span.className = 'diff-ctx';
-      }
-      span.textContent = line;
-      block.appendChild(span);
-      if (i < lines.length - 1) {
-        block.appendChild(document.createTextNode('\\n'));
-      }
+# Runs before plan_page.js, so a deep link to a hidden tab panel is shown
+# before that script scrolls to it. Without the script every panel stays
+# visible under its own heading.
+RECAP_JS = """
+(function () {
+  'use strict';
+  var doc = document;
+  Array.prototype.forEach.call(doc.querySelectorAll('[data-tabset]'), function (set) {
+    var list = set.querySelector('[role="tablist"]');
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    function select(tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        doc.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) { tab.focus(); }
+    }
+    function fromHash() {
+      var id = decodeURIComponent(location.hash.slice(1));
+      var hit = tabs.filter(function (t) { return t.getAttribute('aria-controls') === id; })[0];
+      if (hit) { select(hit); }
+    }
+    list.hidden = false;
+    select(tabs[0]);
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    list.addEventListener('click', function (event) {
+      var tab = event.target.closest('[role="tab"]');
+      if (tab) { select(tab); }
+    });
+    list.addEventListener('keydown', function (event) {
+      var i = tabs.indexOf(doc.activeElement);
+      var next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (i < 0 || next === undefined) { return; }
+      event.preventDefault();
+      select(tabs[(next + tabs.length) % tabs.length], true);
     });
   });
-}
-
-function buildKeychangeTabs() {
-  var sections = Array.from(document.querySelectorAll('main section[id]'));
-  var i = 0;
-  while (i < sections.length) {
-    if (!sections[i].id.startsWith('keychange-')) {
-      i += 1;
-      continue;
-    }
-    var group = [];
-    while (i < sections.length && sections[i].id.startsWith('keychange-')) {
-      group.push(sections[i]);
-      i += 1;
-    }
-    wrapGroupInTabset(group);
-  }
-}
-
-function wrapGroupInTabset(group) {
-  var tabset = document.createElement('div');
-  tabset.className = 'tabset';
-  var tabBtns = document.createElement('div');
-  tabBtns.className = 'tab-btns';
-  tabset.appendChild(tabBtns);
-
-  group[0].parentNode.insertBefore(tabset, group[0]);
-
-  group.forEach(function (section, idx) {
-    var heading = section.querySelector('h2');
-    var label = heading ? heading.textContent.trim() : section.id;
-
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tab-btn' + (idx === 0 ? ' active' : '');
-    btn.textContent = label;
-    tabBtns.appendChild(btn);
-
-    section.classList.add('tab-panel');
-    if (idx === 0) {
-      section.classList.add('active');
-    }
-    tabset.appendChild(section);
-
-    btn.addEventListener('click', function () {
-      tabBtns.querySelectorAll('.tab-btn').forEach(function (b) {
-        b.classList.remove('active');
-      });
-      tabset.querySelectorAll('.tab-panel').forEach(function (p) {
-        p.classList.remove('active');
-      });
-      btn.classList.add('active');
-      section.classList.add('active');
-    });
-  });
-}
-</script>
+})();
 """.strip()
 
-
-def find_generator() -> Path:
-    """Locate generate-presentation.py relative to this script's skills tree."""
-    # .../skills/visual-recap/scripts/visual-render.py -> parents[2] == skills/
-    skills_dir = Path(__file__).resolve().parents[2]
-    generator = skills_dir / "html-presentation" / "scripts" / "generate-presentation.py"
-    if not generator.is_file():
-        raise FileNotFoundError(
-            f"generate-presentation.py not found at expected path: {generator}"
-        )
-    return generator
+def load_markdown() -> Callable[[str], str]:
+    """html-presentation's markdown subset, the language a recap's body_md is written in."""
+    if not GENERATOR.is_file():
+        raise FileNotFoundError("visual-recap needs %s, which this install does not have" % GENERATOR)
+    spec = importlib.util.spec_from_file_location("generate_presentation", GENERATOR)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.md_to_html
 
 
-def run_generator(generator: Path, args: argparse.Namespace, out_path: Path) -> None:
-    cmd = [sys.executable, str(generator), "--input", args.input, "--mode", args.mode, "-o", str(out_path)]
-    if args.title:
-        cmd += ["--title", args.title]
-    if args.subtitle:
-        cmd += ["--subtitle", args.subtitle]
-    # Decode the child explicitly: text=True uses the platform default codec
-    # with errors="strict", and a decode failure there is swallowed inside
-    # subprocess's reader thread, leaving result.stderr as None exactly when
-    # the generator failed and its message is what the caller needs.
-    result = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"generate-presentation.py failed (exit {result.returncode}):\n"
-            f"stdout: {result.stdout}\nstderr: {result.stderr}"
-        )
+def color_diff(markup: str) -> str:
+    """Wrap each line of a rendered ```diff block in an add/del/context span."""
+    def lines(match: re.Match) -> str:
+        spans = []
+        for line in match.group(2).split("\n"):
+            kind = "diff-add" if line.startswith("+") else "diff-del" if line.startswith("-") else "diff-ctx"
+            spans.append('<span class="%s">%s</span>' % (kind, line))
+        return match.group(1) + "\n".join(spans) + "</code>"
+    return re.sub(r'(<code class="lang-diff">)(.*?)</code>', lines, markup, flags=re.DOTALL)
 
 
-def splice_injected_block(html: str) -> str:
-    marker = "</head>"
-    if marker not in html:
-        raise ValueError("base generator output has no </head> tag to splice into")
-    injected = f"{INJECTED_STYLE}\n{INJECTED_SCRIPT}\n"
-    return html.replace(marker, injected + marker, 1)
+def safe_href(url: str) -> str:
+    """http(s), fragment or relative links only: a recap never carries a script URL."""
+    try:
+        scheme = urlsplit(url.strip()).scheme.lower()
+    except ValueError:
+        return "#"
+    return url if scheme in ("", "http", "https") else "#"
+
+
+class Page:
+    """Builds the recap page from the html-presentation JSON model."""
+
+    def __init__(self, data: Dict[str, Any], md: Callable[[str], str]):
+        self.data = data
+        self.md = lambda text: color_diff(md(text or ""))
+        self.toc: List[tuple] = []
+        self.slug = shell.Slugs()
+
+    def section(self, sid: str, title: str, inner: str, kind: str = "generic") -> str:
+        self.toc.append((sid, title))
+        return shell.section_wrap(sid, title, inner, kind, True)
+
+    def keychanges(self, group: List[Dict[str, Any]]) -> str:
+        tabs, panels = [], []
+        for i, sec in enumerate(group):
+            pid = self.slug(sec["id"])
+            title = html.escape(sec.get("title") or pid)
+            tabs.append('<button type="button" class="btn" role="tab" id="tab-%s" aria-controls="%s" '
+                        'aria-selected="%s" tabindex="%d">%s</button>'
+                        % (pid, pid, "true" if i == 0 else "false", 0 if i == 0 else -1, title))
+            panels.append('<section class="tab-panel" id="%s" role="tabpanel" aria-labelledby="tab-%s" tabindex="0">'
+                          "<h3>%s</h3>%s</section>" % (pid, pid, title, self.md(sec.get("body_md"))))
+        inner = ('<div class="tabset" data-tabset><div class="tab-btns" role="tablist" aria-label="Key changes" hidden>'
+                 "%s</div>%s</div>" % ("".join(tabs), "".join(panels)))
+        return self.section(self.slug("key-changes"), "Key changes", inner, "keychanges")
+
+    def sections(self) -> List[str]:
+        out, run = [], []
+        for sec in self.data.get("sections", []) + [None]:
+            if sec is not None and str(sec.get("id", "")).startswith(KEYCHANGE):
+                run.append(sec)
+                continue
+            if run:
+                out.append(self.keychanges(run))
+                run = []
+            if sec is not None:
+                title = sec.get("title") or "Section"
+                out.append(self.section(self.slug(sec.get("id") or title), title, self.md(sec.get("body_md"))))
+        return out
+
+    def code_blocks(self) -> str:
+        blocks = self.data.get("code_blocks") or []
+        if not blocks:
+            return ""
+        figures = []
+        for b in blocks:
+            lang = html.escape(b.get("lang", "text"))
+            figures.append('<figure class="code-block"><figcaption><span>%s</span><span>%s</span></figcaption>'
+                           '<pre><code class="lang-%s">%s</code></pre></figure>'
+                           % (html.escape(b.get("caption", "")), lang, lang, html.escape(b.get("code", ""))))
+        return self.section(self.slug("code"), "Code", color_diff("".join(figures)))
+
+    def reflection(self) -> str:
+        text = self.data.get("reflection")
+        return self.section(self.slug("reflect"), "Reflect", "<p>%s</p>" % html.escape(text)) if text else ""
+
+    def references(self) -> str:
+        refs = self.data.get("references") or []
+        if not refs:
+            return ""
+        items = "".join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>'
+                        % (html.escape(safe_href(r.get("url", "#"))),
+                           html.escape(r.get("title") or r.get("url") or "Reference")) for r in refs)
+        return self.section(self.slug("references"), "References", '<ul class="refs">%s</ul>' % items)
+
+    def lead(self) -> str:
+        parts = []
+        if self.data.get("takeaway"):
+            parts.append('<div class="lead"><span class="lead-label">Takeaway</span><p>%s</p></div>'
+                         % html.escape(self.data["takeaway"]))
+        cards = self.data.get("summary_cards") or []
+        if cards:
+            stats = "".join('<div class="stat"><span class="stat-n">%s</span><span class="stat-l">%s</span>%s</div>'
+                            % (html.escape(str(c.get("value", ""))), html.escape(str(c.get("label", ""))),
+                               '<span class="stat-l">%s</span>' % html.escape(str(c["hint"])) if c.get("hint") else "")
+                            for c in cards[:6])
+            parts.append('<div class="strip">%s</div>' % stats)
+        return "".join(parts)
+
+    def masthead(self) -> str:
+        meta = self.data.get("meta") or {}
+        lines = ['<p class="folio"><span>Visual recap</span><span>%s</span></p><h1>%s</h1>'
+                 % (datetime.now().strftime("%Y-%m-%d"), html.escape(self.data.get("title", "Visual recap")))]
+        if self.data.get("subtitle"):
+            lines.append('<p class="source">%s</p>' % html.escape(self.data["subtitle"]))
+        if meta:
+            lines.append('<p class="source meta-line">%s</p>' % "".join(
+                "<span>%s: %s</span>" % (html.escape(str(k)), html.escape(str(v))) for k, v in meta.items()))
+        return "".join(lines)
+
+    def render(self) -> str:
+        body = self.sections() + [self.code_blocks(), self.reflection(), self.references()]
+        main = "\n".join(p for p in [self.lead(), shell.render_controls(blockers=False)] + body if p)
+        return shell.render_shell(self.data.get("title", "Visual recap"), self.masthead(),
+                                  shell.toc_nav(self.toc), main, RECAP_CSS, RECAP_JS)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, help="Structured JSON input file.")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--input", required=True, help="Recap model: html-presentation JSON schema.")
     parser.add_argument("-o", "--output", required=True, help="Output HTML path.")
-    parser.add_argument("--mode", default="report", choices=["report", "slides"])
     parser.add_argument("--title", default=None)
     parser.add_argument("--subtitle", default=None)
     args = parser.parse_args()
 
-    generator = find_generator()
-    output_path = Path(args.output).resolve()
-
-    with tempfile.TemporaryDirectory() as td:
-        tmp_html = Path(td) / "base.html"
-        run_generator(generator, args, tmp_html)
-        base_html = tmp_html.read_text(encoding="utf-8")
-
-    final_html = splice_injected_block(base_html)
-    output_path.write_text(final_html, encoding="utf-8")
-    print(str(output_path))
+    data = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    if args.title:
+        data["title"] = args.title
+    if args.subtitle:
+        data["subtitle"] = args.subtitle
+    output = Path(args.output).resolve()
+    output.write_text(Page(data, load_markdown()).render(), encoding="utf-8")
+    print(str(output))
 
 
 if __name__ == "__main__":

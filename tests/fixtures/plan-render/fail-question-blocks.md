@@ -5,6 +5,7 @@
 | ID | Question | Blocks | Needed from |
 |---|---|---|---|
 | Q1 | Which region hosts the bucket? | 9 | platform team |
+| Q2 | Who signs off? | the build | owner |
 
 ## Build Order
 

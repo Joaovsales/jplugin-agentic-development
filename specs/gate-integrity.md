@@ -34,7 +34,10 @@ neither the real index nor working files; `/build` passes it back as `--base`.
 The snapshot writes raw blobs and a tree into Git's object store, bypassing
 clean filters even when a file is already modified at dispatch.
 Tracked submodules retain their index's mode-160000 gitlink object IDs,
-including when deinitialized; other unsupported filesystem types still refuse.
+including when deinitialized. An untracked nested repository (one `dir/`
+entry in `git ls-files -o`) is left out of the snapshot, since it holds no path
+of this repository; the check still reports it `not checked` when a protected
+pattern matches its `dir/` path. Other unsupported filesystem types still refuse.
 
 1. **Protected set.** The protected patterns are the default list below, every
    glob on a `Protected paths:` line below the `AGENTS.md` end marker
