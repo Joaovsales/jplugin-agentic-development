@@ -8,7 +8,7 @@ implementation_paths:
   - .agents/skills/sweep/SKILL.md
   - .agents/skills/verify-task-registry/**
   - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/wrap-up-session/references/routine-prompts/fix.md
+  - .agents/skills/task-registry/routine-prompts/fix.md
   - docs/task-tracking.md
   - specs/sweep-routines.md
   - specs/category-routines.md
@@ -61,7 +61,7 @@ No design can guarantee a remote comment or label during a tracker outage. The e
 Read paths below are under `.agents/skills/` unless stated otherwise.
 
 ```text
-fix prompt (wrap-up-session/references/routine-prompts/fix.md:12-17)
+fix prompt (task-registry/routine-prompts/fix.md:12-17)
   -- sync --> /debug (debug/SKILL.md:59,108,154,303)
   -- reproduced --> /build --> verification --> /wrap-up-session --> PR
   -- inconclusive --> blocked output, non-zero, no PR; claim retained

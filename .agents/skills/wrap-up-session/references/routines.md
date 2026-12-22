@@ -15,6 +15,8 @@ Where a routine *lives* is out of scope: an Orca prompt, a Docker job, a Claude
 skill, a shell script — any host works, because this document is the whole
 contract. What is emphatically **in** scope is the step list, for the reason in
 *The step ledger* below.
+The prompt each host runs is one file per routine in
+`<jplugin root>/skills/task-registry/routine-prompts/`.
 
 ## Why there is no autonomy computation
 
