@@ -24,7 +24,16 @@
 > Surface: undeclared: tasks/plans/tracker-owned-index.md (the slice 1 close). gate integrity: clean.
 
 ### Slice 3/5 — Offline banner
-- [ ] Offline banner — the hooks print the tracker line and pending count offline, and count local rows correctly
+- [x] Offline banner — the hooks print the tracker line and pending count offline, and count local rows correctly
+
+> Dispatched: attempt 1 · gate base 79b5e2c · 2026-12-22T21:50Z · returned 2026-12-22T22:00Z
+
+> Handover: landed 79b5e2c..HEAD — session-start.sh and pre-compact.sh run `task-registry list --offline` and branch on its first line (`index: tracker…`); tracker banner line `📋  TASKS  GitHub issues — task-registry list · <m> pending publication in tasks/details/`; compact restore under a tracker reads only the active plan; pre-compact writes `## Open Work (GitHub issues — task-registry list)` with the pending records and the tracker resume steps.
+> Do not re-derive: the file-index banner keeps its own route-lane-aware row scan (not `list` output) with the `(- )?` bullet fixed, so legacy lane-block handling is unchanged; no python or a missing registry script falls back to the file branch.
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none. gate integrity: clean.
+
+> [AMBIGUITY] The file-index banner keeps its own row scan instead of printing `list --offline`'s rows | options: A) keep the hook's route-lane-aware scan, fix the bullet match B) print `list --offline` rows | picked: A | reason: `list` does not know the legacy route-lane block the banner excludes, and A keeps every existing banner test as is
 
 ### Slice 4/5 — Readers use the index
 - [ ] Readers use the index — every skill reads open work through list; ledgers move to the host checklist
