@@ -19,7 +19,7 @@ conversation, which is what a fork is.
 
 Every review output, dispatched or inline, must also keep the output contract:
 one line per lens even when empty, then numbered findings that each name their
-lens, with the counts agreeing. The lens set is an argument: the gate's five by
+lens, with the counts agreeing. The lens set is an argument: the gate's six by
 default, or another skill's own set (`/spec-review` reads four).
 """
 
@@ -32,7 +32,7 @@ import re
 import secrets
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 
-LENSES = ("structure", "deslop", "security", "design", "tests")
+LENSES = ("structure", "deslop", "security", "design", "tests", "feedback")
 DISPATCHES = ("dispatched", "inline")
 MAX_PASSES = 2
 FORBIDDEN_AGENTS = ("", "fork")

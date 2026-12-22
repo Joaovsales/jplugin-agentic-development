@@ -42,7 +42,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from review_evidence import EvidenceError, mint_nonce, verify_review  # noqa: E402
+from review_evidence import LENSES, EvidenceError, mint_nonce, verify_review  # noqa: E402
 
 SCHEMA = "quality-receipt/2"
 EMPTY_DIFF_FINGERPRINT = hashlib.sha256(b"").hexdigest()
@@ -74,7 +74,8 @@ POLICY_FILES = (
     os.path.join(_SCRIPTS_DIR, "review_evidence.py"),
     os.path.join(_SCRIPTS_DIR, "..", "SKILL.md"),
     *(os.path.join(_SCRIPTS_DIR, "..", "references", f"lens-{lens}.md")
-      for lens in ("structure", "deslop", "security", "design", "tests")),
+      for lens in LENSES),
+    os.path.join(_SCRIPTS_DIR, "feedback-probe.py"),
     os.path.join(_SCRIPTS_DIR, "..", "..", "security-scan", "SKILL.md"),
     os.path.join(_SCRIPTS_DIR, "..", "references", "reviewer.md"),
     os.path.join(_SCRIPTS_DIR, "..", "..", "software-design-expert-review", "SKILL.md"),

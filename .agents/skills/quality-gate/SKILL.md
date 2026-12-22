@@ -1,6 +1,6 @@
 ---
 name: quality-gate
-description: "Post-build review gate: one fresh-context reviewer over five lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'."
+description: "Post-build review gate: one fresh-context reviewer over six lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'."
 argument-hint: "[--scope <path> ...] [--parent <fingerprint>]"
 ---
 
@@ -9,7 +9,7 @@ argument-hint: "[--scope <path> ...] [--parent <fingerprint>]"
 > **Dispatching sub-agents?** Apply `<this skill>/../../references/subagent-resilience.md` § *Dispatch checklist* first.
 
 After all build tasks are complete, Phase 0's mechanical gate-integrity check
-runs, then one fresh-context reviewer reads the diff through five lenses, the
+runs, then one fresh-context reviewer reads the diff through six lenses, the
 builder applies or disputes its findings, a tie-break settles the disputes, and
 the tests and the receipt close the run. This is the one review pass a diff gets — `/wrap-up-session` reuses its receipt instead of
 reviewing again (`specs/quality-receipt-closure.md`).
@@ -109,7 +109,7 @@ report the phase clean.
 ## Phase 1 — Review
 
 **Mandate**: "What is wrong with this diff?" — one reviewer in a fresh context,
-five lenses, one output.
+six lenses, one output.
 
 ### 1.1 Mint the nonce
 
@@ -141,9 +141,9 @@ review exists to keep out. The prompt carries:
   `deferrals: none`), the introduced-only boundary, and the § *Emission format* of
   `finding-model.md`, pasted verbatim;
 - **the gate's own file list** from *Scope*, and the test files that cover it;
-- the five lens files to read, in this order:
+- the six lens files to read, in this order:
   `<this skill>/references/lens-structure.md`, `lens-deslop.md`,
-  `lens-security.md`, `lens-design.md`, `lens-tests.md`.
+  `lens-security.md`, `lens-design.md`, `lens-tests.md`, `lens-feedback.md`.
 
 Share intent, withhold conclusions: no finding, verdict or worry of yours goes
 into the prompt.
@@ -159,6 +159,7 @@ deslop: 2 findings
 security: none
 design: 1 finding
 tests: none
+feedback: none
 
 1. [SHOULD-FIX | confidence: 100 | autofix_class: gated_auto | owner: agent] x.py:12 — ... (lens: deslop)
   evidence: ...
@@ -321,7 +322,7 @@ Load assumed: [who and how many run this] (source: [path | none found])
 Phase 0 — Gate Integrity: [clean / N findings / not checked — <reason>]
 
 Phase 1 — Review: [dispatched <id> / 2 passes <id>, <id> / inline — <reason>]
-  structure: [none | N findings]   deslop: [...]   security: [...]   design: [...]   tests: [...]
+  structure: [none | N findings]   deslop: [...]   security: [...]   design: [...]   tests: [...]   feedback: [...]
 
 Phase 2 — Applied: [N fixes — list with file:line and finding id]   Disputed: [ids | none]
   Tests: [PASS / FAIL — N reverted]

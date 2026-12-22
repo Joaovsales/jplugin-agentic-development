@@ -132,7 +132,8 @@ CLEAN_LENSES='structure: none
 deslop: none
 security: none
 design: none
-tests: none'
+tests: none
+feedback: none'
 make_evidence() { # make_evidence <dir> <nonce> <lens-and-findings-body> [extra transcript text]
   mkdir -p "$1"
   printf 'review-nonce: %s\n%s\n' "$2" "$3" > "$1/output.md"
@@ -263,32 +264,32 @@ evidence_case() { # evidence_case <name> <body> — evidence whose output and tr
     'r["passes"][0]["transcript"] = "'"$BOX/ev-$1/transcript.jsonl"'"; r["passes"][0]["output"] = "'"$BOX/ev-$1/output.md"'"'
 }
 FINDING='[SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] x.py:2 — minor'
-evidence_case collapsed 'structure: none | deslop: none | security: none | design: none | tests: none'
+evidence_case collapsed 'structure: none | deslop: none | security: none | design: none | tests: none | feedback: none'
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-collapsed.json"
 assert_exit 2 "write: lens lines collapsed onto one line are refused"
 assert_contains "$output" "missing lens line: deslop" "write: the collapsed-lens refusal names the first missing lens"
 
-evidence_case unnumbered "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\n%s (lens: structure)' "$FINDING")"
+evidence_case unnumbered "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\nfeedback: none\n%s (lens: structure)' "$FINDING")"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-unnumbered.json"
 assert_exit 2 "write: a finding without a number is refused"
 assert_contains "$output" "not numbered" "write: the unnumbered refusal says so"
 
-evidence_case untagged "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\n1. %s' "$FINDING")"
+evidence_case untagged "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\nfeedback: none\n1. %s' "$FINDING")"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-untagged.json"
 assert_exit 2 "write: a finding without a lens tag is refused"
 assert_contains "$output" "(lens: <name>)" "write: the untagged refusal names the tag it wants"
 
-evidence_case miscount "$(printf 'structure: none\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\n1. %s (lens: structure)' "$FINDING")"
+evidence_case miscount "$(printf 'structure: none\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\nfeedback: none\n1. %s (lens: structure)' "$FINDING")"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-miscount.json"
 assert_exit 2 "write: a lens line whose count differs from its tagged findings is refused"
 assert_contains "$output" "structure: the lens line says 0" "write: the miscount refusal names the lens and both counts"
 
-evidence_case onefinding "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\n1. %s (lens: structure)\n  failure: y' "$FINDING")"
+evidence_case onefinding "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: none\nfeedback: none\n1. %s (lens: structure)\n  failure: y' "$FINDING")"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-onefinding.json"
 assert_exit 0 "write: a review with one numbered, lens-tagged finding is accepted"
 assert_file_contains "$STORE2/$FP2.json" "\"structure\": 1" "write: the receipt records the per-lens counts"
 
-evidence_case bold "$(printf -- '- **structure:** none\n**deslop:** none\n**security:** none\n**design:** none\n**tests:** none')"
+evidence_case bold "$(printf -- '- **structure:** none\n**deslop:** none\n**security:** none\n**design:** none\n**tests:** none\n**feedback:** none')"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-bold.json"
 assert_exit 0 "write: lens lines in markdown bold or list markup are still lens lines"
 
@@ -299,7 +300,7 @@ assert_exit 0 "write: a second independent pass (the depth knob) is accepted"
 assert_file_contains "$STORE2/$FP2.json" "\"dispatch_id\": \"agent-2\"" "write: the second pass is recorded"
 
 # --- tie-break: disputes only, every dispute decided, a rejected finding gone (AC4)
-evidence_case twofindings "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: 1 finding\n1. %s (lens: structure)\n2. %s (lens: tests)' "$FINDING" "$FINDING")"
+evidence_case twofindings "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: 1 finding\nfeedback: none\n1. %s (lens: structure)\n2. %s (lens: tests)' "$FINDING" "$FINDING")"
 cp "$BOX/outcome-twofindings.json" "$BOX/outcome-go.json.disputable"
 make_evidence "$BOX/ev-tiebreak" "$NONCE" "1.1: REJECT — the guard exists at x.py:9"
 TB='{"agent": "critic", "dispatch_id": "agent-9", "transcript": "'"$BOX/ev-tiebreak/transcript.jsonl"'", "output": "'"$BOX/ev-tiebreak/output.md"'"}'
@@ -821,8 +822,8 @@ assert_exit 0 "contract: a four-lens review that keeps the contract is accepted 
 assert_contains "$output" "1 MUST-FIX 100 manual human readiness" "review_findings: reports finding 1's number, four axes and lens"
 assert_contains "$output" "2 NITPICK 50 advisory agent design" "review_findings: reports finding 2's number, four axes and lens"
 
-run contract_check "structure,deslop,security,design,tests" "$BOX/four-ok.txt"
-assert_exit 2 "contract: the same four-lens review is refused against the gate's five lenses"
+run contract_check "structure,deslop,security,design,tests,feedback" "$BOX/four-ok.txt"
+assert_exit 2 "contract: the same four-lens review is refused against the gate's six lenses"
 
 printf 'comprehension: none\nzoom-out: none\ndesign: 1 finding\n\n1. %s (lens: design)\n' "$SPEC_FINDING" > "$BOX/four-missing.txt"
 run contract_check "$SPEC_LENSES" "$BOX/four-missing.txt"
