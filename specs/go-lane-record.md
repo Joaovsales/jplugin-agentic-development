@@ -63,7 +63,7 @@ knows it.
 
 ## Acceptance Criteria
 
-- AC1: `/go` § *2. Record* shows the key line under the heading and states its format. (`tests/test-go-lanes.sh`)
+- AC1: `/go` § *2. Record* shows the key line under the heading and states its format, and that example line is the one `record --lane-from` reads. (`tests/test-run-ledger.sh`)
 - AC2: `record --lane-from PATH --base B` stores the lane of the newest key line added since `B`, ignores key lines already present at `B`, and keeps the stored lane when none was added. (`tests/test-run-ledger.sh`)
 - AC3: `record --lane NAME` stores `NAME`; an invalid name, or both options, exit 2; a stored invalid `lane` is refused on load. (`tests/test-run-ledger.sh`)
 - AC4: `/wrap-up-session`'s record call and `build/references/run-ledger.md` pass `--lane-from tasks/todo.md`. (`tests/test-run-ledger.sh` doc pin)
