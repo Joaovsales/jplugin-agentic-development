@@ -1,0 +1,426 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "Task tracking under a declared GitHub provider (#550 plan)",
+  "output": "specs/tracker-owned-index.architecture.html",
+  "quality_profile": "showcase",
+  "locale": "en",
+  "repository": {
+   "url": "https://github.com/Joaovsales/jplugin-agentic-development.git",
+   "provider": "github",
+   "revision": "e5ce9e66d7b65d3f1eebc1e560b3d750721d88a3"
+  }
+ },
+ "components": [
+  {
+   "id": "writers",
+   "type": "frontend",
+   "label": "Skills that record work",
+   "sublabel": "/wrap-up-session, /sweep, /quality-gate",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    220,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 108,
+     "end_line": 117,
+     "label": "who records a task"
+    }
+   ]
+  },
+  {
+   "id": "upsert",
+   "type": "backend",
+   "label": "task-registry upsert",
+   "sublabel": "never adds a row",
+   "tag": "changed",
+   "pos": [
+    360,
+    40
+   ],
+   "size": [
+    180,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 156,
+     "end_line": 166,
+     "label": "upsert contract"
+    },
+    {
+     "path": ".agents/skills/task-registry/scripts/registry/upsert.py",
+     "line": 209,
+     "end_line": 225,
+     "label": "today's row write"
+    }
+   ]
+  },
+  {
+   "id": "github",
+   "type": "cloud",
+   "label": "GitHub issues",
+   "sublabel": "status, sub-issues",
+   "tag": "source of truth",
+   "pos": [
+    660,
+    40
+   ],
+   "size": [
+    170,
+    64
+   ],
+   "sources": [
+    {
+     "path": ".agents/skills/task-registry/scripts/registry/providers/github.py",
+     "line": 374,
+     "end_line": 390,
+     "label": "create_task"
+    },
+    {
+     "path": ".agents/skills/task-registry/scripts/registry/providers/github.py",
+     "line": 655,
+     "end_line": 661,
+     "label": "link_parent"
+    }
+   ]
+  },
+  {
+   "id": "plans",
+   "type": "database",
+   "label": "tasks/plans/<feature>.md",
+   "sublabel": "feature row + slice progress",
+   "pos": [
+    360,
+    200
+   ],
+   "size": [
+    180,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 96,
+     "end_line": 106,
+     "label": "ownership"
+    },
+    {
+     "path": "tasks/plans/tracker-owned-index.md",
+     "line": 1,
+     "end_line": 3,
+     "label": "plan block"
+    }
+   ]
+  },
+  {
+   "id": "details",
+   "type": "database",
+   "label": "tasks/details/<id>.md",
+   "sublabel": "unpublished tasks only",
+   "pos": [
+    660,
+    200
+   ],
+   "size": [
+    170,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 239,
+     "end_line": 240,
+     "label": "pending vs history"
+    },
+    {
+     "path": ".agents/skills/task-registry/scripts/registry/providers/local.py",
+     "line": 98,
+     "end_line": 104,
+     "label": "local record write"
+    }
+   ]
+  },
+  {
+   "id": "readers",
+   "type": "frontend",
+   "label": "Skills that read work",
+   "sublabel": "/sweep, /checkpoint, /refresh, /yolo",
+   "pos": [
+    40,
+    360
+   ],
+   "size": [
+    220,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 108,
+     "end_line": 117,
+     "label": "who reads open work"
+    }
+   ]
+  },
+  {
+   "id": "list",
+   "type": "backend",
+   "label": "task-registry list",
+   "sublabel": "open issues + pending",
+   "tag": "new",
+   "pos": [
+    360,
+    360
+   ],
+   "size": [
+    180,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 141,
+     "end_line": 155,
+     "label": "list contract"
+    }
+   ]
+  },
+  {
+   "id": "hooks",
+   "type": "frontend",
+   "label": "Session hooks",
+   "sublabel": "list --offline, no network",
+   "pos": [
+    360,
+    520
+   ],
+   "size": [
+    180,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 201,
+     "end_line": 217,
+     "label": "hook contract"
+    },
+    {
+     "path": ".agents/hooks/session-start.sh",
+     "line": 197,
+     "end_line": 232,
+     "label": "today's banner"
+    }
+   ]
+  },
+  {
+   "id": "go",
+   "type": "frontend",
+   "label": "/go",
+   "sublabel": "picks a lane",
+   "pos": [
+    660,
+    520
+   ],
+   "size": [
+    170,
+    64
+   ],
+   "sources": [
+    {
+     "path": ".agents/skills/go/SKILL.md",
+     "line": 120,
+     "end_line": 124,
+     "label": "lane record today"
+    }
+   ]
+  },
+  {
+   "id": "lanes",
+   "type": "database",
+   "label": "tasks/lanes/<branch>.md",
+   "sublabel": "read back at wrap-up",
+   "tag": "new",
+   "pos": [
+    920,
+    520
+   ],
+   "size": [
+    190,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 221,
+     "end_line": 230,
+     "label": "lane file"
+    }
+   ]
+  },
+  {
+   "id": "retire",
+   "type": "backend",
+   "label": "retire-index",
+   "sublabel": "one-shot conversion",
+   "tag": "new",
+   "pos": [
+    40,
+    680
+   ],
+   "size": [
+    220,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 183,
+     "end_line": 200,
+     "label": "retire-index contract"
+    }
+   ]
+  },
+  {
+   "id": "todo",
+   "type": "database",
+   "label": "tasks/todo.md",
+   "sublabel": "deleted under declared GitHub",
+   "pos": [
+    360,
+    680
+   ],
+   "size": [
+    180,
+    64
+   ],
+   "sources": [
+    {
+     "path": "specs/tracker-owned-index.md",
+     "line": 261,
+     "end_line": 272,
+     "label": "migration"
+    }
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "id": "record",
+   "from": "writers",
+   "to": "upsert",
+   "label": "record task",
+   "variant": "emphasis"
+  },
+  {
+   "id": "publish",
+   "from": "upsert",
+   "to": "github",
+   "label": "issue + sub-issue",
+   "variant": "emphasis"
+  },
+  {
+   "id": "feature-link",
+   "from": "upsert",
+   "to": "plans",
+   "label": "feature link only"
+  },
+  {
+   "id": "pending",
+   "from": "upsert",
+   "to": "details",
+   "label": "if not published",
+   "variant": "dashed"
+  },
+  {
+   "id": "read",
+   "from": "readers",
+   "to": "list",
+   "label": "open work",
+   "variant": "emphasis"
+  },
+  {
+   "id": "list-pending",
+   "from": "list",
+   "to": "details",
+   "label": "pending"
+  },
+  {
+   "id": "list-issues",
+   "from": "list",
+   "to": "github",
+   "label": "open issues",
+   "fromSide": "right",
+   "toSide": "right",
+   "via": [
+    [
+     960,
+     392
+    ],
+    [
+     960,
+     72
+    ]
+   ]
+  },
+  {
+   "id": "offline",
+   "from": "hooks",
+   "to": "list",
+   "label": "offline",
+   "variant": "dashed"
+  },
+  {
+   "id": "lane-write",
+   "from": "go",
+   "to": "lanes",
+   "label": "lane block"
+  },
+  {
+   "id": "convert",
+   "from": "retire",
+   "to": "todo",
+   "label": "convert, delete"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "amber",
+   "title": "Decisions for you to confirm",
+   "items": [
+    "D1: only an explicit provider = github drops tasks/todo.md",
+    "D2: an unpublished task is just its tasks/details file",
+    "D3: plan deferrals become sub-issues of the feature issue",
+    "D5: /sweep and /tidy steps go in the host checklist; /go lanes get a per-branch file"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "Unchanged",
+   "items": [
+    "Local-provider projects keep tasks/todo.md",
+    "Plan files and slice progress stay as they are"
+   ]
+  },
+  {
+   "dot": "cyan",
+   "title": "Build order",
+   "items": [
+    "1 upsert writes no rows",
+    "2 list command",
+    "3 offline banner (fixes the 0-pending bug)",
+    "4 skills read through list",
+    "5 retire this repo's tasks/todo.md"
+   ]
+  }
+ ]
+}
