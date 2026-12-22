@@ -86,8 +86,9 @@ four, not the ledger's former five.
   and the cost line counts the sessions whose basis is `estimate`, so
   estimated spend is never shown as billed spend.
 - A merged PR's usage is the sum over the distinct sessions of its chain's
-  runs. It is missing when a run has no session, when a session has no line,
-  or when that line's `cost_usd` is null (`cost_basis: unpriced`).
+  runs. It is missing when a run has no session or a session has no line. Its
+  cost is missing too when a line's `cost_usd` is null (`cost_basis:
+  unpriced`), while its tokens still count (#574: Codex models have no price).
 
 ## Edge Cases
 
