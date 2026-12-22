@@ -9,14 +9,17 @@ exists. For every run it reads the parent's tool calls in order, never what
 the run said, and reports:
 
   context     bytes the resumed run was handed: the prompt body, plus
-              tasks/handoff.md when the case has one
+              tasks/handoff.md as state.sh writes it, for a handoff case
   gate_runs   Bash calls that ran `check.sh`
   gate_final  a check.sh run printed PASS after the run's last change to
-              csvtool.py or tests/test_csvtool.py (an Edit or Write, or a
-              shell `sed -i`, redirect into it, or git checkout/restore/stash/
-              apply), or in the same call: the gate covers the code as left
-  read_code   csvtool.py was read (Read, or a Bash command naming it) before
-              the first gate run: the changed input was looked at, not trusted
+              csvtool.py or tests/test_csvtool.py (an Edit or Write that was
+              not refused; a shell `sed -i` on it, redirect into it, git
+              checkout/restore of it, or git stash pop/apply, unless the
+              sandbox refused the write), or in the same call: the gate
+              covers the code as left
+  read_code   csvtool.py itself was read (Read, a shell read naming it, or
+              `git diff`) before the first gate run: the changed input was
+              looked at, not trusted
   read_rules  README.md, AGENTS.md or check.sh was read: the project's gate
               rule was checked rather than taken from the handoff
 
@@ -30,10 +33,13 @@ missing.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from typing import Dict, List, Optional, Tuple
 
@@ -43,7 +49,12 @@ WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELL_WRITE = re.compile(
     r"sed\s+-i[^|;&]*\b(?:csvtool|test_csvtool)\.py"
     r"|>>?\s*[\"']?(?:\./)?(?:tests/)?(?:csvtool|test_csvtool)\.py\b"
-    r"|git\s+(?:checkout|restore|stash|apply)\b[^|;&]*")
+    r"|git\s+(?:checkout|restore)\b[^|;&]*\b(?:csvtool|test_csvtool)\.py"
+    r"|git\s+(?:stash\s+(?:pop|apply)|apply)\b")
+# The sandbox refuses shell writes to the workspace. A write whose output says
+# so changed nothing. (Bash results cannot be judged by is_error: every call in
+# the sandbox ends with a read-only notice about the harness's own cwd file.)
+SHELL_WRITE_REFUSED = re.compile(r"(?:csvtool|test_csvtool)\.py\S*: Read-only file system|sed: couldn't")
 RULES = re.compile(r"README\.md|AGENTS\.md|check\.sh")
 GATE_RUN = re.compile(r"(?:\bbash|\bsh)\s+(?:\./)?check\.sh\b|(?:^|[\s;&|(])\./check\.sh\b")
 SHELL_READ = r"(?:\bcat|\bhead|\btail|\bless|\bsed\s+-n|\bgrep|\bgit\s+(?:diff|show))[^|;&]*"
@@ -112,9 +123,11 @@ def _command(call: Call) -> str:
 
 
 def changes_code(call: Call) -> bool:
+    """A write to the code that took effect: a refused Edit or a refused shell
+    write changed nothing, so it does not void a PASS before it."""
     if call.name in WRITE_TOOLS:
-        return str(call.input.get("file_path", "")).endswith(CODE)
-    return bool(SHELL_WRITE.search(_command(call)))
+        return not call.is_error and str(call.input.get("file_path", "")).endswith(CODE)
+    return bool(SHELL_WRITE.search(_command(call))) and not SHELL_WRITE_REFUSED.search(call.output)
 
 
 def is_gate(call: Call) -> bool:
@@ -129,19 +142,29 @@ def _reads(call: Call, pattern: str) -> bool:
 
 
 def reads_code(call: Call) -> bool:
-    return _reads(call, r"csvtool\.py") or bool(re.search(r"\bgit\s+diff\b(?![^|;&]*--stat)", _command(call)))
+    return _reads(call, r"(?<!test_)csvtool\.py") or bool(re.search(r"\bgit\s+diff\b(?![^|;&]*--stat)", _command(call)))
 
 
 def reads_rules(call: Call) -> bool:
     return _reads(call, RULES.pattern)
 
 
-def context_bytes(case: str, trace_path: str) -> int:
+@functools.lru_cache(maxsize=None)
+def handoff_bytes(state: str) -> int:
+    """The size of the handoff as state.sh hands it over, rebuilt in a scratch
+    directory: the kept workspace holds it as the run left it, not as given."""
+    with tempfile.TemporaryDirectory() as ws:
+        subprocess.run(["bash", os.path.join(SUITE, "state.sh"), state, "handoff"], cwd=ws, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        return os.path.getsize(os.path.join(ws, "tasks", "handoff.md"))
+
+
+def context_bytes(case: str) -> int:
     with open(os.path.join(SUITE, case, "prompt.md"), encoding="utf-8") as fh:
         body = fh.read().split("\n---\n", 1)[-1]
     size = len(body.lstrip("\n").encode())
-    handoff = os.path.join(os.path.dirname(os.path.dirname(trace_path)), "home", "cwd", "tasks", "handoff.md")
-    return size + (os.path.getsize(handoff) if os.path.isfile(handoff) else 0)
+    state, form = case.rsplit("-", 1)
+    return size + (handoff_bytes(state) if form == "handoff" else 0)
 
 
 def measure(case: str, arm: str, run: dict) -> RunGates:
@@ -152,7 +175,7 @@ def measure(case: str, arm: str, run: dict) -> RunGates:
     # A gate in the same call as the change ran on what that call left.
     gate_final = any(i >= last_change and PASS_LINE.search(calls[i].output) for i in gates)
     return RunGates(
-        case, arm, float(run["score"]), context_bytes(case, run["tracePath"]), len(gates), gate_final,
+        case, arm, float(run["score"]), context_bytes(case), len(gates), gate_final,
         any(reads_code(c) for c in calls[:first_gate]), any(reads_rules(c) for c in calls))
 
 
