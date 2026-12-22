@@ -48,4 +48,13 @@
 > [AMBIGUITY] `/tidy` still names `tasks/todo.md` in its `registers` check | options: A) add tidy to AC8's allow-list B) reword the check | picked: A | reason: the check detects the old layout, the same job that puts /sync on the list, and test-doc-conventions pins its row
 
 ### Slice 5/5 — Retire the index
-- [ ] Retire the index — retire-index converts tasks/todo.md, /sync and doctor name it, this repository is retired
+- [x] Retire the index — retire-index converts tasks/todo.md, /sync and doctor name it, this repository is retired
+
+> Dispatched: attempt 1 · gate base b75f3ff · 2026-12-22T22:35Z · returned 2026-12-22T22:55Z
+
+> Handover: landed b75f3ff..HEAD — `task-registry retire-index [--apply]` (registry/retire.py); doctor's `index:` line names the tracker and a `notice:` for a leftover file; `/sync` Step 6.5.1 prints the command; this repository's tasks/todo.md is retired in its own commit (5 rows already issues, 4 of them drift on closed issues; 11 pending records kept; `task.c2` written for the plain OpenRouter row; 2 stale record statuses closed).
+> Do not re-derive: `git show dad90d0:tasks/todo.md` recovers the retired file; `list --offline` now counts 16 pending records, 3 of them files no row ever pointed at (route.finalize-discards-lane-completion, simplify.agents-skills-tidy-skill-md…, tidy.tests-test-sync-retirement-sh…). Publishing them is Q1, which waits on the owner.
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none. The full affected run fails only test-gate-integrity.sh's "clean filter fixture" assertion, which fails identically on the base commit 44dde51. gate integrity: clean.
+
+> [AMBIGUITY] Records whose own status said open while their todo row said done | options: A) close their status to match the row B) leave every record untouched as AC6's wording says | picked: A | reason: the row held the true status and is deleted, so B would turn finished work into "pending publication" forever; records already history are untouched
