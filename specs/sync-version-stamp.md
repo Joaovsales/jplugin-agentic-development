@@ -6,6 +6,7 @@ implementation_paths:
   - .github/workflows/sync-template.yml
   - tests/test-sync-managed-block.sh
   - tests/test-session-start.sh
+  - tests/test-syncable-paths.sh
 ---
 
 # Spec: `/sync` records the plugin version it landed
@@ -75,7 +76,9 @@ Both or neither; one alone is a usage error (exit 2, nothing written).
 
 ## Build Order
 
-| Slice | Delivers | ACs |
-|---|---|---|
-| 1/2 | Stamp write in `sync-managed-block.py`; callers in SKILL.md Step 5 and `sync-template.yml` | 1, 2, 5 |
-| 2/2 | Drift line names both versions | 3, 4 |
+Sizing: 2 slices. Over: none.
+
+| # | Slice | Delivers | Surface | Blocked by | ACs | Verify | Size |
+|---|-------|----------|---------|------------|-----|--------|------|
+| 1 | Stamp write | `sync-managed-block.py` writes `.agents/.jplugin-version`; `/sync` Step 5 and `sync-template.yml` pass the flags | `.agents/skills/sync/scripts/sync-managed-block.py`, `.agents/skills/sync/SKILL.md`, `.github/workflows/sync-template.yml`, `tests/test-sync-managed-block.sh`, `tests/test-syncable-paths.sh` | — | 1, 2, 5 | `bash tests/run.sh tests/test-sync-managed-block.sh tests/test-syncable-paths.sh` | 5 files · 1 system · 3 ACs |
+| 2 | Drift line | The `TEMPLATE DRIFT` line names the synced and template versions | `.agents/hooks/session-start.sh`, `tests/test-session-start.sh` | 1 | 3, 4 | `bash tests/run.sh tests/test-session-start.sh` | 2 files · 1 system · 2 ACs |
