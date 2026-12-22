@@ -35,7 +35,7 @@ done
 assert_file_matches "$CANON" '\| `build` \|.*deferred' \
   "Contract: build's routine-table row is marked deferred"
 assert_file_contains "$CANON" "#97" \
-  "Contract: build's deferral names #97 (the blockedBy provider capability)"
+  "Contract: build's deferral names #97 (the native blockedBy read)"
 assert_file_contains "$CANON" "#98" \
   "Contract: build's deferral names #98 (the routine itself)"
 

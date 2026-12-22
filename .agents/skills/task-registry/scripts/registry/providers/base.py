@@ -5,7 +5,7 @@ reconciler is allowed to know about a tracker; anything wider leaks GitHub's or
 one tracker's shape into the core and makes the next provider a rewrite.
 
 Capability degradation is explicit rather than emulated. A provider that cannot
-express a dependency natively says so, the dependency is preserved in the task's
+express a parent link natively says so, the link is preserved in the task's
 metadata block, and the result is reported as `inferred`. Nothing here ever
 presents an inferred link as a native one.
 """
@@ -36,8 +36,6 @@ class WriteNotAuthorized(ProviderError):
 class Capabilities:
     """What a provider can do natively. Read by the reconciler, shown to the user."""
 
-    native_hierarchy: bool = False
-    native_dependencies: bool = False
     comments: bool = False
     labels: bool = False
     offline: bool = False
@@ -62,7 +60,7 @@ class ProviderStatus:
 
 @dataclass(frozen=True)
 class LinkResult:
-    """Outcome of a hierarchy or dependency link.
+    """Outcome of a parent link.
 
     `native` false means the relationship is preserved in the task metadata
     because the provider has no first-class link — a real limitation, surfaced.
@@ -253,10 +251,6 @@ class TrackerProvider(abc.ABC):
 
     @abc.abstractmethod
     def link_parent(self, child: Task, parent: Task) -> LinkResult:
-        ...
-
-    @abc.abstractmethod
-    def add_dependency(self, task: Task, depends_on: Task) -> LinkResult:
         ...
 
     # -- vocabulary ----------------------------------------------------------
