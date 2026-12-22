@@ -185,7 +185,8 @@ class HookPlan:
             print(line)
         if self.review:
             print("Codex skips a new or changed hook until you trust it in /hooks; "
-                  "this installer approves nothing. Review:")
+                  "this installer approves nothing. Review (moved: a removed duplicate "
+                  "shifted its position):")
             for line in self.review:
                 print(line)
         if self.suspected:
@@ -194,7 +195,7 @@ class HookPlan:
             for line in self.suspected:
                 print(line)
             print("If one duplicates the jplugin handler for its event, disable that "
-                  "exact entry in /hooks; the other hooks keep their trust.")
+                  "exact entry in /hooks; nothing here was edited.")
 
 
 def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
@@ -218,24 +219,34 @@ def _reconcile(groups: list, event: str, command: str, plan: HookPlan) -> None:
     keeper = next((h for h in entries if mine(h) and h.get("command") == command),
                   next((h for h in entries if mine(h)), None))
     registered = keeper is not None
+    # A removed copy moves the hooks after it in its group, and every later group
+    # when it empties its own; those hooks are named for review as well.
+    groups_shift = False
     for group in groups:
         if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
             continue
         kept = []
+        shift = groups_shift
         for hook in group["hooks"]:
             text = str(hook.get("command", "")) if isinstance(hook, dict) else ""
             if hook is keeper:
                 if text != command:
                     plan.change(event, f"replaced {text} with {command}", command)
                     hook = {**hook, "command": command}
+                elif shift:
+                    plan.review.append(f"  {event}: {text} (moved)")
                 kept.append(hook)
             elif mine(hook):
                 plan.change(event, f"removed duplicate {text}")
+                shift = True
             else:
                 if SUSPECTED_HOOK_FILE.search(text) or legacy in text:
                     plan.suspected.append(f"  {event}: {text}")
+                if shift:
+                    plan.review.append(f"  {event}: {text} (moved)")
                 kept.append(hook)
         group["hooks"] = kept
+        groups_shift = groups_shift or not kept
     groups[:] = [g for g in groups if not (isinstance(g, dict) and g.get("hooks") == [])]
     if not registered:
         groups.append({"hooks": [{"type": "command", "command": command}]})

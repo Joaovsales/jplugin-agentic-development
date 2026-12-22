@@ -22,7 +22,9 @@ the merge the same way under `--preview`, which writes nothing.
   `bash script`, `python3 script`, `/usr/bin/env python3 script`) of the
   installed adapter file or of the event's pre-rename file. The first such entry
   is rewritten in place; later copies are removed. When none exists the handler
-  is appended.
+  is appended. The entry kept is one already current when there is one, else
+  the first. A removed copy moves the hooks after it; each moved hook is named
+  for review too.
 - Every other entry keeps its content and position. An entry whose command
   names a `workflow[-_]session[-_]start|pre[-_]compact|session[-_]end` script,
   or names the pre-rename file inside a compound command, is listed as a

@@ -466,14 +466,14 @@ assert hooks["SessionEnd"] == [{"hooks": [h(aliases["SessionEnd"]), h("echo bye"
 assert hooks["Stop"] == original["hooks"]["Stop"] and data["personal"] is True
 for event, command in (("SessionStart", start), ("PreCompact", compact), ("SessionEnd", end)):
     assert commands(event).count(command) == 1, (event, commands(event))
-    assert f"{event}: {command}" in run.split("Review:")[1], run
+    assert f"{event}: {command}" in run.split("Review")[1], run
 assert "this installer approves nothing" in run and "to undo, copy back" in run, run
 
 after = path.read_bytes()
 again = subprocess.run(args, check=True, capture_output=True, text=True).stdout
 assert path.read_bytes() == after, "re-run changed the file"
 assert path.with_name("hooks.json.jplugin-backup").read_bytes() == before, "re-run replaced the backup"
-assert "already current" in again and "Review:" not in again, again
+assert "already current" in again and "Review" not in again, again
 
 path.write_bytes(path.with_name("hooks.json.jplugin-backup").read_bytes())
 assert path.read_bytes() == before, "copying the backup back restores the file"
@@ -486,11 +486,23 @@ both.write_text(json.dumps({"hooks": {
                      {"hooks": [h(start), h("echo after")]}],
     "PreCompact": [{"hooks": [h(f"bash C:\\Users\\me\\.codex\\hooks\\{legacy}-pre-compact.sh")]}],
 }}))
-subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(both), start, compact, end],
-               check=True, capture_output=True)
+out = subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(both), start, compact, end],
+                     check=True, capture_output=True, text=True).stdout
 hooks = json.loads(both.read_text())["hooks"]
 assert hooks["SessionStart"] == [{"hooks": [h("echo mid")]}, {"hooks": [h(start), h("echo after")]}], hooks
 assert hooks["PreCompact"] == [{"hooks": [h(compact)]}], hooks
+# Emptying the first group moved every SessionStart hook after it: each is named.
+review = out.split("Review")[1]
+for moved in ("echo mid", start, "echo after"):
+    assert f"SessionStart: {moved} (moved)" in review, out
+
+# The backup is the file's bytes, CRLF line endings included.
+crlf = path.with_name("crlf.json")
+crlf.write_bytes(json.dumps({"hooks": {"SessionStart": [{"hooks": [h("echo first")]}]}}, indent=1).replace("\n", "\r\n").encode())
+crlf_before = crlf.read_bytes()
+subprocess.run([sys.executable, str(renderer), "--merge-hooks", str(crlf), start, compact, end],
+               check=True, capture_output=True)
+assert crlf.with_name("crlf.json.jplugin-backup").read_bytes() == crlf_before, "CRLF backup differs"
 PY601
 then
   pass "hooks: mixed fixture — preview writes nothing; one adapter per event in place; aliases and ambiguous entries named, never edited; backup undoes; re-run changes nothing; a current handler is the one kept; Windows paths match"
