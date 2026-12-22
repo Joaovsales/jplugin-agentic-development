@@ -123,7 +123,7 @@ removes the worktree.
 
 **Wait once.** Launch full, affected, and targeted test commands through `cached-suite.sh -- <command>` and wait for
 each one as `<this skill>/../../references/waiting.md` says; a refusal is not a test result: it is a wait, not an attempt
-(§ *When the evidence stops changing*). The wrapper waits for the running suite of this clone. 
+(§ *When the evidence stops changing*). The wrapper waits for the running suite of this clone.
 
 ### Pre-Flight: Link the Feature Issue
 
@@ -143,7 +143,7 @@ A `## Plan:` block with no `### Slice` headings is one implicit slice (`<this sk
 
 ## Phase 1 — Slice Execution (TDD Loop)
 
-The `- [ ]` row under each `### Slice n/N` heading  is the **slice header**: the registry's row
+The `- [ ]` row under each `### Slice n/N` heading is the **slice header**: the registry's row
 for that slice, not a task of its own, marked `[x]` at Slice Close and never dispatched. Route every slice before it starts, one slice or many, through `slice.py ready`, not by
 prose. A script `test -f` cannot find (`.agents/` is a dot-directory) stops the build, never a reason to skip its step.
 
