@@ -37,5 +37,9 @@
 > [AMBIGUITY] D14 says lane-catalogue.md and weekly-simplify.md describe the tree after the change | options: A) an opening "tree today" note plus fixed paths and ACs B) rewrite the specs | picked: A | reason: the same reading as workflow-routing.md in slice 2
 
 ### Slice 4/4 — Retire routines.md
-- [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
-> Dispatched: attempt 1 · gate base b30514199bad85508d83b31f76c35fa73742953b · 2026-12-23T20:50Z · returned 2026-12-23T21:35Z
+- [x] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
+> Dispatched: attempt 1 · gate base b30514199bad85508d83b31f76c35fa73742953b · 2026-12-23T20:50Z · returned 2026-12-23T22:20Z
+> Handover: landed cf6877a..HEAD — references/routines.md deleted; references/unattended.md holds § What "unattended" means, § Step ledger, § Unattended scan and § E2E handoff; /go holds § Crossing the plan handover; tests/test-routines-contract.sh became tests/test-unattended-contract.sh (AC5, AC11); origin/master merged in (PRs 653, 657) with config.py and expected-failures.txt conflicts resolved
+> Outcome: full suite 123/125 then the 2 failed files re-run green — agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: .agents/skills/build/references/resume.md and .agents/skills/task-registry/SKILL.md (stale `claim` mentions), tasks/solutions/ (two learnings cited the deleted files), tasks/plans/routine-agnostic.md
+> [AMBIGUITY] AC11 asks that no spec's implementation_paths names a deleted file, including routine-agnostic.md's own | options: A) drop the deleted paths from every spec's frontmatter, keeping them in § Implementation Paths prose B) keep them in routine-agnostic.md as the delete list | picked: A | reason: the AC says no spec; the body still lists what was deleted
