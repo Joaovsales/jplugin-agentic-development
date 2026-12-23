@@ -6,7 +6,7 @@ let D, FILES = null, filesP = null, inbound = {};
 const state = { deco: (() => { try { return localStorage.getItem('jmap-deco') || 'detailed'; } catch (e) { return 'detailed'; } })(), focus: null, lane: null, simp: false, tour: null };
 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
-const short = s => s.replace(/`/g, '').replace(/\*\*/g, '').replace(/<[^>]*>/g, '').split(/(?<=\.)\s|; /)[0];
+const short = s => s.replace(/`/g, '').replace(/\*\*/g, '').split(/(?<=\.)\s|; /)[0];
 const base = p => p.split('/').pop();
 const rel = p => p.startsWith(SK) ? p.slice(SK.length) : p;
 
@@ -45,7 +45,7 @@ function stepList(l, on) {
   rows.push([null, 'Ends with: ' + l.ends]);
   return `<p class="note">Read top to bottom: each step starts when the one above it finishes. Click a skill to open it.</p><ol class="steps" style="--c:${laneColor[l.name]}">${rows.map(([sk, say], i) => `<li class="${on === sk ? 'on' : ''}"><em>${i + 1}</em><div>${sk ? `<button data-skill="${esc(sk)}">/${esc(sk)}</button>` : ''}<p>${esc(say)}</p></div></li>`).join('')}</ol>`;
 }
-const laneStart = l => l.cues ? 'go' : null;
+const laneStart = l => l.cues && D.skills.go ? 'go' : null;
 
 /* ---------- panel ---------- */
 const P = $('panel');
@@ -399,7 +399,7 @@ function build3D() {
     const st = laneStart(l), seq = (st ? [st] : []).concat(l.chain).filter(s => nodes[s]);
     if (!st && !seq.length) return;
     let pts = seq.map(s => nodes[s].pos.clone());
-    if (l.name === 'investigate') pts = [nodes.go.pos.clone(), hubs.find(h => h.id === 'investigate').pos.clone()];
+    if (st && l.name === 'investigate') pts = [nodes.go.pos.clone(), hubs.find(h => h.id === 'investigate').pos.clone()];
     if (pts.length < 2) return;
     const off = (k - D.lanes.length / 2) * .35, cp = [];
     pts.forEach((p, i) => { cp.push(p.clone().add(V(0, off, 0))); if (i < pts.length - 1) { const m = p.clone().lerp(pts[i + 1], .5); m.y += 7 + Math.abs(off) * 2; m.multiplyScalar(1 + off * .004); cp.push(m); } });
@@ -734,11 +734,14 @@ $('simp').onclick = () => { leaveTour(); state.simp = !state.simp; $('simp').set
 $('view').onclick = () => { const on = !document.body.classList.contains('list'); document.body.classList.toggle('list', on); $('view').setAttribute('aria-pressed', on); $('view').textContent = on ? '3D' : 'List'; if (on) listView(); };
 
 /* ---------- tour ---------- */
-function startTour() {
+function tourStops() {
   const l = D.lanes.find(x => x.name === 'improve');
-  const stops = [{ s: 'go', say: 'You give /go a goal in plain words. It matches the cues "add, change, support" and picks the improve lane.' }]
-    .concat(l.chain.map((s, i) => ({ s, say: short(l.steps[i + (l.steps.length - l.chain.length)]).replace(/^\/[\w-]+( <ref>)? — /, '') })));
-  state.tour = { stops, i: 0 }; state.lane = 'improve'; state.focus = null; paint(); tourStep();
+  if (!l) return [];
+  return [{ s: 'go', say: 'You give /go a goal in plain words. It matches the cues "add, change, support" and picks the improve lane.' }]
+    .concat(l.chain.map((s, i) => ({ s, say: short(l.steps[i + (l.steps.length - l.chain.length)]).replace(/^\/[\w-]+( <ref>)? — /, '') }))).filter(x => D.skills[x.s]);
+}
+function startTour() {
+  state.tour = { stops: tourStops(), i: 0 }; state.lane = 'improve'; state.focus = null; paint(); tourStep();
 }
 function tourStep() {
   const T = state.tour, st = T.stops[T.i], c = laneColor.improve;
@@ -761,6 +764,7 @@ $('tour').onclick = () => { if (state.tour) return endTour(); $('tour').setAttri
   try { D = await (await fetch('map-data.json')).json(); }
   catch (e) { $('load').textContent = 'Could not load the map data: ' + e.message; return; }
   model(); render();
+  if (!tourStops().length) $('tour').style.display = 'none';
   let gl = false;
   try { gl = !!document.createElement('canvas').getContext('webgl2') && typeof THREE !== 'undefined'; } catch (e) {}
   if (gl) { try { build3D(); paint(); flyHome(1200); } catch (e) { console.error(e); gl = false; } }

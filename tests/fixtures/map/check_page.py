@@ -18,9 +18,11 @@ from pathlib import Path
 from playwright.sync_api import TimeoutError as NeverHappened, sync_playwright
 
 
-# the panel is on screen and its heading is the argument
-PANEL_SAYS = """text => { const panel = document.getElementById('panel');
-  return getComputedStyle(panel).display !== 'none' && panel.querySelector('h2')?.textContent === text; }"""
+VIEWPORTS = {"desktop": (1280, 720), "tablet": (800, 1000), "phone": (390, 844)}
+# the panel is on screen, nothing covers it, and its heading is the argument
+PANEL_SAYS = """text => { const panel = document.getElementById('panel'), box = panel.getBoundingClientRect();
+  return panel.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    && panel.querySelector('h2')?.textContent === text; }"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -33,9 +35,15 @@ def check(page, origin, data, embedded):
 
     def expect(condition, problem, arg=None):
         try:
-            page.wait_for_function(condition, arg=arg, timeout=10000)
+            page.wait_for_function(condition, arg=arg, timeout=5000)
         except NeverHappened:
             problems.append(problem)
+
+    def click(selector):
+        try:
+            page.click(selector, timeout=5000)
+        except NeverHappened:
+            problems.append(f"cannot click {selector}")
 
     page.on("pageerror", lambda error: problems.append(f"page error: {error}"))
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
@@ -51,19 +59,23 @@ def check(page, origin, data, embedded):
         problems.append(f"lanes shown: {lanes}")
     page.eval_on_selector("#list [data-file='AGENTS.md']", "node => node.click()")
     expect("document.getElementById('tbody').textContent.includes('Agent Instructions')", "AGENTS.md did not open")
-    page.click("#tclose")
+    click("#tclose")
 
-    if "go" in data["skills"]:  # the tour's first stop
-        page.click("#tour")
-        expect(PANEL_SAYS, "the tour did not open", "/go")
+    improve = next(lane for lane in data["lanes"] if lane["name"] == "improve")
+    stops = [name for name in ["go"] + improve["chain"] if name in data["skills"]]
+    if stops:
+        click("#tour")
+        expect(PANEL_SAYS, "the tour did not open", "/" + stops[0])
+    elif page.is_visible("#tour"):
+        problems.append("the tour is offered with no skill to visit")
     # a skill that holds a file too large to embed, when the site has one
     skill = next((name for name, item in data["skills"].items() if set(item["files"]) - embedded), "task-registry")
-    page.click(f"#list [data-skill='{skill}'] >> nth=0")
+    click(f"#list [data-skill='{skill}'] >> nth=0")
     expect(PANEL_SAYS, f"/{skill} did not open from the list view", "/" + skill)
     for path in sorted(set(data["skills"][skill]["files"]) - embedded):
-        page.click(f"#panel [data-file='{path}']")
+        click(f"#panel [data-file='{path}']")
         expect("document.getElementById('tbody').textContent.includes('too large')", f"{path} does not say it is too large")
-        page.click("#tclose")
+        click("#tclose")
     return problems
 
 
@@ -78,7 +90,11 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.executable)
-        problems = check(browser.new_page(), f"http://127.0.0.1:{server.server_port}/", data, embedded)
+        origin = f"http://127.0.0.1:{server.server_port}/"
+        problems = []
+        for name, (width, height) in VIEWPORTS.items():
+            page = browser.new_page(viewport={"width": width, "height": height})
+            problems += [f"{name}: {problem}" for problem in check(page, origin, data, embedded)]
         browser.close()
     server.shutdown()
     for problem in problems:

@@ -45,7 +45,7 @@ mkdir -p "$TMP/repo/docs" "$TMP/repo/.agents/skills/newcomer" "$TMP/repo/.claude
 cp -R "$REPO_ROOT/docs/map" "$TMP/repo/docs/map"
 cp -R "$REPO_ROOT/.agents/skills/task-registry" "$TMP/repo/.agents/skills/task-registry"
 cp "$REPO_ROOT/.claude-plugin/plugin.json" "$TMP/repo/.claude-plugin/plugin.json"
-printf -- '---\nname: newcomer\ndescription: New here.\n---\nRun /task-registry.\n' > "$TMP/repo/.agents/skills/newcomer/SKILL.md"
+printf -- '---\nname: newcomer\ndescription: "New \\"here\\" in <place>."\n---\nRun /task-registry.\n' > "$TMP/repo/.agents/skills/newcomer/SKILL.md"
 printf '# Agent Instructions\n' > "$TMP/repo/AGENTS.md"
 "$TEST_PYTHON" -c 'print("big " * 40000)' > "$TMP/repo/.agents/skills/newcomer/big.md"
 git -C "$TMP/repo" init -q
@@ -58,6 +58,7 @@ run "$TEST_PYTHON" "$BUILD" "$TMP/small" --repo "$TMP/repo"
 assert_exit 0 "small: a repository without the placed skills still builds"
 assert_contains "$output" "/build is placed in scripts/build-map.py but no longer exists" "small: a removed skill is named"
 assert_eq "['newcomer']" "$(ask "$TMP/small" 'd["rings"][-1]["skills"]')" "small: an unplaced skill lands in the Toolkit"
+assert_eq 'New "here" in <place>.' "$(ask "$TMP/small" 'd["skills"]["newcomer"]["description"]')" "small: a quoted description is unescaped"
 assert_eq "['task-registry']" "$(ask "$TMP/small" 'd["skills"]["newcomer"]["calls"]')" "small: a /skill mention becomes a link"
 assert_eq "" "$(grep -rl 'private-notes' "$TMP/small"; find "$TMP/small" -name 'private-notes*')" \
   "small: an untracked file is never copied, embedded or named"

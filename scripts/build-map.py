@@ -73,7 +73,12 @@ def frontmatter(text):
     match = re.match(r"---\n(.*?)\n---", text, re.S)
     lines = match.group(1).splitlines() if match else []
     pairs = (line.split(":", 1) for line in lines if ":" in line)
-    return {key.strip(): value.strip().strip('"') for key, value in pairs}
+    return {key.strip(): unquote(value.strip()) for key, value in pairs}
+
+
+def unquote(value):
+    """A YAML scalar without its double quotes and the backslashes that escape them."""
+    return re.sub(r"\\(.)", r"\1", value[1:-1]) if re.fullmatch(r'".*"', value) else value
 
 
 def owner(path):

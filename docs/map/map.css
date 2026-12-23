@@ -86,11 +86,15 @@ details.grp{border-top:1px solid var(--line)}details.grp summary{display:flex;ju
 #tside h4{margin:10px 0 6px;color:#6fb9ad;font-weight:400}
 #tside button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:4px;padding:6px;color:#b8fff1;font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}
 #tside button:hover{background:#0a2a2a}
-#list{position:fixed;inset:64px 0 0;overflow:auto;padding:0 max(16px,2vw) 24px;display:none}
+#list{flex:1;min-height:0;overflow:auto;padding:0 max(16px,2vw) 24px;display:none}
+/* the header takes its real height here, so a wrapped one never sits under the list */
+body.list{display:flex;flex-direction:column}
+body.list header{position:static}
 body.list #list{display:block}
+body.list #panel{z-index:1}
 body.list #scene,body.list #labels{display:none}
 body.list:not(.detail) #panel,body.list #dock,body.list #hint{display:none}
-@media(min-width:901px){body.list.detail #list{right:calc(min(400px,100vw - 32px) + 16px)}}
+@media(min-width:901px){body.list.detail #list{margin-right:calc(min(400px,100vw - 32px) + 16px)}}
 #list .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 #list section{background:#0a0f22;border:1px solid var(--line);border-radius:12px;padding:14px}
 #list h2{font-size:20px;margin-bottom:4px}
@@ -98,4 +102,4 @@ body.list:not(.detail) #panel,body.list #dock,body.list #hint{display:none}
 #list .row{margin-bottom:6px;width:100%}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:600 18px "Chakra Petch",sans-serif;color:var(--dim);pointer-events:none}
 @media(max-width:900px){#dock{width:180px}#hint{display:none}}
-@media(max-width:700px){header{flex-wrap:wrap}#acts{margin-left:0}#dock{top:auto;bottom:calc(44vh + 24px);max-height:30vh}#panel{top:auto;height:44vh;bottom:16px}#term{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}#tside{border-left:0;border-top:1px solid #12403c;max-height:30vh}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:20px}}
+@media(max-width:700px){header{flex-wrap:wrap}#acts{margin-left:0}#dock{top:auto;bottom:calc(44vh + 24px);max-height:30vh}#panel{top:auto;height:44vh;bottom:16px}#term{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}#tside{border-left:0;border-top:1px solid #12403c;max-height:30vh}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:20px}body.list.detail #list{padding-bottom:calc(44vh + 24px)}}
