@@ -67,6 +67,7 @@ deslop: 1 finding
 security: none
 design: none
 tests: 1 finding
+feedback: none
 
 1. [SHOULD-FIX | confidence: 100 | autofix_class: manual | owner: agent] tests/test_x.py:3 — AC2 has no test. If skipped, a regression on AC2 ships green. (lens: tests)
   evidence: AC2 at specs/x.md:41; no test in tests/test_x.py names it
@@ -80,8 +81,8 @@ Not checked: [what mattered but could not be read or run, or none]
 ```
 
 - The `review-nonce:` line comes first, copied exactly.
-- One line per lens (`structure`, `deslop`, `security`, `design`, `tests`), each `none`
-  or `<N> finding(s)`, all before the first finding; each count equals the findings
+- One line per lens (`structure`, `deslop`, `security`, `design`, `tests`, `feedback`),
+  each `none` or `<N> finding(s)`, all before the first finding; each count equals the findings
   tagged with that lens.
 - Number findings across all severities, `MUST-FIX` first. Each description ends with
   what happens if the finding is skipped, then the one lens that found it,

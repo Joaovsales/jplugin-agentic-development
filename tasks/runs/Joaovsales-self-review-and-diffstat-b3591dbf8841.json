@@ -1,0 +1,19 @@
+{
+  "base_sha": "b3591dbf8841469420c1146f37988288b088b373",
+  "branch": "Joaovsales/self-review-and-diffstat",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 631,
+  "recorded_at": "2026-12-22T23:41:03Z",
+  "run_id": "Joaovsales-self-review-and-diffstat-b3591dbf8841",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "d5f77ba0-efb4-4b17-bc1a-403cd2b28734"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

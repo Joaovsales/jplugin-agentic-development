@@ -671,6 +671,8 @@ assert_contains "$output" "has no jplugin-agentic-development managed block" \
 # that runs the workflow's pre-push gets the install's hook and scanner.
 SCAN_SRC="$LIVE_CHECKOUT/.agents/skills/wrap-up-session/scripts"
 STALE_HOOK="$(fixture_repo)"
+# A host whose git template carries the scanner copies it into every new repository.
+rm -rf "$STALE_HOOK/.git/hooks/jplugin"
 mkdir -p "$STALE_HOOK/.claude"
 printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$STALE_HOOK/.claude/settings.json"
 printf '#!/bin/sh\n# an older copy that ran unattended_scan from the repository\n' > "$STALE_HOOK/.git/hooks/pre-push"
@@ -683,6 +685,7 @@ assert_files_identical "$SCAN_SRC/unattended-scan-rules.json" "$STALE_HOOK/.git/
   "Pre-push refresh: the rules land beside it"
 assert_not_contains "$output" "pre-push" "Pre-push refresh: a refresh prints nothing"
 OWN_HOOK="$(fixture_repo)"
+rm -rf "$OWN_HOOK/.git/hooks/jplugin"
 mkdir -p "$OWN_HOOK/.claude"
 printf '{"enabledPlugins": {"jplugin@jplugin-agentic-development": true}}\n' > "$OWN_HOOK/.claude/settings.json"
 printf '#!/bin/sh\nnpm test\n' > "$OWN_HOOK/.git/hooks/pre-push"

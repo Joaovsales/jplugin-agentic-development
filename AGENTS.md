@@ -27,7 +27,7 @@ and how to narrow a red run by branch.
 
 ```
 Layer 1 — Per-task in /build       spec compliance check (inline) + tests pass
-Layer 2 — Post-build quality-gate  one fresh-context reviewer · five lenses · tie-break on disputes
+Layer 2 — Post-build quality-gate  one fresh-context reviewer · six lenses · tie-break on disputes
 Layer 3 — Pre-push in /wrap-up     quality receipt check (re-enter the gate on a stale diff), full suite, closure loop
 ```
 
