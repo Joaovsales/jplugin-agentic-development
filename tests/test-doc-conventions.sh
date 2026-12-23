@@ -2459,7 +2459,11 @@ assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`ver
 
 # A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
 # instead of fixed templates, every behaviour kept, at most 1,500 words.
-debug_words="$(wc -w < .agents/skills/debug/SKILL.md | tr -d ' ')"
+# The spec's measure is GNU `wc -w` in the C locale (a token is a word when it
+# holds a printable ASCII character), counted in Python because uutils `wc` on
+# CI runners counts every token (test-lean-build-skill.sh § AC5).
+debug_words="$("$TEST_PYTHON" -c 'import re, sys
+print(sum(1 for w in open(sys.argv[1], encoding="utf-8").read().split() if re.search("[!-~]", w)))' .agents/skills/debug/SKILL.md)"
 assert_true "lean debug: SKILL.md is at most 1,500 words ($debug_words)" -- test "$debug_words" -le 1500
 for dead in '^## The Iron Law' '^## Key Principles' '^## Error Handling' '^## When the user says the approach is off' 'Top-3'; do
   assert_file_not_matches .agents/skills/debug/SKILL.md "$dead" "lean debug: no '$dead'"
