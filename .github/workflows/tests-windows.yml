@@ -73,7 +73,7 @@ jobs:
       - name: Probe spawn costs (temporary, #179)
         run: |
           t() { local n=$1; shift; local s=$(date +%s%N); for _ in $(seq $n); do "$@" >/dev/null 2>&1; done; echo "PROBE $* : $(( ($(date +%s%N)-s)/n/1000000 )) ms"; }
-          d=$(mktemp -d); cd "$d"; git init -q .; git commit -q --allow-empty -m x
+          d=$(mktemp -d); cd "$d"; git init -q .; git -c user.name=p -c user.email=p@p commit -q --allow-empty -m x
           printf '{"scripts":{"x":"exit 0"}}' > package.json
           t 20 git rev-parse HEAD
           t 20 bash -c :
