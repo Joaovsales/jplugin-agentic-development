@@ -29,7 +29,7 @@ SLICE_PY="$(under_test .agents/skills/slice/scripts/slice.py)"
 flat() { tr -d '\r' < "$1" | tr '\n' ' ' | tr -s ' '; }
 
 # The spec's word measure: GNU `wc -w` in the C locale (tests/word-count.sh).
-. "$(dirname "$0")/word-count.sh"
+. "$REPO/tests/word-count.sh"
 
 # --- AC5: the reference: one rule, then its five examples ---------------------
 assert_file_exists "$REF" "AC5: asking-the-person.md exists"

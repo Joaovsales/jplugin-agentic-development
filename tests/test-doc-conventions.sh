@@ -2460,7 +2460,7 @@ assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`ver
 # A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
 # instead of fixed templates, every behaviour kept, at most 1,500 words.
 # The spec's measure is GNU `wc -w` in the C locale (tests/word-count.sh).
-. "$(dirname "$0")/word-count.sh"
+. "$REPO/tests/word-count.sh"
 debug_words="$(count_words .agents/skills/debug/SKILL.md)"
 assert_true "lean debug: SKILL.md is at most 1,500 words ($debug_words)" -- test "$debug_words" -le 1500
 for dead in '^## The Iron Law' '^## Key Principles' '^## Error Handling' '^## When the user says the approach is off' 'Top-3'; do

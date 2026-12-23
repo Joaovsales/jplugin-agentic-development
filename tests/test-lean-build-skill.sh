@@ -130,7 +130,7 @@ assert_false "AC4: there are exactly six unconditional rules" -- bash -c "printf
 
 # --- AC5: the word limits ------------------------------------------------------
 # The spec's measure is GNU `wc -w` in the C locale (tests/word-count.sh).
-. "$(dirname "$0")/word-count.sh"
+. "$REPO/tests/word-count.sh"
 words="$(count_words "$SKILL")"
 assert_true "AC5: SKILL.md is at most 3,500 words ($words)" test "$words" -le 3500
 total="$(count_words "$SKILL" "$REFS"/*.md)"
