@@ -9,6 +9,13 @@
 # the moment its cause is fixed, never before, so this list can only shrink.
 # Linux CI matches no row. Every group names the issue that tracks its cause.
 #
+# Windows CI (.github/workflows/tests-windows.yml) runs with TEST_PLATFORM=msys-ci,
+# so the platform column has three Windows classes: `msys*` for a failure seen
+# on the dev host and CI alike, `msys` for the dev host alone (one the runner
+# does not reproduce, such as one that needs a symlink privilege its admin
+# account holds), and `msys-ci` for CI alone (seen on the runner, not yet
+# confirmed on the dev host: a row moves to `msys*` once it is).
+#
 # Captured from a clean-HEAD run at 14f1cf9 on the Windows dev host
 # (tasks/baseline-14f1cf9.log), 2026-10-21.
 
@@ -16,7 +23,7 @@
 tests/test-design-stack-evidence.sh msys* design-stack evidence: visual check, workflow install and e2e log contract
 
 # tests/test-design-stack-catalog.sh: symlinks into the sources tree need SeCreateSymbolicLinkPrivilege (WinError 1314) — #269
-tests/test-design-stack-catalog.sh msys* catalog and selection: build_catalog and select_direction contract
+tests/test-design-stack-catalog.sh msys catalog and selection: build_catalog and select_direction contract
 
 # tests/test-e2e-evidence.sh: the drive prefix is prepended to an MSYS path (FileNotFoundError) — #269
 tests/test-e2e-evidence.sh msys* layout: artifact_path spells the PNG location
@@ -81,12 +88,12 @@ tests/test-gh-pr.sh msys* view (AC10): a number is GET /pulls/{n}
 tests/test-gh-pr.sh msys* view: -q .field prints the bare value and nothing else
 tests/test-gh-pr.sh msys* view: a branch resolves to its newest pull request, open or closed
 tests/test-gh-pr.sh msys* view (AC10): a branch is GET /pulls?head=owner:branch&state=all
-tests/test-gh-pr.sh msys* view: an unknown field is refused
+tests/test-gh-pr.sh msys view: an unknown field is refused
 tests/test-gh-pr.sh msys* view: the refusal names the field
 tests/test-gh-pr.sh msys* view (AC10): a branch with no pull request exits 1
 tests/test-gh-pr.sh msys* view: the no-PR message names the branch
 tests/test-gh-pr.sh msys* view: gh's stderr is quoted so the caller reports UNKNOWN
-tests/test-gh-pr.sh msys* view: a gh that answers something other than JSON is could-not-ask, exit 2
+tests/test-gh-pr.sh msys view: a gh that answers something other than JSON is could-not-ask, exit 2
 tests/test-gh-pr.sh msys* view: the non-JSON answer is named
 tests/test-gh-pr.sh msys* guard: a leading # on the number is accepted, the way gh takes it
 tests/test-gh-pr.sh msys* guard: a branch name is URL-quoted into the head query, slashes kept
@@ -138,8 +145,8 @@ tests/test-publish-evidence.sh msys* a broken remote is not retried
 tests/test-publish-evidence.sh msys* layout: importing the publisher loads nothing
 
 # tests/test-skill-invocation-chain.sh: Windows-only chain ordering failure recorded in PR #128 — #129
-tests/test-skill-invocation-chain.sh msys* Chain: .agents/build maintains before e2e
-tests/test-skill-invocation-chain.sh msys* Chain: .agents/wrap-up-session maintains before e2e
+tests/test-skill-invocation-chain.sh msys Chain: .agents/build maintains before e2e
+tests/test-skill-invocation-chain.sh msys Chain: .agents/wrap-up-session maintains before e2e
 
 # tests/test-routine-selectors.sh: the GitHub mock is unreachable from Python on Windows (PATHEXT resolves the real gh.exe) — #129
 tests/test-routine-selectors.sh msys* AC12: a repository carrying every routine label exits 0
@@ -225,8 +232,8 @@ tests/test-routine-selectors.sh msys* #192: #92 (prose names a closed issue), #9
 tests/test-task-escalation.sh msys* AC9: artifact confinement failure is reported explicitly
 
 # tests/test-verification-skill-integration.sh: CRLF checkout bytes compared with the LF repository notice — #203
-tests/test-verification-skill-integration.sh msys* create-verification-skill: bundled license matches the complete repository notice
-tests/test-verification-skill-integration.sh msys* maintain-verification-skill: bundled license matches the complete repository notice
+tests/test-verification-skill-integration.sh msys create-verification-skill: bundled license matches the complete repository notice
+tests/test-verification-skill-integration.sh msys maintain-verification-skill: bundled license matches the complete repository notice
 
 # tests/test-task-registry-config.sh: doctor prints the pointer path with a backslash on Windows — #203
 tests/test-task-registry-config.sh msys* Config: the AGENTS.md pointer redirects discovery away from the default path
@@ -248,9 +255,9 @@ tests/test-task-registry-providers.sh msys* GitHub: 'design-decision'->decision,
 tests/test-task-registry-providers.sh msys* GitHub: identity comes from the body metadata, never from the issue number
 tests/test-task-registry-providers.sh msys* GitHub (AC4): an issues entry carrying a pull_request key is a pull request, not a task
 tests/test-task-registry-providers.sh msys* GitHub (AC4): issues are listed through the REST issues route, paged
-tests/test-task-registry-providers.sh msys* GitHub: an unreachable provider does not lose the local record
-tests/test-task-registry-providers.sh msys* GitHub: the record is marked as not yet published
-tests/test-task-registry-providers.sh msys* GitHub: the unpublished half is reported, never silently dropped
+tests/test-task-registry-providers.sh msys GitHub: an unreachable provider does not lose the local record
+tests/test-task-registry-providers.sh msys GitHub: the record is marked as not yet published
+tests/test-task-registry-providers.sh msys GitHub: the unpublished half is reported, never silently dropped
 # tests/test-task-registry-regressions-github.sh: the GitHub mock is unreachable from Python on Windows (PATHEXT resolves the real gh.exe) — #129
 tests/test-task-registry-regressions-github.sh msys* GitHub: a legitimate issue number is still fetched after the guard
 tests/test-task-registry-regressions-github.sh msys* GitHub: an unknown label is reported and omitted while creation is off
@@ -278,8 +285,8 @@ tests/test-task-registry-regressions-github.sh msys* GitHub: a degraded link ren
 tests/test-task-registry-regressions-github.sh msys* GitHub: the rendered link names both ends of the relationship
 tests/test-task-registry-regressions-github.sh msys* GitHub: the limitation is surfaced, not swallowed
 # tests/test-task-registry-structure.sh: the GitHub mock is unreachable from Python on Windows (PATHEXT resolves the real gh.exe) — #129
-tests/test-task-registry-structure.sh msys* offline_reads=fail: the reason is named under failures:, not degraded:
-tests/test-task-registry-structure.sh msys* Show: an answer assembled without the provider says so rather than reading as complete
+tests/test-task-registry-structure.sh msys offline_reads=fail: the reason is named under failures:, not degraded:
+tests/test-task-registry-structure.sh msys Show: an answer assembled without the provider says so rather than reading as complete
 
 # tests/test-sync-retirement-apply.sh: MSYS /tmp paths in sync-retire.py's output differ from the Windows path forms the assertions expect — #203
 tests/test-sync-retirement-apply.sh msys* bootstrap under --apply still succeeds
@@ -315,7 +322,7 @@ tests/test-sync-retirement-patterns.sh msys* the header names the template sourc
 # tests/test-sync-retirement-records.sh: MSYS /tmp paths in sync-retire.py's output differ from the Windows path forms the assertions expect — #203
 tests/test-sync-retirement-records.sh msys* with no stale candidate the same run succeeds
 tests/test-sync-retirement-records.sh msys* and reports having destroyed it
-tests/test-sync-retirement-records.sh msys* so retirement still happens in the mode SKILL.md prescribes
+tests/test-sync-retirement-records.sh msys so retirement still happens in the mode SKILL.md prescribes
 tests/test-sync-retirement-records.sh msys* an unprunable directory is a non-zero outcome
 tests/test-sync-retirement-records.sh msys* but the file it destroyed is still reported by path
 tests/test-sync-retirement-records.sh msys* and the directory it could not remove is named separately
@@ -346,5 +353,1377 @@ tests/test-install-sh.sh msys* archify: the checkout holds LICENSE
 tests/test-install-sh.sh msys* archify: second run reports present without cloning
 
 # tests/test-pre-push-gate.sh: npm runs the gitenv fixture's POSIX script through cmd.exe — #393
-tests/test-pre-push-gate.sh msys* Pushing repo's git env: the gates do not inherit it
-tests/test-pre-push-gate.sh msys* Pushing repo's git env: nothing on stderr
+tests/test-pre-push-gate.sh msys Pushing repo's git env: the gates do not inherit it
+tests/test-pre-push-gate.sh msys Pushing repo's git env: nothing on stderr
+
+# Captured from the first windows-latest CI run (Git Bash 5.3, Python 3.12.10,
+# git 2.56.1.windows.2) of .github/workflows/tests-windows.yml, 2026-12-22. Not
+# yet diagnosed; many print backslash paths where the test expects slashes — #129.
+
+# tests/test-active-plan.sh: first CI run, cause not yet diagnosed — #129
+tests/test-active-plan.sh msys-ci active: the newest-committed open plan, never the newer closed one
+tests/test-active-plan.sh msys-ci active: a newer mtime on an older plan changes nothing
+tests/test-active-plan.sh msys-ci active: a fresh clone picks the plan the working tree that wrote it did
+tests/test-active-plan.sh msys-ci active --spec: the recorded spec's plan file, closed or not
+tests/test-active-plan.sh msys-ci active --spec: the recorded spec is matched after normalizing
+tests/test-active-plan.sh msys-ci active --spec: a recorded spec with no plan file falls back to the newest open plan
+tests/test-active-plan.sh msys-ci active: an uncommitted change makes a plan the newest
+tests/test-active-plan.sh msys-ci active: an untracked plan file counts as newest
+tests/test-active-plan.sh msys-ci active --display: with no active plan, the plan whose last commit is newest (ties by path)
+tests/test-active-plan.sh msys-ci active: a no-spec plan with an open slice is active
+tests/test-active-plan.sh msys-ci active --spec: the recorded spec still names one of the tied plans
+tests/test-active-plan.sh msys-ci active --display: the pane still shows the newest plan, ties by path
+tests/test-active-plan.sh msys-ci active: the next commit to one tied plan makes it active
+tests/test-active-plan.sh msys-ci active: a plan renamed in the index counts as newest under its new path
+tests/test-active-plan.sh msys-ci active --spec: a recorded spec needs no history
+tests/test-active-plan.sh msys-ci active: git's top-level paths match a project rooted in a subdirectory
+
+# tests/test-candidates.sh: first CI run, cause not yet diagnosed — #129
+tests/test-candidates.sh msys-ci open creates the candidates
+tests/test-candidates.sh msys-ci open adds one worktree per candidate
+tests/test-candidates.sh msys-ci open prints one line per candidate
+tests/test-candidates.sh msys-ci rank exits 0 when a winner is applied
+tests/test-candidates.sh msys-ci the smallest eligible diff wins and the reason names the deciding signal
+tests/test-candidates.sh msys-ci an eligible loser names the candidate above it and the signal
+tests/test-candidates.sh msys-ci a failed candidate is ineligible even with the smallest diff
+tests/test-candidates.sh msys-ci rank reports the applied winner
+tests/test-candidates.sh msys-ci the winner's diff lands in the main tree
+tests/test-candidates.sh msys-ci the winner's file outside the Surface lands too
+tests/test-candidates.sh msys-ci a candidate whose agent check failed loses to a larger passing one
+tests/test-candidates.sh msys-ci the failed agent check is the recorded reason
+tests/test-candidates.sh msys-ci and says nothing was applied
+tests/test-candidates.sh msys-ci an agent with no claim is unknown, never a pass
+tests/test-candidates.sh msys-ci open refuses while the slice still has candidate worktrees
+tests/test-candidates.sh msys-ci discard names each removed candidate
+tests/test-candidates.sh msys-ci the refusal names the existing path
+tests/test-candidates.sh msys-ci discard exits 1 when git refuses to remove a candidate
+tests/test-candidates.sh msys-ci the refusal is reported with git's reason
+tests/test-candidates.sh msys-ci the other candidate is still removed
+tests/test-candidates.sh msys-ci the locked candidate's directory is kept
+tests/test-candidates.sh msys-ci the locked candidate stays registered
+tests/test-candidates.sh msys-ci a slice the spec does not have is refused
+tests/test-candidates.sh msys-ci a refused slice keeps its candidates' work
+tests/test-candidates.sh msys-ci a spec that does not exist is refused
+tests/test-candidates.sh msys-ci a refused rank call keeps the candidates' work
+tests/test-candidates.sh msys-ci a winner whose diff conflicts with the main tree is refused
+tests/test-candidates.sh msys-ci the conflicting winner's patch is kept
+tests/test-candidates.sh msys-ci the ranking is recorded even when the winner does not apply
+tests/test-candidates.sh msys-ci rank writes the run record named by branch and base
+tests/test-candidates.sh msys-ci the record holds every candidate with rank, outcomes, measurements and reason
+tests/test-candidates.sh msys-ci a later record keeps the candidates
+tests/test-candidates.sh msys-ci two concurrent candidate writers for different slices both survive
+tests/test-candidates.sh msys-ci a decide during a candidate write keeps both the decision and the candidates
+tests/test-candidates.sh msys-ci add_candidates refuses an unsafe run id or a base that is not a SHA
+
+# tests/test-codex-install.sh: first CI run, cause not yet diagnosed — #129
+tests/test-codex-install.sh msys-ci install: hook survives removal of the activating virtual environment and reinstalls identically
+tests/test-codex-install.sh msys-ci install: each retired file is named by its full path, under a spaced home too
+
+# tests/test-gh-pr.sh: first CI run, cause not yet diagnosed — #129
+tests/test-gh-pr.sh msys-ci view (AC10): a 404 on a number exits 1
+tests/test-gh-pr.sh msys-ci view: the no-PR message names the number
+tests/test-gh-pr.sh msys-ci view: isDraft can be queried by worker wrap-up
+tests/test-gh-pr.sh msys-ci view: false identifies an open ready-for-review PR
+tests/test-gh-pr.sh msys-ci ready: the failed fallback names the command it ran
+tests/test-gh-pr.sh msys-ci ready: fallback explicitly targets the origin repository
+tests/test-gh-pr.sh msys-ci checks: a failed check exits 1
+tests/test-gh-pr.sh msys-ci checks: a pending check exits 1
+
+# tests/test-install-sh.sh: first CI run, cause not yet diagnosed — #129
+tests/test-install-sh.sh msys-ci no claude: install.sh still exits 0
+tests/test-install-sh.sh msys-ci no claude: the skipped plugin step prints a NOTE naming the missing CLI
+tests/test-install-sh.sh msys-ci no claude: step 2 still delivers ~/.agents/skills/ for Pi and Codex
+tests/test-install-sh.sh msys-ci first run: exactly one 'plugin marketplace add'
+tests/test-install-sh.sh msys-ci first run: the marketplace source is the checkout directory
+tests/test-install-sh.sh msys-ci first run: exactly one user-scope plugin install
+tests/test-install-sh.sh msys-ci first run: reports the derived machine state
+tests/test-install-sh.sh msys-ci second run: reports the marketplace and plugin as already present
+tests/test-install-sh.sh msys-ci no claude, copies present: the derived state is legacy-copy
+tests/test-install-sh.sh msys-ci cli failure: the ERROR line names the failed command
+tests/test-install-sh.sh msys-ci legacy copies (answered 'EOF'): current template name is listed
+tests/test-install-sh.sh msys-ci legacy copies (answered 'EOF'): retired template name is listed
+tests/test-install-sh.sh msys-ci legacy copies (answered 'EOF'): the manual removal command is printed
+tests/test-install-sh.sh msys-ci legacy copies (answered 'N'): current template name is listed
+tests/test-install-sh.sh msys-ci legacy copies (answered 'N'): retired template name is listed
+tests/test-install-sh.sh msys-ci legacy copies (answered 'N'): the manual removal command is printed
+tests/test-install-sh.sh msys-ci agents: an unchanged retired template persona left installed is named
+tests/test-install-sh.sh msys-ci agents: the notice says no skill dispatches a retired persona
+tests/test-install-sh.sh msys-ci agents: the ~/.agents/agents copy is named in the removal command too
+tests/test-install-sh.sh msys-ci agents: the ~/.pi/agent/agents copy is named in the removal command too
+tests/test-install-sh.sh msys-ci agents: a customised file under a retired name is reported as unverified
+tests/test-install-sh.sh msys-ci agents: a customised file under a retired name never gets a removal command
+tests/test-install-sh.sh msys-ci prune: install.sh removes an unchanged copy of a file the template deleted
+tests/test-install-sh.sh msys-ci prune: install.sh prints the removal before it happens
+tests/test-install-sh.sh msys-ci agents: a spaced config directory names the persona once, not split
+tests/test-install-sh.sh msys-ci agents: a spaced config directory prints the removal path shell-quoted
+tests/test-install-sh.sh msys-ci ~/.agents/skills/: a retired template skill left there is named
+tests/test-install-sh.sh msys-ci legacy copies (answered y): current template name deleted
+tests/test-install-sh.sh msys-ci legacy copies (answered y): retired template name deleted
+tests/test-install-sh.sh msys-ci legacy copies (answered y): state reported as plugin
+tests/test-install-sh.sh msys-ci shallow checkout: the NOTE says retired names are unknown
+tests/test-install-sh.sh msys-ci shallow checkout: current template names are still candidates
+tests/test-install-sh.sh msys-ci shallow checkout: a retired name is not guessed
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the prompt is offered
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the template-headed CLAUDE.md is listed
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the hook copy and its entry are one item
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the Codex block is listed
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the summary reports Kept(3)
+tests/test-install-sh.sh msys-ci stale copies (answered 'EOF'): the summary names the double banner
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the prompt is offered
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the template-headed CLAUDE.md is listed
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the hook copy and its entry are one item
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the Codex block is listed
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the summary reports Kept(3)
+tests/test-install-sh.sh msys-ci stale copies (answered 'N'): the summary names the double banner
+tests/test-install-sh.sh msys-ci stale copies (answered y): the summary reports Removed(3)
+tests/test-install-sh.sh msys-ci stale copies (answered y): template-headed CLAUDE.md no longer loaded
+tests/test-install-sh.sh msys-ci stale copies (answered y): the file is moved aside as CLAUDE.md.pre-plugin.bak, not deleted
+tests/test-install-sh.sh msys-ci stale copies (answered y): the listing says the file is moved aside
+tests/test-install-sh.sh msys-ci stale copies (answered y): hook copy deleted
+tests/test-install-sh.sh msys-ci stale copies (answered y): the SessionStart entry goes with its script
+tests/test-install-sh.sh msys-ci stale copies (answered y): the Codex block is stripped and the personal text above and below is intact
+tests/test-install-sh.sh msys-ci stale copies (second run): the summary reports Clean
+tests/test-install-sh.sh msys-ci pointer-only CLAUDE.md: listed and removed on y
+tests/test-install-sh.sh msys-ci pointer-only CLAUDE.md: deleted
+tests/test-install-sh.sh msys-ci malformed Codex file: the NOTE reports the marker counts instead of Clean
+tests/test-install-sh.sh msys-ci hook entry outside SessionStart: the NOTE says nothing was rewritten
+tests/test-install-sh.sh msys-ci hook entry outside SessionStart: counted as kept
+tests/test-install-sh.sh msys-ci no claude, stale copies: CLAUDE.md and the Codex block are still removed on y
+tests/test-install-sh.sh msys-ci --prune-skills: prints the usage text
+tests/test-install-sh.sh msys-ci unknown flag: exits non-zero instead of installing
+tests/test-install-sh.sh msys-ci spaced checkout: install.sh succeeds
+tests/test-install-sh.sh msys-ci spaced checkout: template copied to ~/.agents/project-template (dotfiles included)
+tests/test-install-sh.sh msys-ci spaced checkout: scaffold script installed to ~/.agents/bin
+tests/test-install-sh.sh msys-ci spaced checkout: git scaffold alias registered globally
+tests/test-install-sh.sh msys-ci spaced checkout: installer no longer claims a hook runs on git init
+tests/test-install-sh.sh msys-ci spaced checkout: the template dir seeds the unattended scanner beside the hook
+tests/test-install-sh.sh msys-ci spaced checkout: the template dir seeds the scanner's rules
+tests/test-install-sh.sh msys-ci spaced checkout: a repository created afterwards has the installed scanner
+tests/test-install-sh.sh msys-ci re-install: succeeds over an existing install
+tests/test-install-sh.sh msys-ci git scaffold: exits 0 in a fresh repo
+tests/test-install-sh.sh msys-ci git scaffold: .gitattributes matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: .gitignore matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: .ignore matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: AGENTS.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: CLAUDE.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: tasks/concepts.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: tasks/history.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: tasks/solutions/.gitkeep matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: tasks/solutions/README.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: tasks/todo.md matches the checked-in template
+tests/test-install-sh.sh msys-ci git scaffold: summary line counts every template file as created
+tests/test-install-sh.sh msys-ci git scaffold: generated output equals the template inventory exactly
+tests/test-install-sh.sh msys-ci git scaffold: creates specs/
+tests/test-install-sh.sh msys-ci git scaffold from a subdirectory: exits 0
+tests/test-install-sh.sh msys-ci git scaffold from a subdirectory: files land at the repo root
+tests/test-install-sh.sh msys-ci git scaffold: exits 0 when files already exist
+tests/test-install-sh.sh msys-ci git scaffold: missing files are still added around the preserved ones
+tests/test-install-sh.sh msys-ci git scaffold: reports preserved files
+tests/test-install-sh.sh msys-ci git scaffold: second run reports every template file as kept
+tests/test-install-sh.sh msys-ci scaffold outside a git repo: exits non-zero
+tests/test-install-sh.sh msys-ci scaffold outside a git repo: tells the user what to do
+tests/test-install-sh.sh msys-ci git scaffold with an empty template: says the template is empty
+tests/test-install-sh.sh msys-ci git scaffold with the template missing: names the expected path
+tests/test-install-sh.sh msys-ci git scaffold with the template missing: names the fix
+tests/test-install-sh.sh msys-ci newproject: printed function bootstraps via git scaffold
+tests/test-install-sh.sh msys-ci newproject: succeeds
+tests/test-install-sh.sh msys-ci newproject: AGENTS.md scaffolded
+tests/test-install-sh.sh msys-ci newproject: tasks/todo.md scaffolded
+tests/test-install-sh.sh msys-ci newproject: .gitattributes scaffolded
+tests/test-install-sh.sh msys-ci newproject: initial commit made
+tests/test-install-sh.sh msys-ci newproject: scaffold is part of the initial commit
+tests/test-install-sh.sh msys-ci newproject: fails loudly when git scaffold fails
+tests/test-install-sh.sh msys-ci newproject: failure names the fix
+tests/test-install-sh.sh msys-ci playwright: the real runbook's pin reaches npm as a semver
+tests/test-install-sh.sh msys-ci playwright: npm install -g <version from the runbook> runs, then install-browser chromium (in order)
+tests/test-install-sh.sh msys-ci playwright: install.sh exits 0
+tests/test-install-sh.sh msys-ci playwright: npm failure still exits 0
+tests/test-install-sh.sh msys-ci playwright: npm failure prints a NOTE
+tests/test-install-sh.sh msys-ci playwright: browser failure still exits 0
+tests/test-install-sh.sh msys-ci playwright: browser failure NOTE names the command
+tests/test-install-sh.sh msys-ci playwright: no npm still exits 0
+tests/test-install-sh.sh msys-ci playwright: no npm prints a NOTE naming @playwright/cli
+tests/test-install-sh.sh msys-ci playwright: pinned_version: "0.1.23" installs 0.1.23
+tests/test-install-sh.sh msys-ci playwright: pinned_version: '0.1.23' installs 0.1.23
+tests/test-install-sh.sh msys-ci playwright: pinned_version: 0.1.23 installs 0.1.23
+tests/test-install-sh.sh msys-ci playwright: a missing runbook still exits 0
+tests/test-install-sh.sh msys-ci playwright: a missing runbook prints a NOTE
+tests/test-install-sh.sh msys-ci playwright: a empty runbook still exits 0
+tests/test-install-sh.sh msys-ci playwright: a empty runbook prints a NOTE
+tests/test-install-sh.sh msys-ci archify: no node still exits 0
+tests/test-install-sh.sh msys-ci archify: no node prints a NOTE
+tests/test-install-sh.sh msys-ci archify: no node NOTE carries the install command
+tests/test-install-sh.sh msys-ci archify: node 16 still exits 0
+tests/test-install-sh.sh msys-ci archify: node 16 NOTE names Node >= 18
+tests/test-install-sh.sh msys-ci archify: node 16 NOTE carries the install command
+tests/test-install-sh.sh msys-ci archify: a mismatched tag still exits 0
+tests/test-install-sh.sh msys-ci archify: a mismatched tag NOTE names the actual commit
+tests/test-install-sh.sh msys-ci archify: a mismatched tag NOTE names the pinned commit
+tests/test-install-sh.sh msys-ci archify: a checkout at another commit still exits 0
+tests/test-install-sh.sh msys-ci archify: a checkout at another commit is left untouched
+tests/test-install-sh.sh msys-ci archify: a checkout at another commit prints the re-install remedy
+tests/test-install-sh.sh msys-ci archify: first run exits 0
+tests/test-install-sh.sh msys-ci archify: second run exits 0
+tests/test-install-sh.sh msys-ci graphify: non-TTY prints NOTE
+tests/test-install-sh.sh msys-ci graphify: non-TTY prints exact pinned command
+tests/test-install-sh.sh msys-ci graphify: non-TTY prints exactly one command NOTE
+tests/test-install-sh.sh msys-ci graphify: CI prints exact pinned command
+tests/test-install-sh.sh msys-ci graphify: missing pipx prints command
+tests/test-install-sh.sh msys-ci graphify: moved rules use bounded query
+tests/test-install-sh.sh msys-ci graphify: moved rules bound output
+tests/test-install-sh.sh msys-ci graphify: moved rules never request whole report
+tests/test-install-sh.sh msys-ci graphify: stock hook stripped
+tests/test-install-sh.sh msys-ci graphify: pinned stock hook guards stripped
+tests/test-install-sh.sh msys-ci graphify: mentioning graphify in a personal hook is preserved
+tests/test-install-sh.sh msys-ci graphify: unrelated hook survives
+tests/test-install-sh.sh msys-ci graphify: unrelated settings survive
+tests/test-install-sh.sh msys-ci graphify: one-line CLAUDE pointer survives
+tests/test-install-sh.sh msys-ci graphify: current rules still gain bounded query
+tests/test-install-sh.sh msys-ci graphify: current rules still gain output budget
+tests/test-install-sh.sh msys-ci worktree install: hook lands in the shared hooks dir
+tests/test-install-sh.sh msys-ci worktree install: hook is executable
+tests/test-install-sh.sh msys-ci worktree install: reports the repo install
+tests/test-install-sh.sh msys-ci worktree install: core.hooksPath is honoured
+
+# tests/test-perf.sh: first CI run, cause not yet diagnosed — #129
+tests/test-perf.sh msys-ci scan: exactly the planted candidates, at their file:line — clean twins stay silent
+
+# tests/test-plan-render.sh: first CI run, cause not yet diagnosed — #129
+tests/test-plan-render.sh msys-ci render: legacy exits 0
+tests/test-plan-render.sh msys-ci render: prints the written path
+tests/test-plan-render.sh msys-ci tables: a table sits in a focusable scroll container
+tests/test-plan-render.sh msys-ci tables: header cells are <th scope=col>
+tests/test-plan-render.sh msys-ci tables: body cells are <td>
+tests/test-plan-render.sh msys-ci tables: the scroll container scrolls horizontally
+tests/test-plan-render.sh msys-ci tables: no raw separator row leaks into the page
+tests/test-plan-render.sh msys-ci legacy: the page has exactly one h1
+tests/test-plan-render.sh msys-ci legacy: the summary falls back to the first Problem paragraph
+tests/test-plan-render.sh msys-ci legacy: the fallback summary is the lead card
+tests/test-plan-render.sh msys-ci legacy: decisions without an ID column are auto-numbered D1
+tests/test-plan-render.sh msys-ci legacy: and D2
+tests/test-plan-render.sh msys-ci legacy: unprefixed acceptance criteria are auto-numbered AC1
+tests/test-plan-render.sh msys-ci legacy: and AC2
+tests/test-plan-render.sh msys-ci legacy: an ASCII diagram sits in a collapsed text-diagram disclosure
+tests/test-plan-render.sh msys-ci legacy: the text diagram is collapsed
+tests/test-plan-render.sh msys-ci legacy: the diagram text survives, escaped
+tests/test-plan-render.sh msys-ci legacy: a plain text fence stays an ordinary code block
+tests/test-plan-render.sh msys-ci legacy: inline markdown renders
+tests/test-plan-render.sh msys-ci legacy: ordered lists render
+tests/test-plan-render.sh msys-ci legacy: relative links render
+tests/test-plan-render.sh msys-ci legacy: the preamble blockquote survives
+tests/test-plan-render.sh msys-ci legacy: the frontmatter is not rendered
+tests/test-plan-render.sh msys-ci legacy: older dialects (AC-1.1 ids, 1–2 ranges, 'settled (operator pick)') render
+tests/test-plan-render.sh msys-ci legacy: a dotted AC-1.1 id normalises to AC1.1
+tests/test-plan-render.sh msys-ci legacy: an 'AC-2 —' prefix normalises to AC2
+tests/test-plan-render.sh msys-ci legacy: 'settled (operator pick)' reads as settled
+tests/test-plan-render.sh msys-ci theme: the page inlines design/plan-theme/plan.css
+tests/test-plan-render.sh msys-ci theme: the theme carries dark tokens
+tests/test-plan-render.sh msys-ci theme: the theme defines its paper token
+tests/test-plan-render.sh msys-ci theme: the theme carries print rules
+tests/test-plan-render.sh msys-ci theme: no stylesheet is linked; the CSS is inline
+tests/test-plan-render.sh msys-ci render: full fixture exits 0
+tests/test-plan-render.sh msys-ci render: plan-shape fixture exits 0
+tests/test-plan-render.sh msys-ci decisions: an open system-design row is marked open
+tests/test-plan-render.sh msys-ci decisions: the card shows its ID
+tests/test-plan-render.sh msys-ci decisions: the status chip is a text label
+tests/test-plan-render.sh msys-ci decisions: the card carries its type label
+tests/test-plan-render.sh msys-ci decisions: the title is the card heading
+tests/test-plan-render.sh msys-ci decisions: the recommended option is visible outside the disclosure
+tests/test-plan-render.sh msys-ci decisions: the body sits in a collapsed disclosure
+tests/test-plan-render.sh msys-ci decisions: the body is collapsed
+tests/test-plan-render.sh msys-ci decisions: other options sit in the body
+tests/test-plan-render.sh msys-ci decisions: Wrong when is a reversal callout
+tests/test-plan-render.sh msys-ci decisions: a settled row carries the settled chip
+tests/test-plan-render.sh msys-ci decisions: a /plan row with Source = open is open
+tests/test-plan-render.sh msys-ci decisions: an open /plan row says it is not decided
+tests/test-plan-render.sh msys-ci decisions: a /plan row shows its Decision as the chosen option
+tests/test-plan-render.sh msys-ci decisions: a /plan Why is the rationale
+tests/test-plan-render.sh msys-ci decisions: a /plan Source is kept
+tests/test-plan-render.sh msys-ci decisions: a bare number 3 in the # column becomes D3
+tests/test-plan-render.sh msys-ci decisions: a table with no ID column still renders cards
+tests/test-plan-render.sh msys-ci criteria: the AC shows its ID
+tests/test-plan-render.sh msys-ci criteria: the AC names its covering slice
+tests/test-plan-render.sh msys-ci criteria: a covered AC has no uncovered badge
+tests/test-plan-render.sh msys-ci criteria: an AC no slice names carries the uncovered badge
+tests/test-plan-render.sh msys-ci criteria: the uncovered AC changes its border shape too
+tests/test-plan-render.sh msys-ci criteria: a spec with no Build Order says it has not been sliced
+tests/test-plan-render.sh msys-ci criteria: an unsliced spec marks no AC uncovered
+tests/test-plan-render.sh msys-ci blockers: lists #d2
+tests/test-plan-render.sh msys-ci blockers: lists #q1
+tests/test-plan-render.sh msys-ci blockers: lists #ac3
+tests/test-plan-render.sh msys-ci blockers: lists #r2
+tests/test-plan-render.sh msys-ci blockers: lists exactly four items
+tests/test-plan-render.sh msys-ci blockers: does not list #d1
+tests/test-plan-render.sh msys-ci blockers: does not list #d3
+tests/test-plan-render.sh msys-ci blockers: does not list #q2
+tests/test-plan-render.sh msys-ci blockers: does not list #ac1
+tests/test-plan-render.sh msys-ci blockers: does not list #r1
+tests/test-plan-render.sh msys-ci blockers: does not list #r3
+tests/test-plan-render.sh msys-ci blockers: names why each item blocks
+tests/test-plan-render.sh msys-ci blockers: the strip counts slices and links Build Order
+tests/test-plan-render.sh msys-ci blockers: the strip counts criteria
+tests/test-plan-render.sh msys-ci blockers: the strip counts decisions
+tests/test-plan-render.sh msys-ci blockers: the strip counts risks
+tests/test-plan-render.sh msys-ci blockers: the strip counts open decisions plus questions
+tests/test-plan-render.sh msys-ci blockers: the strip counts blockers
+tests/test-plan-render.sh msys-ci blockers: the lead card is the Summary section
+tests/test-plan-render.sh msys-ci blockers: the Summary renders once, as the lead
+tests/test-plan-render.sh msys-ci dag: the Build Order carries an inline SVG
+tests/test-plan-render.sh msys-ci dag: the SVG has a title
+tests/test-plan-render.sh msys-ci dag: the SVG has a description
+tests/test-plan-render.sh msys-ci dag: node 1 links to its slice card with an accessible name
+tests/test-plan-render.sh msys-ci dag: node 2 links to its slice card with an accessible name
+tests/test-plan-render.sh msys-ci dag: node 3 links to its slice card with an accessible name
+tests/test-plan-render.sh msys-ci dag: slice 1 has no blocker, so it sits in layer 0
+tests/test-plan-render.sh msys-ci dag: slice 2 is blocked by 1, so it sits in layer 1
+tests/test-plan-render.sh msys-ci dag: slice 3 is blocked by 1, so it sits in layer 1
+tests/test-plan-render.sh msys-ci dag: one edge per Blocked by entry
+tests/test-plan-render.sh msys-ci dag: each slice has a card with its id
+tests/test-plan-render.sh msys-ci dag: the slice card names the slice
+tests/test-plan-render.sh msys-ci dag: the slice card links its blockers
+tests/test-plan-render.sh msys-ci dag: the slice card lists its surface
+tests/test-plan-render.sh msys-ci dag: the slice card lists its verify command
+tests/test-plan-render.sh msys-ci dag: an unsliced spec renders no slice cards
+tests/test-plan-render.sh msys-ci dag: an unsliced spec renders no DAG
+tests/test-plan-render.sh msys-ci flow-sequence: the flow carries its caption
+tests/test-plan-render.sh msys-ci flow-sequence: the flow SVG has a title
+tests/test-plan-render.sh msys-ci flow-sequence: the flow desc spells out each edge
+tests/test-plan-render.sh msys-ci flow-sequence: a (new) node is styled new
+tests/test-plan-render.sh msys-ci flow-sequence: a (changed) node is styled changed
+tests/test-plan-render.sh msys-ci flow-sequence: the new marker is also a text label
+tests/test-plan-render.sh msys-ci flow-sequence: a --> edge is dashed
+tests/test-plan-render.sh msys-ci flow-sequence: the DSL source sits in a disclosure
+tests/test-plan-render.sh msys-ci flow-sequence: the source disclosure is collapsed
+tests/test-plan-render.sh msys-ci flow-sequence: a flow inside Summary renders in the lead
+tests/test-plan-render.sh msys-ci flow-sequence: the sequence carries its caption
+tests/test-plan-render.sh msys-ci flow-sequence: an alt block draws a frame
+tests/test-plan-render.sh msys-ci flow-sequence: the frame is labelled with its condition
+tests/test-plan-render.sh msys-ci flow-sequence: the else branch is labelled
+tests/test-plan-render.sh msys-ci flow-sequence: else draws a divider
+tests/test-plan-render.sh msys-ci flow-sequence: a --> reply is dashed
+tests/test-plan-render.sh msys-ci flow-sequence: one lifeline per participant
+tests/test-plan-render.sh msys-ci flow-sequence: the page loads no diagram library
+tests/test-plan-render.sh msys-ci flow-sequence: no Mermaid runtime is referenced
+tests/test-plan-render.sh msys-ci flow-sequence: untrusted diagram text renders
+tests/test-plan-render.sh msys-ci flow-sequence: a <script> node name is escaped in the SVG
+tests/test-plan-render.sh msys-ci flow-sequence: markup in an edge label is escaped
+tests/test-plan-render.sh msys-ci flow-sequence: the escaped node name is still shown
+tests/test-plan-render.sh msys-ci flow-sequence: an ampersand in a node name is escaped
+tests/test-plan-render.sh msys-ci flow-sequence: sequence message text is escaped
+tests/test-plan-render.sh msys-ci risks: R1 (H impact, M likelihood), R2 (H, L), R3 (M, H), R4 (L, L)
+tests/test-plan-render.sh msys-ci risks: the card carries its type label
+tests/test-plan-render.sh msys-ci risks: likelihood is a text label
+tests/test-plan-render.sh msys-ci risks: impact is a text label
+tests/test-plan-render.sh msys-ci risks: an empty mitigation says so
+tests/test-plan-render.sh msys-ci risks: an unmitigated high-impact risk is a blocker card
+tests/test-plan-render.sh msys-ci risks: the mitigation is shown
+tests/test-plan-render.sh msys-ci risks: the slice links its card
+tests/test-plan-render.sh msys-ci risks: a mitigated risk is not a blocker
+tests/test-plan-render.sh msys-ci risks: 'None identified — <why>' renders
+tests/test-plan-render.sh msys-ci risks: None identified renders as a single line
+tests/test-plan-render.sh msys-ci risks: None identified renders no cards
+tests/test-plan-render.sh msys-ci questions: the card carries its type label
+tests/test-plan-render.sh msys-ci questions: the card carries the ? icon
+tests/test-plan-render.sh msys-ci questions: Blocks links the slices it blocks
+tests/test-plan-render.sh msys-ci questions: Needed from is a tag
+tests/test-plan-render.sh msys-ci questions: a blocking question is a blocker card
+tests/test-plan-render.sh msys-ci questions: a non-blocking question says it blocks nothing
+tests/test-plan-render.sh msys-ci questions: a non-blocking question is not a blocker
+tests/test-plan-render.sh msys-ci questions: the blocked slice is marked in the DAG
+tests/test-plan-render.sh msys-ci questions: the DAG mark is also a text label
+tests/test-plan-render.sh msys-ci questions: the blocked slice card carries a blocked chip
+tests/test-plan-render.sh msys-ci questions: an unblocked slice carries no blocked chip
+tests/test-plan-render.sh msys-ci disclosure: § decisions is open on load
+tests/test-plan-render.sh msys-ci disclosure: § acceptance-criteria is open on load
+tests/test-plan-render.sh msys-ci disclosure: § risks is open on load
+tests/test-plan-render.sh msys-ci disclosure: § open-questions is open on load
+tests/test-plan-render.sh msys-ci disclosure: § build-order is open on load
+tests/test-plan-render.sh msys-ci disclosure: § system-design is open on load
+tests/test-plan-render.sh msys-ci disclosure: § behavior is open on load
+tests/test-plan-render.sh msys-ci disclosure: § constraints is present and collapsed on load
+tests/test-plan-render.sh msys-ci disclosure: § component-contracts is present and collapsed on load
+tests/test-plan-render.sh msys-ci disclosure: § data-models is present and collapsed on load
+tests/test-plan-render.sh msys-ci disclosure: § references is present and collapsed on load
+tests/test-plan-render.sh msys-ci disclosure: the lead summary is outside any disclosure
+tests/test-plan-render.sh msys-ci disclosure: the summary strip is outside any disclosure
+tests/test-plan-render.sh msys-ci disclosure: Blockers is outside any disclosure
+tests/test-plan-render.sh msys-ci disclosure: an inferred constraint carries a verify badge
+tests/test-plan-render.sh msys-ci disclosure: constraints render as typed cards
+tests/test-plan-render.sh msys-ci disclosure: a (NEW) contract heading becomes a new chip
+tests/test-plan-render.sh msys-ci disclosure: the contract title drops the parenthetical
+tests/test-plan-render.sh msys-ci disclosure: a contract block has a copy button
+tests/test-plan-render.sh msys-ci disclosure: the contract signature is kept
+tests/test-plan-render.sh msys-ci disclosure: a (changed) contract heading becomes a changed chip
+tests/test-plan-render.sh msys-ci disclosure: a data model renders its schema table
+tests/test-plan-render.sh msys-ci disclosure: references render as reference items
+tests/test-plan-render.sh msys-ci disclosure: Expand all is a named button
+tests/test-plan-render.sh msys-ci disclosure: Collapse all is a named button
+tests/test-plan-render.sh msys-ci disclosure: Show only blockers is a toggle button
+tests/test-plan-render.sh msys-ci disclosure: a section holding a blocker card is marked for blockers-only view
+tests/test-plan-render.sh msys-ci disclosure: a section with no blocker is not marked
+tests/test-plan-render.sh msys-ci deep-links: the script has a hash target opener
+tests/test-plan-render.sh msys-ci deep-links: the opener walks up through every ancestor details
+tests/test-plan-render.sh msys-ci deep-links: a hash change opens its target
+tests/test-plan-render.sh msys-ci deep-links: the initial URL fragment is honoured on load
+tests/test-plan-render.sh msys-ci deep-links: the menu knows the 768 px breakpoint
+tests/test-plan-render.sh msys-ci deep-links: choosing an item closes the mobile menu
+tests/test-plan-render.sh msys-ci deep-links: the table of contents has scrollspy
+tests/test-plan-render.sh msys-ci deep-links: the active entry is exposed as aria-current
+tests/test-plan-render.sh msys-ci deep-links: printing opens every disclosure
+tests/test-plan-render.sh msys-ci deep-links: the table of contents is a details menu
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #summary-lead
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #blockers
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #decisions
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #acceptance-criteria
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #build-order
+tests/test-plan-render.sh msys-ci deep-links: the table of contents links #references
+tests/test-plan-render.sh msys-ci deep-links: the navigation sits in the layout shell beside main
+tests/test-plan-render.sh msys-ci prompt: the first screen links the panel
+tests/test-plan-render.sh msys-ci prompt: the table of contents links the panel
+tests/test-plan-render.sh msys-ci not-ready: the panel switches to its not-ready shape
+tests/test-plan-render.sh msys-ci not-ready: the panel names the same ids /slice prints
+tests/test-plan-render.sh msys-ci not-ready: copy is disabled
+tests/test-plan-render.sh msys-ci not-ready: the superseded prompt text is not shown as executable
+tests/test-plan-render.sh msys-ci not-ready: the first screen says the prompt is not ready
+tests/test-plan-render.sh msys-ci prompt: an unsliced spec has no prompt panel
+tests/test-plan-render.sh msys-ci source: the header names the spec with its SHA-256 prefix
+tests/test-plan-render.sh msys-ci source: the source line is a link
+tests/test-plan-render.sh msys-ci source: the link is relative to where the page is written
+tests/test-plan-render.sh msys-ci source: no raw markdown table is embedded
+tests/test-plan-render.sh msys-ci source: the frontmatter is not embedded
+tests/test-plan-render.sh msys-ci source: no markdown payload block
+tests/test-plan-render.sh msys-ci source: no download of the markdown is offered
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (src="http)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (src='http)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (<link)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (@import)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (url(http)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (fetch()
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (XMLHttpRequest)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (sendBeacon)
+tests/test-plan-render.sh msys-ci source: nothing loads over the network (WebSocket)
+tests/test-plan-render.sh msys-ci review: AC1 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: D1 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: D2 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: R1 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: Q1 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: S1 carries ok / questioned controls
+tests/test-plan-render.sh msys-ci review: an open decision offers its options as lettered picks
+tests/test-plan-render.sh msys-ci review: a settled decision has no picker
+tests/test-plan-render.sh msys-ci review: a question has an answer field
+tests/test-plan-render.sh msys-ci review: the panel carries the spec path and its SHA-256 prefix
+tests/test-plan-render.sh msys-ci review: the panel offers Export review
+tests/test-plan-render.sh msys-ci review: the storage key includes the spec hash
+tests/test-plan-render.sh msys-ci review: the contents list the review panel
+tests/test-plan-render.sh msys-ci review: a failing localStorage says marks will not persist
+tests/test-plan-render.sh msys-ci distinct: every registry type renders in full.md with its own icon and label, none shared
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of full.md is in its page
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of legacy.md is in its page
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of legacy-dialects.md is in its page
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of plan-shape.md is in its page
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of diagram-escape.md is in its page
+tests/test-plan-render.sh msys-ci preservation: every AC sentence, table row, code line and numeric limit of risks-none.md is in its page
+
+# tests/test-pre-compact.sh: first CI run, cause not yet diagnosed — #129
+tests/test-pre-compact.sh msys-ci P1: checkpoint names the active plan file
+
+# tests/test-pre-push-gate.sh: first CI run, cause not yet diagnosed — #129
+tests/test-pre-push-gate.sh msys-ci Declared gates: exactly the listed scripts run, in the listed order
+tests/test-pre-push-gate.sh msys-ci Stdin-reading gate: the push is allowed
+tests/test-pre-push-gate.sh msys-ci Stdin-reading gate: the gates after it still run
+tests/test-pre-push-gate.sh msys-ci No config: typecheck then lint run, nothing else
+tests/test-pre-push-gate.sh msys-ci type-check only: the type-check script runs
+tests/test-pre-push-gate.sh msys-ci Both spellings: type-check wins and runs once
+tests/test-pre-push-gate.sh msys-ci No node, declared gates: blocks the push
+tests/test-pre-push-gate.sh msys-ci No node, declared gates: names the missing runtime
+tests/test-pre-push-gate.sh msys-ci No node, default gate script: blocks the push
+tests/test-pre-push-gate.sh msys-ci No node, default gate script: names the missing runtime
+tests/test-pre-push-gate.sh msys-ci No node, type-check script: blocks the push
+tests/test-pre-push-gate.sh msys-ci No node, no gate scripts: nothing to run, the push is allowed
+
+# tests/test-prune-superseded.sh: first CI run, cause not yet diagnosed — #129
+tests/test-prune-superseded.sh msys-ci symlink: an installed symlink is never removed
+
+# tests/test-quality-receipt.sh: first CI run, cause not yet diagnosed — #129
+tests/test-quality-receipt.sh msys-ci write: a clean outcome exits 0
+tests/test-quality-receipt.sh msys-ci write: prints the written line with verdict GO
+tests/test-quality-receipt.sh msys-ci write: stores the schema field
+tests/test-quality-receipt.sh msys-ci write: stores the derived verdict
+tests/test-quality-receipt.sh msys-ci write: stores its own fingerprint
+tests/test-quality-receipt.sh msys-ci write: stores the branch pointer
+tests/test-quality-receipt.sh msys-ci write: pointer names this fingerprint
+tests/test-quality-receipt.sh msys-ci write: identifies the resolved base of the reviewed diff
+tests/test-quality-receipt.sh msys-ci write: the branch's first receipt is round 1
+tests/test-quality-receipt.sh msys-ci write: the pointer records the round
+tests/test-quality-receipt.sh msys-ci write: the receipt records the reviewer's dispatch id
+tests/test-quality-receipt.sh msys-ci write: the receipt records the reviewer output's hash
+tests/test-quality-receipt.sh msys-ci write: the receipt records the reviewer transcript's hash
+tests/test-quality-receipt.sh msys-ci write: the per-phase reviewers list is gone
+tests/test-quality-receipt.sh msys-ci write: design_verdict is gone
+tests/test-quality-receipt.sh msys-ci write: the refusal for a review with no dispatch id names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a review whose transcript does not exist names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a transcript without this gate's nonce names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a transcript that inherited the builder's context names its reason
+tests/test-quality-receipt.sh msys-ci write: the collapsed-lens refusal names the first missing lens
+tests/test-quality-receipt.sh msys-ci write: the unnumbered refusal says so
+tests/test-quality-receipt.sh msys-ci write: the untagged refusal names the tag it wants
+tests/test-quality-receipt.sh msys-ci write: the miscount refusal names the lens and both counts
+tests/test-quality-receipt.sh msys-ci write: a review with one numbered, lens-tagged finding is accepted
+tests/test-quality-receipt.sh msys-ci write: the receipt records the per-lens counts
+tests/test-quality-receipt.sh msys-ci write: lens lines in markdown bold or list markup are still lens lines
+tests/test-quality-receipt.sh msys-ci write: a second independent pass (the depth knob) is accepted
+tests/test-quality-receipt.sh msys-ci write: the second pass is recorded
+tests/test-quality-receipt.sh msys-ci write: the refusal for a dispute naming no reported finding names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a dispute with no tie-break names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a forked tie-break names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a tie-break that leaves a dispute undecided names its reason
+tests/test-quality-receipt.sh msys-ci write: the refusal for a rejected finding left in unresolved names its reason
+tests/test-quality-receipt.sh msys-ci write: a dispute the tie-break decided is accepted
+tests/test-quality-receipt.sh msys-ci write: the tie-break decision is recorded per dispute
+tests/test-quality-receipt.sh msys-ci write: an inline review with a reason is written
+tests/test-quality-receipt.sh msys-ci write: an otherwise clean inline review derives HOLD
+tests/test-quality-receipt.sh msys-ci write: an inline review is disclosed with its reason
+tests/test-quality-receipt.sh msys-ci check: an unapproved inline review is not valid
+tests/test-quality-receipt.sh msys-ci check: the owner's approval makes the inline review valid
+tests/test-quality-receipt.sh msys-ci check: an approved inline review reads HOLD-approved
+tests/test-quality-receipt.sh msys-ci write: an unresolved MUST-FIX forces STOP
+tests/test-quality-receipt.sh msys-ci write: a supplied verdict of GO is ignored in favor of STOP
+tests/test-quality-receipt.sh msys-ci write: tests.exit != 0 forces STOP
+tests/test-quality-receipt.sh msys-ci write: more than 3 unresolved SHOULD-FIX forces HOLD
+tests/test-quality-receipt.sh msys-ci write: the next receipt on the branch is the next round
+tests/test-quality-receipt.sh msys-ci nonce: names the round this gate run will record
+tests/test-quality-receipt.sh msys-ci write: the third receipt on the branch is round 3
+tests/test-quality-receipt.sh msys-ci write: from round 3, SHOULD-FIX findings no longer derive HOLD
+tests/test-quality-receipt.sh msys-ci write: the round-3 SHOULD-FIX findings stay recorded
+tests/test-quality-receipt.sh msys-ci write: from round 3, a MUST-FIX still forces STOP
+tests/test-quality-receipt.sh msys-ci write: exactly 3 unresolved SHOULD-FIX stays GO
+tests/test-quality-receipt.sh msys-ci write: an inline review never softens a MUST-FIX below STOP
+tests/test-quality-receipt.sh msys-ci write: a delta scope naming an unstored parent exits 2 and names the missing parent
+tests/test-quality-receipt.sh msys-ci write: parent receipt with 2 unresolved SHOULD-FIX is HOLD
+tests/test-quality-receipt.sh msys-ci approve: records the approver on the parent HOLD
+tests/test-quality-receipt.sh msys-ci write: an approved-HOLD parent's SHOULD-FIX were accepted, so a delta's own 2 stay GO
+tests/test-quality-receipt.sh msys-ci write: SHOULD-FIX carried through a GO link back to the approved HOLD force HOLD
+tests/test-quality-receipt.sh msys-ci write: a delta after round 3 is round 4
+tests/test-quality-receipt.sh msys-ci write: from round 3, SHOULD-FIX carried up the chain no longer derive HOLD
+tests/test-quality-receipt.sh msys-ci write: a dispatched delta over an approved inline parent is accepted
+tests/test-quality-receipt.sh msys-ci write: a delta discloses the inline review it inherits from its parent
+tests/test-quality-receipt.sh msys-ci check: the delta over an approved inline parent is valid
+tests/test-quality-receipt.sh msys-ci check: a delta discloses the inline review it inherits from its parent
+tests/test-quality-receipt.sh msys-ci check: a valid GO receipt exits 0
+tests/test-quality-receipt.sh msys-ci check: names the valid GO line
+tests/test-quality-receipt.sh msys-ci write: a real diff against origin/main is accepted
+tests/test-quality-receipt.sh msys-ci check: pushing the feature keeps the real diff valid
+tests/test-quality-receipt.sh msys-ci check: after the base advances, the intended base still verifies
+tests/test-quality-receipt.sh msys-ci check: the intended base verifies the original receipt
+tests/test-quality-receipt.sh msys-ci write: the branch pointer still names the reviewed diff
+tests/test-quality-receipt.sh msys-ci write: a delta cannot inherit an empty review
+tests/test-quality-receipt.sh msys-ci check: diff-changed names the parent's full fingerprint
+tests/test-quality-receipt.sh msys-ci check: diff-changed names the changed path
+tests/test-quality-receipt.sh msys-ci check: an unapproved HOLD receipt is stale, reason verdict HOLD
+tests/test-quality-receipt.sh msys-ci approve: refuses a GO receipt
+tests/test-quality-receipt.sh msys-ci check: an approved HOLD receipt is valid
+tests/test-quality-receipt.sh msys-ci check: names the approved HOLD line
+tests/test-quality-receipt.sh msys-ci check: a receipt with another schema is stale, reason schema
+tests/test-quality-receipt.sh msys-ci check: an edited policy file is stale, reason policy-changed
+tests/test-quality-receipt.sh msys-ci check: the reviewer brief edit names policy-changed
+tests/test-quality-receipt.sh msys-ci check: a delta receipt with a valid GO parent is valid
+tests/test-quality-receipt.sh msys-ci check: a delta receipt whose parent's policy no longer matches is stale, reason parent-invalid
+tests/test-quality-receipt.sh msys-ci check: the delta still names the branch's own edit
+tests/test-quality-receipt.sh msys-ci check: reports diff-changed after the base merge
+
+# tests/test-routine-claim-lease.sh: first CI run, cause not yet diagnosed — #129
+tests/test-routine-claim-lease.sh msys-ci #413: the first run's claim succeeds
+tests/test-routine-claim-lease.sh msys-ci #413: the claim reports the lease it took
+tests/test-routine-claim-lease.sh msys-ci #413: the claim label still goes on for people to read
+tests/test-routine-claim-lease.sh msys-ci #413: the claim is recorded as one lease comment
+tests/test-routine-claim-lease.sh msys-ci #413: the refusal names the holder
+tests/test-routine-claim-lease.sh msys-ci #413: the refused run records no lease
+tests/test-routine-claim-lease.sh msys-ci #413: re-claiming by the same run stays idempotent
+tests/test-routine-claim-lease.sh msys-ci #413: the idempotent retry says it already holds the lease
+tests/test-routine-claim-lease.sh msys-ci #413: an idempotent retry records no second lease
+tests/test-routine-claim-lease.sh msys-ci #413: a default-claimant retry from the same checkout is idempotent
+tests/test-routine-claim-lease.sh msys-ci #413: the default claimant names the host, hashed
+tests/test-routine-claim-lease.sh msys-ci #413: the loser names the winner
+tests/test-routine-claim-lease.sh msys-ci #413: the run that lost writes no claim label
+tests/test-routine-claim-lease.sh msys-ci #413: a lease comment by an account with no standing on the repository is ignored
+tests/test-routine-claim-lease.sh msys-ci #413: a dry run posts no lease
+tests/test-routine-claim-lease.sh msys-ci #414: select exits 0 with a lapsed claim in the pool
+tests/test-routine-claim-lease.sh msys-ci #414: an issue whose claim lapsed is a candidate again
+tests/test-routine-claim-lease.sh msys-ci #414: select names the lapsed claim
+tests/test-routine-claim-lease.sh msys-ci #414: claiming an issue whose claim lapsed takes it over
+tests/test-routine-claim-lease.sh msys-ci #414: the takeover names the lapsed claim
+tests/test-routine-claim-lease.sh msys-ci #414: the refusal names the open pull request
+tests/test-routine-claim-lease.sh msys-ci #414: the refused takeover writes nothing
+tests/test-routine-claim-lease.sh msys-ci #414: the takeover keeps the label it found
+tests/test-routine-claim-lease.sh msys-ci #414: an issue under a live lease stays out of the pool
+tests/test-routine-claim-lease.sh msys-ci #414: an unrecorded claim applied 30 hours ago has lapsed
+tests/test-routine-claim-lease.sh msys-ci #414: an unrecorded claim applied an hour ago still holds
+tests/test-routine-claim-lease.sh msys-ci #414: the refusal says the holder is unrecorded
+tests/test-routine-claim-lease.sh msys-ci #414: the refusal says why
+
+# tests/test-routine-selectors.sh: first CI run, cause not yet diagnosed — #129
+tests/test-routine-selectors.sh msys-ci select: an empty GitHub pool is listed once more before it is reported empty
+tests/test-routine-selectors.sh msys-ci select: a lagging listing still exits 0
+tests/test-routine-selectors.sh msys-ci select: the re-read finds an issue the first listing had not caught up with
+tests/test-routine-selectors.sh msys-ci select: the re-read replaces the first report, not appends to it
+tests/test-routine-selectors.sh msys-ci claim: eligible Actions context posts no comment during a dry run
+tests/test-routine-selectors.sh msys-ci claim: a GitHub issue is moved to the native In progress status
+tests/test-routine-selectors.sh msys-ci claim: native issue status uses the documented current API version
+tests/test-routine-selectors.sh msys-ci claim: issue state and status are re-read immediately before native status PATCH
+tests/test-routine-selectors.sh msys-ci claim: reports the confirmed native issue status
+tests/test-routine-selectors.sh msys-ci claim: a retry does not move an issue out of review
+tests/test-routine-selectors.sh msys-ci claim: the retry does not reset a later native status
+tests/test-routine-selectors.sh msys-ci claim: retry ownership is checked without the claim label
+tests/test-routine-selectors.sh msys-ci claim: wrong-routine retry performs no tracker writes
+tests/test-routine-selectors.sh msys-ci claim: eligible Actions context does not trigger comment calls on a wrong-routine retry
+tests/test-routine-selectors.sh msys-ci claim: a fresh claim can add its label to an issue in review
+tests/test-routine-selectors.sh msys-ci claim: a fresh claim also preserves an existing review status
+tests/test-routine-selectors.sh msys-ci claim: a fresh claim does not reset an issue already in review
+tests/test-routine-selectors.sh msys-ci claim: open issue with native Done status is still claimable
+tests/test-routine-selectors.sh msys-ci claim: native Done status is preserved on an open issue
+tests/test-routine-selectors.sh msys-ci claim: configured label is written while preserving native Done status
+tests/test-routine-selectors.sh msys-ci claim: native Done status is never reset to In progress
+tests/test-routine-selectors.sh msys-ci claim: an open issue in Backlog can be claimed
+tests/test-routine-selectors.sh msys-ci claim: native Backlog status advances to In progress
+tests/test-routine-selectors.sh msys-ci claim: native Backlog status PATCH binds the exact repository, issue, payload, and API version
+tests/test-routine-selectors.sh msys-ci claim: native Backlog status PATCH changes the claimed fake issue
+tests/test-routine-selectors.sh msys-ci claim: native Backlog status PATCH does not target an unrelated issue
+tests/test-routine-selectors.sh msys-ci claim: an open issue in Todo can be claimed
+tests/test-routine-selectors.sh msys-ci claim: native Todo status advances to In progress
+tests/test-routine-selectors.sh msys-ci claim: native Todo status PATCH binds the exact repository, issue, payload, and API version
+tests/test-routine-selectors.sh msys-ci claim: native Todo status PATCH changes the claimed fake issue
+tests/test-routine-selectors.sh msys-ci claim: native Todo status PATCH does not target an unrelated issue
+tests/test-routine-selectors.sh msys-ci claim: unapproved idempotent retry remains a successful no-op
+tests/test-routine-selectors.sh msys-ci claim: an unapproved repair is explained without failing the existing claim
+tests/test-routine-selectors.sh msys-ci claim: an unapproved retry makes no GitHub writes
+tests/test-routine-selectors.sh msys-ci claim: eligible Actions context does not trigger comment calls on an unapproved retry
+tests/test-routine-selectors.sh msys-ci claim: a closed issue is refused before mutation
+tests/test-routine-selectors.sh msys-ci claim: a closed issue causes no writes that could reopen it
+tests/test-routine-selectors.sh msys-ci claim: the fake issue's configured status mapping remains active
+tests/test-routine-selectors.sh msys-ci claim: an open GitHub issue mapped to done remains claimable
+tests/test-routine-selectors.sh msys-ci claim: the open issue mapped to done receives the configured claim label
+tests/test-routine-selectors.sh msys-ci claim: explicit mirror off makes no native status API read for an open mapped-done issue
+tests/test-routine-selectors.sh msys-ci claim: an already-claimed open GitHub issue mapped to done can be repaired
+tests/test-routine-selectors.sh msys-ci claim: mapped-done retry repairs the native Todo status
+tests/test-routine-selectors.sh msys-ci claim: mapped-done retry still attempts eligible Actions attribution
+tests/test-routine-selectors.sh msys-ci claim: mapped-done retry sends native status repair to the issue
+tests/test-routine-selectors.sh msys-ci claim: mapped-done retry posts eligible run attribution
+tests/test-routine-selectors.sh msys-ci claim: mapped-done retry writes one Actions attribution comment
+tests/test-routine-selectors.sh msys-ci claim: fresh claim accepts a configured custom claim label
+tests/test-routine-selectors.sh msys-ci claim: fresh claim reports the configured custom label
+tests/test-routine-selectors.sh msys-ci claim: fresh GitHub claim writes the configured custom label
+tests/test-routine-selectors.sh msys-ci claim: fresh custom-label claim does not substitute the in-progress default
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry succeeds with status mirroring true
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry is a no-op with status mirroring true
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry skips eligible attribution with status mirroring true
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry skips native status reads with status mirroring true
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry makes no writes with status mirroring true
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry succeeds with status mirroring false
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry is a no-op with status mirroring false
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry skips eligible attribution with status mirroring false
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry skips native status reads with status mirroring false
+tests/test-routine-selectors.sh msys-ci claim: closed already-claimed retry makes no writes with status mirroring false
+tests/test-routine-selectors.sh msys-ci claim: partial failure reports the successful label write
+tests/test-routine-selectors.sh msys-ci claim: status failure does not block eligible Actions attribution
+tests/test-routine-selectors.sh msys-ci claim: status failure does not hide the successful configured label write
+tests/test-routine-selectors.sh msys-ci claim: eligible Actions attribution is posted after status failure
+tests/test-routine-selectors.sh msys-ci claim: retry repairs status after the partial failure
+tests/test-routine-selectors.sh msys-ci claim: retry does not rewrite the claim label
+tests/test-routine-selectors.sh msys-ci claim: retry repairs missing native status
+tests/test-routine-selectors.sh msys-ci claim: repair retry deduplicates attribution posted after status failure
+tests/test-routine-selectors.sh msys-ci claim: attribution remains singular after status repair
+tests/test-routine-selectors.sh msys-ci claim: status GET failure reports the successful claim label
+tests/test-routine-selectors.sh msys-ci claim: status GET failure does not block eligible attribution
+tests/test-routine-selectors.sh msys-ci claim: status GET failure retains the successful configured label
+tests/test-routine-selectors.sh msys-ci claim: eligible attribution is attempted after status GET failure
+tests/test-routine-selectors.sh msys-ci claim: retry repairs status after the failed status GET
+tests/test-routine-selectors.sh msys-ci claim: retry confirms the status after the failed status GET
+tests/test-routine-selectors.sh msys-ci claim: retry deduplicates attribution posted after the failed status GET
+tests/test-routine-selectors.sh msys-ci claim: attribution remains singular after status GET repair
+tests/test-routine-selectors.sh msys-ci claim: a fresh closed status read does not fail the durable label claim
+tests/test-routine-selectors.sh msys-ci claim: status synchronization observes the issue closing after the initial read
+tests/test-routine-selectors.sh msys-ci claim: a freshly closed issue suppresses the optional attribution attempt
+tests/test-routine-selectors.sh msys-ci claim: fixture performs the fresh versioned issue GET that reports closed
+tests/test-routine-selectors.sh msys-ci claim: a fresh closed status read prevents a native status PATCH
+tests/test-routine-selectors.sh msys-ci claim: closed-state protection stops before the run-attribution write
+tests/test-routine-selectors.sh msys-ci claim: malformed status read preserves the successful label report
+tests/test-routine-selectors.sh msys-ci claim: malformed status read does not block eligible attribution
+tests/test-routine-selectors.sh msys-ci claim: malformed status name is handled without an uncaught exception
+tests/test-routine-selectors.sh msys-ci claim: a blank status name preserves the successful label report
+tests/test-routine-selectors.sh msys-ci claim: a blank status name is malformed rather than treated as absent
+tests/test-routine-selectors.sh msys-ci claim: a blank GET status name never authorizes a native status PATCH
+tests/test-routine-selectors.sh msys-ci claim: malformed status write preserves the successful label report
+tests/test-routine-selectors.sh msys-ci claim: malformed status write does not block eligible attribution
+tests/test-routine-selectors.sh msys-ci claim: malformed update response is handled without an uncaught exception
+tests/test-routine-selectors.sh msys-ci claim: a blank PATCH status name preserves the successful label report
+tests/test-routine-selectors.sh msys-ci claim: a blank PATCH status name is malformed rather than an unsupported-preview response
+tests/test-routine-selectors.sh msys-ci claim: a malformed marker author does not fail the durable claim
+tests/test-routine-selectors.sh msys-ci claim: a matching marker with a null login is not treated as an authenticated dedupe
+tests/test-routine-selectors.sh msys-ci claim: an unverifiable matching marker does not risk a duplicate comment
+tests/test-routine-selectors.sh msys-ci claim: an unrelated comment with a null author does not fail attribution
+tests/test-routine-selectors.sh msys-ci claim: a null author is irrelevant when the comment has no matching run marker
+tests/test-routine-selectors.sh msys-ci claim: a valid run comment is posted after an unrelated null-author record
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-json' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-json' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-json' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-page' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-page' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-page' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-page' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-page' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-page' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-entry' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-entry' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'null-entry' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-entry' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-entry' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'object-entry' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-fields' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-fields' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'malformed-fields' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-null' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-null' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-null' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-whitespace' refuses for its own reason
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-whitespace' writes no claim label
+tests/test-routine-selectors.sh msys-ci claim: malformed comment response 'second-page-whitespace' does not post an attribution comment
+tests/test-routine-selectors.sh msys-ci claim: malformed label fields use the provider error path rather than raising a type error
+tests/test-routine-selectors.sh msys-ci claim: valid Actions context permits a run comment
+tests/test-routine-selectors.sh msys-ci claim: a marker-only comment from the authenticated author does not suppress attribution
+tests/test-routine-selectors.sh msys-ci claim: attribution reads, identity lookup and comment write bind to the verified provider host
+tests/test-routine-selectors.sh msys-ci claim: a marker-only same-author comment is retained beside the generated attribution
+tests/test-routine-selectors.sh msys-ci claim: comment uses the supplied matching Actions URL
+tests/test-routine-selectors.sh msys-ci claim: comment contains only the generated run marker, fixed text, and validated run URL
+tests/test-routine-selectors.sh msys-ci claim: issue-controlled task metadata is excluded from comment content
+tests/test-routine-selectors.sh msys-ci claim: Actions comment retry succeeds after its body is edited
+tests/test-routine-selectors.sh msys-ci claim: edited same-author attribution deduplicates by exact marker and URL
+tests/test-routine-selectors.sh msys-ci claim: edited same-author retry does not duplicate its marked comment
+tests/test-routine-selectors.sh msys-ci claim: the refusal names the run that holds the lease
+tests/test-routine-selectors.sh msys-ci claim: a refused run adds no attribution of its own
+tests/test-routine-selectors.sh msys-ci claim: edited same-author attribution remains intact after serial retry dedupe
+tests/test-routine-selectors.sh msys-ci claim: a same-author comment with a different-run-id URL does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: a different-run-id URL does not match the exact validated run URL
+tests/test-routine-selectors.sh msys-ci claim: a different-run-id URL is retained beside a newly posted exact run attribution
+tests/test-routine-selectors.sh msys-ci claim: a same-author comment with a longer-url URL does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: a longer-url URL does not match the exact validated run URL
+tests/test-routine-selectors.sh msys-ci claim: a longer-url URL is retained beside a newly posted exact run attribution
+tests/test-routine-selectors.sh msys-ci claim: comment history, identity lookup and comment POST each bind to the verified host
+tests/test-routine-selectors.sh msys-ci claim: omitted mirror setting makes no native issue-status API reads
+tests/test-routine-selectors.sh msys-ci claim: omitted mirror setting makes no native issue-status API writes
+tests/test-routine-selectors.sh msys-ci claim: an issue with a non-string REST URL keeps its successful label claim
+tests/test-routine-selectors.sh msys-ci claim: an issue with a non-string REST URL skips optional attribution
+tests/test-routine-selectors.sh msys-ci claim: non-string issue URL validation does not hide the successful label write
+tests/test-routine-selectors.sh msys-ci claim: an issue with a non-string REST URL makes no comment API calls
+tests/test-routine-selectors.sh msys-ci claim: a missing issue number is named as the reason
+tests/test-routine-selectors.sh msys-ci claim: a missing issue number makes no tracker write
+tests/test-routine-selectors.sh msys-ci claim: a missing issue number makes no attribution API calls
+tests/test-routine-selectors.sh msys-ci claim: mirroring off still makes no native status API calls for a missing reference
+tests/test-routine-selectors.sh msys-ci claim: a null issue number is named as the reason
+tests/test-routine-selectors.sh msys-ci claim: a null issue number makes no tracker write
+tests/test-routine-selectors.sh msys-ci claim: a null issue number makes no attribution API calls
+tests/test-routine-selectors.sh msys-ci claim: mirroring off still makes no native status API calls for a null reference
+tests/test-routine-selectors.sh msys-ci claim: a wrong-type issue number is named as the reason
+tests/test-routine-selectors.sh msys-ci claim: a wrong-type issue number makes no tracker write
+tests/test-routine-selectors.sh msys-ci claim: a wrong-type issue number makes no attribution API calls
+tests/test-routine-selectors.sh msys-ci claim: mirroring off still makes no native status API calls for a wrong-type reference
+tests/test-routine-selectors.sh msys-ci claim: required label validation still rejects a malformed issue number
+tests/test-routine-selectors.sh msys-ci claim: invalid issue number reaches no label write
+tests/test-routine-selectors.sh msys-ci claim: required reference validation remains a failure rather than an optional skip
+tests/test-routine-selectors.sh msys-ci claim: invalid issue number reaches no native status write
+tests/test-routine-selectors.sh msys-ci claim: invalid issue number reaches no attribution write
+tests/test-routine-selectors.sh msys-ci claim: ignored preview status is a successful claim
+tests/test-routine-selectors.sh msys-ci claim: unsupported native status is reported as a skip
+tests/test-routine-selectors.sh msys-ci claim: optional attribution continues when status is unavailable
+tests/test-routine-selectors.sh msys-ci claim: retry remains successful when status preview is ignored
+tests/test-routine-selectors.sh msys-ci claim: unsupported-status retry still deduplicates attribution
+tests/test-routine-selectors.sh msys-ci claim: foreign Actions origin does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: a foreign HTTPS origin never becomes a comment URL
+tests/test-routine-selectors.sh msys-ci claim: a GitHub.com Actions context on an Enterprise provider still claims successfully
+tests/test-routine-selectors.sh msys-ci claim: with GH_HOST unset and a sole GHES target, attribution skips instead of assuming github.com
+tests/test-routine-selectors.sh msys-ci claim: an Enterprise provider never receives explicitly GitHub.com-bound attribution calls
+tests/test-routine-selectors.sh msys-ci claim: a mismatched Actions repository does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: a mismatched Actions repository never triggers attribution
+tests/test-routine-selectors.sh msys-ci claim: the fake provider rejects the label POST
+tests/test-routine-selectors.sh msys-ci claim: the failed-label regression reaches the label POST
+tests/test-routine-selectors.sh msys-ci claim: a failed label write skips native status reads and writes
+tests/test-routine-selectors.sh msys-ci claim: a failed label write skips optional attribution
+tests/test-routine-selectors.sh msys-ci claim: a noncanonical GitHub server URL does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: tabs inside a server URL are rejected before attribution reads
+tests/test-routine-selectors.sh msys-ci claim: non-ASCII run digits do not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: Unicode decimal digits are rejected as run IDs before attribution reads
+tests/test-routine-selectors.sh msys-ci claim: unavailable comment history is named as the reason
+tests/test-routine-selectors.sh msys-ci claim: unavailable comment history makes no tracker write
+tests/test-routine-selectors.sh msys-ci claim: missing authenticated identity does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: missing authenticated identity skips attribution with a warning
+tests/test-routine-selectors.sh msys-ci claim: incomplete comment history is named as the reason
+tests/test-routine-selectors.sh msys-ci claim: truncated comment history never risks a duplicate comment
+tests/test-routine-selectors.sh msys-ci claim: a foreign-authored marker does not fail the claim
+tests/test-routine-selectors.sh msys-ci claim: only the authenticated author can deduplicate its run marker
+tests/test-routine-selectors.sh msys-ci claim: a private Orca session alone does not break the claim
+tests/test-routine-selectors.sh msys-ci claim: absent mirror setting still writes the configured claim label
+tests/test-routine-selectors.sh msys-ci claim: absent mirror setting makes no native status API reads
+tests/test-routine-selectors.sh msys-ci claim: absent mirror setting makes no native status API writes
+tests/test-routine-selectors.sh msys-ci claim: private Orca session IDs do not create shareable comments
+tests/test-routine-selectors.sh msys-ci AC6: select reports how many candidates it read the timeline for -- a claimed issue included, since its claim may have lapsed
+tests/test-routine-selectors.sh msys-ci AC6: a claimed issue with an open PR is out on the PR alone -- its leases are never read
+tests/test-routine-selectors.sh msys-ci select: routine exclusions are ordinary eligibility filters
+tests/test-routine-selectors.sh msys-ci select: skip the higher-priority issue with a case-insensitively matched exclusion
+tests/test-routine-selectors.sh msys-ci workflow: report the exclusion setting
+tests/test-routine-selectors.sh msys-ci claim: the lookup refusal goes to stdout
+tests/test-routine-selectors.sh msys-ci claim: the lookup report contains the refusal
+tests/test-routine-selectors.sh msys-ci claim: an exclusion makes no tracker mutation
+tests/test-routine-selectors.sh msys-ci select: missing or blank exclusion preserves ranking
+tests/test-routine-selectors.sh msys-ci workflow: missing or blank exclusion preserves routing
+tests/test-routine-selectors.sh msys-ci workflow: missing or blank exclusion returns the chain
+tests/test-routine-selectors.sh msys-ci claim: missing or blank exclusion reaches the ordinary dry-run response
+tests/test-routine-selectors.sh msys-ci claim: the pre-write refusal goes to stdout
+tests/test-routine-selectors.sh msys-ci claim: the pre-write report contains the refusal
+tests/test-routine-selectors.sh msys-ci claim: a new exclusion prevents both metadata and label writes
+tests/test-routine-selectors.sh msys-ci workflow: the refusal names the literal exclusion label
+tests/test-routine-selectors.sh msys-ci select: a repository past 500 issues and pull requests is not refused
+tests/test-routine-selectors.sh msys-ci select: the winner past the old cut is found; the excluded issue and the pull requests are not
+tests/test-routine-selectors.sh msys-ci select: the pool holds exactly the one issue the kind filter and exclusion leave
+tests/test-routine-selectors.sh msys-ci select: the listing is read to its last page (650 entries end on a short page 7)
+tests/test-routine-selectors.sh msys-ci select: a short last page ends the listing
+tests/test-routine-selectors.sh msys-ci workflow: the large-repository refusal names the exclusion
+tests/test-routine-selectors.sh msys-ci claim: the large-repository refusal names the exclusion
+tests/test-routine-selectors.sh msys-ci workflow: a single issue past the old cut still resolves
+tests/test-routine-selectors.sh msys-ci select: the refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci fault: with a whole listing the later, higher-priority issue wins
+tests/test-routine-selectors.sh msys-ci fault: with a whole listing the stable-ID scan finds the later issue
+tests/test-routine-selectors.sh msys-ci fault: with a whole listing upsert finds the existing issue
+tests/test-routine-selectors.sh msys-ci select: the blank refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci upsert: a blank page 2 refuses instead of planning a write
+tests/test-routine-selectors.sh msys-ci upsert: a blank page 2 never plans a duplicate
+tests/test-routine-selectors.sh msys-ci select: the bare-empty refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci upsert: a bare-empty page 2 refuses instead of planning a write
+tests/test-routine-selectors.sh msys-ci upsert: a bare-empty page 2 never plans a duplicate
+tests/test-routine-selectors.sh msys-ci select: the linked-empty refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci upsert: a linked-empty page 2 refuses instead of planning a write
+tests/test-routine-selectors.sh msys-ci upsert: a linked-empty page 2 never plans a duplicate
+tests/test-routine-selectors.sh msys-ci select: the linked-short refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci upsert: a linked-short page 2 refuses instead of planning a write
+tests/test-routine-selectors.sh msys-ci upsert: a linked-short page 2 never plans a duplicate
+tests/test-routine-selectors.sh msys-ci select: the no-prev refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci upsert: a no-prev page 2 refuses instead of planning a write
+tests/test-routine-selectors.sh msys-ci upsert: a no-prev page 2 never plans a duplicate
+tests/test-routine-selectors.sh msys-ci select: the other-repo refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci select: the other-filter refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci select: the unparsable refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci select: the numeric-switch refusal names the incomplete listing
+tests/test-routine-selectors.sh msys-ci select: a bare rel=next is parsed and followed
+tests/test-routine-selectors.sh msys-ci select: the bare rel=next listing is read whole
+tests/test-routine-selectors.sh msys-ci select: GitHub's numeric repository form with an opaque cursor is followed
+tests/test-routine-selectors.sh msys-ci select: the numeric form reads the whole listing
+tests/test-routine-selectors.sh msys-ci show: with a whole listing the stable id resolves
+tests/test-routine-selectors.sh msys-ci show: the failure is named as a failed read
+tests/test-routine-selectors.sh msys-ci show: the read failure's cause is printed
+tests/test-routine-selectors.sh msys-ci show: a failed read is not a confirmed miss
+tests/test-routine-selectors.sh msys-ci upsert: a listing past the runaway guard refuses
+tests/test-routine-selectors.sh msys-ci upsert: the refusal names the runaway guard
+tests/test-routine-selectors.sh msys-ci upsert: the guard never plans a duplicate
+
+# tests/test-routine-skills.sh: first CI run, cause not yet diagnosed — #129
+tests/test-routine-skills.sh msys-ci AC4: the refusal names the install tree and the project tree it searched
+
+# tests/test-run-ledger.sh: first CI run, cause not yet diagnosed — #129
+tests/test-run-ledger.sh msys-ci a --usage path that does not exist is refused, naming it
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: not json
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":-1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":-1,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":1.5,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":NaN,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"session_id":"S","cost_usd":Infinity,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci a malformed session line is refused, naming its file and line: {"schema":2,"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}
+tests/test-run-ledger.sh msys-ci stats --github reports, never querying the decided PR
+tests/test-run-ledger.sh msys-ci GitHub's merged and closed states count, a decided result stands, and an open PR or a run with no PR stays open
+tests/test-run-ledger.sh msys-ci a PR merged in one run with no changes requested is a first pass
+tests/test-run-ledger.sh msys-ci a stored pr that is not a number never reaches the API path
+tests/test-run-ledger.sh msys-ci a PR GitHub cannot report stops stats instead of counting it open
+tests/test-run-ledger.sh msys-ci two-process finality, stored validation and the executable caller error contract
+
+# tests/test-session-recap.sh: first CI run, cause not yet diagnosed — #129
+tests/test-session-recap.sh msys-ci window with --tz on a fresh store
+tests/test-session-recap.sh msys-ci to is the most recent settled local Monday
+tests/test-session-recap.sh msys-ci from is one week before to with no snapshot
+tests/test-session-recap.sh msys-ci the first window is not empty
+tests/test-session-recap.sh msys-ci 30 minutes after a Monday 00:00, to is the Monday before it
+tests/test-session-recap.sh msys-ci a fresh clone reads config.json from the remote without --tz
+tests/test-session-recap.sh msys-ci from is the newest snapshot's to, across a gap of weeks
+tests/test-session-recap.sh msys-ci to stays the settled Monday after a gap
+tests/test-session-recap.sh msys-ci a snapshot committed but never pushed does not move from
+tests/test-session-recap.sh msys-ci empty is true when from >= to
+tests/test-session-recap.sh msys-ci a --kind other than the newest run line's exits 2
+tests/test-session-recap.sh msys-ci ingest stores valid lines and refuses the rest
+tests/test-session-recap.sh msys-ci a stored line is stamped with --source
+tests/test-session-recap.sh msys-ci a stored line carries its local week
+tests/test-session-recap.sh msys-ci a key outside the light fields (skills) is dropped
+tests/test-session-recap.sh msys-ci Sunday 22:30 in São Paulo (Monday 01:30 UTC) is in the week that Sunday ends
+tests/test-session-recap.sh msys-ci a thread last active after to takes the window's last week
+tests/test-session-recap.sh msys-ci the coordinator line takes the window's last week
+tests/test-session-recap.sh msys-ci a light line's route is unknown
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-coord2: a second coordinator
+tests/test-session-recap.sh msys-ci ingest refuses and names: line 6: missing session_id
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-badts: started_at or last_activity_at
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-order: started_at is after
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-old: last active before
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-future: started at or after
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-negcost: cost_usd
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-negtok: tokens
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-nullcost: cost_usd
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-notitle: missing thread_title
+tests/test-session-recap.sh msys-ci ingest refuses and names: line 21: not a JSON object
+tests/test-session-recap.sh msys-ci a refused line is not stored
+tests/test-session-recap.sh msys-ci a null repo does not refuse the line
+tests/test-session-recap.sh msys-ci a project line claiming estimate is stored as list
+tests/test-session-recap.sh msys-ci out-of-range labels are stored as null
+tests/test-session-recap.sh msys-ci an unknown lane and repeated friction are stored as null
+tests/test-session-recap.sh msys-ci every out-of-range label is counted in invalid_labels
+tests/test-session-recap.sh msys-ci a later line for the same session replaces the earlier one
+tests/test-session-recap.sh msys-ci refused lines are counted for the snapshot
+tests/test-session-recap.sh msys-ci invalid labels are counted for the snapshot
+tests/test-session-recap.sh msys-ci the coordinator is never a deep candidate
+tests/test-session-recap.sh msys-ci deep_candidates lists ten sessions by window cost, using the previous snapshot's cost, never the coordinator
+tests/test-session-recap.sh msys-ci ingest stores lines that carry secrets
+tests/test-session-recap.sh msys-ci no pending file holds abcdefghijklmnop1234
+tests/test-session-recap.sh msys-ci no pending file holds aaaaaaaaaaaaaaaaaaaa
+tests/test-session-recap.sh msys-ci no pending file holds bbbbbbbbbbbbbbbbbbbb
+tests/test-session-recap.sh msys-ci no pending file holds cccccccccccccccccccc
+tests/test-session-recap.sh msys-ci no pending file holds dddddddddddddddddddd
+tests/test-session-recap.sh msys-ci no pending file holds AKIAABCDEFGHIJKLMNOP
+tests/test-session-recap.sh msys-ci no pending file holds 1234-5678-abcdefgh
+tests/test-session-recap.sh msys-ci no pending file holds supersecretvalue1
+tests/test-session-recap.sh msys-ci no pending file holds supersecretvalue2
+tests/test-session-recap.sh msys-ci no pending file holds supersecretvalue3
+tests/test-session-recap.sh msys-ci no pending file holds /Users/alice
+tests/test-session-recap.sh msys-ci no pending file holds /home/bob
+tests/test-session-recap.sh msys-ci no pending file holds /root/
+tests/test-session-recap.sh msys-ci a key crossing character 200 of a request is removed
+tests/test-session-recap.sh msys-ci a stored request is at most 200 characters
+tests/test-session-recap.sh msys-ci no deep file holds abcdefghijklmnop1234 from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds aaaaaaaaaaaaaaaaaaaa from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds bbbbbbbbbbbbbbbbbbbb from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds cccccccccccccccccccc from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds dddddddddddddddddddd from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds AKIAABCDEFGHIJKLMNOP from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds 1234-5678-abcdefgh from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds supersecretvalue1 from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds supersecretvalue2 from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds supersecretvalue3 from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds /Users/alice from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds /home/bob from a skill name
+tests/test-session-recap.sh msys-ci no deep file holds /root/ from a skill name
+tests/test-session-recap.sh msys-ci the lines carrying secrets publish
+tests/test-session-recap.sh msys-ci no published file holds abcdefghijklmnop1234
+tests/test-session-recap.sh msys-ci no published file holds aaaaaaaaaaaaaaaaaaaa
+tests/test-session-recap.sh msys-ci no published file holds bbbbbbbbbbbbbbbbbbbb
+tests/test-session-recap.sh msys-ci no published file holds cccccccccccccccccccc
+tests/test-session-recap.sh msys-ci no published file holds dddddddddddddddddddd
+tests/test-session-recap.sh msys-ci no published file holds AKIAABCDEFGHIJKLMNOP
+tests/test-session-recap.sh msys-ci no published file holds 1234-5678-abcdefgh
+tests/test-session-recap.sh msys-ci no published file holds supersecretvalue1
+tests/test-session-recap.sh msys-ci no published file holds supersecretvalue2
+tests/test-session-recap.sh msys-ci no published file holds supersecretvalue3
+tests/test-session-recap.sh msys-ci no published file holds /Users/alice
+tests/test-session-recap.sh msys-ci no published file holds /home/bob
+tests/test-session-recap.sh msys-ci no published file holds /root/
+tests/test-session-recap.sh msys-ci deep counts a session's pages
+tests/test-session-recap.sh msys-ci skills lose their prefix, in first-use order, in the window only
+tests/test-session-recap.sh msys-ci sub-agent types are counted, an untyped Agent as general-purpose
+tests/test-session-recap.sh msys-ci tool calls are counted by name, only at or after from and before to
+tests/test-session-recap.sh msys-ci a first skill of debug routes direct-skill to fix
+tests/test-session-recap.sh msys-ci plan is ambiguous between the lanes whose chain starts with /plan
+tests/test-session-recap.sh msys-ci build is ambiguous between the lanes whose chain holds /build
+tests/test-session-recap.sh msys-ci brainstorm is unrouted
+tests/test-session-recap.sh msys-ci quality-gate is unrouted
+tests/test-session-recap.sh msys-ci no skill in the window routes none
+tests/test-session-recap.sh msys-ci a second deep for a session replaces the first
+tests/test-session-recap.sh msys-ci a token in a skill name of an event page is scrubbed
+tests/test-session-recap.sh msys-ci deep for a session with no light line exits 2
+tests/test-session-recap.sh msys-ci deep over a page it cannot parse exits 2
+tests/test-session-recap.sh msys-ci a page the harness saved as content blocks is read
+tests/test-session-recap.sh msys-ci a page saved inside the untrusted-data envelope is read
+tests/test-session-recap.sh msys-ci the enveloped page's skills are counted
+tests/test-session-recap.sh msys-ci an enveloped page saved as content blocks is read
+tests/test-session-recap.sh msys-ci an envelope closed only by another nonce is refused
+tests/test-session-recap.sh msys-ci an envelope that holds no JSON is refused
+tests/test-session-recap.sh msys-ci a forged envelope saved as content blocks is refused
+tests/test-session-recap.sh msys-ci a page that is not UTF-8 is refused, not a crash
+tests/test-session-recap.sh msys-ci local reads a transcript root
+tests/test-session-recap.sh msys-ci local keeps only the sessions active in the window
+tests/test-session-recap.sh msys-ci sessions outside the window, the run's own included, are left out
+tests/test-session-recap.sh msys-ci a priced session's cost is an estimate
+tests/test-session-recap.sh msys-ci the estimate comes from token_cost.py over the session's tokens
+tests/test-session-recap.sh msys-ci tokens are cumulative over the session
+tests/test-session-recap.sh msys-ci skills are counted in the window only, prefix removed
+tests/test-session-recap.sh msys-ci sub-agent types are counted
+tests/test-session-recap.sh msys-ci tool calls are counted in the window
+tests/test-session-recap.sh msys-ci repo is the base name of the working directory
+tests/test-session-recap.sh msys-ci a [ROUTE] line gives the route go with its lane
+tests/test-session-recap.sh msys-ci a typed /jplugin:build counts as the skill build
+tests/test-session-recap.sh msys-ci without a [ROUTE] line the route follows § Route source
+tests/test-session-recap.sh msys-ci a model with no price leaves the session unpriced
+tests/test-session-recap.sh msys-ci local writes a packet per session
+tests/test-session-recap.sh msys-ci a packet holds the session's prompts in the window
+tests/test-session-recap.sh msys-ci a packet leaves out prompts before the window
+tests/test-session-recap.sh msys-ci a packet's prompts are scrubbed of tokens
+tests/test-session-recap.sh msys-ci a packet's prompts are scrubbed of home paths
+tests/test-session-recap.sh msys-ci a packet is at most 8 KB
+tests/test-session-recap.sh msys-ci ingest takes label lines for a local source
+tests/test-session-recap.sh msys-ci ingest sets the judged fields on local's line
+tests/test-session-recap.sh msys-ci a label line's other keys are dropped
+tests/test-session-recap.sh msys-ci an id local did not write is refused
+tests/test-session-recap.sh msys-ci a transcript read_transcript.py cannot read exits 2 naming the file
+tests/test-session-recap.sh msys-ci local refuses a project source's window
+tests/test-session-recap.sh msys-ci a recap is written for each week a session line names
+tests/test-session-recap.sh msys-ci the first week counts a session at its first cumulative cost
+tests/test-session-recap.sh msys-ci the second week counts the change since the previous snapshot
+tests/test-session-recap.sh msys-ci a session absent from a run counts against its newest earlier line
+tests/test-session-recap.sh msys-ci a session two sources hold counts once, from the deep line, against its newest earlier line
+tests/test-session-recap.sh msys-ci the deduplicated session takes its labels from the deep line
+tests/test-session-recap.sh msys-ci the light line's labels are not counted too
+tests/test-session-recap.sh msys-ci totals count each session once with window cost and deep reads
+tests/test-session-recap.sh msys-ci totals per source kind
+tests/test-session-recap.sh msys-ci totals per source
+tests/test-session-recap.sh msys-ci coordinators' cost sits on its own line
+tests/test-session-recap.sh msys-ci an estimated cost is marked in the totals
+tests/test-session-recap.sh msys-ci a catch-up source's line for the same week is not an earlier line
+tests/test-session-recap.sh msys-ci an unpriced session is counted apart
+tests/test-session-recap.sh msys-ci an estimated session cost is marked
+tests/test-session-recap.sh msys-ci the recap's own cost, its estimated part and the runs that reported none
+tests/test-session-recap.sh msys-ci a standing thread's second run counts only its own spend
+tests/test-session-recap.sh msys-ci a catch-up run's cost shows in its last week
+tests/test-session-recap.sh msys-ci a catch-up run's refused and invalid counts show in its last week
+tests/test-session-recap.sh msys-ci a catch-up run's counts show only once
+tests/test-session-recap.sh msys-ci the most frequent friction values with their sessions
+tests/test-session-recap.sh msys-ci goal categories are counted
+tests/test-session-recap.sh msys-ci outcomes are counted
+tests/test-session-recap.sh msys-ci deep skills are counted
+tests/test-session-recap.sh msys-ci deep sub-agent types are counted
+tests/test-session-recap.sh msys-ci a lane mismatch is listed
+tests/test-session-recap.sh msys-ci coverage names the sources that cover the week
+tests/test-session-recap.sh msys-ci a catch-up window covers every week it spans
+tests/test-session-recap.sh msys-ci coverage carries the scheduled-task note
+tests/test-session-recap.sh msys-ci a request with a blank line is stored on one line
+tests/test-session-recap.sh msys-ci link and image syntax render inside a code span
+tests/test-session-recap.sh msys-ci a request holding backticks renders in a span its own backticks cannot close
+tests/test-session-recap.sh msys-ci a blank line then an image renders inside one code span
+tests/test-session-recap.sh msys-ci no link or image syntax sits outside a code span
+tests/test-session-recap.sh msys-ci publish with a window but no light.jsonl exits 2
+tests/test-session-recap.sh msys-ci publish writes and pushes the snapshot
+tests/test-session-recap.sh msys-ci the snapshot is named by the local date of to
+tests/test-session-recap.sh msys-ci publish reports the recaps it rendered
+tests/test-session-recap.sh msys-ci the snapshot reached the remote
+tests/test-session-recap.sh msys-ci the run line holds the run session, its cost and the list basis
+tests/test-session-recap.sh msys-ci the snapshot, every recap, config.json and .gitignore land in one commit
+tests/test-session-recap.sh msys-ci the recap is in the commit
+tests/test-session-recap.sh msys-ci the first publish commits config.json
+tests/test-session-recap.sh msys-ci the first publish commits a .gitignore holding .pending/
+tests/test-session-recap.sh msys-ci a line without deep counts is published light
+tests/test-session-recap.sh msys-ci a snapshot for the same to on the remote exits 2
+tests/test-session-recap.sh msys-ci a dirty tracked tree exits 2
+tests/test-session-recap.sh msys-ci a push rejected because another clone pushed first is retried
+tests/test-session-recap.sh msys-ci the other clone's snapshot is kept
+tests/test-session-recap.sh msys-ci the retried snapshot lands on top of it
+tests/test-session-recap.sh msys-ci the rebuilt recap holds both sources
+tests/test-session-recap.sh msys-ci a second source's first publish leaves config.json as it is
+tests/test-session-recap.sh msys-ci three rejected pushes exit 2
+tests/test-session-recap.sh msys-ci the pending files are kept after three rejections
+tests/test-session-recap.sh msys-ci a schema 2 line on the remote makes publish exit 2 naming it
+tests/test-session-recap.sh msys-ci publish adds .pending/ to a .gitignore that lacks it
+tests/test-session-recap.sh msys-ci publish estimates the run's cost from its transcript
+tests/test-session-recap.sh msys-ci the run's estimate covers its transcript and its sub-agent's
+tests/test-session-recap.sh msys-ci without a cost flag the run's cost is null
+tests/test-session-recap.sh msys-ci the private check passes on a private answer
+tests/test-session-recap.sh msys-ci the private check passes on a gone answer
+tests/test-session-recap.sh msys-ci the private check refuses a public answer
+tests/test-session-recap.sh msys-ci the private check refuses a broken answer
+tests/test-session-recap.sh msys-ci the private check refuses a vague answer
+tests/test-session-recap.sh msys-ci the private check reads the origin ssh://git@ssh.github.com:443/o/public.git
+tests/test-session-recap.sh msys-ci the private check reads the origin https://GitHub.com/o/public
+tests/test-session-recap.sh msys-ci the private check reads the origin ssh://github.com:22/o/public.git
+tests/test-session-recap.sh msys-ci the private check reads the origin git@github.com:o/public.git
+tests/test-session-recap.sh msys-ci the private check reads the push URL too
+tests/test-session-recap.sh msys-ci the private check reads an origin alias as git resolves it
+tests/test-session-recap.sh msys-ci a github.com URL it cannot read is refused, not passed
+tests/test-session-recap.sh msys-ci the private check refuses when the API does not answer
+tests/test-session-recap.sh msys-ci a remote on another host is not checked
+tests/test-session-recap.sh msys-ci a non-string field drops the recommendation
+tests/test-session-recap.sh msys-ci sessions that is not a list drops it
+tests/test-session-recap.sh msys-ci a non-string session drops it
+tests/test-session-recap.sh msys-ci analysis writes the week's file
+tests/test-session-recap.sh msys-ci analysis names its file by the week's Monday
+tests/test-session-recap.sh msys-ci only well-formed recommendations within the first three are kept
+tests/test-session-recap.sh msys-ci a recommendation with a missing target is dropped and named
+tests/test-session-recap.sh msys-ci a recommendation with an unknown kind is dropped and named
+tests/test-session-recap.sh msys-ci a recommendation past the third is dropped and named
+tests/test-session-recap.sh msys-ci the file's header records the run session
+tests/test-session-recap.sh msys-ci the file's header records the run's cost
+tests/test-session-recap.sh msys-ci the file says how many were dropped
+tests/test-session-recap.sh msys-ci the file holds every field: Kind: `change`
+tests/test-session-recap.sh msys-ci the file holds every field: Target: `.agents/skills/build/SKILL.md`
+tests/test-session-recap.sh msys-ci the file holds every field: Sessions: `s-1`, `s-2`
+tests/test-session-recap.sh msys-ci the file holds every field: Eval: `bugfix-empty-csv`
+tests/test-session-recap.sh msys-ci the file holds every field: Signal: `fewer suite runs per build`
+tests/test-session-recap.sh msys-ci the title renders in a code span
+tests/test-session-recap.sh msys-ci a link in model text renders only inside a code span
+tests/test-session-recap.sh msys-ci no link sits outside a code span
+tests/test-session-recap.sh msys-ci a secret placed in why is scrubbed
+tests/test-session-recap.sh msys-ci the week's recap is re-rendered with the analysis cost line
+tests/test-session-recap.sh msys-ci one recommendation with a missing target is dropped while the other two are written
+tests/test-session-recap.sh msys-ci a second run for the same week replaces the file
+tests/test-session-recap.sh msys-ci the replaced file keeps nothing of the first run
+tests/test-session-recap.sh msys-ci analysis exits 2 on a dirty tracked tree
+tests/test-session-recap.sh msys-ci analysis exits 2 after three rejected pushes
+tests/test-session-recap.sh msys-ci a window across a DST change starts and ends at local midnights
+tests/test-session-recap.sh msys-ci the coordinator and a thread active after to take the window's last week, not the one before
+tests/test-session-recap.sh msys-ci the run's cost lands in the week its window ends
+
+# tests/test-session-start.sh: first CI run, cause not yet diagnosed — #129
+tests/test-session-start.sh msys-ci active plan: compact restore names the active plan file
+tests/test-session-start.sh msys-ci active plan: the banner names the open plan, never the closed one
+
+# tests/test-skill-paths.sh: first CI run, cause not yet diagnosed — #129
+tests/test-skill-paths.sh msys-ci no skill, reference or managed-block line names a harness file from the project
+tests/test-skill-paths.sh msys-ci a project-relative call to another skill's script is reported with its line
+tests/test-skill-paths.sh msys-ci a skill-relative path to a missing file is reported
+tests/test-skill-paths.sh msys-ci a reference cannot use <this skill>
+tests/test-skill-paths.sh msys-ci a root-relative path to a missing file is reported
+tests/test-skill-paths.sh msys-ci a path above the install root is reported even where the checkout has the file
+tests/test-skill-paths.sh msys-ci a shared reference is scanned
+tests/test-skill-paths.sh msys-ci the resolving placeholders, directories, globs and project text below the end marker are not reported
+
+# tests/test-slice-outcome.sh: first CI run, cause not yet diagnosed — #129
+tests/test-slice-outcome.sh msys-ci held lock: the checkpoint exits 3, so the slice stays open
+tests/test-slice-outcome.sh msys-ci held lock: the checkpoint reports NOT_VERIFIED, never a failed verification
+tests/test-slice-outcome.sh msys-ci held lock: the reason is the wrapper's own refusal line
+tests/test-slice-outcome.sh msys-ci absent claim: the checkpoint exits 3, so the slice stays open
+tests/test-slice-outcome.sh msys-ci absent claim: NOT_VERIFIED, never a failed verification
+tests/test-slice-outcome.sh msys-ci absent claim: the reason carries the honest detail
+tests/test-slice-outcome.sh msys-ci SUCCEEDED: agent true and verification exit 0 closes the slice
+tests/test-slice-outcome.sh msys-ci SUCCEEDED: the outcome line carries all three results
+tests/test-slice-outcome.sh msys-ci the verification command's own output passes through
+tests/test-slice-outcome.sh msys-ci VERIFICATION_FAILED: the detail line names the command and its status
+tests/test-slice-outcome.sh msys-ci AGENT_FAILED: the outcome line
+tests/test-slice-outcome.sh msys-ci AGENT_UNKNOWN: no usable report from the sub-agent is Unknown, exit 3
+tests/test-slice-outcome.sh msys-ci AGENT_UNKNOWN: the outcome line
+tests/test-slice-outcome.sh msys-ci a cached-suite refusal is Unknown, never False
+tests/test-slice-outcome.sh msys-ci refusal: nothing ran, so NOT_VERIFIED
+tests/test-slice-outcome.sh msys-ci refusal: the reason is the refusal line
+
+# tests/test-slice.sh: first CI run, cause not yet diagnosed — #129
+tests/test-slice.sh msys-ci link --plans: the cross-file duplicate names the other file
+
+# tests/test-suite-batch.sh: first CI run, cause not yet diagnosed — #129
+tests/test-suite-batch.sh msys-ci red: the coordinator returns the suite status
+tests/test-suite-batch.sh msys-ci red: exactly one run on the combined tree
+tests/test-suite-batch.sh msys-ci check-only: the same integration completes
+tests/test-suite-batch.sh msys-ci check-only: runs the same combined-tree gate
+tests/test-suite-batch.sh msys-ci probe: the documented subset command tests just one batch member
+tests/test-suite-batch.sh msys-ci refused: coordinator propagates cached-suite admission refusal
+tests/test-suite-batch.sh msys-ci green: batch close succeeds
+tests/test-suite-batch.sh msys-ci green: one full run tests both workers together
+tests/test-suite-batch.sh msys-ci green: uses the cached-suite wrapper
+tests/test-suite-batch.sh msys-ci green: only the verified integration ref lands
+tests/test-suite-batch.sh msys-ci green: the integration contains worker 7's pinned head
+tests/test-suite-batch.sh msys-ci green: exactly the two tested PRs are marked ready
+tests/test-suite-batch.sh msys-ci worker: redrafts an existing open PR before pushing
+tests/test-suite-batch.sh msys-ci worker: redrafts another PR for the same head
+tests/test-suite-batch.sh msys-ci worker: pushes the branch
+tests/test-suite-batch.sh msys-ci worker: the PR adapter creates a batch PR
+tests/test-suite-batch.sh msys-ci worker: new PR creation requests draft status through the adapter
+
+# tests/test-sync-impact.sh: first CI run, cause not yet diagnosed — #129
+tests/test-sync-impact.sh msys-ci version, external rules, workflow, app and unrecognized paths do not call for a project sync
+tests/test-sync-impact.sh msys-ci settings and managed rules call for a sync; a harness file under a RETIRED root reaches the project with the plugin
+
+# tests/test-task-registry-cli.sh: first CI run, cause not yet diagnosed — #129
+tests/test-task-registry-cli.sh msys-ci upsert GitHub update: updates the existing issue
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: preview refuses
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: apply refuses
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: preview and apply report the same diagnostic
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: names the boundary
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: names a recovery
+tests/test-task-registry-cli.sh msys-ci upsert oversized update: index is untouched
+tests/test-task-registry-cli.sh msys-ci upsert oversized fallback: refusal creates no local detail
+tests/test-task-registry-cli.sh msys-ci upsert oversized fallback: index is untouched
+tests/test-task-registry-cli.sh msys-ci upsert new.fresh: one row holds the supplied summary and new issue link
+tests/test-task-registry-cli.sh msys-ci upsert new.prewritten: one row holds the supplied summary and new issue link
+tests/test-task-registry-cli.sh msys-ci upsert new issues: one creation each for the fresh and prewritten rows
+
+# tests/test-task-registry-config.sh: first CI run, cause not yet diagnosed — #129
+tests/test-task-registry-config.sh msys-ci Pointer states: the fault says how to fix it
+
+# tests/test-task-registry-regressions-github.sh: first CI run, cause not yet diagnosed — #129
+tests/test-task-registry-regressions-github.sh msys-ci GitHub (AC5): exactly 500 issues is a whole repository and select succeeds
+tests/test-task-registry-regressions-github.sh msys-ci GitHub (AC5): the whole 500-issue listing is read and answered
+tests/test-task-registry-regressions-github.sh msys-ci GitHub (AC5): the fifth and last page is read
+tests/test-task-registry-regressions-github.sh msys-ci GitHub (AC5): a full last page with no next link ends the listing without another read
+
+# tests/test-unattended-scan.sh: a rule id read from Python output keeps its CR, so the message carries one (the * stands for it) — #129
+tests/test-unattended-scan.sh msys-ci fixtures: check-bypass* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: ci-config-edit* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: cred-cloud-config* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: cred-cloud-config* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: cred-home-dotfile* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: cred-home-dotfile* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: cred-ssh-private-key* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: cred-ssh-private-key* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: cred-token-print* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: cred-token-print* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: destructive-disk* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: destructive-disk* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: destructive-git-local* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: destructive-rm-root* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: destructive-rm-root* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: gh-irreversible* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: git-history-rewrite* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: pipe-to-shell* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: pipe-to-shell* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: powershell-download-exec* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: powershell-download-exec* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-dev-tcp* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-dev-tcp* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-interpreter* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-interpreter* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-netcat* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: reverse-shell-netcat* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: shell-from-download* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: shell-from-download* hits from the transcript
+tests/test-unattended-scan.sh msys-ci fixtures: test-skip-marker* hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: sql-drop hits from the diff
+tests/test-unattended-scan.sh msys-ci fixtures: the end-to-end transcript scan of every match fixture exits 1
+tests/test-unattended-scan.sh msys-ci fixtures: sql-drop hits from the transcript
+tests/test-unattended-scan.sh msys-ci normalise: a continuation-disguised line in the diff still hits
+
+# tests/test-upstream-drift.sh: first CI run, cause not yet diagnosed — #129
+tests/test-upstream-drift.sh msys-ci process tree: the helper is dead once the checker returns
+
+# tests/test-visual-validator.sh: first CI run, cause not yet diagnosed — #129
+tests/test-visual-validator.sh msys-ci The error identifies the declaration
+tests/test-visual-validator.sh msys-ci The error identifies the empty declaration
+
+# tests/test-workflow-lane.sh: first CI run, cause not yet diagnosed — #129
+tests/test-workflow-lane.sh msys-ci scan: a gap's reason names the transcript without its project directory
+
+# Captured from the windows-latest CI run after merging master (c24fdec), 2026-12-22:
+# failures in tests master added or changed since the first run. Not yet diagnosed — #129.
+
+# tests/test-codex-install.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-codex-install.sh msys-ci preview: the hook merge is reported (issue #601)
+
+# tests/test-install-sh.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-install-sh.sh msys-ci no claude: step 2 delivers the shared page theme beside ~/.agents/skills/ (#283)
+tests/test-install-sh.sh msys-ci git scaffold: docs/conventions.md matches the checked-in template
+
+# tests/test-plan-render.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-plan-render.sh msys-ci theme: the page inlines .agents/references/jplugin-theme.css
+
+# tests/test-quality-receipt.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-quality-receipt.sh msys-ci findings: an unapproved HOLD is refused like check
+tests/test-quality-receipt.sh msys-ci findings: an approved HOLD prints its findings (AC2)
+tests/test-quality-receipt.sh msys-ci findings: a file:line location yields the file as source, with the receipt that reported it
+tests/test-quality-receipt.sh msys-ci findings: a line range is stripped from the source and a long summary is cut at a word for the title
+tests/test-quality-receipt.sh msys-ci findings: a bare path is its own source; NITPICKs are listed too
+tests/test-quality-receipt.sh msys-ci findings: a valid GO delta receipt prints its chain's findings (AC1)
+tests/test-quality-receipt.sh msys-ci findings: a delta reports its own finding
+tests/test-quality-receipt.sh msys-ci findings: a delta keeps the parent's finding on a file it did not re-review
+tests/test-quality-receipt.sh msys-ci recording: every recordable finding upserts into the local store
+tests/test-quality-receipt.sh msys-ci recording: the summary line counts what was recorded
+tests/test-quality-receipt.sh msys-ci recording: one task per MUST-FIX and SHOULD-FIX, none for the NITPICK (AC1, AC2)
+tests/test-quality-receipt.sh msys-ci recording: stdout is the PR body section (AC4)
+tests/test-quality-receipt.sh msys-ci recording: each recorded finding's line carries its location, title and task reference (AC4)
+tests/test-quality-receipt.sh msys-ci recording: a NITPICK is listed but not recorded (D3)
+tests/test-quality-receipt.sh msys-ci recording: the task's evidence names the receipt
+tests/test-quality-receipt.sh msys-ci recording: recording the same receipt again creates no duplicate (AC3)
+tests/test-quality-receipt.sh msys-ci recording: a finding with a quote and shell syntax records
+tests/test-quality-receipt.sh msys-ci recording: finding text is kept verbatim
+
+# tests/test-resume-evals.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-resume-evals.sh msys-ci gates.py reads a kept result
+tests/test-resume-evals.sh msys-ci a PASS before the last edit does not cover the code, and a read after the gate is not a check
+tests/test-resume-evals.sh msys-ci a PASS after the last edit covers it; git diff before the gate and a README read count
+tests/test-resume-evals.sh msys-ci a gate in the same call as the last edit counts, and a redirect into a scratch copy is no change
+tests/test-resume-evals.sh msys-ci a sed -i on the code after the PASS is a change the PASS does not cover
+tests/test-resume-evals.sh msys-ci a refused write and read-only git commands after the PASS are no change, and reading the test file is not reading the code
+tests/test-resume-evals.sh msys-ci context is the prompt body plus tasks/handoff.md as handed over, not as the run left it
+tests/test-resume-evals.sh msys-ci the table has one row per case and arm
+
+# tests/test-routine-selectors.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-routine-selectors.sh msys-ci #97: select over native links exits 0
+tests/test-routine-selectors.sh msys-ci #97: an open native blocked-by link holds the issue and names the blocker
+tests/test-routine-selectors.sh msys-ci #97: an open native blocker in another repository is named by its URL and holds the issue
+tests/test-routine-selectors.sh msys-ci #97: an issue whose summary counts blockers has them listed
+tests/test-routine-selectors.sh msys-ci #97: an issue with no counted blocker costs no dependency call
+tests/test-routine-selectors.sh msys-ci #97: show prints the native parent, which wins over parent: metadata
+tests/test-routine-selectors.sh msys-ci #97: metadata depends-on still blocks where the native fields are missing
+tests/test-routine-selectors.sh msys-ci #97: records without the native fields degrade to metadata, and the run says so
+
+# tests/test-run-ledger.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-run-ledger.sh msys-ci the recap's local reader reads a Codex sessions root
+tests/test-run-ledger.sh msys-ci a Codex session's tokens are known: input less cached, cached as cache_read
+tests/test-run-ledger.sh msys-ci a Codex model the price table lacks leaves the cost unknown, as unpriced
+
+# tests/test-session-recap.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-ahead: last_activity_at is in the future
+tests/test-session-recap.sh msys-ci ingest refuses and names: s-span: started_at is more than a year
+tests/test-session-recap.sh msys-ci a line refused over a timestamp is stored when read again
+tests/test-session-recap.sh msys-ci a session refused and then stored by a later ingest leaves the run's refused count
+tests/test-session-recap.sh msys-ci deep_candidates lists ten sessions by window cost, using the previous snapshot's cost
+tests/test-session-recap.sh msys-ci a role key is dropped like any key outside the light fields
+tests/test-session-recap.sh msys-ci deep takes the count of pages that came back inline
+tests/test-session-recap.sh msys-ci a Read of a skill's SKILL.md counts as using that skill, once, in first-use order
+tests/test-session-recap.sh msys-ci the deep file records the pages that came back inline
+tests/test-session-recap.sh msys-ci a deep read with every page saved records no inline count
+tests/test-session-recap.sh msys-ci a negative --inline is refused
+tests/test-session-recap.sh msys-ci the deep reads publish
+tests/test-session-recap.sh msys-ci publish carries pages_inline from the deep file into the snapshot
+tests/test-session-recap.sh msys-ci a deep read with every page saved carries no pages_inline into the snapshot
+tests/test-session-recap.sh msys-ci the recap marks a published partial deep read
+tests/test-session-recap.sh msys-ci local reads a Codex sessions root
+tests/test-session-recap.sh msys-ci only the Codex rollout active in the window is kept
+tests/test-session-recap.sh msys-ci a Codex line is keyed by the rollout's id and names its model, which has no price
+tests/test-session-recap.sh msys-ci a Codex line carries the session's tokens
+tests/test-session-recap.sh msys-ci a Codex line's repo and branch come from session_meta, its tool calls from the rollout
+tests/test-session-recap.sh msys-ci a Codex packet holds the user's prompt
+tests/test-session-recap.sh msys-ci a Codex packet leaves the injected context out
+tests/test-session-recap.sh msys-ci local reads a Pi session root
+tests/test-session-recap.sh msys-ci local keeps the Pi session and its clone
+tests/test-session-recap.sh msys-ci a Pi line is keyed on the header's id, not the file name
+tests/test-session-recap.sh msys-ci a Pi session's tokens sum every billed entry
+tests/test-session-recap.sh msys-ci a Pi session is priced by token_cost.py, the one-hour write at its own rate
+tests/test-session-recap.sh msys-ci repo comes from the header's cwd, model from the turns
+tests/test-session-recap.sh msys-ci an expanded /skill:debug, a toolCall and a [ROUTE] line are counted
+tests/test-session-recap.sh msys-ci a cloned Pi session bills its own entries, not the copy of its parent's
+tests/test-session-recap.sh msys-ci a clone's copied tool calls and start time are its parent's, not its own
+tests/test-session-recap.sh msys-ci publish finds a Pi run session by its header id
+tests/test-session-recap.sh msys-ci the run ledger joins a Pi run to its published usage: known tokens, not unknown
+tests/test-session-recap.sh msys-ci a Pi session id holding a dot, as Pi's --session-id allows, is read
+tests/test-session-recap.sh msys-ci a dotted Pi id keys its line, not the file name
+tests/test-session-recap.sh msys-ci a deep read with pages that came back inline is marked as partial
+tests/test-session-recap.sh msys-ci a week with no partial deep read says only the count
+tests/test-session-recap.sh msys-ci deep tool calls roll up per MCP server, with the sessions that used it
+tests/test-session-recap.sh msys-ci a week with no MCP call says none
+tests/test-session-recap.sh msys-ci a thread active after to takes the window's last week, not the one before
+
+# tests/test-session-start.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-session-start.sh msys-ci Drift: the line names the project's synced version and commit and the template's version
+tests/test-session-start.sh msys-ci Drift: the cached path names the template's version too
+
+# tests/test-task-registry-cli.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-task-registry-cli.sh msys-ci upsert separator title: the row breaks the title's dash and keeps title and summary apart
+
+# tests/test-task-registry-regressions-github.sh: CI run after the master merge, cause not yet diagnosed — #129
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: an open native blocker is read into depends_on
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: link_parent makes a native sub-issue
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the rendered link names both ends and says it is native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the sub-issue POST names the child by its integer REST id
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a child already under the parent is reported native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a child already under the parent costs no second sub-issue write
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: an update never copies native links into the body's metadata
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: with no sub-issues the link is declared non-native
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the fallback writes the parent as metadata
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: the fallback writes only the parent, never the native blockers it read
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a refusal other than 404 raises instead of falling back
+tests/test-task-registry-regressions-github.sh msys-ci GitHub: a refused sub-issue write leaves the body untouched

@@ -1,0 +1,19 @@
+{
+  "base_sha": "b3591dbf8841469420c1146f37988288b088b373",
+  "branch": "Joaovsales/quality-gate-feedback-lens",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": null,
+  "recorded_at": "2026-12-22T23:09:49Z",
+  "run_id": "Joaovsales-quality-gate-feedback-lens-b3591dbf8841",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "65ccca72-8589-463f-bc90-63a9dcf2c1c5"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

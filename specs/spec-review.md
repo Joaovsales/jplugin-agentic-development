@@ -86,7 +86,7 @@ inventive-catalyst reviewers, and vendoring any upstream file.
 | The gate | a finding the author left `open` — every MUST-FIX it did not apply, and any lesser finding it puts to the user — or a review that did not run leaves an `open` row | user | `spec_review.py record` refuses a blocking answer with no `open` row; one fixture per cause |
 | No silent pass | a review with no verified report is recorded `not run`, never as zero findings; a missing `finding-model.md` is a review that did not run; there is no inline review | user | fixture: an outcome with `"dispatch": "inline"` is refused; the skill's not-run causes are pinned as wording |
 | A settled decision is not overridden | a finding whose fix would change what a `settled` § Decisions row decides is never applied: a MUST-FIX is `open`, and a lesser finding is declined naming the row or put to the user | inferred | pinned as skill wording in `tests/test-spec-review.sh` |
-| `/quality-gate` keeps its behaviour | `receipt.py` and the gate's five lenses accept and refuse what they do today. Its policy hash changes once, because `review_evidence.py` is a policy file, so a branch open when this merges needs one full gate run | inferred | `tests/test-quality-receipt.sh` passes unedited apart from its new cases |
+| `/quality-gate` keeps its behaviour | `receipt.py` and the gate's six lenses accept and refuse what they do today. Its policy hash changes once, because `review_evidence.py` is a policy file, so a branch open when this merges needs one full gate run | inferred | `tests/test-quality-receipt.sh` passes unedited apart from its new cases |
 | Planner steps keep their numbers | no existing step of `/plan` or `/system-design-planning` is renumbered, and the line that invokes `/slice` still starts with the word Invoke | inferred — `tests/test-doc-conventions.sh:654` and `:1136` pin the line start | those assertions keep passing |
 | A spec with no record keeps working | `/slice`, `plan_render.py` and spec reconciliation behave as today for a spec that was never reviewed | inferred | existing suites |
 | The record is not a spec | spec reconciliation never collects `specs/<feature>.review.md` as a spec | inferred — `spec-reconcile.py:261-271` | new assertion in `tests/test-living-spec-reconciliation.sh` |
@@ -239,7 +239,7 @@ The outcome file lives outside the worktree and is one of two shapes:
 |--------|----------|
 | Interface | `verify_review(review, nonce, unresolved, lenses=LENSES)`; every check that names a lens reads the set it was given |
 | Added | `review_findings(text, lenses)` returns each finding's number, its four axes and its lens for an output that keeps the contract |
-| Unchanged | `receipt.py` calls `verify_review` as it does today and gets the gate's five lenses |
+| Unchanged | `receipt.py` calls `verify_review` as it does today and gets the gate's six lenses |
 
 ### Planner call sites
 

@@ -1,0 +1,94 @@
+name: tests-windows
+
+# Runs the same bash test suite as tests.yml on Windows: Git Bash (the runner's
+# `bash` shell) with a native Python from actions/setup-python, so the
+# Windows-only branches in tests/lib.sh and the msys* rows of
+# tests/expected-failures.txt run somewhere other than a dev laptop (#130).
+#
+# Its own workflow, not a job in tests.yml, so the paths-ignore below skips
+# docs-only changes for Windows alone; the Linux suite still runs on every PR.
+# The ignore list is AGENTS.md's `Docs only:` line. Not a required check until
+# it is green; standard hosted runners are free on a public repository.
+#
+# Checkout: core.autocrlf is turned off before the checkout, so the scripts
+# keep LF endings the way Linux sees them. fetch-depth 0 for the same reason
+# as tests.yml (install.sh reads history). REQUIRE_ALL is not set: the checks
+# Windows cannot run (symlinks, chmod 000, a PTY, POSIX signals, Linux
+# containers) print SKIP here and are enforced on Linux, where REQUIRE_ALL=1.
+# The plan page's browser check runs here too (REQUIRE_BROWSER=1), with
+# chromium cached under %LOCALAPPDATA%. Known Windows failures are the msys*
+# rows of tests/expected-failures.txt, so the job is red only on a new one.
+# The full log is uploaded as an artifact whatever the outcome.
+
+on:
+  pull_request:
+    paths-ignore: ["README.md", "docs/**", "specs/**"]
+  push:
+    branches: [master]
+    paths-ignore: ["README.md", "docs/**", "specs/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-windows-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_VERSION: "1.48.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache the chromium download
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install playwright and chromium
+        run: |
+          python -m pip install playwright==${PLAYWRIGHT_VERSION}
+          python -m playwright install chromium
+      - name: Record tool versions
+        run: |
+          echo "OSTYPE=$OSTYPE"
+          bash --version | head -1
+          git --version
+          python --version
+          command -v python3 py || true
+          uname -a
+          nproc
+      - name: Run test suite
+        env:
+          REQUIRE_BROWSER: "1"
+          # The runner has a Docker daemon (Windows containers), and run.sh
+          # moves a Git Bash run into a Linux container when one answers.
+          # Native is the point of this job.
+          TEST_IN_DOCKER: "0"
+          # Git for Windows' bash 5.3 reports OSTYPE=cygwin, which no row of
+          # tests/expected-failures.txt names. msys-ci matches the msys* rows
+          # and not the dev-host-only msys rows.
+          TEST_PLATFORM: msys-ci
+          # Every spawn is slow under Git Bash; the 300 s default kills files
+          # that finish in a fraction of that on Linux.
+          TEST_FILE_TIMEOUT: "900"
+        run: bash tests/run.sh 2>&1 | tee windows-suite.log
+      - name: Upload the full log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-suite-log
+          path: windows-suite.log
+          retention-days: 30

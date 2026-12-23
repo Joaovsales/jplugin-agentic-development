@@ -7,8 +7,8 @@ argument-hint: ""
 # /build — Autonomous Build Orchestrator
 
 Build every open slice of `tasks/plans/<feature>.md`, from a green baseline to a report `/wrap-up-session` can close.
-A slice closes on evidence: every acceptance criterion has a passing test. The build does not pause for the user
-between slices, because the build prompt already authorized the whole plan; it stops only where a step below says so.
+A slice closes on evidence: every acceptance criterion has a passing test. The build does not pause between slices;
+it stops only where a step below says so.
 
 ## Rules without a condition
 
@@ -38,7 +38,7 @@ is met only when its own direct proof passes.
 or it restates a hypothesis a `Tried` line already ruled out. A verifier that returns GO from reading the source,
 while no new behaviour was shown, is a stall too.
 
-**A failed attempt leaves one line on disk**, under its slice heading in the plan file, so nobody re-derives it:
+**A failed attempt leaves one line on disk**, under its slice heading in the plan file:
 
 ```
 > Tried: <hypothesis> | change <what changed> | proof <command> | showed <what the proof showed> | owner <product|verifier|environment|external>
@@ -80,7 +80,7 @@ blocker line. A stall after the reset ends the work with this line under the sli
 
 ## Step 0.5 — Isolation
 
-`/build` runs in a git worktree, so another session's checkout in the same clone cannot rewrite its files. Enter one before the baseline — through the harness's own worktree tool (`EnterWorktree` on Claude Code;
+`/build` runs in a git worktree, so another session's checkout cannot rewrite its files. Enter one before the baseline — through the harness's own worktree tool (`EnterWorktree` on Claude Code;
 this skill instructing it is what authorises that tool) or `<this skill>/scripts/bootstrap-worktree.sh <branch>` —
 unless one of these holds, and then say so in one line:
 
@@ -88,14 +88,13 @@ unless one of these holds, and then say so in one line:
   with `--git-common-dir` print different paths.
 - The session runs in a container provisioned for it alone: on Claude Code, `CLAUDE_CODE_REMOTE` is set.
 
-Do not use a bare `git worktree add`: a fresh worktree has no dependencies and no environment files (`node_modules`,
+Do not use a bare `git worktree add`: a fresh worktree has no dependencies or environment files (`node_modules`,
 `.env*`), so a suite that gates on them **skips** those tests and reports green. The script links both. Count the tests, not the exit code.
 
-The spec, the plan file, the plan page (`specs/<feature>.plan.html`) and the review record
-(`specs/<feature>.review.md`) travel with the build. When any of them is uncommitted in the main checkout, tracked or
-not, run `git stash push --include-untracked -- <those of the four that exist>` before entering and `git stash pop`
-in the worktree, leaving the main checkout without them. `/wrap-up-session` § *Worktree integration* merges and
-removes the worktree.
+The spec, plan file, plan page (`specs/<feature>.plan.html`) and review record (`specs/<feature>.review.md`) travel
+with the build. When any is uncommitted in the main checkout, tracked or not, run
+`git stash push --include-untracked -- <those that exist>` before entering and `git stash pop` in the worktree.
+`/wrap-up-session` § *Worktree integration* merges and removes the worktree.
 
 ## Pre-Flight Checks
 
@@ -122,14 +121,14 @@ removes the worktree.
    | `integration` | API endpoints, DB queries, service calls, background jobs | integration test passes against the real service |
    | `user-facing` | anything a user sees or clicks | E2E walkthrough via `/verify-evidence --scope e2e`: an entry in `tasks/e2e-log.md` for the current commit |
 
-**Wait once.** Launch full, affected, and targeted test commands through `cached-suite.sh -- <command>` and wait for
+**Wait once.** Launch full, affected, and targeted tests through `cached-suite.sh -- <command>` and wait for
 each one as `<this skill>/../../references/waiting.md` says; a refusal is not a test result: it is a wait, not an attempt
 (§ *When the evidence stops changing*). The wrapper waits for the running suite of this clone.
 
 ### Pre-Flight: Link the Feature Issue
 
-The build prompt authorizes what the planning session could not: linking the feature issue, once. Run `python3 <this skill>/../slice/scripts/slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md`
-and act on the first word of its `link:` line. Only `unlinked <id>` runs one upsert, of the printed `<id>`; `issue`,
+The build prompt authorizes linking the feature issue, once. Run `python3 <this skill>/../slice/scripts/slice.py link --plan tasks/plans/<feature>.md --spec specs/<feature>.md`
+and act on the first word of its `link:` line. Only `unlinked <id>` runs one upsert; `issue`,
 `linked`, `legacy` and `none` need nothing, and exit 2 is a malformed link to stop on and report:
 
 ```bash
@@ -158,22 +157,20 @@ is dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiti
 between them is a plan defect, serialized in table order and reported.
 
 **Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it re-reads what this session holds. Delegate only
-when it buys something — **parallelism**: two or more ready slices are disjoint; or **context**: building here would
-crowd out what the rest of the build needs, as in a build run in the session that planned it
-(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair, runs here in table order. Verification stays central either way.
-Without sub-agents, disjoint slices run one at a time and the build says so in one line. The fresh-context reviewer in `/quality-gate` stays a dispatch, for independence.
+when it buys something — **parallelism** (disjoint ready slices) or **context** (building here would crowd out what the rest of
+the build needs, as in the session that planned it:
+`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair, runs here in table order. Verification stays central either way.
+Without sub-agents, disjoint slices run one at a time and the build says so in one line. The fresh-context reviewer in `/quality-gate` stays a dispatch.
 
-- Read `<this skill>/references/parallel-dispatch.md` when `slice.py ready` names two or more disjoint slices, or when
-  building a slice here would crowd out the context the rest of the build needs.
-- Read `<this skill>/references/candidates.md` when a slice heading carries a `> Candidates: <N>` line, which asks for
-  N competing builds of that slice.
+- Read `<this skill>/references/parallel-dispatch.md` when `slice.py ready` names two or more disjoint slices, or
+  when delegating for context.
+- Read `<this skill>/references/candidates.md` when a slice heading carries a `> Candidates: <N>` line.
 - Read `<this skill>/references/resume.md` when an open slice header's last `> Dispatched:` line has no `returned`.
 
 Before each slice starts (once per parallel batch), record the **gate base** with
 `python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot` (`<this skill>/references/gate-integrity.md`)
 and write it under the slice's section as its own blockquote, `> Dispatched: attempt <k> · gate base <tree> · <UTC time>`,
-adding `· worktree <path>` for a dispatch with worktree isolation, because it is the only record of an in-flight slice
-that survives a crash. `<k>` counts the slice's `Dispatched` lines; a Step 3 repair adds its own. When the attempt returns, append ` · returned <UTC time>`. `references/run-ledger.md` (*Counting `attempts`*) counts these lines.
+adding `· worktree <path>` for a dispatch with worktree isolation. `<k>` counts the slice's `Dispatched` lines; a Step 3 repair adds its own. When the attempt returns, append ` · returned <UTC time>`. `references/run-ledger.md` (*Counting `attempts`*) counts these lines.
 
 ### Step 1 — Implement the Slice
 
@@ -200,14 +197,26 @@ and names the test that exercises it; a criterion with no test is fixed (or sent
 
 Fix a failing criterion with the full failure context — here, or through a Builder-tier `debug` dispatch when the
 slice was delegated; § *When the evidence stops changing* bounds it. A dispatch that returns `stalled:` under
-`## Not finished` stopped at its first stall: write its `Tried` lines and own the one reset. The affected-test command
-runs once, at Slice Close, the only place a header is marked `[x]`.
+`## Not finished` stopped at its first stall: write its `Tried` lines and own the one reset.
+
+### Step 4 — Static Self-Review
+
+In this context (no dispatch), record `<pre-tree>` with
+`python3 <this skill>/../quality-gate/scripts/gate-integrity.py --snapshot`, then:
+
+> Review your complete body of work. Identify missed opportunities for simplicity and apply them.
+> Reuse code that makes sense to be shared. Remove code that is now dead. Find leftovers from
+> previous attempts. Find shortcuts you took.
+
+Re-run the affected tests and measure the edits as `<this skill>/references/self-review-and-diffstat.md` says. Over ~20%
+of the slice's lines, or any file outside its Surface, takes Step 1's blocked exit with that file's `> Blocked:` line,
+which reaches the human in the Phase 6 report.
 
 ### Slice Close
 
 Slice Close fires when the slice's work returns with every acceptance criterion of the slice exercised by a passing
 test, and each `Test first` criterion run through `/tdd`. The slice boundary is the checkpoint, in this order: run
-`slice_outcome.py` and the two checks below; write the handover; on exit 0 only, mark the header `[x]`; log
+`slice_outcome.py` and the checks below; write the handover; on exit 0 only, mark the header `[x]`; log
 `✓ slice <n> — <one-line summary>`.
 
 ```bash
@@ -216,7 +225,7 @@ python3 <this skill>/scripts/slice_outcome.py --agent <true|false|unknown> \
   -- <this skill>/scripts/cached-suite.sh -- <affected-test command>
 ```
 
-`check` prints `undeclared: <paths>` and `untouched: <globs>` against the slice's surface, for the handover; it
+`check` prints `undeclared: <paths>` and `untouched: <globs>` for the handover; it
 stops nothing (exit 2 is bad input). `slice_outcome.py` runs the affected-test command itself. `--agent` is the implementer's claim (`true` all green, `false` any under `## Not finished`, `unknown` no usable
 report). `verification_result` is the script's own
 run, so a sub-agent's quoted test output never closes a slice. Only exit 0 (`slice_result=True SUCCEEDED`) closes it:
@@ -227,6 +236,8 @@ the check can run.
 against the slice's gate base, never the session base SHA; a parallel batch passes `--slice` once per slice.
 Exit 1 (`GATE_TAMPERED`) stops the slice: the header stays `[ ]`, the handover records `unfinished: GATE_TAMPERED <paths>`.
 Exit 3 goes on `> Surface:` as `gate integrity: not checked — <reason>`, never as clean (`references/gate-integrity.md`).
+
+`python3 <this skill>/scripts/diff_stat.py --base <gate-base>` goes on `> Surface:`; it gates nothing.
 
 Write a `> Handover:` blockquote under the slice heading, after its rows and above any `> [AMBIGUITY]` lines already there — two to five lines, each with its own prefix:
 
@@ -247,7 +258,7 @@ or open a remainder slice. A header marked `[x]` with no `> Handover:` is the **
 (`bash <this skill>/../../hooks/pre-compact.sh </dev/null`), then re-run `slice.py ready`.
 
 **Slice status**: a new block's header carries no task id; its status lives in the one feature issue (pre-flight links
-it, `/wrap-up-session` closes it). A status write goes through `/task-registry`, never `gh`.
+it, `/wrap-up-session` closes it). Status goes through `/task-registry`, never `gh`.
 
 ### Legacy block
 
