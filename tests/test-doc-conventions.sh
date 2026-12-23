@@ -731,8 +731,8 @@ for tree in .agents; do
     "PlanReuse($tree): pre-flight opens with the inward check"
   assert_prose_contains "$P" 'HEAD..@{upstream}' \
     "PlanReuse($tree): stale-clone check is named as a command"
-  assert_prose_contains "$P" 'gh pr list --state merged' \
-    "PlanReuse($tree): recently merged PRs are consulted"
+  assert_file_not_matches "$P" 'gh pr list --state merged|STOP and|verify with `ls specs/`|\*\*Forbidden' \
+    "PlanReuse($tree): no merged-PR ritual or guard prose (#671)"
   assert_prose_contains "$P" 'before any outward search' \
     "PlanReuse($tree): inward-before-outward ordering is stated"
 done
