@@ -89,12 +89,12 @@ assert_prose_contains "$TDD" "**Returns** when every criterion has a test that f
   "AC5: for the criteria it is given, /tdd still returns only on a test that failed first"
 
 # --- AC6: no other statement of the workflow says every criterion is test-first
-STEP4="$(printf '%s' "$BLOCK" | grep -oE '3\. \*\*Build \(fresh session\)\*\*.*4\. \*\*Wrap up\*\*')"
-assert_not_contains "$STEP4" "Each task: failing test" "AC6: AGENTS.md step 4 drops 'Each task: failing test'"
-assert_contains "$STEP4" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
-  "AC6: AGENTS.md step 4 closes a slice on passing tests, test-first only where marked"
-assert_contains "$STEP4" "Every slice closes with the affected-test command, a surface check" \
-  "AC6: AGENTS.md step 4 closes a slice on its tests, not on the declared checks"
+STEP3="$(printf '%s' "$BLOCK" | grep -oE '3\. \*\*Build \(fresh session\)\*\*.*4\. \*\*Wrap up\*\*')"
+assert_not_contains "$STEP3" "Each task: failing test" "AC6: AGENTS.md step 3 drops 'Each task: failing test'"
+assert_contains "$STEP3" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
+  "AC6: AGENTS.md step 3 closes a slice on passing tests, test-first only where marked"
+assert_contains "$STEP3" "Every slice closes with the affected-test command, a surface check" \
+  "AC6: AGENTS.md step 3 closes a slice on its tests, not on the declared checks"
 README="$(under_test README.md)"
 assert_file_not_matches "$README" 'No production code without a failing test first' \
   "AC6: README's Iron Laws list drops the universal TDD law"

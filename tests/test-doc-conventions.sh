@@ -1071,10 +1071,10 @@ fc_specs="$(grep -rn -e 'slice.*--file' specs --exclude='aposd-first-build.*' --
 assert_eq "" "$fc_specs" "filing-callers: no build prompt under specs/ names the removed /slice --file"
 assert_prose_contains AGENTS.md 'three named exceptions' \
   "pipelines: AGENTS.md's named-exceptions sentence counts three"
-# specs/lane-plan-handover.md AC5: step 3 names all three exceptions and cites the section.
+# specs/lane-plan-handover.md AC5: step 2 (was 3) names all three exceptions and cites the section.
 for token in '`/auto-push`' '`/yolo`' "unattended lane run" "Crossing the plan handover"; do
   assert_prose_contains AGENTS.md "$token" \
-    "pipelines: AGENTS.md step 3 names $token among the named exceptions"
+    "pipelines: AGENTS.md step 2 names $token among the named exceptions"
 done
 
 # --- design-planning: /system-design-planning interviews and hands off instead of filing ---
@@ -1642,7 +1642,7 @@ flat_handovers="$(flatten "$CA_FILE")"
 assert_precedes "$flat_handovers" '## Handovers' 'pr_linkage.py check' \
   "wrap-up: ## Handovers section appears before the linkage check"
 
-# --- workflow: AGENTS.md § Workflow steps 2-4 after the build prompt replaced the y gate
+# --- workflow: AGENTS.md § Workflow steps 1-3 after the build prompt replaced the y gate
 # specs/plan-slices-and-handover.md AC14. The planner interviews, slices and
 # hands over; the fresh session the build prompt starts files and builds. The
 # pins are the vocabulary a reader needs to find the skills, the two retired
@@ -2151,7 +2151,7 @@ assert_file_not_matches "$BUILD_SKILL" 'Steps 1–4' "build: no stale Steps 1–
 assert_not_contains "$(cat .agents/skills/build/references/harness-dispatch.md)" "Design-mode" \
   "revert: harness-dispatch carries no design-mode section"
 assert_not_contains "$(cat AGENTS.md)" "stub → Write → freeze → implement" \
-  "revert: AGENTS.md Workflow step 4 names no design-mode loop"
+  "revert: AGENTS.md Workflow step 3 names no design-mode loop"
 
 # --- slice 12: test adequacy, now the gate's tests lens (AC14, #507) ---------
 # The test-adequacy review is the one reviewer's tests lens.
