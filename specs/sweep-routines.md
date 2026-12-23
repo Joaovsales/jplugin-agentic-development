@@ -28,6 +28,8 @@ implementation_paths:
   - tests/test-task-escalation.sh
 ---
 
+> **Amended** by `specs/tracker-owned-index.md` (2026-12-22): the step ledger lives in the host's own checklist (TodoWrite, `update_plan`, Pi's todo), not `tasks/todo.md`.
+
 # Sweep routines: `janitor` and `architect`
 
 Supersedes `specs/auto-improve-findings-to-registry.md`, whose upsert wiring
@@ -97,7 +99,7 @@ Seven steps. Steps 3 and 4 differ per lens and live in
 `references/lens-<name>.md`; the rest is shared.
 
 1. **Doctor.** Spine step 1 again (idempotent), plus clean tree and recorded
-   `HEAD` sha. Write the step ledger rows into `tasks/todo.md`.
+   `HEAD` sha. Keep the step ledger in the host's own checklist.
 2. **Read the backlog.** Read it through `/task-registry` (`show` per open
    index row — there is no bulk read) and load every open task's title, summary,
    and evidence. This is the dedupe set. No `gh issue list`, no direct tracker
@@ -180,7 +182,7 @@ Sections, all mandatory, `none` written explicitly when empty:
    `publication pending (<reason>)`.
 4. **Unverified** — candidates below the filing bar and why.
 5. **Independence** — the single-witness statement.
-6. **Step ledger** — the same rows written to `tasks/todo.md`.
+6. **Step ledger** — the host checklist's items, ticked.
 
 A clean sweep still writes the record and still opens the PR: the record is the
 only place "every mapped feature was driven and nothing failed" is stated.

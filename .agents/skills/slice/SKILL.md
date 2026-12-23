@@ -77,7 +77,7 @@ or a contract another slice builds against. Leave the rest to the builder.
 ### 4. Write the plan block into `tasks/plans/<feature>.md`
 
 One file per feature, holding exactly one block: a new path per feature cannot
-conflict with another branch's plan, as appending to `tasks/todo.md` did.
+conflict with another branch's plan, as appending to one shared index file did.
 `<feature>` is the spec's file name without `.md`; a plan with no spec takes its
 title slug plus `-<sha>`, the 7-character `HEAD` sha. The file stays after its
 last row is `[x]`.

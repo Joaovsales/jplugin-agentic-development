@@ -8,8 +8,8 @@ spec: specs/single-instruction-file.md
 evidence: design: specs/single-instruction-file.md § Build order, slice 4
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-22
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -19,3 +19,7 @@ Slice 4/6: sync-managed-block.py --migrate moves everything but the five generic
 
 - [ ] --migrate moves the pointer, the targets table and a team section in order, leaves the five generic sections, exits 2 on a doubled targets table with project.md intact, and re-runs as nothing to move
 - [ ] a template commit touching only text below the end marker produces no drift line
+
+## Closed 2026-12-23
+
+Its slice header in the plan file is `[x]`; this record still said open.

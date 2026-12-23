@@ -14,12 +14,15 @@
 ; github | local. Omit the key entirely to auto-select:
 ; GitHub when a GitHub remote and an authenticated `gh` both exist, else local.
 ; No tracker is ever selected implicitly beyond those two.
+; Declaring `github` here also makes the issues the task index: no
+; tasks/todo.md is written; § Reading work below says how to read open work.
 provider = github
 
 ; GitHub: owner/name. Omitted means "ask gh for the current repo".
 repository = my-org/my-repo
 
-; Paths. Defaults shown.
+; Paths. Defaults shown. `index` is the file index, used unless the
+; provider is declared `github` above.
 index = tasks/todo.md
 backlog = tasks/backlog.md
 local_detail_dir = tasks/details
@@ -159,6 +162,41 @@ build = /build, /quality-gate, /wrap-up-session
 ; blocked = label:blocked
 
 ```
+
+## Reading work
+
+Session hooks and agents read open work from what this section says, so
+keep it to the commands this project uses.
+
+**Under `provider = github`** (the issues are the index). Read open work with plain `gh api` calls; no script stands in between. They are
+REST on purpose: `gh issue list` and `gh issue view` go through GraphQL, which
+some sessions refuse. The issues endpoint returns pull requests too, so the
+list drops them.
+
+```bash
+R=my-org/my-repo
+# Open work
+gh api "repos/$R/issues?state=open&per_page=100" --jq '.[] | select(.pull_request|not) | "#\(.number) \(.title) [\([.labels[].name]|join(","))]"'
+# Open work of one kind: add &labels=bug (any label) to the URL above
+# One task
+gh api "repos/$R/issues/<n>" --jq '{title,state,labels:[.labels[].name],body}'
+# What blocks it, and its sub-issues
+gh api "repos/$R/issues/<n>/dependencies/blocked_by" --jq '.[] | "#\(.number) \(.state) \(.title)"'
+gh api "repos/$R/issues/<n>/sub_issues" --jq '.[] | "#\(.number) \(.state) \(.title)"'
+# Tasks not published yet
+grep -lE '^- status: (open|in_progress|blocked)$' tasks/details/*.md
+```
+
+Past 100 open issues, add `&page=2` and so on.
+
+**Otherwise** (the file index): open rows are the `[ ]` and `[~]` lines of
+`tasks/todo.md` and of the plan files.
+
+```bash
+grep -nE '^[[:space:]]*(- )?\[[ ~]\]' tasks/todo.md tasks/plans/*.md
+```
+
+One task's full record: `python3 <jplugin root>/skills/task-registry/scripts/task-registry.py show <task-id>`.
 
 ## Credentials
 

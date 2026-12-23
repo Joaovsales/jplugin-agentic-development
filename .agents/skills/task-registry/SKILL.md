@@ -1,7 +1,7 @@
 ---
 name: task-registry
 description: Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine.
-argument-hint: "[show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|escalate <task-reference>|closes <pull-request>]"
+argument-hint: "[list|retire-index|show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|escalate <task-reference>|closes <pull-request>]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -21,6 +21,14 @@ to no plan, and every plan file under `tasks/plans/`, which holds its feature ro
 and the rows a session added while that plan was active. An update edits the row
 in the file that holds it. An id found in two files refuses the index, as a
 malformed row does.
+
+**Under a declared GitHub provider the tracker is the index.** A project whose
+configuration says `provider = github` keeps no `tasks/todo.md`: open work is the
+repository's open issues, and a task that cannot be published yet is its
+`tasks/details/<id>.md` file alone, with no row anywhere. Plan files keep only
+their feature row. An auto-detected GitHub provider keeps the file, because
+detection follows whichever `gh` login the machine has. Readers follow the tracker doc's § *Reading work*, which holds the
+commands for the index this project has.
 
 ## Iron Laws
 
@@ -66,6 +74,7 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | Command | Reads | Local writes | External writes |
 |---------|-------|--------------|-----------------|
 | `doctor` | provider | no | no |
+| `retire-index` | `tasks/todo.md` + the issues its rows link | `--apply`: pending records, deletes the file | no |
 | `show` | one task | no | no |
 | `upsert` | one task | `--apply` only | `--apply` (+ approval) |
 | `selectors` | config + provider labels | no | no |
@@ -84,6 +93,32 @@ clear — a usage error, a contradictory `[routines]` block, or a selector label
 the tracker does not have. Everything else that yields no routine to start —
 an unknown reference, a closed issue, a tracker that did not answer — exits `1`.
 A nightly wrapper pages on `2` and does not on `1`.
+
+### Reading open work
+
+There is no `list` command. Open work is read as the project's tracker doc
+(`docs/task-tracking.md`, or the path `AGENTS.md` points to) says in
+§ *Reading work*: plain `gh api` calls under a declared GitHub provider, the
+`[ ]` and `[~]` rows of `tasks/todo.md` and the plan files otherwise. Start
+from `templates/task-tracking.md` § *Reading work*. A record in `tasks/details/`
+is pending when its status is open, in progress or blocked and no row marks it
+done or links its issue; every other details file is history.
+
+### `retire-index` — drop a leftover `tasks/todo.md` under a declared GitHub provider
+
+A one-shot for a project that declared `provider = github` while it still had a
+`tasks/todo.md`. Every open row survives: a row linked to an open issue is
+already the index, a row whose issue is closed is reported as
+`drift: <id> row open, #N closed` (the issue owns status), a row with a local
+record keeps its `tasks/details/<id>.md` as the pending record, and a plain row
+gets a pending record written first. A record whose own status still says open
+while its row says done is closed to match, since the row is about to go. Done
+and cancelled rows, lane blocks and headings go with the file; the report prints
+the sha `git show <sha>:tasks/todo.md` recovers them from. Dry run by default;
+`--apply` writes and deletes. Exit `2` when the provider is not declared GitHub
+or the file has uncommitted changes, `1` when the tracker cannot be read (before
+any write), and a second run prints `nothing to do`. `doctor` and `/sync` name
+the command when the file is left over; neither runs it.
 
 ### `escalate` — hand unresolved investigation back to a human
 
@@ -202,6 +237,14 @@ A new row goes to `tasks/todo.md` unless the caller names the active plan file
 with `--plan tasks/plans/<feature>.md`; a `--plan` that names no plan file is
 refused. Rows a session adds while a plan is active, such as deferrals, take
 `--plan`, so two branches building two plans never append to the same file.
+
+Under a tracker index `upsert` adds no row anywhere: it writes the issue, or the
+pending `tasks/details/<id>.md` when publication needs approval or the tracker
+is unreachable, and only refreshes a row that already holds the id (a plan's
+feature row). With `--plan`, a published task becomes a sub-issue of the plan's
+feature issue (its `> Issue:` line or linked feature row). A pending task that
+publishes later is created from its record's body, and the record is deleted
+once the issue reads back, so no task is both published and pending.
 
 Omit `--summary` to keep the summary on an existing task update. Supply
 `--summary ''` to clear the index summary. When an update rewrites the row,

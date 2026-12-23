@@ -82,4 +82,4 @@ Work through each changed file and check:
 ## On Failure
 
 Fix all HIGH and MEDIUM issues immediately. Do not commit until the scan passes.
-For LOW issues: document them and create follow-up tasks in `tasks/todo.md`.
+For LOW issues: document them and record follow-up tasks with `task-registry upsert`.

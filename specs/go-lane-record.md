@@ -11,9 +11,11 @@ implementation_paths:
 
 > Issue #536. Contract it extends: `specs/run-ledger.md` § Entities.
 
+> **Amended** by `specs/tracker-owned-index.md` (2026-12-22): lane blocks moved from `tasks/todo.md` to `tasks/lanes/<branch-slug>.md`, under every provider; this spec now says so.
+
 ## Behavior
 
-`/go` already writes one prose lane block per invocation to `tasks/todo.md`.
+`/go` writes one prose lane block per invocation to `tasks/lanes/<branch-slug>.md`.
 Directly under its `## Lane:` heading the block now carries one machine-readable
 key line:
 
@@ -24,7 +26,7 @@ key line:
 ```
 
 `/wrap-up-session` records every run with `run_ledger.py record`. It now also
-passes `--lane-from tasks/todo.md`, and `record` stores the `lane` of the newest
+passes `--lane-from tasks/lanes/<branch-slug>.md`, and `record` stores the `lane` of the newest
 key line the branch added to that file since `--base` (the working tree against
 the fork point, so a block not yet committed counts too). The run record then
 carries `lane` next to its PR, sessions and slices, so stats per lane read one
@@ -53,7 +55,7 @@ knows it.
 - No key line added on the branch (a build session started from a build prompt,
   a routine, a session that never ran `/go`): `record` keeps the stored lane, or
   writes none. Never a guessed lane.
-- Old lane blocks from merged branches are in `tasks/todo.md` but not in the
+- Old lane blocks from merged branches are in their own lane files, not in the
   diff against the fork point, so they never leak into this run.
 - Two `/go` calls on one branch: the newer block's lane wins.
 - `--lane-from` outside a git work tree, or a path git cannot diff: refused
@@ -75,7 +77,7 @@ knows it.
 - AC1: `/go` § *2. Record* shows the key line under the heading and states its format, and that example line is the one `record --lane-from` reads. (`tests/test-run-ledger.sh`)
 - AC2: `record --lane-from PATH --base B` stores the lane of the newest key line added since `B`, ignores key lines already present at `B`, and keeps the stored lane when none was added. (`tests/test-run-ledger.sh`)
 - AC3: `record --lane NAME` stores `NAME`; an invalid name, or both options, exit 2; a stored invalid `lane` is refused on load. (`tests/test-run-ledger.sh`)
-- AC4: `/wrap-up-session`'s record call and `build/references/run-ledger.md` pass `--lane-from tasks/todo.md`. (`tests/test-run-ledger.sh` doc pin)
+- AC4: `/wrap-up-session`'s record call and `build/references/run-ledger.md` pass `--lane-from tasks/lanes/<branch-slug>.md`. (`tests/test-run-ledger.sh` doc pin)
 
 ## Implementation Paths
 

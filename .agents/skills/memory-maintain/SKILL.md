@@ -26,8 +26,8 @@ Runs on **every** invocation (each wrap-up). Bounded work only:
 - Check `tasks/concepts.md` for a `> Sweep: pending` marker line (cheap grep).
   If present, run **Phase 0** now — the bootstrap sweep fires on the first
   invocation that sees the marker, never waiting for the heavy-pass gate.
-- Check `tasks/todo.md` for a legacy `<!-- route-lane:begin -->` block (cheap
-  grep) — the old router's lane record, written as checkbox rows that nothing
+- Check the index file `task-registry doctor` names on its `index:` line, when
+  it exists, for a legacy `<!-- route-lane:begin -->` block (cheap grep) — the old router's lane record, written as checkbox rows that nothing
   ticks after the push. Rewrite each block to the `/go` lane format
   (`/go` § *2. Record*): the `## Routed lane — <name>` heading becomes
   `## Lane: <name>`, each `[x]`/`[ ]`/`[~]` row becomes a numbered line with its

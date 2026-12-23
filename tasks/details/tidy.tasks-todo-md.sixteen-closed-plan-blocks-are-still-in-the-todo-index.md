@@ -11,9 +11,9 @@ evidence: discovered: tidy 2026-09-16 @ 80e265c
 proposed-fix: Move each fully-checked plan block into tasks/history.md under its own session heading, leaving the open rows and the two newest session summaries in the index.
 <!-- task-registry:end -->
 
-- status: open
+- status: done
 - labels: documentation, next
-- updated: 2026-09-16
+- updated: 2026-12-22
 
 ## Summary
 

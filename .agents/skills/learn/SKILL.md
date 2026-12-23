@@ -18,7 +18,7 @@ under `tasks/solutions/<category>/<slug>.md`, plus one narrative entry in
 
 ### 1. Review the Session
 - Run `git log --oneline -10` to see what changed
-- Read `tasks/todo.md` to see what was completed
+- Read the task index (the tracker doc's § *Reading work*) and the active plan file to see what was completed
 - Recall any corrections the user made or surprises encountered
 
 ### 2. Extract 1–5 Learnings

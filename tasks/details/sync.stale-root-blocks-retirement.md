@@ -8,8 +8,8 @@ spec: specs/sync-deterministic-retirement.md
 evidence: `if not _reaches_a_root(pattern, roots):` raising `is outside every syncable root ... it can never protect anything` in `validate_pattern` (`.agents/skills/sync/scripts/sync-retire.py`); reproduced in code review of the deterministic-retirement change — a project sync-keep naming `.claude/browsers/**` against a template whose doc block no longer declares that root exits 1 and retires nothing at all, revision: Joaovsales/sync-is-non-deterministic-retired-vs-project-spe @ HEAD
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-04
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -30,3 +30,7 @@ Raised as `owner: human` because softening a hard failure in a tool that deletes
 ## Notes
 
 Found in the second review round of the deterministic-retirement build. Related: [[sync.retired-root-orphans]], [[sync.retire-blast-radius-cap]].
+
+## Closed 2026-12-23
+
+Fixed on master: sync-keep patterns may reach a retired root, so a pattern naming one is no longer fatal.

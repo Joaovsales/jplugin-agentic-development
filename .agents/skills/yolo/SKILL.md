@@ -213,7 +213,7 @@ The log IS the memory. A fresh context can resume the loop by reading this file 
 
 Exit cleanly when:
 
-- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md`, no plan file is open (`slice.py active` exits 0 printing nothing) and no leftover `[ ]` tasks in `tasks/todo.md`.
+- **Backlog empty**: no `[ ]` items remain in `tasks/backlog.md`, no plan file is open (`slice.py active` exits 0 printing nothing) and the tracker doc's § *Reading work* shows no open task.
 - **Iteration cap**: 10 iterations completed (prevents runaway loops). User can re-invoke `/yolo` to continue.
 
 HALT (escalate to user) when:
@@ -263,7 +263,7 @@ Next: <suggested follow-up — re-run /yolo, or /wrap-up-session if HALT, or non
 - **Called by**: User directly. Not invoked by other skills.
 - **Calls**: `/plan` (with Phase A overrides), `/build`, `/wrap-up-session` (with Phase C overrides), `/verify-evidence --scope e2e`.
 - **Pairs with**: `/auto-push` — the supervised cousin. Same pipeline, but `/plan` keeps its user-confirmation gate.
-- **Persists state via**: `tasks/yolo-idea.md`, `tasks/yolo-log.md`, `tasks/backlog.md`, `tasks/todo.md`, `tasks/plans/`, git history.
+- **Persists state via**: `tasks/yolo-idea.md`, `tasks/yolo-log.md`, `tasks/backlog.md`, the task index (the tracker doc's § *Reading work*), `tasks/plans/`, git history.
 
 ---
 

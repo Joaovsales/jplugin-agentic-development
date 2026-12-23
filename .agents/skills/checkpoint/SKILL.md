@@ -20,7 +20,7 @@ git diff --stat
 git log --oneline -5
 ```
 
-Read `tasks/todo.md` and the active plan file (`python3 <this skill>/../slice/scripts/slice.py active`
+Read the task index (the tracker doc's § *Reading work*) and the active plan file (`python3 <this skill>/../slice/scripts/slice.py active`
 prints its path, or nothing when no plan is open; exit 2 names a refusal, such as tied open plans,
 which the checkpoint records as the refusal, never as no plan) to enumerate completed vs. remaining items.
 
@@ -51,9 +51,9 @@ Create or overwrite `tasks/checkpoint.md`, keeping the `## Owner` section of the
 [paste git diff --stat output here]
 
 ## How to Resume
-1. Read this file, `tasks/todo.md` and the active plan file
+1. Read this file and the active plan file, then read open work as the tracker doc's § *Reading work* says
 2. Grep `tasks/solutions/` frontmatter for learnings relevant to the active task
-3. Continue from the first `[ ]` item in `tasks/todo.md`, then in the active plan file
+3. Continue from the active plan file's first open item, then the first open task § *Reading work* lists
 4. Obey the plan's `> Owner:` lines and the `## Owner` section; do not ask them again
 ```
 

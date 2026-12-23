@@ -81,6 +81,32 @@ assert_eq "2" "$(ls "$M/tasks/runs" | grep -c '\.json$')" "merge: both run recor
 run "$PY" "$SLICE" link --plans "$M/tasks/plans"
 assert_exit 0 "merge: the merged plan directory reads clean"
 
+printf '\n--- declared GitHub: pending records from two branches merge clean (tracker-owned-index AC3) ---\n'
+G="$(fixture_repo)"
+git -C "$G" symbolic-ref HEAD refs/heads/master
+git -C "$G" remote add origin https://github.com/fixture-owner/fixture-repo.git
+mkdir -p "$G/docs" "$G/bin" "$G/ghdata" "$G/tasks/plans"
+printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\n```\n' > "$G/docs/task-tracking.md"
+cp "$REPO/tests/fixtures/task-registry/gh" "$G/bin/gh" && chmod +x "$G/bin/gh"
+cp "$REPO/tests/fixtures/task-registry/labels.json" "$REPO/tests/fixtures/task-registry/issues.json" "$G/ghdata/"
+printf 'bin/\nghdata/\n' > "$G/.gitignore"
+: > "$G/tasks/plans/.gitkeep"
+git -C "$G" add -A && git -C "$G" commit -qm base
+for side in alpha beta; do
+  git -C "$G" checkout -q -b "pending/$side" master
+  (cd "$G" && PATH="$G/bin:$PATH" GH_MOCK_DIR="$G/ghdata" "$PY" "$REGISTRY" upsert "pending.$side" --repo "$G" \
+    --title "Pending from $side" --apply >/dev/null 2>&1) || fail "declared GitHub: the pending upsert failed on $side"
+  git -C "$G" add -A && git -C "$G" commit -qm "record $side"
+  git -C "$G" checkout -q master
+done
+assert_eq "" "$(git -C "$G" ls-tree -r --name-only pending/alpha -- tasks/todo.md)" \
+  "declared GitHub: a pending upsert writes no tasks/todo.md"
+assert_eq "tasks/details/pending.alpha.md" "$(git -C "$G" diff --name-only master pending/alpha | grep -v '^tasks/plans/')" \
+  "declared GitHub: a pending task is its details file alone"
+git -C "$G" merge -q --no-edit pending/alpha
+run git -C "$G" merge-tree --write-tree master pending/beta
+assert_exit 0 "declared GitHub: the second branch's pending record merges clean"
+
 printf '\n--- no merge driver hides a conflict GitHub would see ---\n'
 for path in tasks/todo.md tasks/plans/x.md tasks/runs/x.json; do
   attr="$(git -C "$REPO" check-attr merge -- "$path")"

@@ -8,8 +8,8 @@ spec: specs/sync-deterministic-retirement.md
 evidence: `lines.extend(_as_pattern(path) for path in plan.candidates)` in `write_candidate` (`.agents/skills/sync/scripts/sync-retire.py`) — verified output is `.agents/skills/verify-myapp/SKILL.md`, not `.agents/skills/verify-myapp/**`, revision: Joaovsales/sync-is-non-deterministic-retired-vs-project-spe @ HEAD
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-04
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -29,3 +29,7 @@ Nothing is deleted silently, so this is not a correctness defect — but the boo
 ## Notes
 
 Found in adversarial review (Pass 4), reported as advisory. Related: [[sync.retire-blast-radius-cap]].
+
+## Closed 2026-12-23
+
+Superseded: a project's own file never matches template history, so it is never removed with or without a sync-keep entry. A file added to a project-local skill later is no longer a retire candidate.

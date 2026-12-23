@@ -2549,4 +2549,20 @@ for token in "~/.pi/agent/agents/" "### The install layout and the one-time migr
   assert_file_contains PI_SETUP.md "$token" "PI_SETUP: describes the install layout — '$token'"
 done
 
+
+# --- tracker-owned-index AC8: readers name the task index, never the file -----
+# Only the registry (which owns the file index), /sync and /tidy (which detect the
+# old layout), the earlier one-shot migration and the two hooks name tasks/todo.md;
+# everything else reads open work as the tracker doc's § Reading work says.
+printf 'read tasks/todo.md for open work\n' > "$SWEEP_CTL/todo.md"
+assert_sweep_empty "AC8: no skill or reference outside the allow-list names tasks/todo.md" "$SWEEP_CTL/todo.md" \
+  -- grep -rlF \
+    --exclude-dir=task-registry --exclude-dir=__pycache__ \
+    --exclude=migrate_task_files.py \
+    "tasks/todo.md" -- \
+    $(find .agents/skills .claude/skills -mindepth 1 -maxdepth 1 -type d ! -name task-registry ! -name sync ! -name tidy | sort) \
+    .agents/references
+assert_file_contains .agents/skills/task-registry/templates/task-tracking.md "## Reading work" \
+  "AC8: the tracker doc template says how to read open work"
+
 finish

@@ -14,6 +14,8 @@ implementation_paths:
   - tests/test-task-escalation.sh
 ---
 
+> **Amended** by `specs/tracker-owned-index.md` (2026-12-22): a routine's step list is written to the PR body only; no step rows go into `tasks/todo.md`.
+
 # Spec — Category Routines
 
 > Status: implemented. `build` remains deferred to #98; see *Scope*.
@@ -59,7 +61,7 @@ Human PR review is a real backstop for bad code. It is not a backstop for an
 **absent gate**, because an absent gate leaves no trace in the diff a human reads.
 So the ledger survives as a convention rather than an engine: the routine contract
 names each routine's mandatory step list, and the routine writes that list into
-`tasks/todo.md` and into the PR body, retaining skipped rows with a reason. That
+the PR body, retaining skipped rows with a reason. That
 costs a reference document and no policy code.
 
 ### A routine is a category, and the category is one label axis
@@ -299,7 +301,6 @@ the daily unattended runner — #93 verbatim, in the highest-risk consumer.
 
 - A pull request — draft only for `plan` — whose body carries `Closes #N`
   (`Refs #N` for `plan`) and the executed step list with skip reasons.
-- The routine's step list in `tasks/todo.md`, skipped rows retained.
 - Unchanged wrap-up behavior on any branch outside the `routine/` namespace.
 
 ## Edge Cases
@@ -333,7 +334,7 @@ the daily unattended runner — #93 verbatim, in the highest-risk consumer.
   feeds the same `depends_on` path.
 - **No candidate found** — exit silently and successfully. A routine with nothing
   to do is not a failure.
-- **A mandatory step could not run** — its row stays in `tasks/todo.md` and the PR
+- **A mandatory step could not run** — its row stays in the PR
   body with `skip: <reason>`. Silent omission is the one thing that is never
   allowed.
 - **A fix investigation is inconclusive or practically blocked** — `/debug`
@@ -375,7 +376,7 @@ the daily unattended runner — #93 verbatim, in the highest-risk consumer.
       reader cannot mistake it for available. Claude Code loads it through
       the `jplugin` plugin; no copy is shipped.
 - AC9 — A routine's executed step list, with skipped rows and reasons, appears
-      in `tasks/todo.md` and in the PR body.
+      in the PR body.
 - AC10 — `/auto-improve` Phases 3, 4, and 5 name no routing engine and no
       "materialized lane"; Phase 4 names its reviewer set directly and carries the
       seven Review Dispatch Contract items; the skill still ships one PR per run.

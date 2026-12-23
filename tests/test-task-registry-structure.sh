@@ -401,7 +401,7 @@ print("unknown:", unknown_result.disposition, unknown_result.code, unknown_provi
 published_provider = FakeProvider()
 published_registry = registry_for(published_provider)
 original_sync = upsert._sync_index
-upsert._sync_index = lambda config, task: (_ for _ in ()).throw(OSError("index disk full"))
+upsert._sync_index = lambda config, task, **_: (_ for _ in ()).throw(OSError("index disk full"))
 try:
     published_result = upsert.upsert_task_result(published_registry, incoming, apply=True)
 finally:

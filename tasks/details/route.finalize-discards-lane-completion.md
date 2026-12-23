@@ -8,8 +8,8 @@ spec: none
 evidence: `finalized = _demote(...)` then `return _persist_finalized(root, finalized, demotion is not None)` in `finalize_reviewers`, and `if rewrite_lane: todo = _merge_lane(todo, decision, _render_playbook(decision))` in `_persist_finalized` (`.agents/skills/route/scripts/route_issue.py`); `_render_playbook` renders from the decision alone and has no notion of which steps are done, revision: Joaovsales/sync-is-non-deterministic-retired-vs-project-spe @ HEAD
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-05
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -60,3 +60,7 @@ dispatched later (`critic`, here) cannot be recorded in the decision at all.
 entirely, so the demotion path that re-rendered the lane checklist and reverted
 every `[x]` cannot run. Closed as obsolete rather than fixed, and kept rather
 than deleted so the branch that raised it can see what happened to it.
+
+## Closed 2026-12-23
+
+Obsolete: `/route` and `route_issue.py` were removed (specs/category-routines.md), as the note above already says.

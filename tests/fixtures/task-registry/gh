@@ -475,6 +475,11 @@ if method in ("POST", "PATCH"):
         payload = require_body("title", "body")
         require_known_labels(payload.get("labels") or [])
         number = next_number()
+        # Kept for a later single read (a readback or a sub-issue link), the way
+        # GitHub serves an issue it just created; the listing stays as declared.
+        created = {**payload, "labels": [{"name": name} for name in payload.get("labels") or []],
+                   "id": 900000 + number, "number": number, "html_url": issue_url(number), "state": "open"}
+        save(f"issue-{number}.json", created)
         answer({"number": number, "html_url": issue_url(number), "state": "open"})
     found = re.fullmatch(r"issues/(\d+)", route)
     if found and method == "PATCH":

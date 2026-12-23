@@ -213,10 +213,10 @@ if [ -f "$TODO_FILE" ]; then
     END { print (bad || open) ? 0 : 1 }' "$TODO_FILE")
   TASK_ROWS=$(awk -v b="$LANE_BEGIN" -v e="$LANE_END" -v paired="$LANE_PAIRED" '
     paired && index($0, b) { lane = 1 }
-    !lane && /^[[:space:]]*\[[ ~]\]/ { print }
+    !lane && /^[[:space:]]*(- )?\[[ ~]\]/ { print }
     paired && index($0, e) { lane = 0 }' "$TODO_FILE")
-  PENDING=$(printf '%s\n' "$TASK_ROWS" | grep -c '^\s*\[ \]' || true)
-  IN_PROGRESS=$(printf '%s\n' "$TASK_ROWS" | grep -c '^\s*\[~\]' || true)
+  PENDING=$(printf '%s\n' "$TASK_ROWS" | grep -cE '^[[:space:]]*(- )?\[ \]' || true)
+  IN_PROGRESS=$(printf '%s\n' "$TASK_ROWS" | grep -cE '^[[:space:]]*(- )?\[~\]' || true)
   echo ""
   echo "📋  ACTIVE TASKS  (tasks/todo.md) — $PENDING pending, $IN_PROGRESS in-progress"
   echo "────────────────────────────────"
@@ -228,7 +228,9 @@ if [ -f "$TODO_FILE" ]; then
   fi
 else
   echo ""
-  echo "📋  No tasks/todo.md found."
+  # No file index: under a declared GitHub provider the issues are the index
+  # (specs/tracker-owned-index.md D1); the tracker doc says how to read them.
+  echo "📋  No tasks/todo.md — read open work as docs/task-tracking.md § Reading work says"
 fi
 if [ -n "$ACTIVE_PLAN" ]; then
   echo "📐  ACTIVE PLAN  $ACTIVE_PLAN"
