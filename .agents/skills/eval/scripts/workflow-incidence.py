@@ -103,7 +103,7 @@ DEFAULT_TOKEN_BUDGET = 25_000_000
 DEFAULT_MAX_SESSION_TOKENS = 1_000_000
 DEFAULT_SETTLE_MINUTES = 60
 DEFAULT_FIXED_CONTEXT = 40_000
-#: AGENTS.md § Workflow step 4: the full suite runs twice a session — the build
+#: AGENTS.md § Workflow step 3: the full suite runs twice a session — the build
 #: baseline and the wrap-up run. A third run in one context is the candidate.
 FULL_SUITE_ALLOWANCE = 2
 FULL_SUITE_FILES = ("AGENTS.md", "CLAUDE.md")

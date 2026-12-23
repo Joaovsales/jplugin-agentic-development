@@ -42,7 +42,7 @@ disable-model-invocation: false     # false unless the skill is a user-only fron
 > user-only front door — a skill only a person types, that nothing else loads —
 > so its description leaves the listing the model reads on every turn. `/grill-me` is the example:
 > it is typed, never dispatched, and delegates to the model-invocable
-> `/grilling`; `/yolo`, `/auto-push`, `/prd`, `/sync` and `/setup-deployment`
+> `/grilling`; `/yolo`, `/auto-push`, `/sync` and `/setup-deployment`
 > are the others. Before setting it, grep the skills, lanes and routine prompts
 > for the name. A typed slash command may route through the Skill tool on some
 > harnesses, and then the flag blocks the user too: the typed route with the

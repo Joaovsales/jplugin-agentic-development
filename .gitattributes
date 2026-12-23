@@ -9,6 +9,5 @@
 # locally — union only makes that local merge mechanical.
 
 tasks/history.md     merge=union
-tasks/backlog.md     merge=union
 tasks/design-debt.md merge=union
 tasks/e2e-log.md     merge=union

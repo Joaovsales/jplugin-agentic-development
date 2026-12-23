@@ -116,8 +116,6 @@ assert_contains "$load" 'Load assumed: <who and how many run this> (source: <pat
   "AC3: § Expected load defines the Load assumed: line"
 assert_contains "$load" '§ Edge Cases and § Decisions' \
   "AC3: § Expected load reads the spec first"
-assert_contains "$load" '`[NON-FUNCTIONAL]`' \
-  "AC3: § Expected load reads tasks/project-context.md next"
 assert_contains "$load" 'the README and the deploy or routine config' \
   "AC3: § Expected load reads the README and deploy config last"
 assert_contains "$load" 'one operator, one process (source: none found)' \

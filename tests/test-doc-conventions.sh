@@ -185,7 +185,7 @@ for f in .claude/skills/tidy/SKILL.md; do
                "squash-merge" "git branch --merged" \
                "task-registry.py upsert" "--derive-id tidy --source" "--fold-title" \
                "--label documentation" "--label tech-debt" "discovered: tidy" \
-               "publication pending" "is not a destination" \
+               "publication pending" \
                "require_write_approval = false" "TASK_REGISTRY_TRUSTED_CONFIG=1" \
                "external issue is the record" \
                "git status --porcelain" \
@@ -243,8 +243,6 @@ for f in .claude/skills/tidy/SKILL.md; do
   # AC-8: the write-policy table and its one excluded destination.
   assert_contains "$flat_tidy" "local record is canonical" \
     "tidy: $f states the local-canonical row of the write policy"
-  assert_contains "$flat_tidy" "\`tasks/backlog.md\` is not a destination" \
-    "tidy: $f refuses backlog.md as a destination"
   # AC-9: tracker access is registry-only. The repo-wide coupling guard below
   # covers this too; the explicit pin names the skill when it regresses.
   assert_file_not_matches "$f" "gh issue|/rest/api/" \
@@ -513,19 +511,6 @@ assert_contains "$keydirs" "tasks/concepts.md" \
 assert_file_contains "project-template/AGENTS.md" "concepts.md" \
   "M4: project-template AGENTS.md lists the glossary"
 
-# --- lightpanda: JS-capable page reads offered as an OPTIONAL research fallback ---
-# WebFetch returns the empty shell for a JS-rendered page and gives no signal that
-# it did, so a research step can silently read nothing and report nothing found.
-# `lightpanda fetch` executes the scripts. It is optional everywhere: the machines
-# running this workflow differ (no Windows build exists), so each mention must say
-# absence is not an error, or a skill turns a missing optional tool into a blocker.
-for f in .agents/skills/prd/SKILL.md; do
-  assert_file_contains "$f" "lightpanda fetch" \
-    "lightpanda: $f offers the JS-capable fetch fallback"
-  assert_prose_contains "$f" "not an error" \
-    "lightpanda: $f states that its absence is not an error"
-done
-
 # --- lightpanda: the DOM tier must not leak into manual QA -------------------
 # /start-qa launches a browser for a HUMAN to look at. Lightpanda has no
 # rendering path, so routing manual QA to it would hand the user a browser that
@@ -762,9 +747,9 @@ done
 assert_prose_contains "AGENTS.md" 'Interactive work starts with `/go <goal>`' \
   "go: AGENTS.md § Workflow names /go as the interactive entry point"
 flat_agents="$(flatten AGENTS.md)"
-assert_precedes "$flat_agents" '## Workflow: PRD' 'Interactive work starts with `/go <goal>`' \
+assert_precedes "$flat_agents" '## Workflow: Plan' 'Interactive work starts with `/go <goal>`' \
   "go: the /go sentence sits inside § Workflow, not earlier in the file"
-assert_precedes "$flat_agents" 'Interactive work starts with `/go <goal>`' '1. **PRD**' \
+assert_precedes "$flat_agents" 'Interactive work starts with `/go <goal>`' '1. **Specify**' \
   "go: AGENTS.md names /go before Workflow step 1"
 assert_file_matches "README.md" '^\| `/go` \|' \
   "go: the rendered README skills table lists /go"
@@ -1071,10 +1056,10 @@ fc_specs="$(grep -rn -e 'slice.*--file' specs --exclude='aposd-first-build.*' --
 assert_eq "" "$fc_specs" "filing-callers: no build prompt under specs/ names the removed /slice --file"
 assert_prose_contains AGENTS.md 'three named exceptions' \
   "pipelines: AGENTS.md's named-exceptions sentence counts three"
-# specs/lane-plan-handover.md AC5: step 3 names all three exceptions and cites the section.
+# specs/lane-plan-handover.md AC5: step 2 (was 3) names all three exceptions and cites the section.
 for token in '`/auto-push`' '`/yolo`' "unattended lane run" "Crossing the plan handover"; do
   assert_prose_contains AGENTS.md "$token" \
-    "pipelines: AGENTS.md step 3 names $token among the named exceptions"
+    "pipelines: AGENTS.md step 2 names $token among the named exceptions"
 done
 
 # --- design-planning: /system-design-planning interviews and hands off instead of filing ---
@@ -1129,7 +1114,7 @@ SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[
 assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
 assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
 assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
-for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+for step in "### 4. Present" "### 6. Hand Over"; do
   assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
 done
 assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
@@ -1300,7 +1285,7 @@ flat_build="$(flatten "$BUILD_SKILL")"
 flat_pd="$(flatten .agents/skills/build/references/parallel-dispatch.md)"
 assert_precedes "$flat_pd" 'Delegation prompt must include' 'BLOCKED is an acceptable result' \
   "blocked: the delegation prompt list carries the blocked exit"
-assert_precedes "$flat_pd" 'BLOCKED is an acceptable result' 'Role-based context injection' \
+assert_precedes "$flat_pd" 'BLOCKED is an acceptable result' 'Context for the agent' \
   "blocked: the blocked exit sits inside the delegation prompt list"
 assert_prose_contains .agents/skills/build/references/parallel-dispatch.md 'references/harness-dispatch.md` § *Blocked exit*' \
   "blocked: the delegation prompt cites § Blocked exit"
@@ -1555,7 +1540,7 @@ assert_eq "1" "$(grep -c 'task-registry.py upsert' "$BUILD_SKILL" | tr -d ' ')" 
   "one-issue: build/SKILL.md names exactly one upsert"
 
 # The delegation prompt carries Delivers and the acceptance criteria, names no claim.
-deleg_build="$(awk '/^## Delegation prompt must include/{p=1} /^## Role-based context injection/{p=0} p' .agents/skills/build/references/parallel-dispatch.md)"
+deleg_build="$(awk '/^## Delegation prompt must include/{p=1} /^## Context for the agent/{p=0} p' .agents/skills/build/references/parallel-dispatch.md)"
 assert_contains "$deleg_build" "Delivers" "one-issue: delegation prompt carries the slice's Delivers"
 assert_contains "$deleg_build" "acceptance criteria" "one-issue: delegation prompt carries the acceptance criteria"
 assert_not_contains "$deleg_build" "claim" "one-issue: delegation prompt names no per-slice claim"
@@ -1624,7 +1609,7 @@ flat_handovers="$(flatten "$CA_FILE")"
 assert_precedes "$flat_handovers" '## Handovers' 'pr_linkage.py check' \
   "wrap-up: ## Handovers section appears before the linkage check"
 
-# --- workflow: AGENTS.md § Workflow steps 2-4 after the build prompt replaced the y gate
+# --- workflow: AGENTS.md § Workflow steps 1-3 after the build prompt replaced the y gate
 # specs/plan-slices-and-handover.md AC14. The planner interviews, slices and
 # hands over; the fresh session the build prompt starts files and builds. The
 # pins are the vocabulary a reader needs to find the skills, the two retired
@@ -2133,7 +2118,7 @@ assert_file_not_matches "$BUILD_SKILL" 'Steps 1–4' "build: no stale Steps 1–
 assert_not_contains "$(cat .agents/skills/build/references/harness-dispatch.md)" "Design-mode" \
   "revert: harness-dispatch carries no design-mode section"
 assert_not_contains "$(cat AGENTS.md)" "stub → Write → freeze → implement" \
-  "revert: AGENTS.md Workflow step 4 names no design-mode loop"
+  "revert: AGENTS.md Workflow step 3 names no design-mode loop"
 
 # --- slice 12: test adequacy, now the gate's tests lens (AC14, #507) ---------
 # The test-adequacy review is the one reviewer's tests lens.
@@ -2154,7 +2139,7 @@ for token in 'interface comment' 'a comment stating a decision or a hidden assum
 done
 assert_contains "$P1" 'fix the interface (hide what callers need not pass), not the call site' "gate fixes: the structure lens carries the D17 parameter rule (its one home since standards-single-home)"
 assert_not_contains "$AGENTS_CORE" '≤3 parameters' "gate fixes: AGENTS.md drops the 3-parameter cap"
-assert_contains "$(section_body AGENTS.md '## Quality Gate')" 'its design lens' "gate fixes: AGENTS.md § Quality Gate names the /quality-gate design lens"
+assert_contains "$(section_body AGENTS.md '## Core Principles')" 'lens-design.md' "gate fixes: AGENTS.md § Core Principles names the /quality-gate design lens"
 assert_contains "$(flatten .agents/references/finding-model.md)" 'moves a module boundary is never `gated_auto`' "gate fixes: finding-model § Gates says a boundary-moving fix is never gated_auto"
 # --- section-body: one heading extractor (AC 12) -----------------------------
 # lib.sh's section_body is the only way this file reads a heading's body. The five
@@ -2324,7 +2309,7 @@ assert_prose_contains .agents/skills/yolo/SKILL.md 'approved HOLD, marks the ite
   "scaffolding: /yolo's MUST-FIX/receipt gate still blocks the push"
 assert_prose_contains .agents/skills/auto-push/SKILL.md 'approved HOLD, blocks the push' \
   "scaffolding: /auto-push's MUST-FIX/receipt gate still blocks the push"
-for gate in 'every iteration gets its entry before the next one starts' 'Mark a backlog item `[x]` only when it was built.'; do
+for gate in 'every iteration gets its entry before the next one starts'; do
   assert_prose_contains .agents/skills/yolo/SKILL.md "$gate" "scaffolding: /yolo keeps the gate '$gate'"
 done
 assert_prose_contains .agents/skills/yolo/SKILL.md 'emit the `[AMBIGUITY]` line' \
