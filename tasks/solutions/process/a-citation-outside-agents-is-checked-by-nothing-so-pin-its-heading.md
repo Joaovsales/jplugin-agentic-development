@@ -20,7 +20,7 @@ and the citation itself (`assert_prose_contains`).
 ## What happened
 
 The 2026-11-13 `simplify` run (#387) replaced the overlap-scoring tables in both
-store READMEs with `/learn` § *4. Score Overlap Before Writing*.
+store READMEs with `/learn` § *3. Update Before You Add* (was § *4. Score Overlap Before Writing*).
 `tests/test-solutions-schema.sh` § Overlap dimensions gained the heading pin,
 because no suite check would have caught a rename. The Phase 4 review also noted
 that `/learn`'s headings carry step numbers, which `make-it-simpler/references/safe-moves.md`

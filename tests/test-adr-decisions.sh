@@ -87,7 +87,7 @@ RECON="$SKILLS/wrap-up-session/references/spec-reconcile.md"
 ADR_STEP="$(section_body "$RECON" '## Write the ADRs')"
 for needle in '`ADR` = `yes`' 'marked `updated`' "session's own spec" \
   "grep -rlF 'specs/<feature>.md § Decisions <ID>.' tasks/solutions/architecture/" \
-  '`/learn` § *4. Score Overlap Before Writing*' 'knowledge track' \
+  '`/learn` § *3. Update Before You Add*' 'knowledge track' \
   'problem_type: architecture-decision' 'applies_when:' 'title:' 'date:' 'module:' 'tags:' \
   'Source: specs/<feature>.md § Decisions <ID>.' 'two `Source:` lines' \
   'ADR pending: <spec> <ID>' 'ADR mark was removed leaves its existing ADR alone' \

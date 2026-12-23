@@ -1,7 +1,6 @@
 ---
 name: memory-maintain
-description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked by /wrap-up-session; self-gates on session count.
-argument-hint: "[--force]"
+description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Run on demand, when the store feels noisy or the banner shows needs_review documents.
 harness: universal
 ---
 
@@ -11,64 +10,17 @@ Keep the typed learning store healthy: resolve `needs_review` documents, merge
 duplicates, prune stale content, correct contradicted claims. The store schema
 and category map live in `tasks/solutions/README.md`.
 
-Invoked by `/wrap-up-session` § *Learnings*. Self-gates on session count so it only does real work
-every 5 sessions. Run manually with /memory-maintain --force at any time.
-
-## When to run
-
-This skill runs two passes at different cadences (a Reflector-style split): a
-cheap light pass every wrap-up, and the heavy consolidation only every 5.
-
-### Light pass — every session (cheap, continuous decay)
-
-Runs on **every** invocation (each wrap-up). Bounded work only:
-- Count documents and `needs_review` flags (`grep -rlE '^needs_review: true' tasks/solutions/*/`). Anchored to column 0 because the flag is a frontmatter field: scoping to category dirs excludes the store README, but not a document that quotes the flag in its own prose.
-- Check `tasks/concepts.md` for a `> Sweep: pending` marker line (cheap grep).
-  If present, run **Phase 0** now — the bootstrap sweep fires on the first
-  invocation that sees the marker, never waiting for the heavy-pass gate.
-- Check the index file `task-registry doctor` names on its `index:` line, when
-  it exists, for a legacy `<!-- route-lane:begin -->` block (cheap grep) — the old router's lane record, written as checkbox rows that nothing
-  ticks after the push. Rewrite each block to the `/go` lane format
-  (`/go` § *2. Record*): the `## Routed lane — <name>` heading becomes
-  `## Lane: <name>`, each `[x]`/`[ ]`/`[~]` row becomes a numbered line with its
-  text unchanged, every row that was not `[x]` gets
-  ` — skip: legacy block, superseded` appended, and both markers go (a
-  begin marker with no end: the block runs to the first `## ` heading after
-  its own `## Routed lane` heading). The session banner already leaves the
-  rows of a block with paired markers out of its task counts; the rewrite
-  removes the bad data rather than hiding it.
-- If any document written **this session** duplicates an existing one
-  (same `module` + overlapping `tags` **and** the pair passes the Phase 2
-  merge test — the migration's generic `module: general` + `migrated` tag
-  alone never qualify), merge into the more specific document and note the
-  merge in its body.
-
-**If `tasks/solutions/` is absent or empty: silent no-op (exit 0, no output) —
-but the glossary marker check above runs regardless. A fresh install has an
-empty store and a `pending` glossary at the same time; the empty store must
-not swallow the one sweep that install exists to trigger.**
-
-### Heavy pass — every 5 sessions (gated)
-
-Count session entries in `tasks/history.md`, accepting both `### [YYYY-MM-DD]`
-and `## YYYY-MM-DD` headings. Keep writing the canonical `/learn` format;
-existing history can contain either. Use the same pattern as the session-start hook:
-
-```bash
-grep -Ec '^(### \[[0-9]{4}-[0-9]{2}-[0-9]{2}\]|## [0-9]{4}-[0-9]{2}-[0-9]{2})([[:space:]]|$)' tasks/history.md
-```
-
-Missing history means zero sessions; grep exit 1 means zero matches.
-- Run the full sweep below (Phases 1–4, with 3.5) if the count is a positive multiple of 5
-  (5, 10, 15, …) OR --force flag passed
-- If neither condition met: skip the heavy pass (the light pass above still ran)
+Run it on demand: when the session banner counts `needs_review` documents, when
+retrieval keeps returning near-duplicates, or after a burst of `/learn` writes.
+Each run does Phase 0 when `tasks/concepts.md` asks for it, then Phases 1–4.
+An absent or empty store with no pending glossary marker has nothing to do:
+say so in one line and stop.
 
 ## Confirmation steps survive every phase
 
 A confirmation step for a risky or irreversible action — deleting data, force-pushing,
 publishing, spending money, writing outside the repository — is often the only thing
-standing between an agent and a destructive command, so it outlives every pass below,
-the light pass included:
+standing between an agent and a destructive command, so it outlives every phase below:
 
 - **Never archived or deleted.** A document or glossary entry that carries one stays in
   the active store even when Phase 1 finds it ungroundable, Phase 3 finds it stale or
@@ -124,15 +76,13 @@ For every document carrying `needs_review: true` (migration output and flagged
 
 ## Phase 2 — Deduplicate
 
-For each pair of documents with overlapping `module`/`tags`, apply the
-**merge test**: score the pair the way `/learn` Step 4 (§ 4. Score Overlap
-Before Writing) scores a candidate against an existing document, on the five
-dimensions of their track, and merge only on a High score. High is 4–5 of the
-five dimensions, the >70% threshold on that scale. Under Step 4 a document on
-the other track scores Moderate at most, so a pair on different tracks never
-merges. Keep the more specific document, fold in unique detail, note
-`[merged from <slug>]` in the body, and delete the emptied sibling's file only
-after its content, every confirmation step included, is fully absorbed. Fix any
+For each pair of documents with overlapping `module`/`tags`, merge only when
+both teach the same lesson on the same track, the test `/learn` § *3. Update
+Before You Add* applies at write time; a document on the other track is
+cross-linked, never merged. Keep the more specific document, fold in unique
+detail, note `[merged from <slug>]` in the body, and delete the emptied
+sibling's file only after its content, every confirmation step included, is
+fully absorbed. Fix any
 inbound cross-links. When in doubt, keep separate.
 
 ## Phase 3 — Prune Stale and Contradicted Documents

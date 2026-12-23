@@ -16,56 +16,37 @@ under `tasks/solutions/<category>/<slug>.md`, plus one narrative entry in
 
 ## Steps
 
-### 1. Review the Session
-- Run `git log --oneline -10` to see what changed
-- Read the task index (the tracker doc's § *Reading work*) and the active plan file to see what was completed
-- Recall any corrections the user made or surprises encountered
+Write or update one cited document per durable learning. Most sessions
+yield zero to three.
 
-### 2. Extract 1–5 Learnings
-Focus on insights that would prevent future mistakes or speed up future work:
-- Mistakes made and their root causes → **bug track**
-- Effective approaches discovered, architectural decisions, edge cases,
-  workflow patterns → **knowledge track**
+### 1. Find the Learnings
+Look back over the session (`git log --oneline -10`, the active plan, the
+corrections the user made, the surprises) for what would prevent a future
+mistake or speed up future work: a mistake and its root cause goes on the
+**bug track**; an approach, decision, edge case or workflow pattern goes on the
+**knowledge track**. A one-off observation with no reuse value is not a learning.
 
-Skip trivial or one-off observations. Only persist learnings with reuse value.
 A rule or caution ("never…", "always…", "ask before…") is written with its scope
 and its reason — which situation, why, and what exception is allowed — and only
 when it would help most future sessions, not just the one that hit the problem:
 an unscoped caution outlives its reason and makes later sessions hold back work
 they could do (`/memory-maintain` § *Phase 3.5 — Cautions* prunes the ones that do).
 
-### 3. Ground Every Claim
+### 2. Ground Every Claim
 A claim about how code behaves must be **verified against the tree and cited as
 `file:line`**, or softened and attributed ("this session observed…"). Cite PR
 numbers, not bare commit SHAs — rebase and squash merges rewrite SHAs. A learning
 with no verifiable code claim goes on the knowledge track with its claims
 attributed to the session rather than stated as fact.
 
-### 4. Score Overlap Before Writing
-For each candidate, compare against existing documents (grep
-`tasks/solutions/` frontmatter: `problem_type`, `module`, `tags`) across the
-five dimensions of the candidate's track:
+### 3. Update Before You Add
+grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) for a
+document that already teaches the same lesson on the same track, and update it
+in place; when it is wrong, correct it and say so, never add a contradicting
+sibling. A related document, or one on the other track, is cross-linked, never
+merged. Anything else is a new document.
 
-| Track | Dimensions |
-|-------|------------|
-| bug | problem, root cause, solution, files touched, prevention rule |
-| knowledge | situation (`applies_when`), claim, files or module, rule, consequence |
-
-On the knowledge track the claim is what the document asserts (the decision,
-pattern or convention), the rule is what to do when the situation recurs, and
-the consequence is what ignoring it costs. A document on the other track scores
-Moderate at most: cross-link it, never merge across tracks.
-
-| Score | Dimensions matched | Action |
-|-------|--------------------|--------|
-| High | 4–5 | Update the existing document. Do not create a second one. |
-| Moderate | 2–3 | Create the new document and cross-link both. |
-| Low | 0–1 | Create the new document. |
-
-If the existing document is wrong, update it and note the correction — never add
-a contradicting sibling.
-
-### 5. Write the Documents
+### 4. Write the Documents
 Create `tasks/solutions/` (and the category directory) if absent — first write
 bootstraps the store. Filename is a stable ASCII kebab-case slug from the title;
 **the date goes in frontmatter, never in the filename**. Frontmatter per track:
@@ -77,7 +58,7 @@ bootstraps the store. Filename is a stable ASCII kebab-case slug from the title;
 A document with an inferred or missing required field gets `needs_review: true`
 so `/memory-maintain` sweeps it later.
 
-### 6. Append the Session Entry to `tasks/history.md`
+### 5. Append the Session Entry to `tasks/history.md`
 The narrative log records what happened, not learnings:
 
 ```
@@ -86,7 +67,7 @@ The narrative log records what happened, not learnings:
 - Learnings captured: [links to the tasks/solutions/ documents, or "none"]
 ```
 
-### 7. Capture New Concepts (side effect — never a separate prompt)
+### 6. Capture New Concepts (side effect — never a separate prompt)
 If a learning surfaced project-specific vocabulary — an entity, named process,
 or status term whose meaning is local to this project — add it to
 `tasks/concepts.md` under the matching section, keeping the entry format
@@ -108,14 +89,14 @@ and later writers find the sections they file under.
 
 Most sessions surface no new vocabulary; write nothing in that case.
 
-### 8. Confirm
+### 7. Confirm
 Reply: "Learnings captured: [N] documents in `tasks/solutions/` ([updated/created]), history entry appended[, [M] glossary terms added/refined]."
 
 ---
 
 ## Optional: `--cleanup`
 
-When invoked as `/learn --cleanup`, after completing Steps 1–8, run a folder sweep to surface legacy or unused files for archival.
+When invoked as `/learn --cleanup`, after completing Steps 1–7, run a folder sweep to surface legacy or unused files for archival.
 
 For each directory that has accumulated session artifacts:
 1. List all files and check creation dates via `git log --follow --oneline -- <file>`

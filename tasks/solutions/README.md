@@ -102,6 +102,6 @@ nothing is dropped.
 
 ## Writing rules (`/learn`)
 
-Before creating a document, score its overlap against existing documents as
-`/learn` § *4. Score Overlap Before Writing* defines. Slug collisions between
+Before creating a document, look for one to update, as
+`/learn` § *3. Update Before You Add* says. Slug collisions between
 distinct learnings get a numeric suffix (`-2`), never an overwrite.

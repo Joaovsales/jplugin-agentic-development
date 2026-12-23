@@ -38,7 +38,7 @@ commit or push — then run § *Terminal PR assertion* and STOP.
 
 Run `/learn` (typed documents under `tasks/solutions/`, the session entry in
 `tasks/history.md`); "No patterns captured" and errors are logged, never
-blocking. Then run `/memory-maintain` (it self-gates).
+blocking.
 
 ### Task register
 

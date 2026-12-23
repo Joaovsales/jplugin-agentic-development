@@ -461,7 +461,7 @@ done
 # The template seed must SHIP pending (downstream sweep not yet run); the repo
 # copy dogfooded the sweep, so its marker may read either legal state — but only
 # a legal state. A loose prefix match here would stay green while the marker
-# rots into a spelling the light pass's exact grep no longer recognizes.
+# rots into a spelling /memory-maintain's exact grep no longer recognizes.
 for f in tasks/concepts.md project-template/tasks/concepts.md; do
   assert_file_exists "$f" "M4: $f exists"
   assert_eq "1" "$(grep -cE '^> Sweep: (pending|done [0-9]{4}-[0-9]{2}-[0-9]{2})$' "$f" 2>/dev/null || true)" \
@@ -485,8 +485,7 @@ for f in .agents/skills/learn/SKILL.md; do
     "M4: $f bootstraps an absent glossary with the sweep marker"
 done
 # /memory-maintain owns both glossary lifecycles: the one-time bootstrap sweep
-# (keyed on the pending marker, fires from the LIGHT pass so a fresh install
-# does not wait 5 sessions) and steady-state pruning in the heavy pass.
+# (keyed on the pending marker) and steady-state pruning.
 for f in .agents/skills/memory-maintain/SKILL.md; do
   assert_file_contains "$f" "tasks/concepts.md" \
     "M4: $f maintains the glossary"
@@ -499,9 +498,9 @@ for f in .agents/skills/memory-maintain/SKILL.md; do
   assert_file_contains "$f" "Sweep: done" \
     "M4: $f flips the marker after the sweep"
   # Pins the fix for the one regression this feature actually shipped with: the
-  # light pass's empty-store no-op swallowing Phase 0 on a fresh install. The
-  # exemption clause is the smallest falsifiable unit that fails if it returns.
-  assert_file_contains "$f" "runs regardless" \
+  # empty-store no-op swallowing Phase 0 on a fresh install. The exemption
+  # clause is the smallest falsifiable unit that fails if it returns.
+  assert_file_contains "$f" "empty store with no pending glossary marker" \
     "M4: $f exempts the glossary marker check from the empty-store no-op"
 done
 # Registration: the glossary is a listed register in the managed block and the seed.
