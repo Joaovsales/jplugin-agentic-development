@@ -54,8 +54,7 @@ write_github_config() {
 install_gh_mock() {
   local d="$1"
   mkdir -p "$d/bin" "$d/ghdata"
-  fixture_copy task-registry/gh "$d/bin/gh"
-  chmod +x "$d/bin/gh"
+  gh_mock "$d/bin/gh"
   fixture_copy task-registry/labels.json "$d/ghdata/labels.json"
   fixture_copy task-registry/issues.json "$d/ghdata/issues.json"
   fixture_copy task-registry/issue-42.json "$d/ghdata/issue-42.json"
@@ -172,8 +171,7 @@ assert_eq "1" "$page_fifth_code" "GitHub (AC5): a failing fifth page of the exac
 F_LBL="$(registry_project)"
 write_index "$F_LBL"
 mkdir -p "$F_LBL/bin" "$F_LBL/lbldata"
-fixture_copy task-registry/gh "$F_LBL/bin/gh"
-chmod +x "$F_LBL/bin/gh"
+gh_mock "$F_LBL/bin/gh"
 fixture_copy task-registry/issues-empty.json "$F_LBL/lbldata/issues.json"
 printf '[{"name":"bug"}]\n' > "$F_LBL/lbldata/labels.json"
 cat > "$F_LBL/docs/task-tracking.md" <<'EOF'

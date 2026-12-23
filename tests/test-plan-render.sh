@@ -470,6 +470,20 @@ mkdir -p "$TMP/out/plans"
 (cd "$FIX" && "$TEST_PYTHON" "$RENDER" full.md -o "$TMP/out/plans/full.plan.html" >/dev/null 2>&1)
 REL="$("$TEST_PYTHON" -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]).replace(os.sep, "/"))' "$FIX/full.md" "$TMP/out/plans")"
 assert_contains "$(cat "$TMP/out/plans/full.plan.html")" "<a href=\"$REL\">" "source: the link is relative to where the page is written"
+# Windows: a spec on another drive than the page has no relative path, so relpath
+# raises; the link falls back to the spec's file URI. Staged here by making it raise.
+CROSS="$("$TEST_PYTHON" - "${RENDER%/*}" "$FIX/full.md" <<'PY' | tr -d '\r'
+import os, sys, types
+sys.path.insert(0, sys.argv[1])
+import plan_page
+def no_relative(*_):
+    raise ValueError("path is on mount 'C:', start on mount 'D:'")
+os.path.relpath = no_relative
+plan = types.SimpleNamespace(out_path="page.html", spec_path=sys.argv[2])
+print(plan_page.source_href(plan) == plan_page.Path(os.path.abspath(sys.argv[2])).as_uri())
+PY
+)"
+assert_eq "True" "$CROSS" "source: a spec with no relative path from the page links by its file URI"
 assert_not_contains "$FULL" '| ID | Decision | Options |' "source: no raw markdown table is embedded"
 assert_not_contains "$FULL" 'implementation_paths' "source: the frontmatter is not embedded"
 assert_not_contains "$FULL" 'text/markdown' "source: no markdown payload block"

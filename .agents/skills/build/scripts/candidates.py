@@ -275,7 +275,7 @@ def _bootstrap(top: Path, path: Path, k: int) -> None:
     child = None
     try:  # entered before the unmask, so a cancellation pending at the unmask still settles the child
         with _signals_held():
-            child = subprocess.Popen(("bash", str(BOOTSTRAP), "--detach-head", str(path)), cwd=top,
+            child = subprocess.Popen((shutil.which("bash") or "bash", str(BOOTSTRAP), "--detach-head", str(path)), cwd=top,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      errors="replace", start_new_session=hasattr(os, "killpg"),
                                      preexec_fn=_unblock_in_child if _SIGMASK else None)

@@ -85,7 +85,7 @@ def project_validator(project):
         if not target.is_relative_to(project) or not target.is_file():
             raise ValueError("expected an existing Python script inside the project")
     except (OSError, ValueError, RuntimeError) as error:
-        raise ValueError(f"{declaration}: {error}") from error
+        raise ValueError(f"{declaration.as_posix()}: {error}") from error
     return target
 
 

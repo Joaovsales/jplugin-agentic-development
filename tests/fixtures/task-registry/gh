@@ -143,6 +143,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+# The bytes gh prints, on Windows too: text-mode stdout would turn the header
+# block's CR LF into CR CR LF there.
+sys.stdout.reconfigure(newline="\n")
 method, raw_path, data, log = sys.argv[1].upper(), sys.argv[2], sys.argv[3], sys.argv[4]
 REPO = "fixture-owner/fixture-repo"
 split = urlsplit(raw_path)

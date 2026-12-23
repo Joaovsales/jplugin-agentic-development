@@ -858,7 +858,8 @@ def plan_files(directory: str) -> List[str]:
     """Every plan file of `directory` (`tasks/plans/*.md`), sorted; SliceError when it is no directory."""
     if not os.path.isdir(directory):
         raise SliceError(f"no such plan directory: {directory}")
-    return sorted(glob.glob(os.path.join(directory, "*.md")))
+    # Spelled with "/" on Windows too: these paths are printed and compared as repo paths.
+    return sorted(path.replace(os.sep, "/") for path in glob.glob(os.path.join(directory, "*.md")))
 
 
 def _plan_blocks(paths: Sequence[str]) -> List[PlanBlock]:

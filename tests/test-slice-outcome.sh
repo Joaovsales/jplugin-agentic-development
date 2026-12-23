@@ -106,7 +106,8 @@ outcome --agent true -- bash "$BOX/check.sh" 1
 assert_exit 1 "VERIFICATION_FAILED: a green claim over a red run exits 1, so the slice stays open"
 assert_contains "$output" "agent_result=True verification_result=False slice_result=False VERIFICATION_FAILED" \
   "VERIFICATION_FAILED: the agent's green claim does not override the orchestrator's red run"
-assert_contains "$output" "slice-outcome: verification: \`bash $BOX/check.sh 1\` exited 1" \
+# The path as the native Python received it: Git Bash rewrites /tmp to D:/....
+assert_contains "$output" "slice-outcome: verification: \`bash $(native_path "$BOX")/check.sh 1\` exited 1" \
   "VERIFICATION_FAILED: the detail line names the command and its status"
 
 outcome --agent false -- bash "$BOX/check.sh" 1

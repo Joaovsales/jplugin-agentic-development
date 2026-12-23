@@ -37,6 +37,7 @@ import functools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -154,7 +155,7 @@ def handoff_bytes(state: str) -> int:
     """The size of the handoff as state.sh hands it over, rebuilt in a scratch
     directory: the kept workspace holds it as the run left it, not as given."""
     with tempfile.TemporaryDirectory() as ws:
-        subprocess.run(["bash", os.path.join(SUITE, "state.sh"), state, "handoff"], cwd=ws, check=True,
+        subprocess.run([shutil.which("bash") or "bash", os.path.join(SUITE, "state.sh"), state, "handoff"], cwd=ws, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         return os.path.getsize(os.path.join(ws, "tasks", "handoff.md"))
 

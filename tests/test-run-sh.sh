@@ -191,6 +191,8 @@ assert_file_contains "$WIN" 'shell: bash' "ci: tests-windows.yml runs the suite 
 assert_file_contains "$WIN" 'actions/setup-python' "ci: tests-windows.yml uses a native Python"
 assert_file_contains "$WIN" 'TEST_PLATFORM: msys-ci' "ci: tests-windows.yml selects the CI rows of expected-failures.txt"
 assert_file_contains "$WIN" 'REQUIRE_BROWSER: "1"' "ci: tests-windows.yml sets REQUIRE_BROWSER=1"
+assert_file_contains "$WIN" 'tzdata' "ci: tests-windows.yml installs the time zone database Windows Python lacks (#129)"
+assert_file_contains "$WIN" 'TEMP: ${{ runner.temp }}' "ci: tests-windows.yml gives the suite a long-form temp directory (#129)"
 assert_file_contains "$WIN" 'run: bash tests/run.sh 2>&1 | tee windows-suite.log' "ci: tests-windows.yml runs the suite command verbatim, its log teed"
 assert_file_not_matches "$WIN" 'shell: bash \{0\}' "ci: tests-windows.yml keeps the default bash shell, whose pipefail carries the suite's exit through tee"
 assert_file_contains "$WIN" 'if: always()' "ci: tests-windows.yml uploads the log on a red run too"

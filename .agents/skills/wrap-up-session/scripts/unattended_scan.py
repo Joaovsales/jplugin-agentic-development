@@ -92,7 +92,8 @@ class Hit:
 def logical_lines(physical: Iterable[Tuple[int, str]]) -> List[Tuple[int, str]]:
     """The one normalisation both sources go through.
 
-    ANSI escapes are removed; `\\r\\n`, a lone `\\r` and `\\n` all end a line, so
+    ANSI escapes are removed; `\\r\\n`, a lone `\\r` and `\\n` all end a line (a
+    physical line's own trailing `\\r` is its CR LF ending), so
     text hidden behind a carriage return is scanned on its own; a line ending in
     a backslash or a shell pipe is joined to the next (including blank lines).
     Each logical line keeps the number of the physical line it started on.
@@ -100,6 +101,9 @@ def logical_lines(physical: Iterable[Tuple[int, str]]) -> List[Tuple[int, str]]:
     out: List[Tuple[int, str]] = []
     pending: Optional[Tuple[int, str]] = None
     for number, raw in physical:
+        # A CR LF file's diff line ends in its CR: that is the line's end, not a
+        # break after a continuation backslash that would leave it unjoined.
+        raw = raw[:-1] if raw.endswith("\r") else raw
         for segment in LINE_BREAK_RE.split(ANSI_RE.sub("", raw)):
             start, text = (pending[0], pending[1] + segment) if pending else (number, segment)
             if text.endswith("\\"):

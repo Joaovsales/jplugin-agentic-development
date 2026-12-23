@@ -182,6 +182,7 @@ make_outcome() { # make_outcome <file> <tree> <must-fix?> <should-fix-count> <re
   [ "${NONCE_REPO:-}" = "$OUTCOME_REPO" ] || mint_nonce "$OUTCOME_REPO"
   ev="$file.evidence"
   make_evidence "$ev" "$NONCE" "$CLEAN_LENSES"
+  ev="$(native_path "$ev")"
   if [ "$review" = "HOLD" ]; then
     review_json='{"dispatch": "inline", "reason": "no sub-agent dispatch in this harness", "passes": [{"agent": "inline", "output": "'"$ev/output.md"'"}]}'
   else
@@ -252,21 +253,21 @@ refuse_review notranscript 'r["passes"][0]["transcript"] = r["passes"][0]["trans
 refuse_review three 'r["passes"] = r["passes"] * 3' "passes" "three review passes"
 refuse_review nodispatch 'r["dispatch"] = "lost"' "review.dispatch" "an unknown dispatch value"
 
+# The cases write paths into JSON, where Git Bash does not convert them for a native Python.
+NATIVE_BOX="$(native_path "$BOX")"
 make_evidence "$BOX/ev-nononce" "0000" "$CLEAN_LENSES"
-refuse_review nononce 'r["passes"][0]["transcript"] = "'"$BOX/ev-nononce/transcript.jsonl"'"' "nonce" "a transcript without this gate's nonce"
+refuse_review nononce 'r["passes"][0]["transcript"] = "'"$NATIVE_BOX/ev-nononce/transcript.jsonl"'"' "nonce" "a transcript without this gate's nonce"
 
 make_evidence "$BOX/ev-canary" "$NONCE" "$CLEAN_LENSES" "earlier builder turn: builder-canary: $CANARY"
-refuse_review canary 'r["passes"][0]["transcript"] = "'"$BOX/ev-canary/transcript.jsonl"'"' "builder canary" "a transcript that inherited the builder's context"
+refuse_review canary 'r["passes"][0]["transcript"] = "'"$NATIVE_BOX/ev-canary/transcript.jsonl"'"' "builder canary" "a transcript that inherited the builder's context"
 
 evidence_case() { # evidence_case <name> <body> — evidence whose output and transcript carry <body>
   make_evidence "$BOX/ev-$1" "$NONCE" "$2"
   patch_outcome "$BOX/outcome-go.json" "$BOX/outcome-$1.json" \
-    'r["passes"][0]["transcript"] = "'"$BOX/ev-$1/transcript.jsonl"'"; r["passes"][0]["output"] = "'"$BOX/ev-$1/output.md"'"'
+    'r["passes"][0]["transcript"] = "'"$NATIVE_BOX/ev-$1/transcript.jsonl"'"; r["passes"][0]["output"] = "'"$NATIVE_BOX/ev-$1/output.md"'"'
 }
 FINDING='[SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: agent] x.py:2 — minor'
-# The case writes its paths into JSON, where Git Bash does not convert them for a native Python.
-NATIVE_BOX="$(cygpath -m "$BOX" 2>/dev/null || printf '%s' "$BOX")"
-BOX="$NATIVE_BOX" evidence_case nofeedback "${CLEAN_LENSES%$'\n'feedback: none}"
+evidence_case nofeedback "${CLEAN_LENSES%$'\n'feedback: none}"
 run receipt_in "$REPO2" write --outcome "$BOX/outcome-nofeedback.json"
 assert_exit 2 "write: a review with no feedback line is refused"
 assert_contains "$output" "missing lens line: feedback" "write: the refusal names the feedback lens"
@@ -309,7 +310,7 @@ assert_file_contains "$STORE2/$FP2.json" "\"dispatch_id\": \"agent-2\"" "write: 
 evidence_case twofindings "$(printf 'structure: 1 finding\ndeslop: none\nsecurity: none\ndesign: none\ntests: 1 finding\nfeedback: none\n1. %s (lens: structure)\n2. %s (lens: tests)' "$FINDING" "$FINDING")"
 cp "$BOX/outcome-twofindings.json" "$BOX/outcome-go.json.disputable"
 make_evidence "$BOX/ev-tiebreak" "$NONCE" "1.1: REJECT — the guard exists at x.py:9"
-TB='{"agent": "critic", "dispatch_id": "agent-9", "transcript": "'"$BOX/ev-tiebreak/transcript.jsonl"'", "output": "'"$BOX/ev-tiebreak/output.md"'"}'
+TB='{"agent": "critic", "dispatch_id": "agent-9", "transcript": "'"$NATIVE_BOX/ev-tiebreak/transcript.jsonl"'", "output": "'"$NATIVE_BOX/ev-tiebreak/output.md"'"}'
 refuse_disputable() { # as refuse_review, over the two-finding review
   patch_outcome "$BOX/outcome-go.json.disputable" "$BOX/outcome-$1.json" "$2"
   run receipt_in "$REPO2" write --outcome "$BOX/outcome-$1.json"
@@ -816,7 +817,7 @@ github_tracker() {
 REPOP="$(debt_repo pending github_tracker)"
 mkdir -p "$BOX/offline-bin"
 printf '#!/bin/sh\necho "gh: not reachable" >&2\nexit 1\n' > "$BOX/offline-bin/gh"
-chmod +x "$BOX/offline-bin/gh"
+chmod +x "$BOX/offline-bin/gh"; exe_shim "$BOX/offline-bin/gh"
 run bash -c 'cd "$1" && PATH="$2:$PATH" "$3" "$4" 2>&1' _ "$REPOP" "$BOX/offline-bin" "$PY" "$REVIEW_DEBT"
 assert_exit 0 "recording: an unreachable tracker still records the finding locally"
 assert_contains "$output" "publication pending)" "recording: the PR body line says the publication is pending"
