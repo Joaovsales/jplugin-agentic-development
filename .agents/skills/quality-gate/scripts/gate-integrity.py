@@ -466,6 +466,7 @@ def check(repo: str, base: str, surface: Sequence[str]) -> Report:
 
 def snapshot(repo: str) -> str:
     """A raw-byte working-tree snapshot, using an empty scratch index and never running clean filters."""
+    repo = _git(repo, "rev-parse", "--show-toplevel").strip()
     regular = []
     entries = []
     gitlinks = {}

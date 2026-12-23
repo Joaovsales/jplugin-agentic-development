@@ -222,4 +222,24 @@ assert_exit 1 "AC10: a bad base is an error"
 assert_contains "$output" "diff-stat: not computed" "AC10: a bad base says so"
 assert_not_contains "$output" "+0 -0" "AC10: a bad base prints no zero"
 
+# --- AC11: diff-stat produces the same output from any working directory
+DIFF_STAT="$REPO/.agents/skills/build/scripts/diff_stat.py"
+FIX2="$(fixture_repo)"
+mkdir -p "$FIX2/src" "$FIX2/tests" "$FIX2/subdir"
+echo "def existing(): pass" > "$FIX2/src/main.py"
+echo "def test_existing(): pass" > "$FIX2/tests/test_main.py"
+git -C "$FIX2" add -A && git -C "$FIX2" commit -qm "initial"
+# Uncommitted edit
+echo "def new_feature(): return 42" >> "$FIX2/src/main.py"
+# Untracked file
+echo "untracked content" > "$FIX2/untracked.txt"
+BASE="$(git -C "$FIX2" rev-parse HEAD)"
+FROM_ROOT="$(cd "$FIX2" && "$TEST_PYTHON" "$DIFF_STAT" --base "$BASE" 2>&1 || true)"
+FROM_SUBDIR="$(cd "$FIX2/subdir" && "$TEST_PYTHON" "$DIFF_STAT" --base "$BASE" 2>&1 || true)"
+assert_eq "$FROM_ROOT" "$FROM_SUBDIR" \
+  "AC11: diff-stat output is identical from root and subdirectory"
+# Also verify the number is the one we expect: +1 added (uncommitted edit) +1 untracked = +2, 0 deleted
+assert_eq "diff-stat: +2 -0 | prod +2 -0 | test +0 -0" "$FROM_ROOT" \
+  "AC11: diff-stat counts the uncommitted edit and the untracked file"
+
 finish
