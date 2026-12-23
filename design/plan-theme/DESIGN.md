@@ -9,7 +9,7 @@ owned by jplugin, inlined from
 reads every project's plans with them (specs/readable-visual-plans.md, D3).
 
 The base is the minimal technical journal prototype in
-[`design/prototypes/minimalist/`](../prototypes/minimalist/index.html): warm paper, near-black
+[`design/prototypes/minimalist/`](https://github.com/Joaovsales/jplugin-agentic-development/blob/b2b1ea95562e52143277280485d8679dbaafc232/design/prototypes/minimalist/index.html) (removed with the rest of the design study; the link pins the last commit that had it): warm paper, near-black
 ink, hairline rules, an editorial display face for headings and a plain sans for reading.
 A calm base lets the typed components carry the distinctions (D10).
 
@@ -103,7 +103,7 @@ diagram nodes use a heavier stroke, dashed for `changed`.
 ## Authoring record
 
 - **Direction (Taste).** Reused from the minimalist study's recorded read
-  ([METHOD.md](../prototypes/minimalist/METHOD.md)): an architecture review for technical
+  ([METHOD.md](https://github.com/Joaovsales/jplugin-agentic-development/blob/b2b1ea95562e52143277280485d8679dbaafc232/design/prototypes/minimalist/METHOD.md)): an architecture review for technical
   maintainers, dials `DESIGN_VARIANCE: 5`, `MOTION_INTENSITY: 2`, `VISUAL_DENSITY: 4` —
   generous reading space with density raised for contracts and tables. The theme keeps
   the study's asymmetric editorial title, warm paper and hairline rhythm, and drops its

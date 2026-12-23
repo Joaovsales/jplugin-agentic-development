@@ -236,10 +236,6 @@
     {
       "path": ".agents/skills/wrap-up-session/scripts/closure.py",
       "reason": "an explicit state machine: a declared transition table (ROWS) with bounded counters and its own tests — not implicit"
-    },
-    {
-      "path": "mods/factory-board/hooks/register.tsx",
-      "reason": "card status running/done/failed is a real machine, but merge() guards terminal statuses (:91) and no unintended path was confirmed; not documented this run"
     }
   ]
 }

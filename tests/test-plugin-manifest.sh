@@ -82,6 +82,20 @@ assert_eq "session-viz" "$(json_get mods/session-viz/.claude-plugin/plugin.json 
 assert_eq "jplugin-agentic-development" "$(json_get "$MARKETPLACE" name)" \
   "marketplace.json: name is the GitHub slug, so the install id is jplugin@jplugin-agentic-development"
 
+# --- 3b. the payload carries no dead weight (issue #661) ----------------------
+# source ./ copies the whole repository into every install's cache, so an
+# uninstallable mod, an empty gitlink or a finished design study costs every user.
+assert_eq "" "$(git ls-files -s | awk '$1 == "160000" {print $4}')" \
+  "payload: no gitlink (a submodule without .gitmodules is an empty directory in every clone)"
+MARKET_SOURCES=" $("$TEST_PYTHON" -c 'import json, sys; print(" ".join(p["source"] for p in json.load(open(sys.argv[1]))["plugins"]))' "$MARKETPLACE") "
+for d in mods/*/; do
+  mod="./${d%/}"
+  assert_contains "$MARKET_SOURCES" " $mod " \
+    "payload: $mod is listed in marketplace.json, so it can be installed"
+done
+assert_eq "" "$(git ls-files design/prototypes design/screenshots)" \
+  "payload: the finished visual plan design study is out of the plugin"
+
 # --- 4. the plugin ships no agents; hooks come from hooks/hooks.json ---------
 # Skills dispatch general agents by tier and name the brief (#548), so the
 # manifest declares no agent files.

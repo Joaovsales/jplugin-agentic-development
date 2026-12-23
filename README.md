@@ -516,7 +516,6 @@ harness dispatches for a tier are `.agents/references/model-routing.md`.
 │   ├── settings.json                ← plugin declaration (no env, no hooks — see hooks/hooks.json)
 │   └── agents/                      ← 8 specialized subagents
 ├── mods/
-│   ├── factory-board/               ← Claude Code mod: Kanban pane of the session's sub-agents (see its README)
 │   └── session-viz/                 ← Claude Code mod: the Session pane — phase, plan, agents, gates (install id session-viz@jplugin-agentic-development)
 ├── tasks/
 │   ├── todo.md                      ← Task index (rows that belong to no plan)

@@ -11,7 +11,7 @@ Fable 5.2 (behavioural shifts) and Sonnet 5.5. Findings are ordered by confidenc
   `config/agent-policy.toml`.
 - **In scope.** `AGENTS.md`, `project-template/`, `.agents/skills/**`, `.agents/agents/**`, `.agents/references/**`,
   the text `.agents/hooks/**` prints, `codex/`, `config/`, `PI_SETUP.md`.
-- **Out of scope.** `awesome-claude-code-subagents/`, `specs/`, `tasks/` history and `docs/`, except where a kept file
+- **Out of scope.** `specs/`, `tasks/` history and `docs/`, except where a kept file
   imports them. Specs were not audited, but eight were edited so they stop contradicting the changed skills, because
   tests and skills cite them: `aposd-first-build`, `blocked-exit`, `context-memory-management`, `lane-plan-handover`,
   `session-viz-mod`, `single-instruction-file`, `system-design-planning` and `ui-design-stack`. Each edit renames a
