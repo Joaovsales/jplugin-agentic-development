@@ -79,8 +79,10 @@ words that appear in the spec is not this step: it rewrites specs that did not
 change and misses the ones that did.
 
 An `> Owner:` line in the completed plan whose `supersedes` names a § Decisions
-row makes that spec `updated`: rewrite the row's decision to the line's
-instruction, source `user`, so the spec stays the contract after the build.
+row makes that spec `updated`: rewrite the row's decision to the instruction of
+the newest line in its chain (a later `> Owner:` line whose `supersedes` names
+that line's date replaces it, and so on), source `user`, so the spec stays the
+contract after the build.
 
 For `updated`, trace the **complete current feature flow** rather than copying
 paths out of the diff, then replace stale metadata with the smallest accurate set

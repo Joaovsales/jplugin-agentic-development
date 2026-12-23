@@ -45,8 +45,12 @@ write_checkpoint() {
   fi
   # The person's instructions with no plan to hold them live under `## Owner`;
   # this overwrite must not drop them (.agents/references/asking-the-person.md).
-  local owners
-  owners=$(grep -E '^[[:space:]]*>[[:space:]]*Owner:' tasks/checkpoint.md 2>/dev/null || true)
+  # They were given for the work on one branch, so another branch's flush drops them.
+  local owners="" old_branch
+  old_branch=$(sed -n 's/^- Branch: //p' tasks/checkpoint.md 2>/dev/null | head -1)
+  if [ -z "$old_branch" ] || [ "$old_branch" = "$branch" ]; then
+    owners=$(grep -E '^[[:space:]]*>[[:space:]]*Owner:' tasks/checkpoint.md 2>/dev/null || true)
+  fi
   spec=""
   [ -n "$plan" ] && spec=$(grep -oE '^> *Spec: *specs/[A-Za-z0-9._/-]+\.md' "$plan" 2>/dev/null | head -1 | grep -oE 'specs/.*' || true)
 

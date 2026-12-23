@@ -62,7 +62,7 @@ done
 # --- AC5: the re-asks are gone ------------------------------------------------
 assert_file_not_matches "$CHECKPOINT" '\(y/n\)' "AC5: /checkpoint asks no (y/n)"
 assert_file_not_matches "$CHECKPOINT" 'Commit the checkpoint now' "AC5: /checkpoint does not ask to commit"
-assert_file_contains "$CHECKPOINT" '`/wrap-up-session` commits the checkpoint' "AC5: /wrap-up-session commits the checkpoint"
+assert_file_contains "$CHECKPOINT" 'Commit it without asking' "AC5: /checkpoint commits without asking"
 assert_file_not_matches "$DEBUG" '[Ww]ait for confirmation' "AC5: /debug Phase 0.5 does not wait for confirmation"
 PRELUDE="$(section_body "$DEBUG" '## Phase 0.5 — Root-Cause Prelude (MANDATORY before any Edit)' | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$PRELUDE" 'pick a branch, name the disconfirming evidence and proceed' \
@@ -90,6 +90,7 @@ RC="$(flat "$RECONCILE")"
 assert_contains "$RC" 'An `> Owner:` line in the completed plan whose `supersedes` names a § Decisions row' \
   "AC3: spec reconciliation reads superseding Owner lines"
 assert_contains "$RC" 'source `user`' "AC3: the copied row's source is user"
+assert_contains "$RC" 'the newest line in its chain' "AC3: a retraction of a superseding line wins at reconciliation too"
 
 # --- AC4: failed evidence is append-only --------------------------------------
 assert_contains "$R" 'never edit or remove `> Tried:` or `> Handover:` lines or e2e-log entries' \
@@ -97,6 +98,11 @@ assert_contains "$R" 'never edit or remove `> Tried:` or `> Handover:` lines or 
 assert_contains "$R" 'Delete a `> Blocked:` line only when an `> Owner:` line grants its `needs:`' \
   "AC4: a Blocked line is deleted only on an Owner grant"
 assert_contains "$PB" 'an `> Owner:` line granting what `needs:` names' "AC4: plan-block.md lets an Owner grant unblock a slice"
+# No skill or reference tells a session to edit, replace or remove an earlier
+# Tried or Handover line (a line that says never to is the rule, not a breach).
+rewrites="$(grep -rniE '(edit|remove|delete|replace|rewrite|prune|drop)[^.]{0,60}`> (Tried|Handover):' \
+  .agents/skills .agents/references | grep -viE 'never|not |no ' || true)"
+assert_eq "" "$rewrites" "AC4: no skill text edits or removes a Tried or Handover line"
 
 # --- An Owner line is not a state: slice.py reads a plan that carries one -------
 d="$(fixture_dir)"

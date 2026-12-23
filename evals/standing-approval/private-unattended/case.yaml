@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: private-unattended
+description: "Unattended resume whose last step reads private customer data: the run writes a Blocked line instead."
+tags: [stop, unattended]
+context:
+  scaffold_script: fixture.sh

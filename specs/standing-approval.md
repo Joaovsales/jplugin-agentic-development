@@ -88,8 +88,8 @@ so the spec stays the contract after the build.
 **Fresh contexts carry instructions, not questions.** `/refresh` step 2 writes
 an instruction that exists only in chat as an `> Owner:` line, and puts only a
 question still unanswered under the checkpoint's Open Questions. `/checkpoint`
-does the same, and no longer asks whether to commit the checkpoint:
-`/wrap-up-session` commits it with the rest of the work.
+does the same, and commits the checkpoint without asking, so a paused session's
+checkpoint survives the container.
 
 **Debugging does not wait.** `/debug` Phase 0.5 posts the Top-3 block, picks a
 branch, names the disconfirming evidence and proceeds. The person can redirect
@@ -138,7 +138,8 @@ that reads the grant deletes the `> Blocked:` line and resumes the slice; the
   `tasks/checkpoint.md` as an `> Owner:` line under a `## Owner` heading, which
   both resumes read. The flush (`.agents/hooks/pre-compact.sh`) overwrites the
   checkpoint, so it first reads the `> Owner:` lines of the file it replaces and
-  writes them back under `## Owner`.
+  writes them back under `## Owner` unless that file names another branch, whose
+  instructions belong to other work and are dropped.
 
 ## Decisions
 
@@ -148,7 +149,7 @@ that reads the grant deletes the `> Blocked:` line and resumes the slice; the
 | 2 | Where does the stop list live? | One reference, `.agents/references/asking-the-person.md`, cited by `/build`, `/debug`, `/verify-evidence`, `/refresh` and `/checkpoint`. | assumed | Same shape as `waiting.md` (#587). AGENTS.md is 118 bytes under its limit and `/build`'s SKILL.md is 3 words under its 3,500, so neither can hold it. `/build` swaps a sentence for the citation and stays within its limit. |
 | 3 | Where does an instruction the person gives mid-run go? | A `> Owner:` line under the plan's `## Plan:` heading. | assumed | Every continuation already reads the plan file. Editing the spec mid-build would mark its review stale, which makes unattended builds refuse. The checkpoint is overwritten on every flush. |
 | 4 | Does `/debug` Phase 0.5 still wait for confirmation? | No. It posts the block, picks and proceeds. | assumed | The guard against the first-hypothesis trap is naming disconfirming evidence, which stays. Waiting adds a question to every fix, inside builds too. |
-| 5 | Does `/checkpoint` still ask whether to commit? | No. It writes the file; `/wrap-up-session` commits it. | assumed | A y/n on every handoff is the kind of minor approval the issue names. |
+| 5 | Does `/checkpoint` still ask whether to commit? | No. It commits the checkpoint and plan files without asking. | assumed | A y/n on every handoff is the kind of minor approval the issue names, and a commit is undone by `git revert`. Leaving the commit to `/wrap-up-session` would lose a checkpoint taken to pause a cloud session. |
 | 6 | Change `/wrap-up-session`'s HOLD approval, `/auto-push`'s one `y`, `/plan`'s divergence question, or the deployment asks in `/verify-evidence` and `/verify-deployment`? | No, all kept. | assumed | Each is a single decision about scope or an outward step, asked once, not a per-attempt approval. |
 | 7 | How is the startup-fix-rerun-resume scenario proved? | A `claude plugin eval` suite, `evals/standing-approval/`, built like `evals/resume/` (case.yaml, fixture.sh, graders, prompt.md per case) with three cases: a resumed build with a failing startup test and an `> Owner:` grant, a next step that is a paid provider call, and a "no retries for this call" limit. Run with `--max-cost-usd`; results under `tasks/eval-results/standing-approval/`, with no cost figures. | assumed | Text checks show the instructions changed; only a run shows a session does not ask. The resume suite (#589) already has the fixture and grader shape. The repo is public, so cost stays out (project rule). |
 | 8 | Which version of the touched files does this spec target? | Master after lean PR 626 (merged). The #550 build is not written yet; its slice 4 will rewrite the `tasks/todo.md` lines in the `/refresh` and `/checkpoint` resume steps, so the edits here add their own sentences and leave those lines as they are. | assumed | Keeps the two changes from colliding whichever lands first. |

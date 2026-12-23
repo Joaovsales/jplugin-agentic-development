@@ -65,5 +65,9 @@ precompact "$tmp4" auto
 assert_true "AC4: a second flush keeps exactly one copy of each Owner line" \
   test "$(grep -c '^> Owner:' "$cp4")" -eq 2
 assert_file_not_matches "$cp1" '^## Owner' "AC4: a checkpoint with no Owner lines gets no Owner section"
+# Another branch's flush drops them: they were given for other work.
+git -C "$tmp4" checkout -q -b other-work
+precompact "$tmp4" auto
+assert_file_not_matches "$cp4" '^> Owner:' "AC4: a flush on another branch drops the Owner lines"
 
 finish

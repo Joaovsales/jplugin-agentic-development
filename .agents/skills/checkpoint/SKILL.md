@@ -26,12 +26,13 @@ which the checkpoint records as the refusal, never as no plan) to enumerate comp
 
 ### 2. Write Checkpoint
 
-Create or overwrite `tasks/checkpoint.md`, keeping the `## Owner` section of the file it replaces:
+Create or overwrite `tasks/checkpoint.md`, keeping the `## Owner` section of the file it replaces unless that file names another branch:
 
 ```markdown
 # Checkpoint — [YYYY-MM-DD HH:MM]
 
 ## Overall Status
+- Branch: [git branch --show-current]
 - Completed tasks: [X of Y]
 - Blockers: [none / describe]
 
@@ -60,7 +61,11 @@ An instruction from the person that exists only in chat is written as an `> Owne
 `## Plan:` heading or, with no plan, under a `## Owner` section here
 (`<this skill>/../../references/asking-the-person.md`); Open Questions holds only what is still unanswered.
 
-Do not commit it: `/wrap-up-session` commits the checkpoint with the rest of the work.
+Commit it without asking, so a paused session's checkpoint survives the container:
+
+```bash
+git add tasks/checkpoint.md tasks/plans/ && git commit -m "checkpoint: [brief description of progress]" -- tasks/checkpoint.md tasks/plans/
+```
 
 ### 3. Confirm
 
