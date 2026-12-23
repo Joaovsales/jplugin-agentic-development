@@ -224,9 +224,6 @@ tests/test-routine-selectors.sh msys* #192 (decision 1): parent: metadata naming
 tests/test-routine-selectors.sh msys* #192 (decision 3): a blocker the provider refuses to resolve (another repository) excludes and is reported
 tests/test-routine-selectors.sh msys* #192: #92 (prose names a closed issue), #94 (code span) and #96 (bare-number blocker, closed) stay selectable
 
-# tests/test-task-escalation.sh: ln -s creates a real directory on this host, so the confinement fixture cannot be set up — #203
-tests/test-task-escalation.sh msys* AC9: artifact confinement failure is reported explicitly
-
 # tests/test-verification-skill-integration.sh: CRLF checkout bytes compared with the LF repository notice — #203
 tests/test-verification-skill-integration.sh msys create-verification-skill: bundled license matches the complete repository notice
 tests/test-verification-skill-integration.sh msys maintain-verification-skill: bundled license matches the complete repository notice
@@ -1763,10 +1760,6 @@ tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): the deferr
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): the link is a native sub-issue POST on the feature issue
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): the feature row carries the issue link
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC1): updating an existing issue reports no index row
-tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escalation path publishes the pending record
-tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escalation path removes the published task's pending record
-tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): no escalated task is both published and pending
-tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escalated issue keeps the pending record's body
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): publishing the pending deferral links it under the feature issue
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): the late link is a native sub-issue POST
 tests/test-task-registry-regressions-github.sh msys-ci tracker (D1): the override writes the issue

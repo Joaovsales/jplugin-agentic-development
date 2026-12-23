@@ -316,7 +316,7 @@ published_ref_out="$(cd "$F_PUBLISHED_REF" && "$PY" - <<'EOF'
 from registry.config import load_config
 from registry.model import Task
 from registry.providers.base import ProviderStatus, WriteGate
-from registry.upsert import upsert_task, upsert_task_result
+from registry.upsert import upsert_task
 
 class FakeGithub:
     name = "github"
@@ -351,15 +351,13 @@ provider = FakeGithub(config)
 registry = type("Registry", (), {"config": config, "provider": provider})()
 task = Task(id="recipe.morph-live-grid", title="Morph live grid recipe")
 
-first_result = upsert_task_result(registry, task, apply=True)
-first_lines, first_code = first_result.lines, first_result.code
+first_lines, first_code = upsert_task(registry, task, apply=True)
 provider.gate.approved = True
 second_lines, second_code = upsert_task(registry, task, apply=True)
 index = open("tasks/todo.md", encoding="utf-8").read()
 print("first-code=" + str(first_code))
 print("first-output=" + " | ".join(first_lines))
-print("first-result-ref=" + first_result.reference_summary())
-print("first-readback-ref=" + first_result.readback.external.display())
+print("first-index-ref=" + str("([#42](https://github.com/fixture-owner/fixture-repo/issues/42))" in open("tasks/todo.md", encoding="utf-8").read()))
 print("second-code=" + str(second_code))
 print("second-output=" + " | ".join(second_lines))
 print("fetched=" + ",".join(ref.display() for ref in provider.fetched))
@@ -374,10 +372,8 @@ assert_contains "$published_ref_out" "first-code=0" \
   "Upsert reference preservation: approval-gated fallback succeeds"
 assert_contains "$published_ref_out" "local-pending" \
   "Upsert reference preservation: first run uses the local-pending destination"
-assert_contains "$published_ref_out" "first-result-ref=recipe.morph-live-grid (publication pending)" \
-  "AC7: structured fallback truthfully identifies pending publication"
-assert_contains "$published_ref_out" "first-readback-ref=github:42" \
-  "AC7: structured fallback retains the published reference after local readback"
+assert_contains "$published_ref_out" "first-index-ref=True" \
+  "AC7: the pending fallback keeps the published reference in the index"
 assert_contains "$published_ref_out" "index-has-github=True" \
   "Upsert reference preservation: fallback keeps the original GitHub link"
 assert_contains "$published_ref_out" "index-has-local=False" \

@@ -325,106 +325,20 @@ assert_contains "$label_only" "github-canonical-case: True" \
 assert_contains "$label_only" "github-missing: True" \
   "AC11: GitHub refuses an unknown hold label instead of silently dropping it"
 
-structured_upsert="$("$PY" - "$SCRIPTS" <<'PY'
-import pathlib, sys, tempfile
+merged_labels="$("$PY" - "$SCRIPTS" <<'PY'
+import sys
 sys.path.insert(0, sys.argv[1])
 import registry.upsert as upsert
-from registry.config import Config
 from registry.model import ExternalRef, Task
-from registry.providers.base import ProviderStatus, WriteGate
 
-class FakeProvider:
-    name = "github"
-    def __init__(self, existing=None, explode=False):
-        self.gate = WriteGate(apply=True, require_approval=False)
-        self.tasks = [] if existing is None else [existing]
-        self.explode = explode
-        self.creates = 0
-        self.updates = 0
-    def discover(self):
-        return ProviderStatus(True, "fixture")
-    def list_tasks(self):
-        return list(self.tasks)
-    def get_task(self, reference):
-        return self.tasks[0]
-    def create_task(self, task):
-        self.creates += 1
-        if self.explode:
-            raise RuntimeError("delivery acknowledgement lost")
-        written = task.with_(external=ExternalRef("github", "91", "https://github.com/o/r/issues/91"))
-        self.tasks = [written]
-        return written
-    def update_task(self, task):
-        self.updates += 1
-        self.tasks = [task]
-        return task
-
-def registry_for(provider):
-    root = tempfile.mkdtemp()
-    pathlib.Path(root, "tasks").mkdir()
-    pathlib.Path(root, "tasks/todo.md").write_text("# Tasks\n", encoding="utf-8")
-    config = Config(root=root, provider="github", repository="o/r")
-    return type("Registry", (), {"config": config, "provider": provider})()
-
-incoming = Task(id="routine-blocker.src-test-py.launch", title="Launch blocker",
-                labels=("bug",), evidence=("new",))
-held = incoming.with_(labels=("bug", "area/test", "needs-investigation"), evidence=("old",),
-                      external=ExternalRef("github", "80", "u"))
-held_provider = FakeProvider(held)
-held_result = upsert.upsert_task_result(registry_for(held_provider), incoming, apply=True)
-print("held:", held_result.disposition, held_result.task.external.id,
-      held_provider.creates, held_provider.updates, held_result.task.labels)
-
-terminal = held.with_(status="done", labels=("bug", "area/test"))
-terminal_provider = FakeProvider(terminal)
-terminal_result = upsert.upsert_task_result(registry_for(terminal_provider), incoming, apply=True)
-print("terminal:", terminal_result.disposition, terminal_result.task.status,
-      terminal_provider.creates, terminal_provider.updates)
-
-class LateHoldProvider(FakeProvider):
-    def __init__(self, normal, held_task):
-        super().__init__(normal)
-        self.held_task = held_task
-        self.reads = 0
-    def list_tasks(self):
-        self.reads += 1
-        return [self.held_task if self.reads > 1 else self.tasks[0]]
-
-late_provider = LateHoldProvider(incoming.with_(external=held.external), held)
-late_result = upsert.upsert_task_result(registry_for(late_provider), incoming, apply=True)
-print("late-held:", late_result.disposition, late_provider.reads, late_provider.updates)
-
-unknown_provider = FakeProvider(explode=True)
-unknown_result = upsert.upsert_task_result(registry_for(unknown_provider), incoming, apply=True)
-print("unknown:", unknown_result.disposition, unknown_result.code, unknown_provider.creates)
-
-published_provider = FakeProvider()
-published_registry = registry_for(published_provider)
-original_sync = upsert._sync_index
-upsert._sync_index = lambda config, task, **_: (_ for _ in ()).throw(OSError("index disk full"))
-try:
-    published_result = upsert.upsert_task_result(published_registry, incoming, apply=True)
-finally:
-    upsert._sync_index = original_sync
-print("published:", published_result.disposition, published_result.code,
-      published_result.task.external.id, published_result.readback.external.id,
-      "index disk full" in published_result.detail)
-
-merged, _ = upsert._merge(held, incoming)
+incoming = Task(id="blocker.src-test-py.launch", title="Launch blocker", labels=("bug",), evidence=("new",))
+existing = incoming.with_(labels=("bug", "area/test", "needs-investigation"), evidence=("old",),
+                          external=ExternalRef("github", "80", "u"))
+merged, _ = upsert._merge(existing, incoming)
 print("labels-preserved:", merged.labels)
 PY
 )"
-assert_contains "$structured_upsert" "held: existing-held 80 0 0 ('bug', 'area/test', 'needs-investigation')" \
-  "AC6: a held blocker is reused without mutation or duplication"
-assert_contains "$structured_upsert" "terminal: existing-terminal done 0 0" \
-  "AC6: a terminal blocker is reused without reopening"
-assert_contains "$structured_upsert" "late-held: existing-held 2 0" \
-  "AC6: the immediate pre-write lookup honors a concurrent human hold"
-assert_contains "$structured_upsert" "unknown: unknown 1 1" \
-  "AC12: an ambiguous create failure is unknown and is attempted once"
-assert_contains "$structured_upsert" "published: external 1 91 91 True" \
-  "AC12: confirmed external publication survives a separate index failure"
-assert_contains "$structured_upsert" "labels-preserved: ('bug', 'area/test', 'needs-investigation')" \
+assert_contains "$merged_labels" "labels-preserved: ('bug', 'area/test', 'needs-investigation')" \
   "AC7: ordinary merging preserves all established labels"
 fi
 end_case
@@ -443,12 +357,12 @@ if begin_case "14. Registry-area primitives"; then
 # be a pattern that stopped matching.
 AREA_NAMES=(test-task-registry-model test-task-registry-config test-task-registry-providers test-task-registry-cli test-task-registry-regressions test-task-registry-regressions-github test-task-registry-structure
   test-routine-selectors test-routine-skills
-  test-routines-contract test-routine-reproduction-e2e test-lane-catalogue
-  test-sweep-handoff test-sweep-routines test-task-closes test-task-escalation
+  test-routines-contract test-lane-catalogue
+  test-sweep-handoff test-sweep-routines test-task-closes
   test-closure test-go-lanes)
 area_files=()
 for area_test in "${AREA_NAMES[@]}"; do area_files+=("$REPO/tests/$area_test.sh"); done
-assert_eq "18" "${#area_files[@]}" "Primitives: the registry area is eighteen files"
+assert_eq "16" "${#area_files[@]}" "Primitives: the registry area is sixteen files"
 for area_file in "${area_files[@]}"; do
   assert_file_exists "$area_file" "Primitives: ${area_file##*/} exists"
 done

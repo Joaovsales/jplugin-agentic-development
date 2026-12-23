@@ -1,7 +1,7 @@
 ---
 name: task-registry
 description: Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine.
-argument-hint: "[list|retire-index|show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|escalate <task-reference>|closes <pull-request>]"
+argument-hint: "[list|retire-index|show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|closes <pull-request>]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -48,9 +48,6 @@ commands for the index this project has.
 6. **Degrade reads, report the gap.** An unreachable provider still records the
    task locally and says outright that publication is pending. What it never does
    is go quiet about the half that did not happen.
-7. **Investigation holds are human-owned.** The configured `escalation_label`
-   excludes every consumer before routing or claiming. Only human re-triage
-   removes it; routines retain any existing claim.
 
 ## Commands
 
@@ -64,10 +61,6 @@ python3 <this skill>/scripts/task-registry.py upsert <task-id> --apply \
   --summary '...' --evidence 'inspected: ...' --criterion '...'
 python3 <this skill>/scripts/task-registry.py upsert --apply \
   --derive-id spec-reconciliation --spec specs/x.md --title '...' --kind research
-python3 <this skill>/scripts/task-registry.py escalate '#42' \
-  --reason execution-blocked --reproduction-state unverified \
-  --run-at 2026-09-12T15:00:00Z --repro-command 'make test' \
-  --observed 'runner cannot load its fixture' --evidence tasks/routine-runs/run.md
 python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 ```
 
@@ -82,7 +75,6 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | `claim` | one task | no | `--apply` (+ approval) |
 | `workflow` | one task | no | no |
 | `lanes` | the lane catalogue (+ config, non-strict) | no | no |
-| `escalate` | parent + optional blocker | run artifact with `--apply` | hold, optional blocker, comment (`--apply` + approval) |
 | `closes` | one merged PR + the issues it links | no | close each still-open one (`--apply` + approval) |
 
 Exit codes: `0` success · `1` failure or partial failure · `2` usage error.
@@ -119,15 +111,6 @@ the sha `git show <sha>:tasks/todo.md` recovers them from. Dry run by default;
 or the file has uncommitted changes, `1` when the tracker cannot be read (before
 any write), and a second run prints `nothing to do`. `doctor` and `/sync` name
 the command when the file is left over; neither runs it.
-
-### `escalate` — hand unresolved investigation back to a human
-
-`escalate` accepts only inconclusive, execution-blocked, or verification-blocked
-outcomes. It adds the configured hold, confirms it by fresh readback, optionally
-files one validated blocker, and posts a safe JSON report to the parent in that
-order. Dry-run previews all stages without writes. An applied run always exits 1
-to stop the fix pipeline and retains its stage record under `tasks/routine-runs/`.
-Do not pass secrets: evidence files are referenced, never uploaded automatically.
 
 ### `closes` — close what a merged PR's closing keywords left open
 
@@ -289,11 +272,6 @@ selection*). Copy `templates/task-tracking.md` to start one. A
 pointer whose target is missing is refused, naming the path — never defaulted.
 Full field reference, provider examples, and troubleshooting:
 `references/configuration.md`.
-
-Deploy the selector and claim exclusions before enabling escalation writers.
-Create the configured escalation label through an explicitly authorized tracker
-operation, then verify it with `selectors`. Rollback disables writers while
-retaining exclusions and existing holds until humans clear them.
 
 ## Task kinds
 

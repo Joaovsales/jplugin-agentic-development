@@ -1369,7 +1369,7 @@ for token in 'run_ledger.py last --branch' \
   assert_file_contains .agents/skills/receive-review/SKILL.md "$token" "run ledger: /receive-review contains '$token'"
 done
 for token in 'run_ledger.py record --branch' '--slice "<n> attempts=<k> <Outcome line>"' \
-             '--result merged' '--result closed' 'routine/fix/' \
+             '--result merged' '--result closed' 'retries an earlier fix' \
              'a final human decision is never overwritten' 'never 0' 'run_ledger.py stats'; do
   assert_file_contains .agents/skills/build/references/run-ledger.md "$token" "run ledger: the reference contains '$token'"
 done

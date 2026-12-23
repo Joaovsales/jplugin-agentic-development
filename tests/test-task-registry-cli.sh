@@ -392,6 +392,22 @@ no_dir_code=$?
 assert_eq "2" "$no_dir_code" "CLI: a missing project root is a usage error"
 assert_contains "$no_dir_out" "no such directory" "CLI: the usage error names the missing path"
 
+# Removed with the routine machinery (specs/routine-agnostic.md AC1, AC10):
+# argparse refuses each command and flag with its usage line.
+for command in escalate; do
+  out="$(reg "$command" x --repo "$F_CLI" 2>&1)"
+  assert_eq "2" "$?" "CLI: the removed '$command' command exits 2"
+  assert_contains "$out" "invalid choice" "CLI: the removed '$command' command is refused by argparse"
+done
+for flag in --reason --reproduction-state --run-at --repro-command --observed \
+            --evidence-unavailable --blocker-file; do
+  out="$(reg show x "$flag" v --repo "$F_CLI" 2>&1)"
+  assert_eq "2" "$?" "CLI: the removed '$flag' flag exits 2"
+done
+assert_file_absent "$SCRIPTS/registry/escalation.py" "CLI: registry/escalation.py is gone (AC10)"
+assert_eq "" "$(grep -rln 'escalation_label\|preserve_existing\|EXISTING_HELD\|upsert_task_result' "$SCRIPTS" || true)" \
+  "CLI: no registry code reads escalation_label or keeps the held-upsert path (AC10)"
+
 # `--dry-run` beating `--apply` is decided in main() for every gated command,
 # so `upsert` pins it for all of them.
 dry_wins="$(reg upsert cli.dry --repo "$F_CLI" --title 'Dry run wins' --apply --dry-run 2>&1)"

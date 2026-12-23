@@ -254,9 +254,9 @@ ledger exists to prevent, reproduced in the document that prevents it.
 | 5 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
 
 Step 5 is non-skippable for every progressable routine run: it is the review
-gate whose omission shipped #93 green. The one terminal before it is a fix
-routine investigation escalation. `/debug` owns that registry call exactly once;
-the retained non-zero result opens no PR and creates no PR-ledger row.
+gate whose omission shipped #93 green. The one terminal before it is a fix run
+whose `/debug` took § *Unattended stop*: it opens no PR and does not reach
+wrap-up.
 
 Each consumer routine below gives **only** its step 4 and any gate the spine
 does not already carry.
@@ -428,16 +428,6 @@ Everything the wrap-up skill does only on a `routine/` branch or for an
 unattended caller. An interactive session on an ordinary branch never reads
 this section.
 
-### Fix-escalation terminal
-
-If a `routine/fix/` caller supplies a completed investigation escalation result,
-preserve that non-zero terminal result and STOP: open no PR, write no PR ledger,
-and do not repeat the registry command. Do not run the terminal PR assertion
-(`/wrap-up-session` § *Terminal PR assertion*); the escalation is already the
-retained, loud no-PR result. This exception applies only to the fix
-routine's investigation path. Interactive wrap-up and deployment verification
-keep their existing contracts.
-
 ### Step-ledger rows
 
 Write the routine's executed step list into the PR body, one row per mandatory
@@ -533,13 +523,12 @@ Repeat `--evidence` once per finding; each value must be a single line.
 The report names the refusal, each rule id it printed and the filed task. The
 work stays on the local branch for a human to review.
 
-### E2E handoff on `routine/fix`
+### E2E handoff on an unattended fix
 
-On a `routine/fix/` branch, if `/verify-evidence --scope e2e` returns a structured blocked
-outcome, return its exact command, evidence, and reproduction state to `/debug`'s
-§ *Canonical unattended escalation owner*. That owner invokes the registry once;
-the escalation is terminal for this run, so do not offer acknowledgement or
-continue to the PR assertion.
+If `/verify-evidence --scope e2e` returns a structured blocked outcome on an
+unattended fix run, hand its exact command, evidence, and reproduction state to
+`/debug` § *Unattended stop*, which ends the run non-zero; do not offer
+acknowledgement or continue to the PR assertion.
 
 ### Unattended detection
 

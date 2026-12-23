@@ -8,7 +8,6 @@
     task-registry workflow <ref>        which routine owns one issue, and what it runs
     task-registry lanes [<lane>]        every lane, or one lane's playbook — what /go matches and records
     task-registry claim <ref> --routine R  write the claim label onto one issue
-    task-registry escalate <ref> ...    hold an unresolved investigation and report it
     task-registry closes <pr>           close what a merged PR's closing keywords left open
 
 Dry-run is the default for every command. `--apply` is the only way anything is
@@ -64,7 +63,6 @@ from registry.providers.base import (  # noqa: E402
 )
 from registry.model import Task, TaskModelError  # noqa: E402
 from registry.detail import Registry  # noqa: E402
-from registry.escalation import EscalationError, EscalationRequest, escalate_task  # noqa: E402
 from registry.index import IndexUnreadable  # noqa: E402
 from registry.routines import (  # noqa: E402
     BLOCKED_OPEN,
@@ -72,7 +70,6 @@ from registry.routines import (  # noqa: E402
     BLOCKED_UNRESOLVABLE,
     LinkedPrStateUnknown,
     exclusion_label,
-    is_escalated,
     routine_pool,
     with_linked_pr_state,
     matched_label,
@@ -88,7 +85,7 @@ from registry.retire import retire_index  # noqa: E402
 from registry.upsert import derive_id, upsert_task  # noqa: E402
 
 COMMANDS = (
-    "show", "doctor", "upsert", "selectors", "select", "claim", "workflow", "escalate",
+    "show", "doctor", "upsert", "selectors", "select", "claim", "workflow",
     "lanes", "closes", "retire-index",
 )
 
@@ -135,13 +132,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--verbose", action="store_true", help="print every finding")
     parser.add_argument("--report", help="also write the output to this file")
-    parser.add_argument("--reason", help="escalation reason")
-    parser.add_argument("--reproduction-state", help="escalation reproduction verdict")
-    parser.add_argument("--run-at", help="timezone-aware escalation timestamp")
-    parser.add_argument("--repro-command", help="exact attempted reproduction command")
-    parser.add_argument("--observed", help="observed result and remaining gap")
-    parser.add_argument("--evidence-unavailable", help="why no evidence reference survives")
-    parser.add_argument("--blocker-file", help="optional blocker request v1 JSON file")
     # `upsert` content. Structured rather than a free-form body file: every one of
     # these round-trips through the local provider's metadata block and managed
     # sections, so re-running the command replaces the record instead of
@@ -243,19 +233,6 @@ def _run(argv, redact) -> int:
             return 2
         if not args.title:
             print("task-registry: `upsert` requires --title", file=sys.stderr)
-            return 2
-    if args.command == "escalate":
-        if args.report:
-            print("task-registry: `escalate` does not accept --report", file=sys.stderr)
-            return 2
-        try:
-            args.escalation_request = EscalationRequest(
-                args.task_id, args.reason, args.reproduction_state, args.run_at,
-                args.repro_command, args.observed, tuple(args.evidence),
-                args.evidence_unavailable, args.blocker_file,
-            )
-        except EscalationError as exc:
-            print(f"task-registry: {exc}", file=sys.stderr)
             return 2
 
     config_fault = None
@@ -381,8 +358,6 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
             return f"task-registry: {exc}", 1
     if command == "workflow":
         return _workflow(registry, args.task_id)
-    if command == "escalate":
-        return escalate_task(registry, args.escalation_request, apply_writes)
     if command == "closes":
         return close_merged(registry, args.task_id)
     # argparse's `choices` already refuses anything outside COMMANDS, so this is
@@ -728,13 +703,6 @@ def _claim(registry: Registry, routine, task_ref, apply_writes: bool, claimant: 
     if refusal is not None:
         return refusal
 
-    if is_escalated(task.labels, config):
-        return (
-            f"task-registry: refusing to claim {task_ref} — it carries "
-            f"{config.escalation_label} and requires human investigation. A human "
-            "must re-triage it and explicitly remove the hold before routine work resumes."
-        ), 1
-
     def validate_labels(labels):
         excluded = exclusion_label(labels, config)
         if excluded:
@@ -967,12 +935,6 @@ def _workflow(registry: Registry, task_ref):
             f"task-registry: {task_ref} is {task.status} — no routine starts on a "
             "closed task. Reopen it upstream if the work is not actually done."
         ), 1
-    if is_escalated(task.labels, config):
-        return (
-            f"issue:    {task.external.id if task.external else task.id}  {task.title}\n"
-            f"status:   ESCALATED — it carries {config.escalation_label}; human "
-            "investigation and explicit re-triage are required before any routine resumes."
-        ), 1
     excluded = exclusion_label(task.labels, config)
     if excluded:
         return (
@@ -1067,7 +1029,6 @@ def _selector_vocabulary(config) -> list:
     """The configured routine vocabulary, as the operator wrote it."""
     lines = [
         f"claim label:    {config.claim_label}",
-        f"escalation:     {config.escalation_label}",
         f"precedence:     {' > '.join(config.kind_precedence)}",
         "selectors:",
     ]
@@ -1121,8 +1082,7 @@ def _upstream_verdict(registry: Registry):
         "  A routine selecting on a label the tracker does not have finds nothing "
         "and exits 0. That is the halt this check exists to make loud.\n"
         "  Fix: create them in the tracker, or drop them from the routine "
-        "configuration ([routines.selectors], kind_precedence, claim_label, "
-        "escalation_label)."
+        "configuration ([routines.selectors], kind_precedence, claim_label)."
     ), 1, UPSTREAM_MISCONFIGURED
 
 

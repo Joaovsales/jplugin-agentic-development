@@ -28,7 +28,6 @@ from .model import by_priority, recorded_prose_dependencies
 from .providers.base import ProviderError, has_label
 
 __all__ = [
-    "is_escalated",
     "exclusion_label",
     "routine_for_label",
     "select_routine",
@@ -48,11 +47,6 @@ __all__ = [
 ]
 
 
-
-
-def is_escalated(labels: Iterable[str], config) -> bool:
-    """Whether `labels` contain the configured human-investigation hold."""
-    return has_label(labels, config.escalation_label)
 
 
 def exclusion_label(labels: Collection[str], config) -> Optional[str]:
@@ -79,7 +73,7 @@ def select_routine(labels: Iterable[str], config) -> Optional[str]:
     issue is not a candidate, however it is labelled.
     """
     present = set(labels or ())
-    if is_escalated(present, config) or exclusion_label(present, config):
+    if exclusion_label(present, config):
         return None
     if has_label(present, config.claim_label):
         return None
@@ -105,7 +99,6 @@ def missing_routine_labels(config, known_labels: Sequence[str]) -> Sequence[str]
     #: written, silently dropped, and never read back. That failure looks exactly
     #: like a clean backlog, which is what this check exists to make impossible.
     needed.add(config.claim_label)
-    needed.add(config.escalation_label)
     known_folded = {label.casefold() for label in known_labels}
     return tuple(sorted(label for label in needed if label.casefold() not in known_folded))
 
@@ -294,6 +287,5 @@ def unclassified(tasks: Iterable, config) -> Sequence:
         task
         for task in tasks
         if not task.is_terminal
-        and not is_escalated(task.labels, config)
         and not (set(task.labels) & ranked)
     )

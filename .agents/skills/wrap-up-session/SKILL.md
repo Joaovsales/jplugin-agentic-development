@@ -17,8 +17,7 @@ Every tree edit the session needs happens in Bookkeeping or Reconcile. From Gate
 on, `closure.py` names each action and this skill performs it; the only later
 edits are the loop's own repairs, each re-checked by the receipt and the suite
 before it is pushed. **Every early STOP ends through § *Terminal PR
-assertion*** — except a completed `routine/fix` investigation escalation
-(`references/routines.md` § *Fix-escalation terminal*). What applies only to a
+assertion***. What applies only to a
 `routine/` branch or an unattended caller is `references/routines.md`
 § *Wrap-up on a routine branch*.
 
@@ -108,8 +107,8 @@ in the session diff and task evidence, so a user-facing bug fix still enters:
 4. On `acknowledge`: record the gap as a knowledge-track document in `tasks/solutions/process/` (tags: `[e2e-gap]`)
 
 It runs before the receipt and the suite, which then cover what it writes;
-internal-only sessions skip it and the map silently. A blocked walkthrough on
-`routine/fix/` follows `references/routines.md` § *E2E handoff on `routine/fix`*.
+internal-only sessions skip it and the map silently. A blocked walkthrough on an
+unattended fix follows `references/routines.md` § *E2E handoff on an unattended fix*.
 
 ## Gate
 

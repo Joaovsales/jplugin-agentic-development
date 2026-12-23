@@ -39,26 +39,16 @@ What a caller hands in becomes the investigation's inputs (`/sweep` issues:
 A `tech-debt` task has no reproduction: Phase 1 writes the failing test from its
 acceptance criteria.
 
-### Canonical unattended escalation owner
+### Unattended stop
 
-On a `routine/fix/` branch, this skill owns investigation escalation. When the
-reproduction is inconclusive, cannot start for a practical environment reason,
-or later verification cannot safely run, invoke this command exactly once:
-
-```bash
-python3 <this skill>/../task-registry/scripts/task-registry.py escalate "#N" \
-  --reason <inconclusive|execution-blocked|verification-blocked> \
-  --reproduction-state <not-reproduced|unverified|reproduced> \
-  --run-at <timezone-aware-timestamp> --repro-command '<exact command>' \
-  --observed '<observed result and remaining gap>' \
-  --evidence <retained-run-artifact> --apply --approve
-```
-
-Use `--evidence-unavailable '<reason>'` only when no artifact survives. Pass a
-validated blocker v1 file only when the obstacle is independently actionable.
-Preserve its non-zero result and open no PR. A
-reproduction that fails as expected and leaves a practical path forward is not
-an escalation: record `Reproduction confirmed` and continue to Phase 2.
+A run is unattended when its prompt says nobody is watching or a calling skill
+declares it. Unattended, when the reproduction is inconclusive, cannot start for
+a practical environment reason, or later verification cannot safely run, stop:
+open no PR, do not run `/wrap-up-session`, write nothing to the tracker, and
+exit non-zero with a final message that states the exact command tried, what it
+showed, and the one question a person must answer before the fix can go on. A
+reproduction that fails as expected and leaves a practical path forward is not a
+stop: record `Reproduction confirmed` and continue to Phase 2.
 
 ## Phase 0.5 — Root-Cause Prelude (MANDATORY before any Edit)
 
@@ -70,13 +60,13 @@ obvious bug. An issue's *Proposed fix* is candidate one; a paraphrase adds none.
 
 Then pick a branch, name the disconfirming evidence and proceed: the person can
 redirect at any time, and the run does not stop for them
-(`<this skill>/../../references/asking-the-person.md`). On a `routine/` branch,
+(`<this skill>/../../references/asking-the-person.md`). Unattended,
 record the prelude in the turn output. A redirect ("that's not the bug", "stop
 guessing") means the work left the evidence: re-read the error and
 re-run the prelude with the new information.
 
-With no reproduction, ask for logs or exact steps before Phase 1. On a
-`routine/fix/` branch there is no user: invoke § *Canonical unattended escalation owner* and preserve its non-zero result.
+With no reproduction, ask for logs or exact steps before Phase 1. Unattended,
+there is no user: take § *Unattended stop*.
 
 ## Phase 1 — Reproduce & Isolate
 
@@ -91,7 +81,7 @@ Do this in the session by default. Delegate to a Builder-tier agent with the `di
 context (a large unfamiliar subsystem, long logs), briefed with the bug report, the store
 matches and the outcome above.
 
-When the bug cannot be reproduced, ask for more context. Unattended on a `routine/fix/` branch, invoke § *Canonical unattended escalation owner*; no PR.
+When the bug cannot be reproduced, ask for more context. Unattended, take § *Unattended stop*.
 
 ## Phase 2 — Fix
 
@@ -103,8 +93,8 @@ both runs. Name the test on the bug document's `**Regression test**:` line. For 
 baseline, a test that fails at the baseline is the failing proof when one can exhibit the
 slowness; otherwise the baseline measurement is, and the `**Regression test**:` line names the
 baseline command and its file under `tasks/perf/`. When no automated
-test can exhibit the bug, stop before editing and ask the user how to prove it; unattended on a
-`routine/fix/` branch, invoke § *Canonical unattended escalation owner*.
+test can exhibit the bug, stop before editing and ask the user how to prove it; unattended,
+take § *Unattended stop*.
 
 ### Issue intake: the fix block comes first
 
@@ -139,11 +129,10 @@ pass. The full suite runs once, at `/wrap-up-session` § *Full suite*; until it 
 the fix as verified against the reproduction and the affected tests, never as a fixed bug
 (`/verify-evidence` requires the full suite for that claim). A regression goes back to Phase 2 under the
 same evidence rule; when it stops there, report what was fixed, what still fails, and the
-hypotheses for the rest. On a `routine/fix/` branch, a test or verification that cannot start
+hypotheses for the rest. Unattended, a test or verification that cannot start
 for a practical obstacle (a missing service, credential, runtime or fixture) after the
-reproduction was confirmed is not a regression: it goes to
-§ *Canonical unattended escalation owner* as `verification-blocked` with
-`reproduction-state=reproduced`, while a test that runs and fails its assertion stays a regression.
+reproduction was confirmed is not a regression: it takes § *Unattended stop*, naming the
+obstacle, while a test that runs and fails its assertion stays a regression.
 
 ## Phase 4 — Record & Learn
 

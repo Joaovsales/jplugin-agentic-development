@@ -142,8 +142,13 @@ for tree in $TREES; do
     "AC5: $tree/debug reads an issue reference through task-registry show"
   assert_prose_contains "$f" "candidate one" \
     "AC5: $tree/debug enters the proposed fix as candidate one"
-  assert_file_contains "$f" "task-registry.py escalate" \
-    "AC5: $tree/debug invokes the unattended escalation owner"
+  assert_file_not_matches "$f" "escalat" \
+    "AC5: $tree/debug names no escalation (specs/routine-agnostic.md AC10)"
+  stop="$(section_body "$f" '### Unattended stop')"
+  for token in "open no PR" 'do not run `/wrap-up-session`' "write nothing to the tracker" \
+               "exit non-zero" "the one question a person must answer"; do
+    assert_contains "$stop" "$token" "AC10: $tree/debug's unattended stop says '$token'"
+  done
   assert_prose_contains "$f" "non-zero" \
     "AC5: $tree/debug exits non-zero when blocked"
   assert_file_contains "$f" "## Fix: #N" \

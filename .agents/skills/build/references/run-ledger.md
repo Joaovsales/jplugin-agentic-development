@@ -91,7 +91,7 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
   same `record` again rewrites the same file and changes no count. Phase 6 has
   no `--pr` to pass: `/wrap-up-session` re-runs the same call
   with it once the pull request exists.
-- On a `routine/fix/` branch that retries an earlier fix, pass
+- On a run that retries an earlier fix of the same issue, pass
   `--parent <run-id>` of the earlier run (`run_ledger.py last --branch <its branch>`).
 
 ## `/wrap-up-session` — every run, build or not
