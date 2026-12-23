@@ -1595,3 +1595,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: the recap's Deep reads section lists each MCP server by calls and by the sessions that called it, rolled up from the `tool_calls` the deep and local readers already record (`mcp__<server>__<tool>` belongs to `<server>`). Spec § Recaps and AC5 name the line.
 - Not done: the sessions count is tested with one deep session per server only (gate nit). Light lines still carry no tool calls, so the line covers the ten costliest project/cloud sessions and every local one.
 - Learnings captured: none.
+### [2026-12-22] — Feature: feedback lens in `/quality-gate` (specs/feedback-lens.md)
+- Key changes: the gate's reviewer reads a sixth lens, `feedback`, which asks what each touched tool, command, hook or dispatch returns to the agent on success, truncation, timeout and a wrong argument. `feedback-probe.py` runs a command on one path and exits 1 when the return is uninformative, 0 when it is informative and 2 when the path was not reached. `receipt.py` takes its lens files from `review_evidence.LENSES`, and `receipt.py write` now requires a `feedback:` line, so receipts minted before this change are stale.
+- Windows: a test that writes paths into JSON needs `cygpath -m`; Git Bash converts only command-line arguments for a native Python.
+- Not done: the probe judges commands and servers with a port; a dispatch's reply needs another reproduction. How often a reviewer finds a seeded feedback defect was not measured.
+- Learnings captured: 1 (`tasks/solutions/tooling/a-host-git-template-changes-every-fixture-repo.md`).

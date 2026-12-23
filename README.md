@@ -355,7 +355,7 @@ flowchart TD
     %% Skills called by /build
     D -->|"after each task"| D2["Spec compliance check\ninline, per slice"]
     D -->|"on failure"| D3["/debug\nRoot cause analysis"]
-    D -->|"after all tasks"| D4["/quality-gate\nOne fresh reviewer, five lenses"]
+    D -->|"after all tasks"| D4["/quality-gate\nOne fresh reviewer, six lenses"]
     D -->|"before claims"| D5["/verify-evidence\nEvidence-based verification"]
 
     %% Skills called by /debug
@@ -427,7 +427,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/perf` | Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
 | `/prd` | Interview the user about a greenfield project, produce a structured PRD, ordered backlog, and agent context file. Use as the entry point for new projects. |  |
-| `/quality-gate` | Post-build review gate: one fresh-context reviewer over five lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'. |  |
+| `/quality-gate` | Post-build review gate: one fresh-context reviewer over six lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'. |  |
 | `/receive-review` | Process incoming code review feedback with technical rigor. Use when receiving review comments on PRs, from users, or from automated review tools. |  |
 | `/refresh` | Snapshot working state to disk and continue in a fresh context rebuilt from it. Use when the work continues but the context must be recycled ('this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full'), or when a /build fix has stalled and the reset wants a fresh context. /checkpoint saves and stops instead. |  |
 | `/security-scan` | OWASP-focused security audit scoped to the files changed in this session, worked through an explicit per-category checklist (input validation, authn/authz, secrets, crypto, dependencies, error handling). Use before committing or deploying changed code. Triggers on: 'security scan', 'check for vulnerabilities', 'any security issues in what I changed', 'is this safe to ship', 'OWASP audit'. |  |

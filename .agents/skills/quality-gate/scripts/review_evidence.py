@@ -19,7 +19,7 @@ conversation, which is what a fork is.
 
 Every review output, dispatched or inline, must also keep the output contract:
 one line per lens even when empty, then numbered findings that each name their
-lens, with the counts agreeing. The lens set is an argument: the gate's five by
+lens, with the counts agreeing. The lens set is an argument: the gate's six by
 default, or another skill's own set (`/spec-review` reads four).
 """
 
@@ -32,7 +32,7 @@ import re
 import secrets
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 
-LENSES = ("structure", "deslop", "security", "design", "tests")
+LENSES = ("structure", "deslop", "security", "design", "tests", "feedback")
 DISPATCHES = ("dispatched", "inline")
 MAX_PASSES = 2
 FORBIDDEN_AGENTS = ("", "fork")
@@ -215,21 +215,22 @@ def _transcript_text(raw: str) -> str:
     parts: List[str] = []
     for line in raw.splitlines():
         try:
-            _strings(json.loads(line), parts)
+            collect_strings(json.loads(line), parts)
         except ValueError:
             parts.append(line)
     return "\n".join(parts)
 
 
-def _strings(value: object, out: List[str]) -> None:
+def collect_strings(value: object, out: List[str]) -> None:
+    """Append every string inside a decoded JSON value to `out`, in order."""
     if isinstance(value, str):
         out.append(value)
     elif isinstance(value, dict):
         for item in value.values():
-            _strings(item, out)
+            collect_strings(item, out)
     elif isinstance(value, list):
         for item in value:
-            _strings(item, out)
+            collect_strings(item, out)
 
 
 def _read(path: str) -> str:
