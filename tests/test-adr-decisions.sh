@@ -1,0 +1,84 @@
+#!/bin/bash
+# tests/test-adr-decisions.sh — pins specs/adr-decisions.md AC1–AC8 and AC10.
+#
+# WHY THIS EXISTS
+#
+# Both planning skills write one § Decisions table, its ADR-marked rows reach
+# tasks/solutions/architecture/ at wrap-up, and /brainstorm is gone. All of it
+# is prose a harness follows, so the guard is the load-bearing tokens: the
+# table header, the column vocabulary, the wrap-up ADR step's parts, and the
+# parser reading the new shape beside the old ones.
+. "$(dirname "$0")/lib.sh"
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+
+SKILLS=".agents/skills"
+PLAN="$SKILLS/plan/SKILL.md"
+SDP="$SKILLS/system-design-planning/SKILL.md"
+SDP_TMPL="$SKILLS/system-design-planning/templates/architecture-spec-template.md"
+SPEC_REVIEW="$SKILLS/spec-review/SKILL.md"
+py_module .agents/skills/visual-plan/scripts >/dev/null
+HEADER='| ID | Question | Decision | Why | Source | ADR |'
+
+# ── AC1: one table in both planning skills ───────────────────────────────────
+for f in "$PLAN" "$SDP_TMPL"; do
+  assert_file_contains "$f" "$HEADER" "AC1: $f carries the six-column Decisions header"
+done
+for f in "$PLAN" "$SDP"; do
+  for word in '`user`' '`assumed`' '`open`' 'hard to reverse' 'surprising without context' 'real trade-off'; do
+    assert_prose_contains "$f" "$word" "AC1: $f defines Source and ADR ($word)"
+  done
+done
+SDP_ROW="$(grep -F '| Decisions |' "$SDP")"
+assert_not_contains "$SDP_ROW" 'Status' "AC1: the SDP Decisions row names no Status column"
+assert_not_contains "$SDP_ROW" 'recommended option,' "AC1: the SDP Decisions row has no separate recommended option"
+assert_prose_contains "$PLAN" 'rewrite the Decision cell to the chosen option and change its Source from `open` to `user`' \
+  "AC1: /plan Step 4 settles a row by rewriting Decision and Source"
+assert_false "AC1: /plan no longer settles through an Options cell" -- grep -qF 'Options cell' "$PLAN"
+
+# ── AC2: the parser reads the new shape and the old ones ─────────────────────
+TMP="$(fixture_dir)"
+cat > "$TMP/new.md" <<'EOF'
+# Spec: New
+
+## Decisions
+
+| ID | Question | Decision | Why | Source | ADR |
+|---|---|---|---|---|---|
+| D1 | Where? | Store | one home | user | yes |
+| D2 | Name? | ADR | one word | assumed | |
+| D3 | When? | A) wrap-up B) build — recommended A | decisions move | open | yes |
+EOF
+cat > "$TMP/old.md" <<'EOF'
+# Spec: Old
+
+## Decisions
+
+| ID | Decision | Options | Recommended | Wrong when | Status |
+|----|----------|---------|-------------|------------|--------|
+| D1 | Wire format | A, B | A | consumers outside | settled |
+| D2 | Retry | A, B | B | never | open |
+EOF
+cat > "$TMP/parse.py" <<'EOF'
+import sys
+sys.dont_write_bytecode = True
+from plan_md import parse_document, plain
+from plan_sections import parse_decisions
+for path in sys.argv[1:]:
+    doc = parse_document(open(path, encoding="utf-8").read())
+    sec = next(s for s in doc.sections if plain(s.title).lower() == "decisions")
+    print(" ".join("%s=%s:%s" % (d.id, d.status, plain(d.chosen)) for d in parse_decisions(sec)))
+EOF
+run "$TEST_PYTHON" "$TMP/parse.py" "$TMP/new.md" "$TMP/old.md"
+assert_exit 0 "AC2: both shapes parse"
+assert_contains "$output" "D1=settled:Store D2=settled:ADR D3=open:" "AC2: user and assumed are settled, open is open, ADR column ignored"
+assert_contains "$output" "D1=settled:A D2=open:B" "AC2: the old architecture dialect still parses"
+
+# ── AC3: /spec-review gate rows in the new shape, old shapes still filled ────
+GATE="$(section_body "$SPEC_REVIEW" '### Gate rows' '^#')"
+assert_contains "$GATE" "$HEADER" "AC3: gate rows name the six-column table"
+assert_contains "$GATE" 'the options in `Decision`, `open` in `Source`' "AC3: RV rows fill the new shape"
+assert_contains "$GATE" 'older shape is not migrated' "AC3: an old-shape table is still filled in its own columns"
+
+finish

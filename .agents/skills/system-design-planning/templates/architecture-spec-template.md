@@ -176,13 +176,16 @@ end
 
 ## Decisions
 
-<!-- Hard-to-reverse choices only. The recommended option and what makes each
-     option wrong. A choice the reviewer has not made yet is `open`; while any
-     row is open, /slice prints no build prompt. -->
+<!-- The /plan table: six columns. Source is `user` (the user answered),
+     `assumed` (the planner picked, Why says why) or `open` (nobody has
+     decided: Decision lists `A) … B) …` and names the recommended one; while
+     any row is open, /slice prints no build prompt). Why says what would make
+     the decision wrong. ADR is `yes` when the decision is hard to reverse,
+     surprising without context and a real trade-off; otherwise empty. -->
 
-| ID | Decision | Options | Recommended | Wrong when | Status |
-|----|----------|---------|-------------|------------|--------|
-| D1 | <wire format for the event> | <A, B> | <A> | <B is right if consumers are outside this repo> | settled |
+| ID | Question | Decision | Why | Source | ADR |
+|----|----------|----------|-----|--------|-----|
+| D1 | <wire format for the event> | <A> | <B is right if consumers are outside this repo> | user | yes |
 
 ## Open questions
 

@@ -168,13 +168,17 @@ implementation_paths:
 
 ## Decisions
 
-| # | Question | Decision | Source | Why |
-|---|---|---|---|---|
-| 1 | [question] | [decision] | user | [reason] |
+| ID | Question | Decision | Why | Source | ADR |
+|---|---|---|---|---|---|
+| D1 | [question] | [decision] | [reason, and what would make it wrong] | user | yes |
 
 `Source` is `user` for an answer the user gave in the interview, `assumed`
-for one `/plan` picked without asking (state why in the row), and `open` for
-one nobody has decided yet.
+for one `/plan` picked without asking (Why says why), and `open` for one
+nobody has decided yet: an `open` row lists its options in the Decision cell
+as `A) … B) …` and names the recommended one. `ADR` is `yes` when the
+decision is hard to reverse, surprising without context, and the result of a
+real trade-off — all three; otherwise the cell is empty. `/wrap-up-session`
+writes the `yes` rows to the ADR store once the build is done.
 
 ## Open questions
 [Optional]
@@ -258,7 +262,7 @@ prints `not ready: <ids>` instead of a build prompt.
 - **Not ready is shown, not hidden.** When the re-run of Step 3 prints
   `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
   prints that line in place of the build prompt (§ 6, *Not ready*). The user settles an `RV` row
-  by naming its option letter, A or B, as the row's options cell lists them.
+  by naming its option letter, A or B, as the row's Decision cell lists them.
 - **A settled `RV` row is a change request.** When the user settles an
   `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
   the record's report, `specs/<feature-name>.review.md` — and re-run Step 3.
@@ -298,11 +302,12 @@ the spec is now <current hash>: re-render the plan and review again` — and
 nothing is applied. On a match, apply every line:
 
 - `<ID>: answer — <text>` settles the question: move it into § Decisions as a
-  `settled` row when it decides something, otherwise delete it from
+  `user` row when it decides something, otherwise delete it from
   § Open questions.
 - `<ID>: pick <letter> — <note>` settles the open decision on that option,
-  lettered in the order its Options cell lists them; the note joins the
-  rationale.
+  lettered in the order its Decision cell lists them: rewrite the Decision
+  cell to the chosen option and change its Source from `open` to `user`; the
+  note joins Why.
 - `<ID>: questioned — <note>` becomes a spec edit that resolves the note, or
   an `open` decision row when it needs the user's call.
 - `<ID>: ok` changes nothing.

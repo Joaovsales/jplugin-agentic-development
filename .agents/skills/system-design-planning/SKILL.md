@@ -146,7 +146,7 @@ checked against them:
 | Data models | entities with invariants; illegal-state list with the construct that forbids each; a transition table for every status field; migration and compatibility | which field combinations are nonsense, and does the type forbid them? |
 | Risks | one row per risk: `ID`, likelihood and impact as H/M/L, mitigation, the slice that carries it — or `None identified — <why>` | what could still go wrong, and who catches it? |
 | Build order | left empty here — `/slice` fills it in Step 3.5; its Delivers text is where "contract exposed" lives, since its table has no separate column for it | can each slice ship alone, and is the riskiest unknown first? |
-| Decisions | hard-to-reverse choices with `ID` and `Status` (`settled` / `open`), recommended option, what makes each option wrong | what is expensive to change later? |
+| Decisions | the `/plan` table — `ID`, `Question`, `Decision`, `Why`, `Source`, `ADR`; an `open` row lists its options in Decision with the recommended one named, Why says what would make the decision wrong; `Source` is `user`, `assumed` or `open`; `ADR` is `yes` when the decision is hard to reverse, surprising without context and a real trade-off | what is expensive to change later? |
 | Open questions | `ID`, the question, the slices it `Blocks` (or `none`), who it is needed from | what must be answered before which slice? |
 | Acceptance Criteria, Implementation Paths | the `/plan` living-contract format, present tense, plain bullets, `implementation_paths` frontmatter | — |
 
