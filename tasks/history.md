@@ -1624,3 +1624,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: `tests/word-count.sh` holds `count_words` (GNU `wc -w` in the C locale, counted in Python), sourced from the repo root by `test-lean-build-skill.sh`, `test-standing-approval.sh` and `test-doc-conventions.sh`. `specs/debug-owns-bug-fixes.md` AC8 and its size bound name that measure. `lanes/fix.md` step 1 no longer says `/debug`'s prelude stops before any edit until a candidate is confirmed.
 - Not done: nothing.
 - Learnings captured: none.
+### [2026-12-23] — A small change can skip the spec (#629)
+- Key changes: AGENTS.md § *Workflow* step 2 exempts a small, reversible change that crosses no component boundary, persisted data model or external contract from spec and plan (was: docs-only changes of a few lines). It states its decisions in the reply and still runs affected tests, `/quality-gate` and `/wrap-up-session`; unsure, unattended, or a crossing found mid-edit takes the spec route. The `improve` lane offers that route on interactive runs (steps 2 and 3 keep `skip:` rows, `/quality-gate` runs on its own) and cites AGENTS.md step 2 instead of the retired CLAUDE.md § *Spec First*.
+- Not done: the `claude -p` routing probe from #629's comment (trivial-rename and a small feature skip `/plan`; a contract change still reaches `/system-design-planning`). The unattended `improve` routine prompt keeps the full route by design.
+- Learnings captured: none.
