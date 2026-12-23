@@ -17,10 +17,7 @@ You-Only-Live-Once mode. The user gives you an idea; you take it from spec throu
 
 ## Model Routing
 
-Sub-agent delegations follow `<this skill>/../../references/model-routing.md` § *Tiers*.
-
-- **Claude Code** — pass `model` explicitly on every Agent tool call per that table.
-- **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` in `~/.pi/agent/settings.json` (requires the `pi-subagents` extension).
+Sub-agent dispatches follow `<this skill>/../../references/model-routing.md` § *Tiers*, and its § *Agents* names each harness's agent per tier.
 
 ---
 

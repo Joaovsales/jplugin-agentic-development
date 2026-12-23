@@ -297,9 +297,14 @@ assert_eq "" "$uncovered" \
   "ModelTier: every Pi per-call model rule names the one exception or cites model-routing.md § Rules"
 
 # --- 13. Codex dispatch uses named Scout and floor profiles ------------------
-for skill in plan grilling system-design-planning; do
-  assert_prose_contains ".agents/skills/$skill/SKILL.md" 'managed `explorer` role' \
-    "ModelTier: $skill names Codex's read-only explorer"
+assert_prose_contains "$ROUTING" 'managed `explorer` role' \
+  "ModelTier: model-routing.md names Codex's read-only explorer"
+# The planner skills restate no per-harness matrix (#671): one line points at it.
+for skill in plan grilling system-design-planning auto-push yolo; do
+  assert_prose_contains ".agents/skills/$skill/SKILL.md" '§ *Agents* names each harness'"'"'s agent' \
+    "ModelTier: $skill points at model-routing.md § Agents for each harness's agent"
+  assert_file_not_matches ".agents/skills/$skill/SKILL.md" 'pi-subagents|agentOverrides|agent-policy\.toml' \
+    "ModelTier: $skill restates no per-harness routing"
 done
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'managed `explorer` role' \
   "ModelTier: build names Codex's read-only explorer"

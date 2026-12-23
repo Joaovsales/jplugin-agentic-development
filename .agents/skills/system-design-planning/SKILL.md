@@ -43,12 +43,7 @@ produce no file.
 
 ## Model Routing
 
-Runs in the main context at the session model. Recon (Step 2) delegates to the
-scout tier — `haiku` on Claude Code, `scout` on Pi. Step 5 dispatches no
-reviewer of its own: `/spec-review` dispatches its reviewer and states its tier and
-planner floor. See `<this skill>/../../references/model-routing.md`.
-On Codex, dispatch the managed `explorer` role for read-only recon. The provider
-mapping lives in `config/agent-policy.toml`.
+Runs in the main context at the session model. Recon (Step 2) delegates to the scout tier; `/spec-review` dispatches its own reviewer. `<this skill>/../../references/model-routing.md` § *Agents* names each harness's agent per tier.
 
 ## The Process
 
