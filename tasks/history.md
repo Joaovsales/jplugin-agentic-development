@@ -1660,3 +1660,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: `session_recap` stops with an install hint when Python has no time zone database, where it used to fail on the first zone lookup.
 - Not done: the 22 remaining msys-ci rows (concurrent ledger writes, ln -s copies, cmd.exe in npm scripts, process trees, PATH under `env`); the dev-host `msys` rows were not re-checked; the non-UTF-8 refusal has no test (gate NITPICK, known limit). Making the Windows check required (#130) is the owner's call.
 - Learnings captured: bugs/windows-python-cannot-run-an-extensionless-mock-and-finds-wsl-bash-first.md.
+### [2026-12-23] — The star map: an interactive map of the harness
+- Key changes: `docs/map/` is a three.js page that draws the phases, lanes, skills, stores and files as a small solar system, with a tour, a Simplify overlay and a list view for phones and for browsers without 3D. `scripts/build-map.py OUT_DIR` generates its data from the tracked files of the repository; nothing generated is committed. `.github/workflows/map.yml` would build and deploy it to GitHub Pages on every push to master. Pages is off for the repository, so the job is skipped. `tests/test-map.sh` checks the generator and drives the list view at desktop, tablet and phone width.
+- Behavior change: none in the harness itself. README's directory list names `docs/map/`.
+- Not done: Pages stays off, because a public repository on a personal account cannot have a private Pages site. The 3D view is checked by hand, not in CI.
+- Learnings captured: none.

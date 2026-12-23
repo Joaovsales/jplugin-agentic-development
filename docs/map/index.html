@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jplugin star map</title>
+<meta name="claude:search" content="An interactive 3D map of how the Jplugin coding-agent harness works, drawn as a space transit map. Phases from ideation to wrap up are planets on an orbit, lanes are colored light trails between skills, and clicking a planet, skill or file zooms in to its details and opens the file in a terminal-style console. A simplify overlay highlights the heaviest and most coupled parts. Also works as a list view.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D map of Jplugin"></canvas>
+<div id="labels"></div>
+<div id="load">Charting the Jplugin system…</div>
+<header>
+  <h1>Jplugin star map</h1>
+  <nav id="crumbs" aria-label="Where you are"></nav>
+  <div id="acts"><button class="act" id="tour" type="button" aria-pressed="false">Tour</button><button class="act" id="simp" type="button" aria-pressed="false">Simplify</button><button class="act" id="view" type="button" aria-pressed="false">List</button></div>
+</header>
+<details id="dock" open><summary>Lanes</summary><div id="lanes" role="toolbar" aria-label="Lanes"></div>
+<h4>Set pieces</h4><div class="seg" id="decoSeg" role="radiogroup" aria-label="Set pieces"></div><p class="note">Look closer: <button class="lk" data-visit="station">station</button> · <button class="lk" data-visit="blackhole">black hole</button> · <button class="lk" data-visit="belt">asteroids</button></p>
+</details>
+<div id="hint">Drag to move · right-drag or Ctrl-drag to turn · scroll to zoom</div>
+<aside id="panel" aria-live="polite"></aside>
+<main id="list" aria-label="List view"></main>
+<div id="tip"></div>
+<section id="term" role="dialog" aria-modal="true" aria-label="File console">
+  <div class="top"><b id="tpath"></b><span id="tmeta"></span><button id="tcopy" type="button">Copy path</button><a id="tgh" target="_blank" rel="noopener">GitHub</a><button id="tclose" type="button">Close</button></div>
+  <div id="tbody"></div>
+  <div id="tside"></div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" integrity="sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js" integrity="sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js" integrity="sha384-jEqYdJwVhbnk5LMD7OzkM7Zn+m7ziM3b+VsGVfa/5BJobkk7Y0Gv8UWSFMs6lww0" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js" integrity="sha384-pemnF+L/kioV52+hCxIKwYFCATMpS1eg1Jsq8tKbIwG9j4G3v6v1OpEuBnwFDfHe" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js" integrity="sha384-R0mna39OFXOi0vozEMV5F7tgsuOL4JYlJA1zMRSF/G36T6DdB9tLl4u4sGx195Te" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-ZiGZOW8SNIUe2yogdaaTRbEdiEpMlAIx9hL5bw50EwSpa4fbthhT67TiAHlC9x5U" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-MvqV+yMfQqfT4GMD7NmeHbAcLhOaki0I2139ZAxe6+VyME2ys9TLRrRTsFtBJK21" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-EYOqTmLl8GhcXCeuHZ88cRp7inJaG/+pOg9hPG2GjQp535CVdHPNqMDbJMBbOypa" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js" integrity="sha384-QsSpx6a0USazT7nK7w8qXDgpSAPhFsb2XtpoLFQ5+X2yFN6hvCKnwEzN8M5FWaJb" crossorigin="anonymous"></script>
+<script type="module" src="map.js"></script>
+</body>
+</html>
