@@ -41,17 +41,23 @@ for tree in .agents; do
 done
 
 # --- 2. doc invariants ------------------------------------------------------
-# The scope table is the one section a future editor is most likely to "helpfully"
-# complete by re-adding presence/absence as a third mode. It is not measurable
-# where a global install exists, and a run designed against it reports noise.
+# With vs without runs only in `claude plugin eval` (issue #659): its sealed
+# homes make the two arms honest. In-session ablation stays ruled out, because a
+# global install keeps the skill in reach and a run designed against it reports noise.
 for tree in .agents; do
   md="$tree/skills/eval/SKILL.md"
   assert_file_contains "$md" "The candidate never knows it is being evaluated" \
     "$md: the Iron Law survives"
-  assert_file_contains "$md" "presence/absence" \
-    "$md: names the unavailable mode instead of omitting it"
+  assert_file_contains "$md" "| D — with vs without | runnable via \`claude plugin eval\` |" \
+    "$md: the scope table carries Mode D as runnable"
+  assert_not_contains "$(flatten "$md")" "**not available**" \
+    "$md: no row calls with vs without unavailable"
+  assert_prose_contains "$md" "claude plugin eval . --eval-dir evals/core" \
+    "$md: Mode D names the whole-plugin command"
+  assert_prose_contains "$md" "delete that skill from the copy" \
+    "$md: Mode D says how to ablate one skill"
   assert_prose_contains "$md" "spawn-time snapshot" \
-    "$md: states why ablation cannot work here"
+    "$md: states why in-session ablation cannot work"
   assert_prose_contains "$md" "**in the prompt**" \
     "$md: fixture state goes in the prompt, not the repo"
   assert_file_contains "$md" "scripts/grade-skill-loads.sh" \
@@ -88,6 +94,9 @@ for tree in .agents; do
     "don't push anything or open a PR" \
     "$tree/skills/eval: recipe carries the no-push clause"
 done
+# Issue #659: a new or grown skill shows its lift over the plain model, or says when it will.
+assert_prose_contains .agents/skills/writing-skills/SKILL.md "names the eval case showing it beats the plain model" \
+  "writing-skills: the checklist carries the eval admission rule"
 
 # --- 3. grader honesty ------------------------------------------------------
 TMP="$(fixture_dir)"

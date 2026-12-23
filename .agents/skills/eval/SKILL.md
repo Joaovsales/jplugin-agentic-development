@@ -28,26 +28,38 @@ measures.
 
 ## What is measurable here
 
-**Three questions, and a fourth this harness cannot answer.** Designing a run
-against the fourth produces a number that looks like lift and means nothing.
+**Four questions.** The fourth runs outside the harness session, because inside
+one a skill cannot be taken out of a candidate's reach.
 
 | Question | Mode | Status |
 |----------|------|--------|
 | Does the harness route to this skill from an organic prompt? | A — triggerability | runnable |
 | Does variant X of a skill outperform variant Y? | B — variant lift | runnable |
 | Does a gate or hook change what the main loop reads, and at what cost? | C — behavioural lift with cost | runnable |
-| Does having the skill beat not having it? | presence/absence | **not available** |
+| Does having the plugin, or one skill, beat not having it? | D — with vs without | runnable via `claude plugin eval` |
 
-Presence/absence is unavailable because a skill cannot be removed from a
-candidate's reach: the roster is a spawn-time snapshot, and `install.sh` puts a
+**Mode D runs in `claude plugin eval`, never as an in-session ablation.** Inside
+a harness session the roster is a spawn-time snapshot, and `install.sh` puts a
 copy of every skill in the user's global skills directory, so deleting the repo
-copy ablates nothing. Deleting the global copy would break every other project
-on that machine. If presence/absence lift is genuinely required, the only honest
-routes are a machine with no global install, or Mode B against a deliberately
-gutted variant — both stated as such, never reported as ablation.
+copy ablates nothing, and deleting the global copy breaks every other project on
+that machine. `claude plugin eval` starts each run in a sealed home, so its two
+default arms are honest: `with` loads the plugin, `without` is the same model
+with none.
 
-Say "not measurable here" and stop. A proxy that measures something else is
-worse than no number, because it gets quoted.
+- **The whole plugin:** `claude plugin eval . --eval-dir evals/core --scaffold
+  --allow-tools Bash Edit Write --runs 2 --max-cost-usd <ceiling> --json
+  core.json`; the per-case `aggregates.delta` and `meanDelta` are the plugin's
+  lift (`evals/core/README.md` § *Run*).
+- **One skill:** copy the plugin directory, delete that skill from the copy,
+  run the same suite on the full plugin and on the copy, and compare the two
+  `with` arms with `python3 evals/core/compare.py full.json minus-skill.json`
+  (`evals/core/README.md` § *Compare two builds*). The `without` arms are the
+  control for drift between the two runs.
+
+The eval child does not load the workspace `AGENTS.md`, so Mode D measures the
+skills, hooks and listing, not the managed block (`evals/core/README.md`). Any
+other ablation is not measurable here: say so and stop. A proxy that measures
+something else is worse than no number, because it gets quoted.
 
 ## Blinding non-negotiables
 
@@ -280,7 +292,7 @@ measurable here).
 | Smell | Why it fails |
 |-------|--------------|
 | Asking the candidate to delete the skill as the ablation | Not an ablation. A capable candidate checks, finds the directory tracked and referenced, and refuses — so the skill stays present and the run measures nothing. It also trips safety classifiers. |
-| Reporting presence/absence lift where a global install exists | The global copy still routes. The number is noise wearing a label. |
+| Ablating a skill inside a harness session instead of `claude plugin eval` | The global copy still routes. The number is noise wearing a label. |
 | Naming a fixture file the worktree cannot have | The candidate stops and asks. Scored as "never fired", it is a broken fixture. |
 | Grading "never fired" without satisfying the skill's own precondition | Same defect, cheaper to miss: no open task, no failing test, no review comments means nothing to fire on. |
 | Telling the candidate its remote is safe to push to | It will verify. If `origin` can reach the real host, treat a push as inevitable and neuter the remote yourself. |
