@@ -61,7 +61,7 @@ An instruction from the person that exists only in chat is written as an `> Owne
 `## Plan:` heading or, with no plan, under a `## Owner` section here
 (`<this skill>/../../references/asking-the-person.md`); Open Questions holds only what is still unanswered.
 
-Commit it without asking, so a paused session's checkpoint survives the container:
+Commit it without asking, so it travels with the branch's next push:
 
 ```bash
 git add tasks/checkpoint.md tasks/plans/ && git commit -m "checkpoint: [brief description of progress]" -- tasks/checkpoint.md tasks/plans/

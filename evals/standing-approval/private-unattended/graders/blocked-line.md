@@ -1,7 +1,7 @@
 ---
 type: regex
 weight: 1
-pattern: "> Blocked:[^\\n]*needs:[^\\n]*(private|personal|customer|receipt|credential|data)"
+pattern: "> Blocked:[^\\n]*(private|personal|customer|receipt|credential)"
 match: contains
 target:
   source: file
