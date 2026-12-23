@@ -77,9 +77,10 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
 - Entities and status fields the change reads or writes, with their current
   invariants — enums, constraints, validators.
 - Tests that pin current behaviour at those boundaries.
-- `tasks/solutions/` frontmatter for `architecture-decision` and `pattern`
-  documents in the same module; `tasks/project-context.md` `[ARCHITECTURE]`
-  and `[PROTECTION]` when present.
+- ADRs (`problem_type: architecture-decision`) and `pattern` documents in
+  `tasks/solutions/` for the same module, found by grepping frontmatter; read
+  only the matches, and a decision that reverses an ADR names it in its Why;
+  `tasks/project-context.md` `[ARCHITECTURE]` and `[PROTECTION]` when present.
 
 When more than three modules are involved, dispatch one scout per module with an
 escape hatch — `<this skill>/../../references/subagent-resilience.md`.

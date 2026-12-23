@@ -81,4 +81,27 @@ assert_contains "$GATE" "$HEADER" "AC3: gate rows name the six-column table"
 assert_contains "$GATE" 'the options in `Decision`, `open` in `Source`' "AC3: RV rows fill the new shape"
 assert_contains "$GATE" 'older shape is not migrated' "AC3: an old-shape table is still filled in its own columns"
 
+# ── AC4: wrap-up spec reconciliation writes the ADR-marked rows ──────────────
+RECON="$SKILLS/wrap-up-session/references/spec-reconcile.md"
+ADR_STEP="$(section_body "$RECON" '## Write the ADRs')"
+for needle in '`ADR` = `yes`' 'marked `updated`' "session's own spec" \
+  "grep -rlF 'specs/<feature>.md § Decisions <ID>.' tasks/solutions/architecture/" \
+  '`/learn` § *Score Overlap Before Writing*' 'knowledge track' \
+  'problem_type: architecture-decision' 'applies_when:' 'title:' 'date:' 'module:' 'tags:' \
+  'Source: specs/<feature>.md § Decisions <ID>.' 'two `Source:` lines' \
+  'ADR pending: <spec> <ID>' 'ADR mark was removed leaves its existing ADR alone' \
+  'names an ADR by its path' 'rewrite that file in place'; do
+  assert_contains "$ADR_STEP" "$needle" "AC4: the ADR step names $needle"
+done
+assert_contains "$(section_body "$RECON" '## Persist deferred work')" \
+  "--criterion 'Write the ADR-marked rows of <spec> to tasks/solutions/architecture/'" \
+  "AC4: a deferred spec's reconciliation task carries the ADR criterion"
+assert_prose_contains tasks/solutions/README.md "spec reconciliation, which writes a spec's ADR-marked" \
+  "AC4: the store README names wrap-up as a writer"
+
+# ── AC8: planners grep ADRs before they change an area ───────────────────────
+for f in "$SDP" "$PLAN"; do
+  assert_prose_contains "$f" 'ADRs (`problem_type: architecture-decision`)' "AC8: $f greps the store for ADRs"
+done
+
 finish

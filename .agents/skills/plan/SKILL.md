@@ -22,7 +22,7 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
   exploration and the managed `planner` role for planning. Resolve the
   `ceiling-planner-floor` role's floor against the parent tier before dispatch; inherit when the
   parent meets the floor. The provider mapping lives in `config/agent-policy.toml`.
-- The planning phase requires the strongest reasoning model for architecture decisions
+- The planning phase requires the strongest reasoning model for design decisions
 
 ## Steps
 
@@ -40,6 +40,9 @@ Before interviewing, load available project context:
      are about to spec. A closed-but-superseded PR often names the merged one.
    - Grep the tree for a skill, module, or script that already covers it. If one
      exists, the plan is an extension of it or a justification for not extending.
+   - Grep `tasks/solutions/` frontmatter for ADRs (`problem_type: architecture-decision`)
+     in the same module, and read only the matches; a decision that reverses an
+     ADR names it in its Why.
 
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).

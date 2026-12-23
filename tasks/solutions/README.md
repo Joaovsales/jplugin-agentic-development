@@ -1,7 +1,9 @@
 # Typed Learning Store
 
 > Replaces the retired monolithic store (the old memory, lessons, and bug-register
-> files under `tasks/`). Written by `/learn` and `/debug`; swept by
+> files under `tasks/`). Written by `/learn`, `/debug` and `/wrap-up-session`'s
+> spec reconciliation, which writes a spec's ADR-marked § Decisions rows as
+> `architecture-decision` documents (ADRs); swept by
 > `/memory-maintain`; converted from the old store by the template repo's
 > `scripts/migrate-learning-store.py`.
 
