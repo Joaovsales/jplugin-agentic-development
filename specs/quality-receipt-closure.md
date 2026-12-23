@@ -61,7 +61,7 @@ depth (#162) and the two slow test files (#179).
    Step 5      apply gate, reconciliation table, recheck loop
    Step 6      full suite via cached-suite.sh   (waits for Step 4 to return)
    Step 7      commit, push, open/re-sync PR    ── ends here: no CI watch, no conflict check
-   Step 8      /verify-evidence --scope deployment (pushes its own fix commits)
+   Step 8      /verify-deployment (pushes its own fix commits)
    Step 8.5    unattended PR assertion
 ```
 
@@ -131,7 +131,7 @@ Facts the design rests on:
 | `closure.py` (NEW) | closure state, transition rules, repair counters, bounds | observations the skill reports |
 | `/wrap-up-session` | performing the actions `closure.py` names, and the PR body | `receipt.py check`, `closure.py` actions |
 | GitHub | PR state, check results, mergeability | — |
-| `/debug`, `/verify-evidence --scope deployment` | diagnosing a failed check; deployment outcome | — |
+| `/debug`, `/verify-deployment` | diagnosing a failed check; deployment outcome | — |
 
 ### Interaction
 
@@ -149,7 +149,7 @@ Facts the design rests on:
             wrap-up performs the action:  commit · push · pr-sync · mergeability ──(6) gh_pr.py mergeable
                                           watch-ci ──(7) async── gh_pr.py checks --watch (background)
                                           debug-ci ── /debug   merge-base ── git merge origin/<base>
-                                          verify-deploy ── /verify-evidence --scope deployment
+                                          verify-deploy ── /verify-deployment
                                           re-gate ── back to § Quality receipt   mark-draft ── gh_pr.py ready --undo
 ```
 
@@ -303,7 +303,7 @@ python3 .agents/skills/wrap-up-session/scripts/closure.py step --state <state.js
 | a `stopped` run that leaves a ready PR behind | `stopped` only while `pr_open` is false; afterwards the same causes route to `mark-draft` |
 | an open PR whose closure outcome is unrecorded | every terminal after `pr` prints the state the Done report's `Closure:` line quotes |
 
-**Accepted exception (critic C6b, Decision 12).** `/verify-evidence --scope deployment` pushes
+**Accepted exception (critic C6b, Decision 12).** `/verify-deployment` pushes
 its own fix commits outside `closure.py`, so for the length of one deployment fix the remote
 holds a tree no receipt covers. The exception is bounded: at most one re-entry, and the
 very next action is `check-receipt` on that tree, which gates the delta before anything
@@ -457,7 +457,7 @@ Constraints: the PR body carries `Closes #163` and `Refs #162`, never `Closes #1
 9. Wrap-up commits with hooks enabled (no `--no-verify`), pushes, and creates or re-syncs the PR with the existing linkage check. The body carries the `Quality receipt:` line and a `## Closure` section. From § *Quality receipt* on, wrap-up performs the actions `closure.py step` prints, with its state file under the git common dir (`tests/test-doc-conventions.sh`, `tests/test-routine-step-ledger.sh`).
 10. Wrap-up checks mergeability with `gh_pr.py mergeable <n>` and watches checks with `gh_pr.py checks <n> --watch --required` as a background task (all checks when none are required), with a 30-min budget. A failed check's log (`gh run view --log-failed`) goes to `/debug`. The fix re-enters § *Quality receipt* and § *Full suite* before the push, for at most 2 rounds. `ci: none` is reported only when the 2-min registration window saw no checks and no workflow triggers on `pull_request`. Every repair commit adds a `## Session Summary … — closure repair <n>` line so the pre-push gate counts it covered (`tests/test-doc-conventions.sh`).
 11. On `CONFLICTING`, or on a non-fast-forward push, wrap-up merges the base (or the remote branch) with no rebase and no force-push, for at most 1 round. A clean resolution re-enters § *Quality receipt*. An unresolved merge is aborted and the run goes partial (`tests/test-doc-conventions.sh`).
-12. When a `## Deployment Targets` row applies to the pushed branch, wrap-up invokes `/verify-evidence --scope deployment` and records its evidence. Otherwise it records `Deployments: not applicable — <reason>`. A deployment fix that moved HEAD re-enters § *Quality receipt* once (`tests/test-doc-conventions.sh`).
+12. When a `## Deployment Targets` row applies to the pushed branch, wrap-up invokes `/verify-deployment` (moved from `/verify-evidence --scope deployment` in #658) and records its evidence. Otherwise it records `Deployments: not applicable — <reason>`. A deployment fix that moved HEAD re-enters § *Quality receipt* once (`tests/test-doc-conventions.sh`).
 13. `tasks/history.md` and `tasks/todo.md` record only facts known before the push. CI, conflict and deployment outcomes go in the PR body's `## Closure` and the Done report's `Closure: <complete|partial — state>` line. A partial run marks the PR draft with `gh_pr.py ready <n> --undo`. `routines.md` names the receipt in place of review passes (`tests/test-doc-conventions.sh`).
 
 ## Implementation Paths
