@@ -57,9 +57,11 @@ jobs:
         with:
           path: ~/AppData/Local/ms-playwright
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
-      - name: Install playwright and chromium
+      - name: Install playwright, chromium and the time zone database
+        # Windows CPython ships no IANA time zone database; zoneinfo reads it
+        # from the tzdata package (the session recap's --tz needs it).
         run: |
-          python -m pip install playwright==${PLAYWRIGHT_VERSION}
+          python -m pip install playwright==${PLAYWRIGHT_VERSION} tzdata
           python -m playwright install chromium
       - name: Record tool versions
         run: |
@@ -84,6 +86,12 @@ jobs:
           # Every spawn is slow under Git Bash; the 300 s default kills files
           # that finish in a fraction of that on Linux.
           TEST_FILE_TIMEOUT: "900"
+          # The runner account's name is longer than eight characters, so its
+          # default TEMP is the 8.3 form C:\Users\RUNNER~1\..., and a fixture
+          # path MSYS hands Python short does not match the long one git and
+          # Python print back. runner.temp is a long path on the checkout's drive.
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
         run: bash tests/run.sh 2>&1 | tee windows-suite.log
       - name: Upload the full log
         if: always()

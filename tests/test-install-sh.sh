@@ -107,14 +107,31 @@ GIT_BIN_DIR="$(dirname "$(command -v git)")"
 # therefore a directory of symlinks to everything those dirs hold EXCEPT npm, npx,
 # node and playwright-cli, so no case can reach a real npm; cases that exercise the
 # step put a stub npm in the sandbox bin/ instead.
-SAFE_PATH="$(fixture_dir)"
-for src_dir in "$GIT_BIN_DIR" /bin /usr/bin; do
-  for exe in "$src_dir"/*; do
-    name="${exe##*/}"
-    case "$name" in npm|npx|node|playwright-cli|graphify|pipx) continue ;; esac
-    if [ -x "$exe" ] && [ ! -e "$SAFE_PATH/$name" ]; then ln -s "$exe" "$SAFE_PATH/$name"; fi
-  done
-done
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Git Bash's ln -s copies the file, and a copied exe no longer finds the
+    # msys DLL beside it (every command exits 127). Git for Windows' own dirs
+    # carry none of the excluded tools, so they serve as they are.
+    SAFE_PATH="$GIT_BIN_DIR:/usr/bin:/bin"
+    for name in npm npx node playwright-cli graphify pipx; do
+      for src_dir in "$GIT_BIN_DIR" /usr/bin /bin; do
+        for exe in "$src_dir/$name" "$src_dir/$name.exe" "$src_dir/$name.cmd"; do
+          [ ! -e "$exe" ] || _abort "SAFE_PATH would reach $exe"
+        done
+      done
+    done
+    ;;
+  *)
+    SAFE_PATH="$(fixture_dir)"
+    for src_dir in "$GIT_BIN_DIR" /bin /usr/bin; do
+      for exe in "$src_dir"/*; do
+        name="${exe##*/}"
+        case "$name" in npm|npx|node|playwright-cli|graphify|pipx) continue ;; esac
+        if [ -x "$exe" ] && [ ! -e "$SAFE_PATH/$name" ]; then ln -s "$exe" "$SAFE_PATH/$name"; fi
+      done
+    done
+    ;;
+esac
 
 # make_claude_stub <dir>: a `claude` that logs argv and mimics the two calls
 # install.sh makes. `marketplace add` records the name; `marketplace list`

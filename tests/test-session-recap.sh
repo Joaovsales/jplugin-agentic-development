@@ -157,6 +157,16 @@ done
 NOTGIT="$(fixture_dir)"
 assert_refused 2 "not a git checkout" "a --data that is not a git checkout exits 2" -- \
   sr window --data "$NOTGIT" --source proj-a --kind project --tz "$TZ_NAME"
+# Windows Python has no time zone database until the tzdata package is
+# installed: the refusal says so rather than calling a real zone unknown.
+if "$TEST_PYTHON" -c 'import tzdata' 2>/dev/null; then
+  skip "the tzdata package is installed, so a missing database cannot be staged"
+else
+  NOZONES="$(fixture_dir)"
+  PYTHONTZPATH="$NOZONES" assert_refused 2 "python -m pip install tzdata" \
+    "a Python with no time zone database names the tzdata package" -- \
+    sr window --data "$(new_store)" --source proj-a --kind project --tz "$TZ_NAME"
+fi
 end_case
 
 # ===========================================================================
@@ -282,7 +292,8 @@ assert_eq "True" "$(lget "$D/.pending/proj-a/light.jsonl" s-long 'len(d["request
 PG="$(fixture_dir)"
 SPECS=()
 for secret in "${SECRETS[@]}"; do
-  SPECS+=("2026-12-10T12:00:00Z|Skill|$("$TEST_PYTHON" -c 'import json,sys; print(json.dumps({"skill": sys.argv[1]}))' "$secret")")
+  # On stdin: Git Bash would rewrite an argument such as /Users/alice/ into a Windows path.
+  SPECS+=("2026-12-10T12:00:00Z|Skill|$(printf '%s' "$secret" | "$TEST_PYTHON" -c 'import json,sys; print(json.dumps({"skill": sys.stdin.read()}))')")
 done
 page "$PG/secrets.json" "${SPECS[@]}"
 sr deep --data "$D" --source proj-a --session s-secret "$PG/secrets.json" >/dev/null

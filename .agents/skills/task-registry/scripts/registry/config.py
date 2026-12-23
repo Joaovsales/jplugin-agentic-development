@@ -33,7 +33,8 @@ CONFIG_DEFAULT_PATH = "docs/task-tracking.md"
 INSTALL_SKILLS = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 )
-CONFIG_TEMPLATE_PATH = os.path.join(INSTALL_SKILLS, "task-registry", "templates", "task-tracking.md")
+# Spelled with "/" on Windows too: it is only ever shown, in fault messages.
+CONFIG_TEMPLATE_PATH = os.path.join(INSTALL_SKILLS, "task-registry", "templates", "task-tracking.md").replace(os.sep, "/")
 #: Searched in order, first hit wins. `AGENTS.md` is the project's instruction
 #: file — the pointer sits below the managed block's end marker. `.claude/
 #: project.md` is where projects declared it before the single instruction
@@ -337,7 +338,7 @@ def load_config(
         kind_labels=section("labels.kind", DEFAULT_KIND_LABELS),
         priority_labels=section("labels.priority", DEFAULT_PRIORITY_LABELS),
         status_sources=section("status", {}),
-        source_path=os.path.relpath(config_path, root),
+        source_path=os.path.relpath(config_path, root).replace(os.sep, "/"),
         pointer_file=pointer_file,
         approval_relaxation_ignored=not configured_approval and not trusted,
     )

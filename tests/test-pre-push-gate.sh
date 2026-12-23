@@ -594,8 +594,10 @@ JS
     printf '%s\n' "$2" > "$_d/package.json"
     printf '%s' "$_d"
   }
-  rec() { printf 'echo %s >> ran.log' "$1"; }
-  ran() { cat "$1/ran.log" 2>/dev/null | tr '\n' ' '; }
+  # No space before >>: npm on Windows runs a script through cmd.exe, whose
+  # echo keeps it and ends the line with CR LF.
+  rec() { printf 'echo %s>>ran.log' "$1"; }
+  ran() { cat "$1/ran.log" 2>/dev/null | tr -d '\r' | tr '\n' ' '; }
 
   D="$(config_repo declared "{\"scripts\":{\"type-check\":\"$(rec type-check)\",\"lint\":\"$(rec lint)\",\"test:fast\":\"$(rec test:fast)\",\"typecheck\":\"$(rec typecheck)\"},\"config\":{\"prepush\":[\"type-check\",\"lint\",\"test:fast\"]}}")"
   run_hook "$D" "$(sha "$D")" "$(sha "$D")"

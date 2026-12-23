@@ -32,7 +32,7 @@ unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 
 HERE="fixture-owner/fixture-repo"
 mkdir -p "$T/bin" "$T/shim" "$T/ghdata"
-fixture_copy task-registry/gh "$T/bin/gh"; chmod +x "$T/bin/gh"
+gh_mock "$T/bin/gh"
 # Outside the sandbox the GraphQL CLI works: this shim answers `gh pr ...` and
 # hands everything else to the mock, so the fallback's success path is provable.
 cat > "$T/shim/gh" <<EOF
@@ -40,7 +40,7 @@ cat > "$T/shim/gh" <<EOF
 if [ "\$1" = pr ]; then printf '%s\n' "\$*" >> "\$GH_MOCK_LOG"; exit 0; fi
 exec "$T/bin/gh" "\$@"
 EOF
-chmod +x "$T/shim/gh"
+chmod +x "$T/shim/gh"; exe_shim "$T/shim/gh"
 
 # A clone on `feature/x` whose origin is the fixture repository on GitHub.
 WORK="$(fixture_repo)"
@@ -163,7 +163,7 @@ assert_contains "$output" "HTTP 502" "view: gh's stderr is quoted so the caller 
 assert_not_contains "$output" "no pull request" "view: a failed ask is never reported as a missing pull request"
 mkdir -p "$T/badgh"; printf '#!/bin/sh
 echo "not json"
-' > "$T/badgh/gh"; chmod +x "$T/badgh/gh"
+' > "$T/badgh/gh"; chmod +x "$T/badgh/gh"; exe_shim "$T/badgh/gh"
 PATH="$T/badgh:$PATH" run in_work "$PY" "$GH_PR" view 7 --json number
 assert_exit 2 "view: a gh that answers something other than JSON is could-not-ask, exit 2"
 assert_contains "$output" "other than JSON" "view: the non-JSON answer is named"

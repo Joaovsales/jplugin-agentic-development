@@ -228,7 +228,7 @@ end_case
 
 begin_case "usage store refusals"
 L="$BOX/unknown"; U="$BOX/bad-usage"; mkdir -p "$U"
-assert_refused 1 "$BOX/absent: no such file" "a --usage path that does not exist is refused, naming it" -- \
+assert_refused 1 "$(arg_path "$BOX/absent"): no such file" "a --usage path that does not exist is refused, naming it" -- \
   "$PY" "$SCRIPT" stats --ledger "$L" --usage "$BOX/absent"
 for bad in 'not json' '{"session_id":"S","cost_usd":-1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}' \
     '{"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0}}' \
@@ -238,7 +238,7 @@ for bad in 'not json' '{"session_id":"S","cost_usd":-1,"cost_basis":"list","toke
     '{"session_id":"S","cost_usd":Infinity,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}' \
     '{"schema":2,"session_id":"S","cost_usd":1,"cost_basis":"list","tokens":{"input":0,"output":0,"cache_read":0,"cache_write":0}}'; do
   printf '{"run_session_id":"R"}\n%s\n' "$bad" > "$U/x.jsonl"
-  assert_refused 1 "$U/x.jsonl:2" "a malformed session line is refused, naming its file and line: $bad" -- \
+  assert_refused 1 "$(arg_path "$U/x.jsonl"):2" "a malformed session line is refused, naming its file and line: $bad" -- \
     "$PY" "$SCRIPT" stats --ledger "$L" --usage "$U"
 done
 end_case
@@ -368,7 +368,7 @@ case "$2" in
   *) echo "HTTP 404: Not Found" >&2; exit 1 ;;
 esac
 SH
-chmod +x "$STUB/gh"
+chmod +x "$STUB/gh"; exe_shim "$STUB/gh"
 B=0123456789abcdef0123456789abcdef01234567
 ledger record --ledger "$L" --branch g1 --base "$B" --pr 1
 ledger record --ledger "$L" --branch g2 --base "$B" --pr 2

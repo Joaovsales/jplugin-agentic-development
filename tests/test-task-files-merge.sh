@@ -87,7 +87,7 @@ git -C "$G" symbolic-ref HEAD refs/heads/master
 git -C "$G" remote add origin https://github.com/fixture-owner/fixture-repo.git
 mkdir -p "$G/docs" "$G/bin" "$G/ghdata" "$G/tasks/plans"
 printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\n```\n' > "$G/docs/task-tracking.md"
-cp "$REPO/tests/fixtures/task-registry/gh" "$G/bin/gh" && chmod +x "$G/bin/gh"
+gh_mock "$G/bin/gh"
 cp "$REPO/tests/fixtures/task-registry/labels.json" "$REPO/tests/fixtures/task-registry/issues.json" "$G/ghdata/"
 printf 'bin/\nghdata/\n' > "$G/.gitignore"
 : > "$G/tasks/plans/.gitkeep"

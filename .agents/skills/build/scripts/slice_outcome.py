@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,7 +72,10 @@ def _run_passing_output_through(command: Sequence[str]) -> Tuple[int, str]:
     stdout = sys.stdout.buffer
     stdout.flush()
     with tempfile.TemporaryFile() as err:
-        proc = subprocess.Popen(list(command), stdout=subprocess.PIPE, stderr=err)
+        # A bare name goes through PATH: Windows' CreateProcess would look in
+        # System32 first and start WSL's bash.exe for `bash`.
+        program = command[0] if os.path.dirname(command[0]) else shutil.which(command[0]) or command[0]
+        proc = subprocess.Popen([program, *command[1:]], stdout=subprocess.PIPE, stderr=err)
         for chunk in iter(lambda: os.read(proc.stdout.fileno(), 65536), b""):
             stdout.write(chunk)
             stdout.flush()

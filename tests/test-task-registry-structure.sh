@@ -53,8 +53,7 @@ write_github_config() {
 install_gh_mock() {
   local d="$1"
   mkdir -p "$d/bin" "$d/ghdata"
-  fixture_copy task-registry/gh "$d/bin/gh"
-  chmod +x "$d/bin/gh"
+  gh_mock "$d/bin/gh"
   fixture_copy task-registry/labels.json "$d/ghdata/labels.json"
   fixture_copy task-registry/issues.json "$d/ghdata/issues.json"
   fixture_copy task-registry/issue-42.json "$d/ghdata/issue-42.json"

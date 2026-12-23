@@ -35,7 +35,7 @@ import json, sys
 report = json.load(sys.stdin)
 for group in ("project_sync", "plugin_only", "other"):
     print(group + ":" + ", ".join(report[group]))
-'
+' | tr -d '\r'   # Windows Python ends its lines with CR LF
 }
 
 out="$(summarize last-sync HEAD)"

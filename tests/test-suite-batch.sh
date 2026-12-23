@@ -19,8 +19,7 @@ ORIGIN="$BOX/origin.git"
 HERE="fixture-owner/fixture-repo"
 URL="https://github.com/$HERE.git"
 mkdir -p "$BOX/bin" "$BOX/ghdata"
-fixture_copy task-registry/gh "$BOX/bin/gh"
-chmod +x "$BOX/bin/gh"
+gh_mock "$BOX/bin/gh"
 export GH_MOCK_DIR="$BOX/ghdata" GH_MOCK_LOG="$BOX/gh.log" BATCH_RUN_LOG="$BOX/runs"
 git -C "$WORK" checkout -q -B master
 git -C "$WORK" commit -q --allow-empty -m base
@@ -40,6 +39,8 @@ H8="$(git -C "$WORK" rev-parse worker-8)"
 export BATCH_TEST_ORIGIN="$ORIGIN" BATCH_TEST_URL="$URL" BATCH_TEST_H7="$H7" BATCH_TEST_H8="$H8"
 export BATCH_TEST_REAL_GIT="$(command -v git)" BATCH_TEST_GH="$BOX/gh-fixture"
 mv "$BOX/bin/gh" "$BATCH_TEST_GH"
+# Git Bash opens gh.exe for a missing gh, so the launcher goes before the script is rewritten.
+rm -f "$BOX/bin/gh.exe"
 cat > "$BOX/bin/gh" <<'EOF_GH'
 #!/bin/bash
 if [ "${BATCH_TEST_RACE:-}" = pull-advance ] && [[ "$*" == *'/pulls/7/ccr/ready_for_review' ]]; then
@@ -55,8 +56,12 @@ cat > "$BOX/bin/git" <<'EOF_GIT'
 #!/bin/bash
 if [ "$1 $2" = "remote get-url" ]; then
   # Represent the local origin URL as GitHub to the identity check only.
+  # Under Git Bash the variable reaches this script through the native Python as
+  # D:\..., while git prints the /tmp form it was configured with.
+  origin="$BATCH_TEST_ORIGIN"
+  if command -v cygpath >/dev/null; then origin="$(cygpath -u "$origin")"; fi
   "$BATCH_TEST_REAL_GIT" "$@" | while IFS= read -r url; do
-    [ "$url" != "$BATCH_TEST_ORIGIN" ] || url="$BATCH_TEST_URL"
+    [ "$url" != "$origin" ] || url="$BATCH_TEST_URL"
     printf '%s\n' "$url"
   done
   exit "${PIPESTATUS[0]}"
@@ -67,6 +72,8 @@ fi
 exec "$BATCH_TEST_REAL_GIT" "$@"
 EOF_GIT
 chmod +x "$BOX/bin/"{git,gh}
+exe_shim "$BOX/bin/git"
+exe_shim "$BOX/bin/gh"
 cat > "$BOX/pulls.json" <<EOF_PULLS
 [
   {"number":7,"state":"open","draft":true,"base":{"ref":"master"},"head":{"sha":"$H7","ref":"worker-7","repo":{"full_name":"$HERE"}}},

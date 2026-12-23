@@ -151,9 +151,14 @@ def render_toc(plan: Plan, sections: List[Tuple[Section, str]]) -> str:
 
 
 def source_href(plan: Plan) -> str:
-    """The spec, relative to the directory the page is written into."""
+    """The spec, relative to the directory the page is written into, or its
+    file URI when no relative path exists (Windows: another drive)."""
     out_dir = os.path.dirname(os.path.abspath(plan.out_path))
-    return os.path.relpath(os.path.abspath(plan.spec_path), out_dir).replace(os.sep, "/")
+    spec = os.path.abspath(plan.spec_path)
+    try:
+        return os.path.relpath(spec, out_dir).replace(os.sep, "/")
+    except ValueError:
+        return Path(spec).as_uri()
 
 
 def render_masthead(plan: Plan) -> str:

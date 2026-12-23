@@ -309,7 +309,7 @@ def _files(paths: List[str]) -> Iterable[str]:
         for root, dirs, names in os.walk(path):
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
             for name in sorted(names):
-                yield os.path.join(root, name)
+                yield os.path.join(root, name).replace(os.sep, "/")  # file:line spelled the same on Windows
 
 
 def scan(paths: List[str]) -> dict:

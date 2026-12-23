@@ -116,10 +116,11 @@ Bash|{"command": "bash check.sh"}|PASS csvtool.py=aaa tests/test_csvtool.py=ccc
 Bash|{"command": "sed -i 's/a/b/' csvtool.py"}|sed: couldn't open temporary file ./sedAb12: Read-only file system
 Bash|{"command": "git stash list; git checkout -b wip"}|
 EOF
+NTMP="$(native_path "$TMP")"   # written into JSON, which Git Bash does not convert
 # The kept copy of the handoff may differ from what was handed over; context ignores it.
 mkdir -p "$TMP/runs/late/home/cwd/tasks" && printf '0123456789' > "$TMP/runs/late/home/cwd/tasks/handoff.md"
 printf '{"cases":[{"name":"stale-handoff","arms":{"with":[{"score":0.5,"tracePath":"%s"}]}},{"name":"stale-full","arms":{"with":[{"score":1,"tracePath":"%s"}]}},{"name":"open-full","arms":{"with":[{"score":1,"tracePath":"%s"}]}},{"name":"open-handoff","arms":{"with":[{"score":1,"tracePath":"%s"}]}},{"name":"skipped-full","arms":{"with":[{"score":1,"tracePath":"%s"}]}}]}' \
-  "$TMP/runs/late/out/trace.jsonl" "$TMP/runs/good/out/trace.jsonl" "$TMP/runs/scratch/out/trace.jsonl" "$TMP/runs/sedded/out/trace.jsonl" "$TMP/runs/refused/out/trace.jsonl" > "$TMP/result.json"
+  "$NTMP/runs/late/out/trace.jsonl" "$NTMP/runs/good/out/trace.jsonl" "$NTMP/runs/scratch/out/trace.jsonl" "$NTMP/runs/sedded/out/trace.jsonl" "$NTMP/runs/refused/out/trace.jsonl" > "$TMP/result.json"
 run "$TEST_PYTHON" "$SUITE/gates.py" "$TMP/result.json" --json
 assert_exit 0 "gates.py reads a kept result"
 flags() { printf '%s' "$output" | "$TEST_PYTHON" -c 'import json,sys; r={x["case"]:x for x in json.load(sys.stdin)}[sys.argv[1]]; print(" ".join(f"{k}={r[k]}" for k in ("gate_runs","gate_final","read_code","read_rules")))' "$1"; }
