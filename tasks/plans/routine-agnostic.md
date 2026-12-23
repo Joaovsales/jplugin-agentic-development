@@ -1,6 +1,6 @@
 ## Plan: routine-agnostic
 > Spec: specs/routine-agnostic.md
-- [ ] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
+- [x] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
 
 ### Slice 1/4 — Remove escalation
 - [x] Remove escalation — `escalate`, `escalation.py`, the hold path in `upsert` and `/debug`'s escalation owner are gone
