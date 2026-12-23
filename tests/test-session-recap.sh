@@ -333,7 +333,7 @@ assert_eq "ambiguous improve,plan,refactor" "$(jget "$D/.pending/proj-a/deep-s-p
   "plan is ambiguous between the lanes whose chain starts with /plan"
 page "$PG/build.json" "$IN_W|Skill|{\"skill\": \"build\"}"
 sr deep --data "$D" --source proj-a --session s-build "$PG/build.json" >/dev/null
-assert_eq "ambiguous babysit,improve,perf,refactor" "$(jget "$D/.pending/proj-a/deep-s-build.json" 'd["route_source"]+" "+",".join(d["lane_candidates"])')" \
+assert_eq "ambiguous babysit,improve,refactor" "$(jget "$D/.pending/proj-a/deep-s-build.json" 'd["route_source"]+" "+",".join(d["lane_candidates"])')" \
   "build is ambiguous between the lanes whose chain holds /build"
 page "$PG/brain.json" "$IN_W|Skill|{\"skill\": \"brainstorm\"}"
 sr deep --data "$D" --source proj-a --session s-brain "$PG/brain.json" >/dev/null
