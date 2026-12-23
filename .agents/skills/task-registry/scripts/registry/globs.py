@@ -81,25 +81,49 @@ def _tokens(pattern: str) -> Iterator[str]:
             index += 1
 
 
-_REGEX_FOR_TOKEN = {"**": ".*", "*": "[^/]*", "?": "[^/]"}
 # `**` becomes two literal segments joined by `/` so it can still cross a
 # directory boundary the way a real path would.
 _LITERAL_FOR_TOKEN = {"**": "__d__/__d__", "*": "__s__", "?": "__c__"}
+_STARS = ("*", "**")
 
 
-def _pattern_to_regex(pattern: str) -> str:
-    """Translate the three supported tokens; everything else is a literal.
-
-    Hand-written rather than `fnmatch`, whose `*` happily crosses `/` and whose
-    `[seq]` syntax this format does not accept. Borrowing it would silently
-    widen every declared surface.
-    """
-    return "".join(_REGEX_FOR_TOKEN.get(token, re.escape(token)) for token in _tokens(pattern))
+def _skip_empty_stars(states: set, tokens: Sequence[str]) -> set:
+    """Add every state reachable by letting `*` or `**` match nothing."""
+    pending = list(states)
+    while pending:
+        index = pending.pop()
+        if index < len(tokens) and tokens[index] in _STARS and index + 1 not in states:
+            states.add(index + 1)
+            pending.append(index + 1)
+    return states
 
 
 def match_path(pattern: str, path: str) -> bool:
-    """Case-sensitive whole-path match. A prefix is not a match."""
-    return re.fullmatch(_pattern_to_regex(pattern), path) is not None
+    """Case-sensitive whole-path match. A prefix is not a match.
+
+    Hand-written rather than `fnmatch`, whose `*` happily crosses `/` and whose
+    `[seq]` syntax this format does not accept. Borrowing it would silently
+    widen every declared surface. It walks the path once, keeping the set of
+    pattern positions still alive, so the cost is bounded by pattern length
+    times path length: a regex translation backtracked catastrophically on runs
+    such as `**` repeated 18 times against a non-matching path.
+    """
+    tokens = list(_tokens(pattern))
+    states = _skip_empty_stars({0}, tokens)
+    for char in path:
+        advanced = set()
+        for index in states:
+            if index == len(tokens):
+                continue
+            token = tokens[index]
+            if token == "**" or (token == "*" and char != "/"):
+                advanced.add(index)
+            elif (token == "?" and char != "/") or token == char:
+                advanced.add(index + 1)
+        if not advanced:
+            return False
+        states = _skip_empty_stars(advanced, tokens)
+    return len(tokens) in states
 
 
 def _literalize(pattern: str) -> str:
