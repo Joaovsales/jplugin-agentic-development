@@ -121,7 +121,7 @@ done
 RULES="$(section_body "$SKILL" '## Rules without a condition')"
 for token in '1. A slice header is marked `[x]` only after `slice_outcome.py` exits 0 and the handover is written.' \
              '2. A test is not deleted, skipped or weakened to pass; `GATE_TAMPERED` stops the slice.' \
-             '3. A slice edits only its Surface, and reports a file outside it as a `[SURFACE]` line.' \
+             '3. A parallel-dispatched slice edits only its Surface, the boundary that keeps concurrent slices disjoint; any slice reports a file outside its Surface as a `[SURFACE]` line.' \
              '4. Exit 3 from `cached-suite.sh` means no test ran.' \
              '5. Tracker writes go through `/task-registry`.' '6. `/build` does not push.'; do
   assert_contains "$RULES" "$token" "AC4: the unconditional rules state '$token'"

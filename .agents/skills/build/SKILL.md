@@ -17,7 +17,7 @@ loses work.
 
 1. A slice header is marked `[x]` only after `slice_outcome.py` exits 0 and the handover is written.
 2. A test is not deleted, skipped or weakened to pass; `GATE_TAMPERED` stops the slice.
-3. A slice edits only its Surface, and reports a file outside it as a `[SURFACE]` line.
+3. A parallel-dispatched slice edits only its Surface, the boundary that keeps concurrent slices disjoint; any slice reports a file outside its Surface as a `[SURFACE]` line.
 4. Exit 3 from `cached-suite.sh` means no test ran.
 5. Tracker writes go through `/task-registry`.
 6. `/build` does not push.
@@ -175,8 +175,9 @@ adding `· worktree <path>` for a dispatch with worktree isolation. `<k>` counts
 Before either path, read the whole `> Handover:` blockquote (every `>` line) of each slice this one is blocked by. For
 UI work, recheck the design approval receipt and the concept digest (`<this skill>/references/design-stack-gates.md`
 § *Pre-Flight: UI brief and concept approval*) immediately before the first source edit or the dispatch; a mismatch stops the UI slice. Built here or delegated, a slice follows the same rules:
-a passing test per criterion, `/tdd` for its `Test first` criteria, edits inside its Surface (a file outside it is
-reported as `[SURFACE] +<path> | reason: <one sentence>`), and the blocked exit.
+a passing test per criterion, `/tdd` for its `Test first` criteria, every file outside its Surface reported as
+`[SURFACE] +<path> | reason: <one sentence>`, and the blocked exit. A slice built here follows `AGENTS.md` § *Changing
+Code* and may improve what it touches; a parallel-dispatched one stays inside its Surface (`references/parallel-dispatch.md`).
 
 **Ambiguities go to disk as they arrive.** When any slice's work returns, first copy every line of its output that starts with `[AMBIGUITY]` verbatim into the plan file, as a `> [AMBIGUITY] …` line
 after the last `>` line (else the rows) under the heading of the slice it served — the `### Slice N/N` heading once every slice has closed. A compaction summarises output away, so later readers read only the file.
@@ -207,7 +208,7 @@ In this context (no dispatch), record `<pre-tree>` with
 > previous attempts. Find shortcuts you took.
 
 Re-run the affected tests and measure the edits as `<this skill>/references/self-review-and-diffstat.md` says. Over ~20%
-of the slice's lines, or any file outside its Surface, takes Step 1's blocked exit with that file's `> Blocked:` line,
+of the slice's lines, or a file outside a parallel slice's Surface, takes Step 1's blocked exit with that file's `> Blocked:` line,
 which reaches the human in the Phase 6 report.
 
 ### Slice Close

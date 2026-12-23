@@ -27,8 +27,8 @@ misses a new file and reports one the snapshot holds as deleted.
 
 ## When it is a redesign
 
-Over about 20%, or a touched file outside the slice's Surface, the edits are a
-second design rather than a clean-up. Write this under the slice heading, on one
+Over about 20%, or a touched file outside a parallel slice's Surface, the edits
+are a second design rather than a clean-up. Write this under the slice heading, on one
 line, and take the blocked exit of `/build` § *Step 1 — Implement the Slice*:
 
 ```
