@@ -2,9 +2,7 @@
 name: verify-deployment
 description: Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/.
 disable-model-invocation: false
-# TODO(shortcut): `harness:` has no consumer yet, so the Pi and Codex installers copy
-# this Claude-only skill too; filter on `harness: claude` when a Pi user reports noise.
-harness: claude
+harness: universal
 ---
 
 # /verify-deployment — Post-Push Deployment Verification
@@ -117,7 +115,7 @@ Persist `{ service, iteration, last_sha, started_at }` to `tasks/deploy-state.js
 
 **Wait once** (until terminal status or timeout), as `<this skill>/../../references/waiting.md` says:
 
-- **github-checks path**: a blocking wait — `<this skill>/../wrap-up-session/scripts/gh_pr.py checks <n> --watch`, or the commit's check runs filtered by name against the runbook's `check_contexts` list. **All matching contexts must resolve to success** — some services publish more than one check run per commit (e.g. separate Preview and Production contexts), and a single failure on any context fails the target.
+- **github-checks path**: read the commit's check runs — `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` — at growing intervals until `timeout`, filtered by name against the runbook's `check_contexts` list, so an unrelated CI check never starts a fix loop. **All matching contexts must resolve to success** — some services publish more than one check run per commit (e.g. separate Preview and Production contexts), and a single failure on any context fails the target.
   - States: `queued`, `in_progress`, `pending` → keep waiting
   - State `completed` with conclusion `success` → that context is done
   - State `completed` with conclusion `failure` / `cancelled` / `timed_out` → record the failing context, abort polling, jump to Step D

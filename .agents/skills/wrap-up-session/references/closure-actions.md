@@ -282,10 +282,9 @@ re-entry is spent ends the run `partial` (`mark-draft`).
 **No target applies, or `--skip-deploy` was passed**: report `deploy: n/a`
 with a one-line reason — `--skip-deploy`, no `## Deployment Targets`
 section, or no row matching the pushed branch — recorded in the Done report
-as `Deployments: not applicable — <reason>`. With no section, still run
-`/verify-deployment`: it checks the runbooks' `detect_files` in
-`.claude/deployments/` and nudges the user to type `/setup-deployment` when a
-deploy signal file exists.
+as `Deployments: not applicable — <reason>`. With no section, also check the
+project root for any file a runbook in `.claude/deployments/*.md` lists under
+`detect_files`; when one exists, nudge the user to type `/setup-deployment`.
 
 ## Recording the closure
 

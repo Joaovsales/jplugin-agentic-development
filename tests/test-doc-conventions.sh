@@ -2004,9 +2004,10 @@ for rb in .claude/deployments/*.md; do
   front="$(awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' "$rb")"
   for field in name display_name detect_files status_source auth_check_command \
                dashboard_url_template default_timeout_minutes; do
-    assert_contains "$front" "$field:" "closure deploy: $rb carries required field '$field'"
+    assert_eq "1" "$(printf '%s\n' "$front" | grep -c "^$field:")" \
+      "closure deploy: $rb carries required field '$field'"
   done
-  assert_contains "$front" "name: $(basename "$rb" .md)" \
+  assert_eq "1" "$(printf '%s\n' "$front" | grep -cx "name: $(basename "$rb" .md)")" \
     "closure deploy: $rb's name matches its filename stem"
 done
 assert_eq "true" "$([ "$runbooks" -gt 0 ] && echo true || echo false)" \
