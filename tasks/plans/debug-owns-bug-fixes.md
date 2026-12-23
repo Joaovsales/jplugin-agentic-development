@@ -3,7 +3,9 @@
 > Issue: #161
 
 ### Slice 1/4 — Fix-routine blockers go to debug
-- [ ] Fix-routine blockers go to debug — `/build` loses its `routine/fix/` reference; `/debug` § Phase 3 carries the practical-obstacle rule and its report names the gate
+- [x] Fix-routine blockers go to debug — `/build` loses its `routine/fix/` reference; `/debug` § Phase 3 carries the practical-obstacle rule and its report names the gate
+
+> Handover: Built after slices 2 and 3, once the standing-approval build merged (PR 635). `routine-branches.md` is deleted; `/build` names neither `routine/fix/` nor `/debug` (3,472 words). `/debug` § Phase 3 holds the `verification-blocked` / `reproduction-state=reproduced` sentence with the owner name on one line; the report's last line reads "Next: /quality-gate, then /wrap-up-session." `tests/test-routine-escalation-handoff.sh` now checks `section_body` of `## Phase 0.5`, `## Phase 1`, `## Phase 2` and `## Phase 3` for the owner name, so slice 4 must keep those four heading prefixes and an owner mention in each. `specs/lean-build-skill.md` still says "four conditions no fixture meets" where it describes the recorded 2026-12-22 comparison, which named four.
 
 ### Slice 2/4 — Slow paths fixed by debug
 - [x] Slow paths fixed by debug — the `perf` lane and `/perf` Debug mode drop `/build`; one `/plan`-before-`/build` lane rule replaces the two lane loops; living specs updated

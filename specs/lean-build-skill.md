@@ -104,7 +104,7 @@ is missing.
 | § *Legacy block*: four actions `/build` takes on a legacy block (each `TDD:` row is marked `[x]` as it passes; an unfinished slice writes `unfinished: <rows>`; an `[x]` header with a `[ ]` child row is a forbidden state; the report counts nested rows) | moved to the `/build` row of `slice/references/plan-block.md` § *Legacy block*; `SKILL.md` names that section in one line |
 | Phase 1.5 changed verification map | kept |
 | Phase 2: one affected-test run over the whole build; the declared checks, run once, where only an error in a file the build changed or a check that cannot run is a failure; the 3D and video gates pointer | kept |
-| Every `routine/fix/` paragraph (Phases 1.5, 2 and 4) | moved to `references/routine-branches.md` |
+| Every `routine/fix/` paragraph (Phases 1.5, 2 and 4) | deleted: no lane runs `/build` on a `routine/fix/` branch, and the one rule that still applies, a verification that cannot start, is in `/debug` § Phase 3 (`specs/debug-owns-bug-fixes.md`) |
 | Phase 3 quality gate, with the affected tests and declared checks re-run | kept |
 | Phase 4: up to three validation rounds, and halting when a round repeats the last one's failures | kept |
 | Phase 4.5: grep the plan file for `[AMBIGUITY]` lines and show them as one batch without blocking | kept; its output template is deleted |
@@ -125,14 +125,13 @@ sentence and the Pi and Codex pointer under `/build`'s
 
 ### Reference files, and when each is read
 
-Five reference files are conditional. `SKILL.md` names each in one line with
+Four reference files are conditional. `SKILL.md` names each in one line with
 its condition and holds none of that case's steps:
 
 | File | New? | Read when |
 |---|---|---|
 | `references/parallel-dispatch.md` | new | `slice.py ready` names two or more disjoint slices, or building a slice here would crowd out the context the rest of the build needs |
 | `references/resume.md` | new | an open slice header's last `> Dispatched:` line has no `returned` |
-| `references/routine-branches.md` | new | the build runs on a `routine/fix/` branch |
 | `references/design-stack-gates.md` | existing | the plan has UI work |
 | `references/candidates.md` | existing | a slice heading carries a `> Candidates: <N>` line, which asks for N competing builds of that slice |
 
@@ -219,7 +218,7 @@ They are brought up to date:
 - Two things are reported beside the measures and do not enter the rule. The
   first is size: the word counts of `SKILL.md` and of each reference file in
   both arms. The second is reference reads: for each arm B run, which of the
-  five conditional reference files the candidate opened, read from the
+  four conditional reference files the candidate opened, read from the
   transcript, beside the conditions that held in that run. A file opened
   without its condition is an unneeded read. A condition that held with its
   file unopened is a missed trigger. The result lists both, says so when there
@@ -265,7 +264,7 @@ map as follows:
 |---|---|
 | Every moved mandatory rule has one reachable source and a tested trigger | The disposition table gives each moved row one file (AC2, AC3). `SKILL.md` names each conditional reference with its condition, which `tests/test-lean-build-skill.sh` asserts, and `tests/test-citations.sh` proves each pointer resolves (AC2). The `textkit` runs exercise one trigger, parallel dispatch, in real builds (AC6) |
 | Protected-test edits and visual-review requirements stay enforced | `gate-integrity.py` stays in § *Slice Close* and is the second unconditional rule. The UI gates stay in `references/design-stack-gates.md` behind the "plan has UI work" pointer, and the three `tests/test-design-stack-*.sh` files pin them (AC3) |
-| New paid access stays enforced; an ordinary correction does not load retired ROOT/CPU qualification policy | Neither rule is in this repository's `/build`: both belong to the project the issue was filed from, so nothing moves. What holds here is that a build with no condition reads none of the five conditional reference files, and the comparison reports every unneeded read (AC6) |
+| New paid access stays enforced; an ordinary correction does not load retired ROOT/CPU qualification policy | Neither rule is in this repository's `/build`: both belong to the project the issue was filed from, so nothing moves. What holds here is that a build with no condition reads none of the four conditional reference files, and the comparison reports every unneeded read (AC6) |
 | Publish the measured instruction size and the missed triggers, negative results included, and forecast no saving from bytes | `results.md` gives the word counts, the reference reads with every unneeded read and missed trigger, and cost from the runs (AC6) |
 
 The issue's reproduction replays four prompts, one per safeguard. This spec
@@ -323,7 +322,7 @@ and is graded there.
   not loosened to pass. Several test files build the path of `build/SKILL.md`
   in a way `tests/affected.sh` does not follow, so the Verify command of a
   slice that edits the skill names the thirteen files that pin its wording.
-- **A build that meets no condition.** It reads none of the five conditional
+- **A build that meets no condition.** It reads none of the four conditional
   reference files. It may open `run-ledger.md`, `gate-integrity.md` or
   `harness-dispatch.md` from the step that cites it.
 - **The comparison cannot run in the build session** (no `claude` binary, no
@@ -362,7 +361,7 @@ and is graded there.
 ## Acceptance Criteria
 
 - AC1: Each of the three build-eval features has one plan, `plans/current.md`, and no `legacy.md` or `design.md`; the staging check exits 0 in each feature directory and prints one ready slice for `retrykit` and `confkit` and two for `textkit`; the runbook stages the plan at `tasks/plans/<spec name>.md`, describes two arms that differ only in the plugin checkout with arm A at the merge base, and carries this spec's measures, rule and unfinished-run handling; and `answer-key.md` covers the three features, carries the same rule, and has no judge rubric, design-finding part or test-freeze part.
-- AC2: `references/parallel-dispatch.md`, `references/resume.md` and `references/routine-branches.md` exist; every row the disposition table marks *moved* is in the file the table names and not in `SKILL.md`; `SKILL.md` names each of the five conditional reference files with its condition and holds none of that case's steps; `review-dispatch-contract.md` cites the delegation prompt in `references/parallel-dispatch.md`; and `tests/test-citations.sh` passes.
+- AC2: `references/parallel-dispatch.md` and `references/resume.md` exist and `references/routine-branches.md` does not (`specs/debug-owns-bug-fixes.md` deleted it); every row the disposition table marks *moved* is in the file the table names and not in `SKILL.md`; `SKILL.md` names each of the four conditional reference files with its condition and holds none of that case's steps; `review-dispatch-contract.md` cites the delegation prompt in `references/parallel-dispatch.md`; and `tests/test-citations.sh` passes.
 - AC3: Every row of the disposition table that slice 5 does not own holds: a kept behaviour is in `SKILL.md`, a moved one is in the file the table names and not in `SKILL.md`, and a deleted one is in neither.
 - AC4: `SKILL.md` has no report template and no "Forbidden completion patterns" section; it lists the six report contents, keeps the run-ledger record and the `[x]` header check, and states the six unconditional rules.
 - AC5: `SKILL.md` is at most 3,500 words, and `SKILL.md` plus `references/*.md` total at most 9,600 words, both counted that way.

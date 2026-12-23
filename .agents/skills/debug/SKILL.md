@@ -197,7 +197,11 @@ reproduction passes and the affected tests stay green. The full suite runs once,
 `/wrap-up-session` § *Full suite*; until it is green, report the fix as verified against the
 reproduction and the affected tests, never as a fixed bug (`/verify-evidence` requires the reproduction and the full suite for that claim). A regression goes back to Phase 2 under the
 same evidence rule; when it stops there, report what was fixed, what still fails, and the
-hypotheses for the rest.
+hypotheses for the rest. On a `routine/fix/` branch, a test or verification that cannot start
+for a practical obstacle (a missing service, credential, runtime or fixture) after the
+reproduction was confirmed is not a regression: it goes to
+§ *Canonical unattended escalation owner* as `verification-blocked` with
+`reproduction-state=reproduced`, while a test that runs and fails its assertion stays a regression.
 
 ## Phase 4 — Record & Learn
 
@@ -245,7 +249,7 @@ Return to Phase 1, re-read the error, and gather fresh evidence before the next 
 📋 Bug Document: [tasks/solutions/bugs/<slug>.md added/updated]
 📝 Lesson: [captured / skipped — trivial bug]
 
-Ready for /wrap-up-session or continued work.
+Next: /quality-gate, then /wrap-up-session.
 ══════════════════════════════════════
 ```
 

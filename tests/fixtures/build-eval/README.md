@@ -146,14 +146,12 @@ graded there.
 Reported beside the measures, outside the rule:
 
 - **Size**: the word counts of `SKILL.md` and of each reference file in both arms.
-- **Reference reads** (arm B): which of the five conditional reference files
-  (`parallel-dispatch.md`, `resume.md`, `routine-branches.md`,
-  `design-stack-gates.md`, `candidates.md`) the candidate opened, read from the
+- **Reference reads** (arm B): which of the four conditional reference files
+  (`parallel-dispatch.md`, `resume.md`, `design-stack-gates.md`, `candidates.md`) the candidate opened, read from the
   transcript, beside the conditions that held in that run. A file opened without its
   condition is an unneeded read; a condition that held with its file unopened is a
-  missed trigger. List both, say so when there are none, and name the four conditions
-  no fixture meets (a crashed slice to resume, a `routine/fix/` branch, UI work, a
-  `> Candidates:` slice).
+  missed trigger. List both, say so when there are none, and name the three conditions
+  no fixture meets (a crashed slice to resume, UI work, a `> Candidates:` slice).
 
 ## The keep-or-revert rule
 
