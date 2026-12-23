@@ -181,8 +181,12 @@ def scrub_value(value: object) -> object:
 # --- the data repository ------------------------------------------------------
 
 def _text(output: bytes) -> str:
-    """git's output as text mode would read it: UTF-8, CR LF as LF."""
-    return output.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    """git's output as text mode would read it: UTF-8, CR LF as LF. A byte that
+    is not UTF-8 refuses, rather than being rewritten into the store as U+FFFD."""
+    try:
+        return output.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as exc:
+        raise Refusal(f"git printed text that is not UTF-8 — {exc}") from exc
 
 
 def git(data: str, *args: str, check: bool = True, input_text: Optional[str] = None,
