@@ -132,7 +132,7 @@ An ADR-marked row whose Source is `open` is written nowhere and is reported as
 2. a row whose Why names an ADR by its path (`tasks/solutions/architecture/<slug>.md`)
    reverses it: rewrite that file in place to the new decision and add the
    row's `Source:` line, never a second document;
-3. otherwise score overlap with `/learn` § *Score Overlap Before Writing* on the
+3. otherwise score overlap with `/learn` § *4. Score Overlap Before Writing* on the
    knowledge track — the context is the situation, the decision is the claim
    and the rule, the reason is the consequence. A near-duplicate is merged into
    the existing ADR, with the row's `Source:` line added; anything else is a new
