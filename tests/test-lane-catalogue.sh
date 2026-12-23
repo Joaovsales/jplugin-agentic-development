@@ -58,8 +58,6 @@ c = catalogue()
 print("names:", ",".join(c.names))
 print("routines:", ",".join(c.routines))
 print("producers:", ",".join(c.producers))
-print("deferred:", ",".join(sorted(c.deferred)))
-print("deferred-reason:", c.deferred.get("build", ""))
 for name in sorted(c.selectors):
     print(f"selects {name}: {','.join(c.selectors[name])}")
 for name in sorted(c.chains):
@@ -73,22 +71,16 @@ print("janitor-chain:", " -> ".join(c.lane("janitor").chain))
 print("none-chain:", " -> ".join(c.lane("none").chain))
 PY
 )"
-assert_contains "$views" "names: architect,babysit,build,fix,improve,investigate,janitor,none,perf,plan,refactor,simplify,workflow" \
-  "AC1: the catalogue carries the thirteen lanes, alphabetical"
-assert_contains "$views" "routines: architect,build,fix,improve,janitor,plan,simplify,workflow" \
-  "AC1: routines are the eight lanes with routine: set"
+assert_contains "$views" "names: architect,babysit,fix,improve,investigate,janitor,none,perf,plan,refactor,simplify,workflow" \
+  "AC1: the catalogue carries the twelve lanes, alphabetical"
+assert_contains "$views" "routines: architect,fix,improve,janitor,plan,simplify,workflow" \
+  "AC1: routines are the seven lanes with routine: set"
 assert_contains "$views" "producers: architect,janitor,workflow" \
   "AC1: producers are the three routine: producer lanes"
-assert_contains "$views" "deferred: build" "AC1: build is the one deferred lane"
-assert_contains "$views" "#97" "AC1: build's deferral reason cites #97"
-assert_contains "$views" "#98" "AC1: build's deferral reason cites #98"
 assert_contains "$views" "selects fix: bug,tech-debt" "AC1: fix selects bug and tech-debt"
 assert_contains "$views" "selects improve: enhancement,documentation" \
   "AC1: improve selects enhancement and documentation"
 assert_contains "$views" "selects plan: design-decision" "AC1: plan selects design-decision"
-assert_not_contains "$views" "selects build" "AC1: build has no label selector"
-assert_contains "$views" "chain build: /build -> /quality-gate -> /wrap-up-session" \
-  "AC1: build's chain"
 assert_contains "$views" "chain fix: /debug -> /quality-gate -> /wrap-up-session" \
   "AC1: fix's chain"
 assert_contains "$views" "chain improve: /plan -> /build -> /quality-gate -> /wrap-up-session" \
@@ -109,14 +101,13 @@ assert_contains "$views" "babysit-chain: /receive-review -> /debug -> /plan -> /
   "AC1: babysit's two branches are two skill steps, so the chain is linear"
 assert_contains "$views" "none-chain: /grilling" "AC1: none routes to /grilling"
 
-# --- AC1: config.py resolves its five names from the catalogue, lazily --------
+# --- AC1: config.py resolves its four names from the catalogue, lazily --------
 lazy="$("$PY" - <<'PY'
 import registry.config as config
 from registry import lanes
 print("after-import:", lanes.catalogue.cache_info().currsize)
 print("contract:", ",".join(config.CONTRACT_ROUTINES))
 print("producers:", ",".join(config.PRODUCER_ROUTINES))
-print("deferred:", ",".join(sorted(config.DEFERRED_ROUTINES)))
 print("selectors:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_SELECTORS.items())))
 print("skills:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_ROUTINE_SKILLS.items())))
 print("after-access:", lanes.catalogue.cache_info().currsize)
@@ -124,13 +115,12 @@ PY
 )"
 assert_contains "$lazy" "after-import: 0" \
   "AC1: importing registry.config reads no lane file"
-assert_contains "$lazy" "contract: architect,build,fix,improve,janitor,plan,simplify,workflow" \
+assert_contains "$lazy" "contract: architect,fix,improve,janitor,plan,simplify,workflow" \
   "AC1: CONTRACT_ROUTINES is the catalogue's routines view, one order everywhere"
 assert_contains "$lazy" "producers: architect,janitor,workflow" "AC1: PRODUCER_ROUTINES from the catalogue"
-assert_contains "$lazy" "deferred: build" "AC1: DEFERRED_ROUTINES from the catalogue"
 assert_contains "$lazy" "selectors: fix=bug,tech-debt;improve=enhancement,documentation;plan=design-decision;simplify=simplify" \
   "AC1: DEFAULT_SELECTORS from the catalogue"
-assert_contains "$lazy" "skills: build=/build,/quality-gate,/wrap-up-session;fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/quality-gate,/wrap-up-session" \
+assert_contains "$lazy" "skills: fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/quality-gate,/wrap-up-session" \
   "AC1: DEFAULT_ROUTINE_SKILLS from the catalogue"
 assert_contains "$lazy" "after-access: 1" "AC1: the catalogue is read once, on first access"
 
@@ -191,10 +181,10 @@ r="$(fixture_dir)"; write_lane "$r" "delta" "$(printf 'ends: x\nroutine: produce
 EOF
 assert_contains "$(refusal_of "$r")" "selects" "AC2: selects on a producer is refused"
 
-r="$(fixture_dir)"; write_lane "$r" "epsilon" "$(printf 'ends: x\ndeferred: not yet')" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "epsilon" "$(printf 'ends: x\nroutine: consumer\ndeferred: not yet')" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
-assert_contains "$(refusal_of "$r")" "deferred" "AC2: deferred without routine is refused"
+assert_contains "$(refusal_of "$r")" "unknown frontmatter line" "AC2: the retired deferred: key is refused as unknown"
 
 r="$(fixture_dir)"; write_lane "$r" "zeta" "$(printf 'ends: x\nroutine: consumer')" <<'EOF'
 1. `/build` — x
@@ -270,11 +260,11 @@ PY
 )" "subclass: True" "AC2: LaneCatalogueError is a ConfigError"
 
 # ============================================================================
-# 3. AC3 — thirteen files in the canonical tree, every /skill token on disk
+# 3. AC3 — twelve files in the canonical tree, every /skill token on disk
 # ============================================================================
 printf '\n-- files --\n'
 for tree in .agents; do
-  for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify workflow; do
+  for lane in architect babysit fix improve investigate janitor none perf plan refactor simplify workflow; do
     f="$tree/skills/task-registry/lanes/$lane.md"
     assert_file_exists "$f" "AC3: $f exists"
     [ -f "$f" ] || continue
@@ -285,6 +275,8 @@ for tree in .agents; do
     assert_file_not_matches "$f" '^[[:space:]]*-?[[:space:]]*\[[ ~x]\]' "AC3: $f has no checkbox rows"
   done
 done
+assert_file_absent .agents/skills/task-registry/lanes/build.md \
+  "AC3: the retired build lane is gone"
 assert_file_absent .agents/skills/go/lanes \
   "AC3: .agents/skills/go/lanes/ no longer exists"
 
@@ -309,7 +301,7 @@ EOF
 done
 
 # Every routine lane's first skill step takes <ref>.
-for lane in plan fix improve build; do
+for lane in plan fix improve; do
   first="$(grep -E '^1\. ' "$LANES_DIR/$lane.md" | head -1)"
   assert_contains "$first" "<ref>" "AC3: $lane's first step takes <ref>"
 done
@@ -340,12 +332,12 @@ assert_file_contains "$template" "lanes/" \
 printf '\n-- lanes command --\n'
 table="$(reg lanes --repo "$REPO" 2>&1)"; code=$?
 assert_eq "0" "$code" "AC4: lanes exits 0 on this repository"
-for lane in architect babysit build fix improve investigate janitor none perf plan refactor simplify workflow; do
+for lane in architect babysit fix improve investigate janitor none perf plan refactor simplify workflow; do
   assert_contains "$table" "$lane" "AC4: the table has a $lane row"
 done
 assert_contains "$table" "/debug -> /quality-gate -> /wrap-up-session" \
   "AC4: fix's row prints the effective chain"
-assert_contains "$table" "deferred" "AC4: build's row says it is deferred"
+assert_not_contains "$table" "deferred" "AC4: no lane prints a deferred status"
 assert_contains "$table" "broken, fails" "AC4: cues are printed for matching"
 
 one="$(reg lanes fix --repo "$REPO" 2>&1)"; code=$?
@@ -404,7 +396,6 @@ improve = enhancement, documentation
 plan = /plan, /wrap-up-session
 fix = /debug, /security-scan, /build, /quality-gate, /wrap-up-session
 improve = /plan, /build, /quality-gate, /wrap-up-session
-build = /build, /quality-gate, /wrap-up-session
 EOF
 over="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
 assert_eq "0" "$code" "AC4: an overridden lane still prints"

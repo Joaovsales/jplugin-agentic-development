@@ -97,8 +97,8 @@ printf '\n-- shipped defaults --\n'
 bare="$(skill_project)"
 defaults="$(load_report "$bare")"
 
-assert_contains "$defaults" "routines: build,fix,improve,plan" \
-  "default: all four contract routines ship a chain, including deferred build"
+assert_contains "$defaults" "routines: fix,improve,plan,simplify" \
+  "default: all four consumer routines ship a chain"
 assert_contains "$defaults" "declared: False" \
   "default: an unconfigured project is recorded as having declared nothing"
 assert_contains "$defaults" "chain plan: /plan -> /wrap-up-session" \
@@ -107,8 +107,6 @@ assert_contains "$defaults" "chain fix: /debug -> /quality-gate -> /wrap-up-sess
   "AC12: fix's default chain is routines.md steps 4a-4c + step 5"
 assert_contains "$defaults" "chain improve: /plan -> /build -> /quality-gate -> /wrap-up-session" \
   "AC12: improve's default chain is routines.md steps 4a-4c + step 5"
-assert_contains "$defaults" "chain build: /build -> /quality-gate -> /wrap-up-session" \
-  "AC12: build's default chain reads a merged spec rather than writing one"
 assert_not_contains "$defaults" "chain plan: /plan -> /build" \
   "plan's chain omits /build — routines.md calls it deliberately absent"
 
@@ -392,8 +390,8 @@ assert_contains "$orphan_out" "REFUSED:" \
 assert_contains "$orphan_refusal" "fix" \
   "AC9: the refusal names the routine left without a chain"
 
-# The reverse is legal and must stay legal: `build` ships a chain and no
-# selector, because it is deferred behind #97/#98. AC9 is one-directional.
+# The reverse is legal and must stay legal: a project may declare a chain for
+# a routine it does not select with. AC9 is one-directional.
 printf '\n-- AC9 is one-directional --\n'
 chain_only="$(skill_project plan build quality-gate wrap-up-session)"
 write_config "$chain_only" "design-decision" <<'INI'
@@ -402,10 +400,10 @@ plan = design-decision
 
 [routines.skills]
 plan = /plan, /wrap-up-session
-build = /build, /quality-gate, /wrap-up-session
+improve = /build, /quality-gate, /wrap-up-session
 INI
-assert_contains "$(load_report "$chain_only")" "chain build: /build -> /quality-gate -> /wrap-up-session" \
-  "AC9: a chain with no selector is legal — deferred build ships exactly that way"
+assert_contains "$(load_report "$chain_only")" "chain improve: /build -> /quality-gate -> /wrap-up-session" \
+  "AC9: a chain with no selector is legal"
 
 # ============================================================================
 # 6. AC12 — reconfiguring an EXISTING routine is one file and no code
@@ -539,7 +537,7 @@ assert_not_contains "$doctor_out" "configuration:  none" \
 project_chains="$(load_report "$REPO")"
 assert_not_contains "$project_chains" "REFUSED:" \
   "AC4 live: every skill this project's chains name is installed in this repository"
-assert_contains "$project_chains" "routines: build,fix,improve,plan" \
+assert_contains "$project_chains" "routines: fix,improve,plan,simplify" \
   "AC9 live: this project declares a chain for every routine it selects with"
 assert_contains "$project_chains" "chain fix: /debug -> /quality-gate -> /wrap-up-session" \
   "AC12 live: the fix chain is read from docs/task-tracking.md"

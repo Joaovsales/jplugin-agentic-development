@@ -36,16 +36,12 @@ improve = enhancement, documentation
 simplify = simplify
 
 ; What each routine RUNS. Replaces wholesale, so every selected routine needs a
-; chain here. `build` carries one though it is deferred (#97/#98), so
-; `task-registry workflow <ref>` can answer "this routine owns your issue and is
-; not runnable yet" instead of "no routine owns it" — a different fact, and one
-; that should not send a correctly labelled issue back to triage.
+; chain here.
 [routines.skills]
 plan = /plan, /wrap-up-session
 fix = /debug, /quality-gate, /wrap-up-session
 improve = /plan, /build, /quality-gate, /wrap-up-session
 simplify = /make-it-simpler, /quality-gate, /wrap-up-session
-build = /build, /quality-gate, /wrap-up-session
 ```
 
 To defer issues from every consumer routine, add `exclude_labels = parked, deferred`

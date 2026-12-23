@@ -19,9 +19,8 @@ no round-trip test, and the failure it hides is invisible: a routine emitting
 `routine/plan/90_slug` parses to None, wrap-up opens a ready PR where the
 contract requires a draft, and nothing anywhere errors.
 
-The parser is general over the routine name on purpose, so the deferred `build`
-routine (specs/category-routines.md, issue #98) round-trips today and arrives
-later as a contract change rather than a regex change.
+The parser is general over the routine name on purpose, so a new routine
+arrives as a contract change rather than a regex change.
 
 The number is an issue for a consumer routine and a **run stamp** (`YYYYMMDD`)
 for a producer -- `janitor` and `architect` (specs/sweep-routines.md) and
@@ -45,15 +44,14 @@ from typing import Optional, Sequence, Tuple
 #: with no slug is indistinguishable from a truncated one.
 ROUTINE_BRANCH_RE = re.compile(r"^routine/([a-z][a-z-]*)/(\d+)-.")
 
-#: The routine names the contract defines, including the deferred `build`
-#: (specs/category-routines.md, issue #98). The formatter checks MEMBERSHIP
+#: The routine names the contract defines (specs/category-routines.md). The formatter checks MEMBERSHIP
 #: against this, not merely shape: `format_routine_branch("plna", ...)` passes any
 #: plausible regex and yields `routine/plna/90-x`, a branch that parses perfectly,
 #: that no scheduler owns, and that wrap-up reads as "not plan" — so a plan
 #: proposal opens as a READY pull request. Shape cannot catch a typo; a list can.
 #: Callers adding a routine pass `known=` rather than editing this.
 CONTRACT_ROUTINES: Tuple[str, ...] = (
-    "plan", "fix", "improve", "simplify", "build", "janitor", "architect", "workflow",
+    "plan", "fix", "improve", "simplify", "janitor", "architect", "workflow",
 )
 
 #: Git imposes no practical branch-length limit, but tooling and terminals do.

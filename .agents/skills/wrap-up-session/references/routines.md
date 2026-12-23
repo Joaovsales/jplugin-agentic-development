@@ -41,35 +41,28 @@ PR because human review *is* the gate.
 | `fix` | `bug`, `tech-debt` | ready PR | `Closes #N` | active |
 | `improve` | `enhancement`, `documentation` | ready PR | `Closes #N` | active |
 | `simplify` | `simplify` | ready PR, one open at a time | `Closes #N` per fixed issue | active — weekly |
-| `build` | any kind, **and** a merged linked plan, **and** no open blockers | ready PR | `Closes #N` | **deferred — see below** |
 | `janitor` | — (producer; **files** `bug`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active |
 | `architect` | — (producer; **files** `task` + `tech-debt`, or `design-decision`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active |
 | `workflow` | — (producer; **files** `bug`, `task` + `tech-debt`, or `design-decision`) | ready, docs-only PR carrying the session record | `Refs #N` per filed issue | active — manual first, scheduled only after a reviewed manual run |
 
 Every row is a **lane** — one file under `<this skill>/../task-registry/lanes/`
-whose frontmatter carries the selector, the producer flag and the deferral, and
+whose frontmatter carries the selector and the producer flag, and
 whose numbered steps are the routine's step 4. This table is a pinned mirror of
 those files (`tests/test-routines-contract.sh`); `task-registry lanes` prints the
 live one. The same files are what the interactive front door (the `go` skill)
 matches a goal against, so a labelled issue and a typed goal that name the same
 work run the same steps.
 
-`plan`, `fix`, `improve`, `simplify` and `build` are consumers. `janitor`, `architect`
+`plan`, `fix`, `improve` and `simplify` are consumers. `janitor`, `architect`
 and `workflow` are producers — see *Producers* below. Consumers run on the **Builder** tier,
 producers on the **Planner** tier; cadence is the operator's call, typically
 daily for consumers and weekly for producers.
 
-### `build` is deferred and must not be scheduled
+### Adding a routine
 
-`build`'s selector needs `blockedBy` read through `/task-registry`. The GitHub
-provider reads GitHub's native blocked-by links into the same blockers
-`depends-on:` metadata fills (#97), so every routine already skips an issue with
-an open native blocker. **#98** tracks the `build` routine itself.
-
-Until it lands, a `routine/build/...` branch parses and round-trips correctly
-but no scheduler fires it. The branch parser is general over routine names, so
-adding `build` never touches the regex — but it is not a documentation-only
-change either. A new routine is a new lane file with `routine:` set in
+The branch parser is general over routine names, so a new routine never
+touches the regex — but it is not a documentation-only change either. A new
+routine is a new lane file with `routine:` set in
 `<this skill>/../task-registry/lanes/` (specs/lane-catalogue.md), plus
 `DEFAULT_KIND_PRECEDENCE` for any new selector label, this document's routine
 table, `routine_branch.CONTRACT_ROUTINES`, and the template's `[routines.skills]`
@@ -193,10 +186,9 @@ The PR body carries `Closes #N` — `Refs #N` for `plan` — and the tracker clo
 the issue when the PR merges. No routine closes an issue itself. This dissolves
 four problems at once:
 
-- The `plan` → `build` handoff stays possible: a merged plan PR leaves the issue
-  open, now carrying a merged linked plan, which is exactly `build`'s selector.
-  Closing on PR creation broke it, and `build`'s silence was indistinguishable
-  from "nothing to do".
+- The `plan` → build handoff stays possible: a merged plan PR leaves the issue
+  open, now carrying a merged linked plan for the build session to implement.
+  Closing on PR creation closed the issue before anything was built.
 - No skill outside `/task-registry` needs a tracker's task API, so the provider
   coupling guard stays intact and every tracker keeps working.
 - "PR created but close failed" stops existing as a failure mode.
@@ -355,13 +347,6 @@ Unlike the other consumers, the scheduled entry `/make-it-simpler --weekly`
 and carries last week's still-open PR forward into the new one. A week where nothing clears
 `/make-it-simpler` § *The bar* exits 0 silently, with no branch.
 
-### `build` — steps (deferred, #98)
-
-Listed so the deferral is legible, not so it can be run. Identical to `improve`
-except that step 4a reads the merged linked spec instead of writing one, and
-selection additionally requires `blockedBy` to be empty — the blockers #97
-reads.
-
 ## Producers
 
 Producers never edit product code. `janitor` may carry verification-map
@@ -509,7 +494,7 @@ step here closes an issue itself: that keeps the provider coupling guard intact
 so every tracker keeps working, removes "PR created but close failed" as a
 failure mode, and stops an abandoned PR from leaving a closed issue with no fix.
 `plan` uses `Refs #N` rather than `Closes #N` precisely so a merged plan leaves
-the issue open for the routine that builds it.
+the issue open for the build that implements it.
 
 **If the branch is a routine branch but the issue is missing or closed**: report
 it loudly, non-zero, naming the issue — and **open the PR anyway**. A bad link

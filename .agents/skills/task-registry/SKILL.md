@@ -187,7 +187,7 @@ A **lane** is one markdown file under `lanes/` — the routine the scheduler run
 on a labelled issue and the route `/go` picks from a goal are the same
 definition (specs/lane-catalogue.md). The registry derives every routine
 attribute from those files: which lanes are routines, what each selects on,
-which are producers or deferred, and what each runs. `workflow` answers with a
+which are producers, and what each runs. `workflow` answers with a
 lane's chain; `lanes` prints the whole catalogue so `/go` can match a goal
 against each lane's `cues:` and copy its steps into `tasks/todo.md`.
 The prompt an operator pastes into the scheduler for each routine lives beside
