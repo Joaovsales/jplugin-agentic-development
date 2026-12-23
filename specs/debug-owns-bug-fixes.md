@@ -6,6 +6,10 @@ implementation_paths:
   - .agents/skills/perf/SKILL.md
   - .agents/skills/task-registry/lanes/perf.md
   - .agents/skills/task-registry/lanes/fix.md
+  - .agents/skills/task-registry/lanes/build.md
+  - .agents/skills/task-registry/lanes/improve.md
+  - .agents/skills/task-registry/lanes/refactor.md
+  - specs/lane-catalogue.md
   - specs/lean-build-skill.md
   - specs/perf-audit-and-debug.md
   - specs/workflow-routing.md
@@ -96,17 +100,25 @@ The lane's chain becomes `/perf -> /debug -> /quality-gate -> /wrap-up-session`,
 and its gate step runs on its own rather than "inside the build's Phase 3".
 
 The lane tests change with it. `tests/test-go-lanes.sh` and
-`tests/test-lane-catalogue.sh` each loop over lanes asserting that `/plan` or
-`/debug` comes before `/build`; `perf` leaves both loops, because it no longer
-names `/build`. One new check in `tests/test-lane-catalogue.sh` covers every lane
-file instead: where a lane names `/debug` and then `/build`, `/plan` comes
-between them. The perf chain assertion in that file changes to the new chain.
+`tests/test-lane-catalogue.sh` each loop over a hand-kept list of lanes asserting
+that `/plan` *or* `/debug` comes before `/build`. Counting `/debug` as the gate
+before `/build` is what kept the perf step looking valid: the test passed while
+`/build` had no plan to read. Both loops are replaced by one rule, checked once in
+`tests/test-go-lanes.sh` over every lane file rather than a list: a lane that
+names `/build` names `/plan` before it, because `/build` reads a plan file and
+only `/plan` writes one. The `build` lane is the one exception, because it reads
+a merged spec. The loop in `tests/test-lane-catalogue.sh` is deleted, and the
+perf chain assertion in that file changes to the new chain.
 
-**Lane wording.** The `fix` and `perf` lanes describe `/quality-gate` as the
-gate it is today (one fresh-context reviewer over five lenses), not the older
-"structural, anti-pattern, and APOSD passes". The `perf` lane's "Phase 3 waste
-scan" becomes the security lens's `scan.py` scale scan, which is where
-`/quality-gate` runs it (`quality-gate/references/lens-security.md`).
+**Lanes name a skill, they do not describe it.** Five lanes (`build`, `fix`,
+`improve`, `perf`, `refactor`) describe `/quality-gate` as "structural,
+anti-pattern, and APOSD passes", a description two gate redesigns out of date,
+and `perf` adds a "Phase 3 waste scan" that now lives in the security lens. A
+lane step keeps only what that lane needs from the skill, such as where the gate
+runs (inside `/build`'s Phase 3) and that the step is non-skippable, and the
+skill's own `SKILL.md` stays the one description of what it does. The same goes
+for `specs/lane-catalogue.md`, whose `fix` example still shows the
+`/debug` → `/build` chain with that description.
 
 ## Inputs
 
@@ -144,6 +156,7 @@ scan" becomes the security lens's `scan.py` scale scan, which is where
 | 3 | Who fixes a slow path in Debug mode? | `/debug`, with the baseline as the reproduction and red proof. | assumed | `/build` needs a plan file the lane never writes, so its pre-flight would stop; the step cannot have worked as written. |
 | 4 | #161 says `/build` accepts work "from `tasks/todo.md`". Keep that? | No. `/build` reads `tasks/plans/<feature>.md`; the issue predates plan files. | assumed | The issue was filed 2026-09-21, before plan files replaced `todo.md` blocks. |
 | 5 | When does this build? | After PR 626 (lean `/build`) merges. This spec is written against that PR's `/build`, which created `routine-branches.md`. | assumed | Both change `/build/SKILL.md`; building first would conflict. |
+| 7 | How much does a lane say about the skills it calls? | Only what that lane needs from the step: where it runs and whether it is skippable. What a skill does is said once, in its own `SKILL.md`. | assumed | Joao asked on 2026-12-23 why the leftovers survived; copied descriptions in five lanes are one reason. |
 | 6 | Does #98's closure change anything here? | No. Routines stay prompts on the harness's own scheduling; this spec only changes what the `fix` and `perf` chains call. | assumed | Joao closed #98 to use native routine features, not hand-rolled ones. |
 
 ## Acceptance Criteria
@@ -151,9 +164,10 @@ scan" becomes the security lens's `scan.py` scale scan, which is where
 - AC1: `.agents/skills/build/references/routine-branches.md` does not exist; `/build`'s `SKILL.md` names neither `routine/fix/` nor `/debug`, and its Phase 1.5 stops on a `blocked` verification map with no branch exception; `/build`'s pre-flight still stops and names `/plan` when the plan file or its spec is missing; `tests/test-lean-build-skill.sh` checks four conditional reference files and passes; and `tests/test-citations.sh` passes.
 - AC2: `/debug` § Phase 3 states that a test failing its assertion returns to Phase 2, and that a test or verification that cannot start for a practical obstacle after the reproduction was confirmed goes to § *Canonical unattended escalation owner* as `verification-blocked` with `reproduction-state=reproduced`; `tests/test-routine-escalation-handoff.sh` asserts both on `/debug`, counts 6 references to the owner section, and no longer reads `/build`.
 - AC3: `/debug`'s report names `/quality-gate` and then `/wrap-up-session` as the next steps, and `/debug` still states once that the full suite runs at `/wrap-up-session`.
-- AC4: `task-registry lanes perf` prints the chain `/perf -> /debug -> /quality-gate -> /wrap-up-session`; no lane file names `/build` after `/debug` unless `/plan` comes between them (a test in `tests/test-lane-catalogue.sh` checks every lane); `perf` is in neither "gate before `/build`" loop of `tests/test-go-lanes.sh` and `tests/test-lane-catalogue.sh`; and neither the `fix` nor the `perf` lane describes `/quality-gate` as "structural, anti-pattern, and APOSD passes".
+- AC4: `task-registry lanes perf` prints the chain `/perf -> /debug -> /quality-gate -> /wrap-up-session`; no lane file names `/build` after `/debug` unless `/plan` comes between them (a test in `tests/test-lane-catalogue.sh` checks every lane); `perf` is in neither "gate before `/build`" loop of `tests/test-go-lanes.sh` and `tests/test-lane-catalogue.sh`; and `tests/test-go-lanes.sh` checks every lane file for `/plan` before `/build`, with `build` the one exception, while `tests/test-lane-catalogue.sh` has no "gate before `/build`" loop.
 - AC5: `/perf` § Debug mode hands the baseline and expected number to `/debug`, which makes the fix with a test or measurement that fails at the baseline, and names no `/build`; `/debug` § *Issue intake* has a row for a `/perf` baseline; `/debug` § Phase 2 states that a `/perf` baseline is the failing proof and that the `**Regression test**:` line names its command and file; `tests/test-perf.sh` asserts that `/perf` names no `/build`.
 - AC6: `grep -rn --exclude='debug-owns-bug-fixes*' '/debug -> /build\|/debug → /build' .agents specs` prints nothing (the exclusion leaves out this spec, its review record and its plan page, which quote the old chain), and `specs/perf-audit-and-debug.md` and `specs/lean-build-skill.md` describe the lane and the reference files as they are after this change.
+- AC7: `grep -rn --exclude='debug-owns-bug-fixes*' 'structural, anti-pattern' .agents specs` prints nothing, and `specs/lane-catalogue.md`'s `fix` example is the current `/debug` → `/quality-gate` → `/wrap-up-session` chain.
 
 How #161's criteria land: its first (`/debug` owns bug work end to end) is AC2 and AC3 plus `/debug` as it stands; its second (`/build` is no second phase) is AC1 and AC4; its third (the fix routine has no `/build`) already holds and `tests/test-go-lanes.sh` pins it; its fourth (one gate input) is Decision 1; its fifth (one regression run) is AC3; its sixth (tests) is the tests named in AC1–AC5 with the existing escalation and lane tests.
 
@@ -163,26 +177,29 @@ How #161's criteria land: its first (`/debug` owns bug work end to end) is AC2 a
 - `.agents/skills/build/SKILL.md` — the pre-flight sentence and the Phase 1.5 clause about `routine/fix/` branches go.
 - `.agents/skills/build/references/routine-branches.md` — deleted.
 - `.agents/skills/perf/SKILL.md` — Debug mode hands the fix to `/debug`.
-- `.agents/skills/task-registry/lanes/perf.md`, `.agents/skills/task-registry/lanes/fix.md` — the chains and the gate wording.
+- `.agents/skills/task-registry/lanes/perf.md` — the perf chain.
+- `.agents/skills/task-registry/lanes/fix.md`, `build.md`, `improve.md`, `refactor.md` (and `perf.md`) — each `/quality-gate` step names the skill without describing it.
+- `specs/lane-catalogue.md` — its `fix` example.
 - `specs/lean-build-skill.md`, `specs/perf-audit-and-debug.md`, `specs/workflow-routing.md` — the living contracts that cite the old chain or the deleted file.
 - `tests/test-routine-escalation-handoff.sh`, `tests/test-lean-build-skill.sh`, `tests/test-lane-catalogue.sh`, `tests/test-go-lanes.sh`, `tests/test-perf.sh` — the checks above.
 - `tests/fixtures/build-eval/README.md` — the comparison runbook's list of conditional reference files.
 
 ## Build Order
 
-Sizing: 2 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: four systems (debug, build, tests, specs), because the rule moves from `/build` to `/debug` and the test and living spec that pin it must move in the same commit; slice 2: nine files and five systems (perf, task-registry, debug, specs, tests), because the lane, the skill and the intake row describe one chain and are only consistent together.
+Sizing: 3 slices. Ceiling: per `slice/references/sizing.md`. Over: slice 1: four systems (debug, build, tests, specs), because the rule moves from `/build` to `/debug` and the test and living spec that pin it must move in the same commit; slice 2: five systems (perf, task-registry, debug, specs, tests), because the lane, the skill, the intake row and the lane rule that tests them describe one chain and are only consistent together.
 
 | # | Slice | Delivers | Surface | Blocked by | ACs | Test first | Verify | Size |
 |---|-------|----------|---------|------------|-----|------------|--------|------|
 | 1 | Fix-routine blockers go to debug | `/build` loses its `routine/fix/` reference; `/debug` § Phase 3 carries the practical-obstacle rule and its report names the gate | `.agents/skills/debug/SKILL.md`, `.agents/skills/build/SKILL.md`, `.agents/skills/build/references/routine-branches.md`, `tests/test-routine-escalation-handoff.sh`, `tests/test-lean-build-skill.sh`, `tests/fixtures/build-eval/README.md`, `specs/lean-build-skill.md` | — | 1, 2, 3 | — | `bash tests/test-routine-escalation-handoff.sh && bash tests/test-lean-build-skill.sh && bash tests/test-citations.sh` | 7 files · 4 systems · 3 ACs |
-| 2 | Slow paths fixed by debug | The `perf` lane and `/perf` Debug mode drop `/build`; lane gate wording refreshed; living specs updated | `.agents/skills/perf/SKILL.md`, `.agents/skills/task-registry/lanes/perf.md`, `.agents/skills/task-registry/lanes/fix.md`, `.agents/skills/debug/SKILL.md`, `specs/perf-audit-and-debug.md`, `specs/workflow-routing.md`, `tests/test-lane-catalogue.sh`, `tests/test-go-lanes.sh`, `tests/test-perf.sh` | 1 | 4, 5, 6 | 4 | `bash tests/test-lane-catalogue.sh && bash tests/test-go-lanes.sh && bash tests/test-perf.sh` | 9 files · 5 systems · 3 ACs |
+| 2 | Slow paths fixed by debug | The `perf` lane and `/perf` Debug mode drop `/build`; one `/plan`-before-`/build` lane rule replaces the two lane loops; living specs updated | `.agents/skills/perf/SKILL.md`, `.agents/skills/task-registry/lanes/perf.md`, `.agents/skills/debug/SKILL.md`, `specs/perf-audit-and-debug.md`, `specs/workflow-routing.md`, `tests/test-lane-catalogue.sh`, `tests/test-go-lanes.sh`, `tests/test-perf.sh` | 1 | 4, 5, 6 | 4 | `bash tests/test-lane-catalogue.sh && bash tests/test-go-lanes.sh && bash tests/test-perf.sh` | 8 files · 5 systems · 3 ACs |
+| 3 | Lanes name skills without describing them | Every lane's `/quality-gate` step keeps only where it runs and that it is non-skippable; `specs/lane-catalogue.md`'s `fix` example shows the current chain | `.agents/skills/task-registry/lanes/fix.md`, `.agents/skills/task-registry/lanes/build.md`, `.agents/skills/task-registry/lanes/improve.md`, `.agents/skills/task-registry/lanes/refactor.md`, `.agents/skills/task-registry/lanes/perf.md`, `specs/lane-catalogue.md` | 2 | 7 | — | `bash tests/test-lane-catalogue.sh && bash tests/test-go-lanes.sh` | 6 files · 2 systems · 1 AC |
 
 Build prompt:
 
 ```
 Invoke `/build` for `specs/debug-owns-bug-fixes.md`.
-Plan: `## Plan: debug-owns-bug-fixes` in `tasks/plans/debug-owns-bug-fixes.md`, 2 slices, ready set 1.
-Files: .agents/skills/debug/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/routine-branches.md, .agents/skills/perf/SKILL.md, .agents/skills/task-registry/lanes/perf.md, .agents/skills/task-registry/lanes/fix.md, specs/lean-build-skill.md, specs/perf-audit-and-debug.md, specs/workflow-routing.md, tests/test-routine-escalation-handoff.sh, tests/test-lean-build-skill.sh, tests/fixtures/build-eval/README.md, tests/test-lane-catalogue.sh, tests/test-go-lanes.sh, tests/test-perf.sh.
+Plan: `## Plan: debug-owns-bug-fixes` in `tasks/plans/debug-owns-bug-fixes.md`, 3 slices, ready set 1.
+Files: .agents/skills/debug/SKILL.md, .agents/skills/build/SKILL.md, .agents/skills/build/references/routine-branches.md, .agents/skills/perf/SKILL.md, .agents/skills/task-registry/lanes/perf.md, .agents/skills/task-registry/lanes/fix.md, .agents/skills/task-registry/lanes/build.md, .agents/skills/task-registry/lanes/improve.md, .agents/skills/task-registry/lanes/refactor.md, specs/lane-catalogue.md, specs/lean-build-skill.md, specs/perf-audit-and-debug.md, specs/workflow-routing.md, tests/test-routine-escalation-handoff.sh, tests/test-lean-build-skill.sh, tests/fixtures/build-eval/README.md, tests/test-lane-catalogue.sh, tests/test-go-lanes.sh, tests/test-perf.sh.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
 2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
