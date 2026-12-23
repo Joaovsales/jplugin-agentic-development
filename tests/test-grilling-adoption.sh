@@ -89,6 +89,11 @@ assert_file_contains "$GRILL_ME" "/plan" \
   "AC2: grill-me routes repository feature work to /plan"
 assert_file_not_matches "$GRILL_ME" "jplugin:" \
   "AC2: grill-me body hardcodes no harness namespace"
+# Issue #660: /grilling writes nothing; /plan owns the Decisions table.
+assert_file_contains "$GRILLING" "- Writes: nothing." \
+  "grilling: the Integration section says it writes nothing"
+assert_file_not_matches "$GRILLING" "Resumable planning|existing Decisions table|save or hand off" \
+  "grilling: no instruction saves the interview into a spec"
 
 # ── AC 3: provenance travels with each adapted skill; one canonical tree ─────
 # The notice quotes the MIT text once; each bundled copy must be that text,

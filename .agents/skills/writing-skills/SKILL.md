@@ -103,7 +103,8 @@ A skill is ready when:
 - its body states the goal, each rule's reason, and what done looks like;
 - exact commands appear only for fragile operations;
 - every line passes the admission rules below;
-- you ran it once as an agent with no other context and it reached the done state.
+- you ran it once as an agent with no other context and it reached the done state;
+- a new or grown skill names the eval case showing it beats the plain model (`/eval` Mode D), or a dated plan to measure it.
 
 ## Naming Conventions
 

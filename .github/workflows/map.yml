@@ -1,0 +1,42 @@
+name: map
+
+# Builds the star map (docs/map/, scripts/build-map.py) and deploys it to
+# GitHub Pages on every push to master, so the page always matches the harness.
+# The map's data is generated here and never committed.
+#
+# While Pages is off for the repository the push job is skipped, not failed.
+# To turn it on: Settings > Pages > Source: GitHub Actions, then run this
+# workflow once by hand. A Pages site of this repository is public: GitHub
+# offers private sites only to Enterprise Cloud organizations.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: map
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/build-map.py _site
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4

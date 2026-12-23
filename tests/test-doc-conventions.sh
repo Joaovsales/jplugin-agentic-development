@@ -1729,11 +1729,14 @@ for skill in "$BUILD_SKILL" "$WRAP_SKILL"; do
   assert_not_contains "$flat" "agent-side poll loop" "wait rule: $skill keeps no copy of the wait rule"
 done
 for cited in .agents/skills/debug/SKILL.md .agents/skills/verify-evidence/SKILL.md \
+             .agents/skills/verify-deployment/SKILL.md \
              .agents/skills/wrap-up-session/references/closure-actions.md; do
   assert_contains "$(flatten "$cited")" "<this skill>/../../references/waiting.md" "wait rule: $cited cites waiting.md"
 done
 assert_not_contains "$(flatten .agents/skills/verify-evidence/SKILL.md)" "Poll intervals" \
   "wait rule: /verify-evidence carries no fixed poll interval"
+assert_not_contains "$(flatten .agents/skills/verify-deployment/SKILL.md)" "Poll intervals" \
+  "wait rule: /verify-deployment carries no fixed poll interval"
 # A refusal is never a failed fix: /build calls it a wait (§ When the evidence stops changing).
 assert_contains "$(flatten "$BUILD_SKILL")" "it is a wait, not an attempt" \
   "suite admission: $BUILD_SKILL says a refusal is a wait, not an attempt"
@@ -1968,7 +1971,7 @@ assert_contains "$PUSH_FAILURE" "Conflict repair" \
 # --- closure deploy: verify-deploy runs when a target applies, else n/a -----
 # specs/quality-receipt-closure.md AC12. A moved HEAD re-enters § Quality receipt once.
 STEP8="$(section_body "$CA_FILE" "## Deployment verification")"
-for token in "/verify-evidence --scope deployment" "head-moved: true" "head-moved: false" \
+for token in "/verify-deployment" "\`.claude/deployments/\`" "head-moved: true" "head-moved: false" \
              "re-enters \`/wrap-up-session\` § *Quality receipt*" "deploy_reentries" "at most once" \
              "Deployments: not applicable —" "\`--skip-deploy\`"; do
   assert_contains "$STEP8" "$token" "closure deploy: § Deployment verification names '$token'"
@@ -1977,6 +1980,33 @@ assert_contains "$STEP8" "applies to the pushed branch" \
   "closure deploy: § Deployment verification names the applying-target case"
 assert_contains "$STEP8" "Accepted exception" \
   "closure deploy: § Deployment verification names the accepted exception"
+# Issue #658: deployment verification has one home, /verify-deployment, and
+# every runbook it can be pointed at lives in .claude/deployments/ with the
+# frontmatter fields its Step A requires.
+assert_not_contains "$STEP8" "/verify-evidence" \
+  "closure deploy: § Deployment verification no longer routes through /verify-evidence"
+assert_not_contains "$(flatten .agents/skills/verify-evidence/SKILL.md)" "scope deployment" \
+  "closure deploy: /verify-evidence documents no deployment scope"
+assert_eq "" "$(grep -rln 'tasks/deployments' .agents || true)" \
+  "closure deploy: no skill, reference or script reads tasks/deployments/"
+assert_file_contains .agents/skills/verify-deployment/SKILL.md \
+  'Read the runbook file referenced by the `Runbook` column' \
+  "closure deploy: /verify-deployment loads the runbook the routing row names"
+runbooks=0
+for rb in .claude/deployments/*.md; do
+  [ "$(basename "$rb")" = README.md ] && continue
+  runbooks=$((runbooks + 1))
+  front="$(awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' "$rb")"
+  for field in name display_name detect_files status_source auth_check_command \
+               dashboard_url_template default_timeout_minutes; do
+    assert_eq "1" "$(printf '%s\n' "$front" | grep -c "^$field:")" \
+      "closure deploy: $rb carries required field '$field'"
+  done
+  assert_eq "1" "$(printf '%s\n' "$front" | grep -cx "name: $(basename "$rb" .md)")" \
+    "closure deploy: $rb's name matches its filename stem"
+done
+assert_true "closure deploy: .claude/deployments/ ships at least one runbook (non-vacuity)" \
+  -- [ "$runbooks" -gt 0 ]
 
 # --- closure record: record-closure and mark-draft are described, and the ---
 # Done report carries a Closure line. specs/quality-receipt-closure.md AC13.
