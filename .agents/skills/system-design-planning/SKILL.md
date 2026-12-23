@@ -79,7 +79,8 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
 - Tests that pin current behaviour at those boundaries.
 - ADRs (`problem_type: architecture-decision`) and `pattern` documents in
   `tasks/solutions/` for the same module, found by grepping frontmatter; read
-  only the matches, and a decision that reverses an ADR names it in its Why;
+  only the matches, and a decision that reverses an ADR names its path
+  (`tasks/solutions/architecture/<slug>.md`) in its Why;
   `tasks/project-context.md` `[ARCHITECTURE]` and `[PROTECTION]` when present.
 
 When more than three modules are involved, dispatch one scout per module with an

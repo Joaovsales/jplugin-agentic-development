@@ -171,6 +171,7 @@ before continuing — workflow code never calls the tracker itself:
 
 ```bash
 # --plan: the plan file the build prompt named; omit it when the session built none.
+# The last --criterion only when the spec's § Decisions has an ADR-marked row.
 python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --derive-id spec-reconciliation --spec <spec-path> [--plan tasks/plans/<feature>.md] \
   --title 'Reconcile <spec> with current <area> behavior' \
@@ -182,8 +183,7 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --evidence 'revision: <branch> @ <short-sha>' \
   --criterion 'Determine the current behavior' \
   --criterion 'Update <spec> and its implementation_paths to match' \
-  --criterion 'Add deterministic coverage where the gap came from a missing test'
-  # and, when the spec's § Decisions has an ADR-marked row:
+  --criterion 'Add deterministic coverage where the gap came from a missing test' \
   --criterion 'Write the ADR-marked rows of <spec> to tasks/solutions/architecture/'
 ```
 

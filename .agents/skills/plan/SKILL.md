@@ -42,7 +42,7 @@ Before interviewing, load available project context:
      exists, the plan is an extension of it or a justification for not extending.
    - Grep `tasks/solutions/` frontmatter for ADRs (`problem_type: architecture-decision`)
      in the same module, and read only the matches; a decision that reverses an
-     ADR names it in its Why.
+     ADR names its path (`tasks/solutions/architecture/<slug>.md`) in its Why.
 
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).
@@ -185,7 +185,9 @@ for one `/plan` picked without asking (Why says why), and `open` for one
 nobody has decided yet: an `open` row lists its options in the Decision cell
 as `A) … B) …` and names the recommended one. `ADR` is `yes` when the
 decision is hard to reverse, surprising without context, and the result of a
-real trade-off — all three; otherwise the cell is empty. `/wrap-up-session`
+real trade-off — all three; otherwise the cell is empty. A row that
+reverses an ADR names its path (`tasks/solutions/architecture/<slug>.md`)
+in Why. `/wrap-up-session`
 writes the `yes` rows to the ADR store once the build is done.
 
 ## Open questions
