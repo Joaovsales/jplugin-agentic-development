@@ -2365,60 +2365,15 @@ assert_prose_contains .agents/skills/debug/SKILL.md "the full suite as not run h
   "debug: the report does not fill a full-suite line Phase 3 never ran"
 assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
   "pi: the overrides note says why every tier builtin needs its own override"
-assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
-  "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
-
-WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
-assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists)' \
-  "debug status: /wrap-up-session marks fixed only a bug document this branch changed, including the uncommitted one /debug just wrote"
-assert_contains "$WRAP_COMMIT" 'whose `**Regression test**:` the green full suite just ran' \
-  "debug status: /wrap-up-session marks a verified bug fixed only after its regression test ran green in the full suite"
-assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from another branch, stays `verified` and is named on the report'"'"'s `Bugs:` line' \
-  "debug status: an inherited verified document stays verified and is reported"
-assert_file_contains .agents/skills/wrap-up-session/SKILL.md '- Bugs: [N opened, N closed, N still verified — <paths> / no changes]' \
-  "debug status: the report names bugs still verified"
-assert_contains "$WRAP_COMMIT" 'A batch worker ran only affected tests, so it leaves the document `verified`' \
-  "debug status: a batch worker never marks a bug fixed on affected tests alone"
-BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
-assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
-  "debug status: batch-close tells the worker to leave a verified bug verified"
-BATCH_MARK="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "### Marking the batch's bugs fixed" '^##' | tr -s '[:space:]' ' ')"
-assert_contains "$BATCH_MARK" 'Once every PR in the batch has merged into the target branch' \
-  "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
-assert_contains "$BATCH_MARK" 'never edits the integration branch, which stays the tree it tested' \
-  "debug status: the marking never edits the tested integration branch"
-assert_contains "$BATCH_MARK" 'git diff --name-only <base> <tested commit> -- tasks/solutions/' \
-  "debug status: the coordinator names the bug documents from the batch diff"
-assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
-  "debug status: a verified document the batch did not test stays verified"
-assert_contains "$BATCH_MARK" 'read it as it is on the fetched target commit. Require the same status and `**Regression test**:` name as on the tested commit.' \
-  "batch close: the merged target must still carry the batch bug's status and regression"
-assert_contains "$BATCH_MARK" 'Run that test on the fetched target even when the trees match.' \
-  "batch close: equal trees still require a targeted test run"
-assert_contains "$BATCH_MARK" 'the named test exists on the fetched target and the runner shows that specific test ran and passed there. Leave any other as it is and name it in the report' \
-  "batch close: a dropped test, a red test or a changed status keeps the document as it is"
-assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}' \
-  "debug status: the coordinator checks the merged tree against the tested tree"
-assert_contains "$BATCH_MARK" 'run the project'"'"'s `Full suite:` command through `cached-suite.sh` on the fetched target, and mark nothing until it is green' \
-  "debug status: a merged tree that differs from the tested one reruns the full suite first"
-assert_contains "$BATCH_MARK" 'On a new branch off the same fetched target commit, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
-  "debug status: the coordinator marks the bugs on a new branch of its own through wrap-up"
-assert_contains "$BATCH_MARK" '§ *Record-only closure*, whose target merge-base check runs before the push and the pull request' \
-  "debug status: the marking takes the record-only closure and its target-base check"
-assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
-  "debug status: /debug points at the section that marks the bug fixed"
-assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
-  "debug status: /debug names the batch coordinator's later marking"
-assert_prose_contains .agents/skills/debug/SKILL.md '`<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
-  "debug status: /debug's pointer to the coordinator step is an install path"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
-  "debug status: the template's Field Notes name the batch coordinator"
-assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
-  "debug status: Bookkeeping leaves a verified bug verified"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \
-  "debug status: the bug template's status line names verified"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
-  "debug status: the template's Field Notes example is verified, not fixed"
+# #671: a bug document is written once at fix time, only with a reusable
+# lesson; the merged regression test is the proof, so no status lifecycle.
+assert_prose_contains .agents/skills/debug/SKILL.md "only when the bug teaches something the next session could trip over again" \
+  "debug: Phase 4 writes a bug document only for a reusable lesson"
+for f in .agents/skills/debug/SKILL.md .agents/skills/debug/templates/bug-report-template.md \
+  .agents/skills/wrap-up-session/SKILL.md .agents/skills/wrap-up-session/references/batch-close.md; do
+  assert_file_not_matches "$f" 'full suite pending|\*\*Status\*\*|fixed — \[|Marking the batch' \
+    "debug: $f carries no bug-document status lifecycle"
+done
 
 # A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
 # instead of fixed templates, every behaviour kept, at most 1,500 words.
@@ -2440,7 +2395,7 @@ assert_contains "$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Re
 DEBUG_P5="$(section_body .agents/skills/debug/SKILL.md "## Phase 5 — Report" '^## ' | tr -s '[:space:]' ' ')"
 for item in 'the root cause, with its `file:line`' 'the fix and the files changed' \
   'the reproduction test and the affected tests, with their results' 'the full suite as not run here' \
-  "the bug document's path" 'the lesson, captured or skipped' 'the next steps: `/quality-gate`, then `/wrap-up-session`'; do
+  'the bug or pattern document'"'"'s path, added or updated, or `none` with the reason' 'the next steps: `/quality-gate`, then `/wrap-up-session`'; do
   assert_contains "$DEBUG_P5" "$item" "lean debug: the report contains '$item'"
 done
 assert_not_contains "$DEBUG_P5" '═' "lean debug: the report is a list, not a boxed template"
@@ -2462,8 +2417,8 @@ assert_prose_contains .agents/skills/debug/SKILL.md "**candidate one** in the Ph
   "prove-it: the issue proposal ranks first and both candidates wait for the red test"
 assert_not_contains "$DEBUG_PRE" "apply the known fix first" \
   "prove-it: Pre-Flight no longer applies a known fix before the red test"
-assert_prose_contains .agents/skills/debug/SKILL.md 'The status is `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green' \
-  "prove-it: the verified status carries the named regression test"
+assert_prose_contains .agents/skills/debug/SKILL.md '`**Regression test**:` line names the test Phase 2 ran red and then green' \
+  "prove-it: the bug document names the regression test Phase 2 ran red then green"
 DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
 for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It — for bugs*), on both paths." \
   "In the session, run the bug through \`/tdd\`" \

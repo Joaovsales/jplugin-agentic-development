@@ -150,17 +150,16 @@ reproduction was confirmed is not a regression: it goes to
 Several root causes are fixed one at a time, each with its own bug document and
 verification.
 
-**The bug document** (`tasks/solutions/bugs/<slug>.md`, created with the
-directory when absent) follows the
-[bug document template](templates/bug-report-template.md): frontmatter carries
-the fields; status and the regression-test name go in the body. The status is
-`verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
-batch's coordinator does it once the batch merges, `<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). A
-document found in Pre-Flight is updated in place, never given a sibling.
-
-**The lesson**: a reusable pattern beyond the fix gets a knowledge-track document
+**The bug document** is written once, at fix time, and only when the bug
+teaches something the next session could trip over again; the merged regression
+test is the proof of the fix, so a bug with no reusable lesson gets none. It
+lives at `tasks/solutions/bugs/<slug>.md` (directory created when absent),
+follows the [bug document template](templates/bug-report-template.md), and its
+`**Regression test**:` line names the test Phase 2 ran red and then green. A
+document found in Pre-Flight is updated in place, never given a sibling. A
+pattern that reaches beyond this bug gets a knowledge-track document instead
 (`problem_type: pattern`, with `applies_when`, per `/learn`), cross-linked from
-the bug document; a trivial bug gets none.
+the bug document when there is one.
 
 ## Phase 5 — Report
 
@@ -170,6 +169,5 @@ The report contains:
 - the fix and the files changed;
 - the reproduction test and the affected tests, with their results;
 - the full suite as not run here (`/wrap-up-session` runs it);
-- the bug document's path, added or updated;
-- the lesson, captured or skipped;
+- the bug or pattern document's path, added or updated, or `none` with the reason;
 - the next steps: `/quality-gate`, then `/wrap-up-session`.
