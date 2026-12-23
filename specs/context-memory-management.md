@@ -37,7 +37,9 @@ of printing the full first-run banner.
 
 - **Flush (PreCompact):** append/update `tasks/checkpoint.md` with: timestamp, current
   git branch + `git status --short`, in-progress (`[~]`) and pending (`[ ]`) items
-  from `tasks/todo.md`, and the active spec path if discoverable. Failure-only
+  from `tasks/todo.md`, the active spec path if discoverable, and the previous
+  checkpoint's `> Owner:` lines under `## Owner` when it names the same branch
+  (`specs/standing-approval.md`). Failure-only
   observability: silent on success (exit 0), never blocks compaction.
 - **Restore (SessionStart, source=compact):** print a compact "RESUMING AFTER
   COMPACTION" block that points at `tasks/checkpoint.md`, the active `[~]` task, and
