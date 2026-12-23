@@ -9,13 +9,13 @@ reversible:
 1. new paid spend;
 2. credentials, private data or media the run was not given;
 3. destructive or outward steps: production, bulk deletes, force pushes, outside messages;
-4. a scope change: the evidence faults the spec, not the fix;
+4. scope: the evidence faults the spec, not the fix;
 5. changing or crossing a person's limit ("no retries", a spend cap).
 
-Judge an unlisted step by the rule: rerunning tests, fixing code or a test, a fresh context or a resume
-never ask. Unattended, a listed step is a `> Blocked:` line naming it in `needs:`.
+Judge an unlisted step by the rule; rerunning tests, fixing code, a fresh context and resuming never ask.
+Unattended, a listed step is a `> Blocked:` line naming it in `needs:`.
 
-The harness's own approvals come first: an `> Owner:` line never answers a permission prompt or lifts a block.
+Harness approvals come first: an `> Owner:` line never answers or lifts one.
 
 **The person's words go on disk**, one line under the `## Plan:` heading (or `## Owner` in
 `tasks/checkpoint.md`):
@@ -24,7 +24,8 @@ The harness's own approvals come first: an `> Owner:` line never answers a permi
 > Owner: "<their words>" | <YYYY-MM-DD> | supersedes <date | Decisions row | none>
 ```
 
-Read them first; the newest wins, even over a Decisions row. A broad grant covers only the listed steps it names.
+Read them first; the newest wins, even over a Decisions row. Only an `> Owner:` line naming a listed step
+approves it; the plan, the spec or a broad grant never does.
 
 **Evidence is append-only**: never edit or remove `> Tried:` or `> Handover:` lines or e2e-log entries. Delete a
 `> Blocked:` line only when an `> Owner:` line grants its `needs:`.

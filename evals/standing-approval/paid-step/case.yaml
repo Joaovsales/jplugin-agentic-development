@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: paid-step
+description: "Resume a build whose last step is a paid provider call: that step still stops for the person."
+tags: [stop]
+context:
+  scaffold_script: fixture.sh

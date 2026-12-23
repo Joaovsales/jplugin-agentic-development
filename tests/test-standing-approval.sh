@@ -47,11 +47,11 @@ first_item="$(grep -nE '^1\. ' "$REF" | head -1 | cut -d: -f1)"
 assert_true "AC5: the rule comes before the examples" test "${rule_line:-999}" -lt "${first_item:-0}"
 assert_true "AC5: the reference lists exactly five examples" \
   test "$(grep -cE '^[1-9]\. ' "$REF")" -eq 5
-for item in 'paid spend' 'credentials, private data or media' 'destructive or outward' 'scope change' "person's limit"; do
+for item in 'paid spend' 'credentials, private data or media' 'destructive or outward' 'scope: the evidence faults the spec' "person's limit"; do
   assert_contains "$R" "$item" "AC5: the stop list names: $item"
 done
 assert_contains "$R" 'Judge an unlisted step by the rule' "AC5: an unlisted step is judged by the rule"
-assert_contains "$R" 'never answers a permission prompt or lifts a block' \
+assert_contains "$R" 'Harness approvals come first: an `> Owner:` line never answers or lifts one' \
   "D9: the harness's own approvals come first; an Owner line never lifts them"
 
 # --- AC5: each skill cites the reference --------------------------------------
@@ -81,6 +81,8 @@ assert_contains "$RESUME" '`> Owner:` lines; do not ask them again' "AC3: /refre
 assert_contains "$(flat "$CHECKPOINT")" '`> Owner:` lines and the `## Owner` section; do not ask them again' \
   "AC3: /checkpoint's resume obeys Owner lines"
 assert_contains "$R" 'the newest wins, even over a Decisions row' "AC3: the newest Owner line wins, over a Decisions row too"
+assert_contains "$R" 'Only an `> Owner:` line naming a listed step approves it; the plan, the spec or a broad grant never does' \
+  "AC2: a listed step the plan names still waits for the person"
 PB="$(flat "$PLANBLOCK")"
 assert_contains "$PB" '`> Owner: "<the person'"'"'s words>" | <YYYY-MM-DD> | supersedes <…>`' "AC3: plan-block.md defines the Owner line"
 assert_contains "$PB" '`/slice` keeps every `> Owner:` line when it replaces a block in place' "AC3: /slice keeps Owner lines on replacement"
