@@ -57,6 +57,40 @@ before the linkage check below runs on the body — the check has to read the
 body as it will actually ship. With no tracker to host a PR, the same
 section lands in the commit message instead.
 
+## Stacked PRs
+
+A sliced build can ship as a stack of PRs, one per slice or per run of
+adjacent slices, each based on the one below and merged bottom-up, instead of
+one PR. Weigh it before § *Commit and push*'s first push, because building a
+stack rewrites the branch; no size or count decides it. A stack fits when the
+slices are separable components with a real merge order (a schema, then the
+service on it, then its UI) and one diff would be hard to review. It does not
+fit when the slices only make sense together, or the whole diff reads fine as
+one. Say in the report which you chose and why.
+
+Use GitHub's native stacked PRs rather than hand-built branches
+(<https://docs.github.com/en/pull-requests/reference/stacked-pull-requests>):
+GitHub rebases the stack when its bottom PR merges, with any merge method, so
+nothing here restacks by hand. Commits made after the last slice closed, the
+gate's and review debt's fixes among them, sit above every slice: fold each
+into the slice whose files it changes (`git commit --fixup=<slice commit>`,
+then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`) before
+cutting, so a lower PR never ships code the gate already flagged, or open one
+PR when they do not split cleanly. With the `gh stack` extension (`gh
+extension install github/gh-stack`), cut one branch at each group's last
+commit, keep the build branch as the top, adopt them with `gh stack init
+--base <base> <bottom> … <build branch>`, and open the linked PRs with `gh
+stack submit --auto` (no editor; add `--open` only when § *Draft and linkage*
+would open them ready), titles and bodies set afterwards. Without it, push the
+branches and open each PR as `/wrap-up-session` § *The Pull Request* does,
+with `--base <branch below>`, then link them as a stack on GitHub.
+
+Each PR's body carries only its own slices' `## Handovers` and closing lines,
+its `landed` ranges naming the folded commits, and passes `pr_linkage.py
+check` (§ *PR re-sync*), written with `gh_pr.py edit`. The quality receipt and
+the run record cover the whole build, so they belong on the top PR; each lower
+PR's body says `Wrap-up: skipped — reviewed with its stack in #<top>`.
+
 ## Review debt
 
 A valid receipt can still carry findings nobody fixed: SHOULD-FIX under the
