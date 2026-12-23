@@ -2398,7 +2398,7 @@ assert_prose_contains .agents/skills/build/references/delegated-slice.md "edit n
 
 assert_prose_contains .agents/skills/debug/SKILL.md "never as a fixed bug" \
   "debug: Phase 3 does not claim a fixed bug before the full suite"
-assert_file_contains .agents/skills/debug/SKILL.md "Full suite: [not run here" \
+assert_prose_contains .agents/skills/debug/SKILL.md "the full suite as not run here" \
   "debug: the report does not fill a full-suite line Phase 3 never ran"
 assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
   "pi: the overrides note says why every tier builtin needs its own override"
@@ -2456,6 +2456,29 @@ assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**St
   "debug status: the bug template's status line names verified"
 assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
   "debug status: the template's Field Notes example is verified, not fixed"
+
+# A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
+# instead of fixed templates, every behaviour kept, at most 1,500 words.
+debug_words="$(wc -w < .agents/skills/debug/SKILL.md | tr -d ' ')"
+assert_true "lean debug: SKILL.md is at most 1,500 words ($debug_words)" -- test "$debug_words" -le 1500
+for dead in '^## The Iron Law' '^## Key Principles' '^## Error Handling' '^## When the user says the approach is off' 'Top-3'; do
+  assert_file_not_matches .agents/skills/debug/SKILL.md "$dead" "lean debug: no '$dead'"
+done
+DEBUG_PRELUDE="$(section_body .agents/skills/debug/SKILL.md "## Phase 0.5" '^## ' | tr -s '[:space:]' ' ')"
+assert_contains "$DEBUG_PRELUDE" 'state the reproduction, the cause you picked with its `file:line` and evidence level, and at least one alternative with the check that ruled it out' \
+  "lean debug: the prelude requires the reproduction, the pick and one ruled-out alternative"
+assert_contains "$DEBUG_PRELUDE" 're-run the prelude with the new information' \
+  "lean debug: a redirect re-runs the prelude"
+assert_contains "$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ' | tr -s '[:space:]' ' ')" \
+  'Several root causes are fixed one at a time, each with its own bug document' \
+  "lean debug: Phase 4 fixes several root causes one at a time"
+DEBUG_P5="$(section_body .agents/skills/debug/SKILL.md "## Phase 5 — Report" '^## ' | tr -s '[:space:]' ' ')"
+for item in 'the root cause, with its `file:line`' 'the fix and the files changed' \
+  'the reproduction test and the affected tests, with their results' 'the full suite as not run here' \
+  "the bug document's path" 'the lesson, captured or skipped' 'the next steps: `/quality-gate`, then `/wrap-up-session`'; do
+  assert_contains "$DEBUG_P5" "$item" "lean debug: the report contains '$item'"
+done
+assert_not_contains "$DEBUG_P5" '═' "lean debug: the report is a list, not a boxed template"
 
 # /debug keeps Prove-It on both paths (PR #529 review item 3): manual steps
 # diagnose, a failing regression test precedes every edit, and the issue fix
