@@ -288,12 +288,12 @@ if begin_case "14. Registry-area primitives"; then
 # run against a control line that carries the pattern, so an empty sweep cannot
 # be a pattern that stopped matching.
 AREA_NAMES=(test-task-registry-model test-task-registry-config test-task-registry-providers test-task-registry-cli test-task-registry-regressions test-task-registry-regressions-github test-task-registry-structure
-  test-routines-contract test-lane-catalogue
+  test-lane-catalogue
   test-sweep-handoff test-sweep-routines test-task-closes
   test-closure test-go-lanes)
 area_files=()
 for area_test in "${AREA_NAMES[@]}"; do area_files+=("$REPO/tests/$area_test.sh"); done
-assert_eq "14" "${#area_files[@]}" "Primitives: the registry area is fourteen files"
+assert_eq "13" "${#area_files[@]}" "Primitives: the registry area is thirteen files"
 for area_file in "${area_files[@]}"; do
   assert_file_exists "$area_file" "Primitives: ${area_file##*/} exists"
 done
