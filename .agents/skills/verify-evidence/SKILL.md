@@ -128,7 +128,7 @@ trees. A name present in both is one skill, read from `.agents/skills/`: the
   local recipe selects *how* to drive the app; it never relaxes the classifier.
 - With **more than one project-local `verify-<app>` skill**, use the one an
   `> Owner:` line in the active plan names. With none, STOP and ask which
-  application is in scope, listing the candidates without choosing one, and write
+  application is in scope. List the candidates and do not choose one. Write
   the answer as an `> Owner:` line (`<this skill>/../../references/asking-the-person.md`).
 - With **no project-local `verify-<app>` skill**, recommend
   `/create-verification-skill`, then continue through the unchanged generic
