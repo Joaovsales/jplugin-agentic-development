@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4705015c-c701-408a-92fc-c72832615432",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/user/jplugin-agentic-development/docs/architecture/tracker-owned-index.architecture.json",
+  "output": "/home/user/jplugin-agentic-development/docs/architecture/tracker-owned-index.html",
+  "specification": {
+    "sha256": "c5e04c863d03db34370e9d5f2165476f2752d4ee03af1da0a02f2563b71c3840",
+    "bytes": 7602
+  },
+  "artifact": {
+    "sha256": "c5a807b5b11479ed1fbf265201ba214328eadc3f942a905ab6d6c112eab0aea0",
+    "bytes": 839877
+  }
+}
