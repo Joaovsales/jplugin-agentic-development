@@ -24,20 +24,18 @@ CANON=".agents/skills/wrap-up-session/references/routines.md"
 assert_file_exists "$CANON" \
   "Contract: $CANON exists"
 
-# --- the four routines, three active and one deferred ------------------------
-for routine in plan fix improve build; do
+# --- the consumer routines --------------------------------------------------
+for routine in plan fix improve simplify; do
   assert_file_matches "$CANON" "^\| \`$routine\`" \
     "Contract: routine \`$routine\` has a row in the routine table"
 done
 
-# `build` must be unmistakably unavailable. A reader who mistakes it for shipped
-# writes a `routine/build/...` branch that no scheduler will ever fire.
-assert_file_matches "$CANON" '\| `build` \|.*deferred' \
-  "Contract: build's routine-table row is marked deferred"
-assert_file_contains "$CANON" "#97" \
-  "Contract: build's deferral names #97 (the native blockedBy read)"
-assert_file_contains "$CANON" "#98" \
-  "Contract: build's deferral names #98 (the routine itself)"
+# The unattended `build` routine was retired (#98, not planned): no row, no lane,
+# and no Status cell left saying a routine is deferred.
+assert_file_not_matches "$CANON" '^\| `build` \|' \
+  "Contract: the retired build routine has no row in the routine table"
+assert_file_not_matches "$CANON" '^\| `[a-z-]+` \|.*deferred' \
+  "Contract: no routine-table row is marked deferred"
 
 # --- kind selectors ----------------------------------------------------------
 # Every label in the precedence chain is claimed by exactly one routine, so the
@@ -120,7 +118,7 @@ wrapup_rows="$(grep -cE '^\| [0-9a-c]+ \| .?/wrap-up-session' "$CANON" || true)"
 assert_eq "2" "$wrapup_rows" \
   "Contract: /wrap-up-session appears as exactly two step rows, one per spine"
 for routine in plan fix improve simplify janitor architect workflow; do
-  section="$(awk -v r="$routine" 'index($0, "### `" r "` — steps") == 1 {found=1; next} found && /^### / {exit} found {print}' "$CANON")"
+  section="$(awk -v r="$routine" 'index($0, "### `" r "` — steps") == 1 {found=1; next} found && /^##+ / {exit} found {print}' "$CANON")"
   assert_not_contains "$section" "/wrap-up-session" \
     "Contract: $routine's own section does not restate /wrap-up-session"
 done
@@ -288,33 +286,5 @@ assert_file_contains \
   "tasks/solutions/patterns/consume-structured-records-before-rendering-human-summaries.md" \
   "registry/routines.py" \
   "AC13: the structured-records learning cites a live consumer of the seam"
-
-# --- the deferral is stated twice, so the two statements are pinned together --
-# This document's Status column and config's DEFERRED_ROUTINES both say which
-# routines are not runnable. `workflow` reports the second; a reader trusts the
-# first. When `build` ships, whoever edits one and not the other leaves the
-# command telling every caller that a live routine is deferred, and nothing
-# anywhere errors.
-contract_deferred="$(sed -nE 's/^\| `([a-z-]+)` \|.*\|[^|]*deferred[^|]*\|[[:space:]]*$/\1/p' \
-  "$CANON" | sort -u | tr '\n' ' ' | sed 's/ $//')"
-assert_eq "build" "$contract_deferred" \
-  "Contract: the Status column marks exactly one routine deferred"
-
-config_deferred="$("$TEST_PYTHON" -c '
-from registry.config import DEFERRED_ROUTINES
-print(" ".join(sorted(DEFERRED_ROUTINES)))')"
-assert_eq "$contract_deferred" "$config_deferred" \
-  "Contract: config's DEFERRED_ROUTINES agrees with the document readers trust"
-
-# The reason, too. The refusal names the issues tracking the deferral, and a
-# stale number sends a reader to check the wrong ticket.
-for issue in 97 98; do
-  assert_file_contains "$CANON" "#$issue" \
-    "Contract: the deferral section cites #$issue"
-  assert_contains "$("$TEST_PYTHON" -c '
-from registry.config import DEFERRED_ROUTINES
-print(" ".join(DEFERRED_ROUTINES.values()))')" "#$issue" \
-    "Contract: the deferral message workflow prints cites #$issue too"
-done
 
 finish

@@ -88,14 +88,14 @@ DEFAULT_KIND_LABELS: Mapping[str, str] = {
 DEFAULT_PRIORITY_LABELS: Mapping[str, str] = {"now": "high", "next": "medium"}
 
 #: The routine vocabulary — which lanes are routines, which select on which
-#: labels, which are producers, which are deferred, and what each runs — is not
+#: labels, which are producers, and what each runs — is not
 #: written here. It is read from the lane catalogue (`lanes.py`, one markdown
 #: file per lane under `../../lanes/`) so that the scheduled router and `/go`
-#: read one definition. The five names below are still importable from this
+#: read one definition. The four names below are still importable from this
 #: module, resolved lazily by `__getattr__` at the bottom of the file:
 #:
-#:   CONTRACT_ROUTINES, PRODUCER_ROUTINES, DEFERRED_ROUTINES,
-#:   DEFAULT_SELECTORS, DEFAULT_ROUTINE_SKILLS
+#:   CONTRACT_ROUTINES, PRODUCER_ROUTINES, DEFAULT_SELECTORS,
+#:   DEFAULT_ROUTINE_SKILLS
 #:
 #: Lazy on purpose: importing this module must read no lane file, or `doctor` —
 #: the command a human runs because something is broken — dies on a broken lane
@@ -147,7 +147,6 @@ def _lanes():
 _LANE_VIEWS = {
     "CONTRACT_ROUTINES": lambda lanes: lanes.routines,
     "PRODUCER_ROUTINES": lambda lanes: lanes.producers,
-    "DEFERRED_ROUTINES": lambda lanes: lanes.deferred,
     "DEFAULT_SELECTORS": lambda lanes: lanes.selectors,
     "DEFAULT_ROUTINE_SKILLS": lambda lanes: lanes.chains,
 }

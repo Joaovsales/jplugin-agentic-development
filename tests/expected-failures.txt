@@ -195,9 +195,6 @@ tests/test-routine-selectors.sh msys* workflow: the label that won precedence is
 tests/test-routine-selectors.sh msys* workflow: a design-decision issue exits 0
 tests/test-routine-selectors.sh msys* workflow: #14 resolves to the plan routine
 tests/test-routine-selectors.sh msys* AC1: plan's chain is its own, not a shared default
-tests/test-routine-selectors.sh msys* AC2: a deferred routine is an ANSWER, not a failure — it exits 0
-tests/test-routine-selectors.sh msys* AC2: the deferred routine's chain is still printed
-tests/test-routine-selectors.sh msys* AC2: the output says build is deferred rather than presenting it as runnable
 tests/test-routine-selectors.sh msys* AC2: the deferral names the issue tracking it, so the reader can check the status
 tests/test-routine-selectors.sh msys* AC2: an untriaged issue is a real answer — 'nobody owns it' exits 0
 tests/test-routine-selectors.sh msys* AC2: the untriaged outcome says WHY no routine matched

@@ -101,7 +101,7 @@ assert_file_not_matches "$README" 'No production code without a failing test fir
 assert_file_not_matches "$README" '→ TDD \(sub-agents' "AC6: README's workflow diagram drops TDD from /build"
 assert_prose_contains "$README" "/build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate" \
   "AC6: README's workflow diagram closes a slice on passing tests and runs the declared checks before the gate"
-for f in .agents/skills/task-registry/lanes/improve.md .agents/skills/task-registry/lanes/build.md; do
+for f in .agents/skills/task-registry/lanes/improve.md; do
   assert_file_not_matches "$f" 'TDD against' "AC6: $f drops 'TDD against'"
   assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion" \
     "AC6: $f closes a slice on passing tests"

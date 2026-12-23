@@ -516,8 +516,6 @@ def _lane_block(lane, loaded) -> str:
     if note:
         lines.append(f"  note:    {note}")
     lines.append(f"  ends:    {lane.ends}")
-    if lane.deferred:
-        lines.append(f"  status:  deferred — {lane.deferred}")
     return "\n".join(lines)
 
 
@@ -928,9 +926,9 @@ def _workflow(registry: Registry, task_ref):
     """Which routine owns one issue, and what that routine runs — requirement R2.
 
     `select_routine` has always known the answer; it is wired only as a filter,
-    and it returns a bare `None` for five different situations: no kind label, a
-    label no routine selects, an issue already claimed, a routine that exists,
-    and a routine that is deferred. A human reading `None` guesses between them
+    and it returns a bare `None` for four different situations: no kind label, a
+    label no routine selects, an issue already claimed, and a routine that
+    exists. A human reading `None` guesses between them
     and an unattended caller cannot branch at all, so each gets its own sentence
     and its own exit code here.
 
@@ -1040,7 +1038,7 @@ def _workflow_task_by_scan(registry: Registry, task_ref):
 
 
 def _workflow_report(task, config) -> list:
-    """The six-outcome answer for one issue, as lines a human reads top to bottom."""
+    """The answer for one issue, as lines a human reads top to bottom."""
     reference = task.external.id if task.external else task.id
     lines = [f"issue:    {reference}  {task.title}"]
 
@@ -1057,21 +1055,11 @@ def _workflow_report(task, config) -> list:
     lines.append(f"routine:  {routine}")
     lines.append(f"matched:  {matched}")
     lines.append(f"chain:    {' -> '.join(_effective_chain(catalogue().lane(routine), config)[0])}")
-    # One `status:` key, however many things are true of the issue. A claimed
-    # issue whose routine is also deferred used to emit the key twice, and a
-    # reader taking the first match got a different answer from one taking the
-    # last.
-    states = []
     if has_label(task.labels, config.claim_label):
-        states.append(
-            f"IN FLIGHT — it carries {config.claim_label}, so routine {routine} "
+        lines.append(
+            f"status:   IN FLIGHT — it carries {config.claim_label}, so routine {routine} "
             "already holds it. Do not claim it again."
         )
-    deferred = registry_config.DEFERRED_ROUTINES
-    if routine in deferred:
-        states.append(f"deferred — {routine} is {deferred[routine]}")
-    if states:
-        lines.append(f"status:   {'; '.join(states)}")
     return lines
 
 
