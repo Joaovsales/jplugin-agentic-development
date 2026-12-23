@@ -1616,7 +1616,16 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Slices built 2, 3, 1, 4: slices 1 and 4 waited for the standing-approval build (PR 635).
 - Not done: `/debug`'s `/perf` intake row says "the Phase 1 reproduction" without the spec's "run verbatim" (gate nit, word budget). `fix.md` step 1 still says the prelude "stops before any edit until a candidate is confirmed", and `specs/standing-approval.md` still mentions the Top-3 block.
 - Learnings captured: 1 (`tasks/solutions/tooling/grep-exclude-also-skips-files-named-on-the-command-line.md`).
+### [2026-12-23] — Stacked PRs as a suggestion, not a mechanism (#284, re-scoped)
+- Key changes: `wrap-up-session/references/closure-actions.md` § *Stacked PRs* tells the agent to weigh shipping a sliced build as a stack of GitHub's native stacked PRs (one per slice or run of adjacent slices) before the first push, when the slices are separable components with a real merge order; no size or count decides it. It names `gh stack init`/`submit --auto`, folding post-slice fixes into their slices with `--fixup`/`--autosquash`, per-PR handovers, and where the receipt and run record go. `/build`'s report item 6 and `/wrap-up-session` § *The Pull Request* point at it.
+- Not done: #284's original criteria (line budget, `stack.py`, per-PR receipts, fixture tests) are superseded by the owner's re-scope; GitHub's native stacks rebase on merge, so no restack helper. `/wrap-up-session` § *Commit and push* step 2 raises the stack before the first push.
+- Learnings captured: 0.
 ### [2026-12-23] — Follow-ups to #161: one word-count helper, AC8's measure, the fix lane's stale wait
 - Key changes: `tests/word-count.sh` holds `count_words` (GNU `wc -w` in the C locale, counted in Python), sourced from the repo root by `test-lean-build-skill.sh`, `test-standing-approval.sh` and `test-doc-conventions.sh`. `specs/debug-owns-bug-fixes.md` AC8 and its size bound name that measure. `lanes/fix.md` step 1 no longer says `/debug`'s prelude stops before any edit until a candidate is confirmed.
 - Not done: nothing.
+- Learnings captured: none.
+### [2026-12-23] — Fix: the reviewer judges UI captures, not the capture script (#247)
+- Key changes: `visual_check.py` no longer reads the manifest's `visual_disposition`; a valid manifest proves capture and a clean browser run only. `append_ui_entry` takes the reviewer's own account of both captures (`Visual review:` in the log) instead of a `pass` string, and `e2e_evidence.py check` refuses a UI VISUAL PASS without that line. `/verify-evidence` tells the agent to open both PNGs and compare them with the design brief and the state's criteria. `specs/ui-design-stack.md` names the new log field.
+- Behavior change: a project manifest that still carries `visual_disposition` is accepted and the field ignored; `append_ui_entry`'s last argument is now the review text.
+- Not done: the review text is only checked for being non-empty, so a caller passing the old `"pass"` token still records it (gate finding, left as a known limit rather than a word blocklist).
 - Learnings captured: none.

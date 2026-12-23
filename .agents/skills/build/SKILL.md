@@ -321,7 +321,7 @@ run, every figure from real command output. It contains:
 3. Test totals from the last real run.
 4. The evidence for each acceptance criterion.
 5. The git state, including that nothing was pushed.
-6. The next step, usually `/wrap-up-session`.
+6. The next step, usually `/wrap-up-session`; for several slices, whether a stack of PRs fits (`<this skill>/../wrap-up-session/references/closure-actions.md` § *Stacked PRs*).
 
 Two proofs run first, because scripts and `/wrap-up-session` read them: confirm every `[x]` slice header has its
 `> Handover:` and an `> Outcome:` with `slice_result=True` (a miss, or an `[x]` whose `> Outcome:` is not

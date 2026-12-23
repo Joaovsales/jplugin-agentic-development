@@ -103,7 +103,12 @@ def lookup_ci_artifact(slug, pr_number, sha):
     raise ValueError("PublicationUnavailable: no valid CI visual artifact for PR commit")
 
 
-def append_ui_entry(log, feature, sha, state, output, review_link, disposition):
+def append_ui_entry(log, feature, sha, state, output, review_link, review):
+    """Record a UI state whose captures the reviewer has looked at.
+
+    review is the reviewer's own account of the desktop and mobile captures
+    against the design brief and the state's acceptance criteria. The capture
+    script cannot supply it: the manifest proves capture, not appearance."""
     output = Path(output).resolve()
     workspace = Path(log).resolve().parent.parent
     if not output.is_relative_to(workspace):
@@ -116,8 +121,11 @@ def append_ui_entry(log, feature, sha, state, output, review_link, disposition):
     local_link = local_link.resolve()
     local_ok = local_link.is_relative_to(workspace) and local_link.exists()
     github_link = re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+/artifacts/\d+", review_link)
-    if disposition != "pass" or not review_link or not (github_link or local_ok):
-        raise ValueError("PublicationUnavailable: unresolved defect or missing review link")
+    if not review_link or not (github_link or local_ok):
+        raise ValueError("PublicationUnavailable: missing review link")
+    review = " ".join(str(review or "").split())
+    if not review:
+        raise ValueError("VisualReviewMissing: look at both captures and record what they show")
     evidence = manifest["states"][state]
     now = datetime.now(timezone.utc)
     run_id = f"{now:%Y%m%dT%H%M%SZ}-{uuid4().hex[:8]}"
@@ -126,7 +134,7 @@ def append_ui_entry(log, feature, sha, state, output, review_link, disposition):
               f"UI State: {state}\nResult: PASS\n"
               f"Screenshot: {output / evidence['desktop']}\n"
               f"Mobile Screenshot: {output / evidence['mobile']}\n"
-              f"Visual disposition: {disposition}\nReview Link: {review_link}\n")
+              f"Visual review: {review}\nReview Link: {review_link}\n")
     log = Path(log)
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as stream:
