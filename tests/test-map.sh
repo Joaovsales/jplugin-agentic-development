@@ -5,7 +5,7 @@
 #
 # The page check needs the `playwright` Python package; without it that part
 # prints a loud SKIP, unless REQUIRE_BROWSER=1. PLAN_PAGE_PYTHON and
-# PLAN_PAGE_EXECUTABLE pick the interpreter and browser, as in test-plan-page.sh.
+# PLAN_PAGE_EXECUTABLE pick the interpreter and browser, as in test-recap-page.sh.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -41,20 +41,20 @@ assert_not_contains "$output" "no longer exists" "build: no placed skill is stal
 for name in index.html map.css map.js; do assert_file_exists "$TMP/site/$name" "build: the site has $name"; done
 
 begin_case "build: skills come and go"
-mkdir -p "$TMP/repo/docs" "$TMP/repo/.agents/skills/newcomer" "$TMP/repo/.claude-plugin"
-cp -R "$REPO_ROOT/docs/map" "$TMP/repo/docs/map"
-cp -R "$REPO_ROOT/.agents/skills/task-registry" "$TMP/repo/.agents/skills/task-registry"
-cp "$REPO_ROOT/.claude-plugin/plugin.json" "$TMP/repo/.claude-plugin/plugin.json"
-printf -- '---\nname: newcomer\ndescription: "New \\"here\\" in <place>."\n---\nRun /task-registry.\n' > "$TMP/repo/.agents/skills/newcomer/SKILL.md"
-printf '# Agent Instructions\n' > "$TMP/repo/AGENTS.md"
-"$TEST_PYTHON" -c 'print("big " * 40000)' > "$TMP/repo/.agents/skills/newcomer/big.md"
-git -C "$TMP/repo" init -q
-git -C "$TMP/repo" add -A
-git -C "$TMP/repo" -c user.name=t -c user.email=t@example.com commit -qm fixture
+SMALL="$(fixture_repo)"
+mkdir -p "$SMALL/docs" "$SMALL/.agents/skills/newcomer" "$SMALL/.claude-plugin"
+cp -R "$REPO_ROOT/docs/map" "$SMALL/docs/map"
+cp -R "$REPO_ROOT/.agents/skills/task-registry" "$SMALL/.agents/skills/task-registry"
+cp "$REPO_ROOT/.claude-plugin/plugin.json" "$SMALL/.claude-plugin/plugin.json"
+printf -- '---\nname: newcomer\ndescription: "New \\"here\\" in <place>."\n---\nRun /task-registry.\n' > "$SMALL/.agents/skills/newcomer/SKILL.md"
+printf '# Agent Instructions\n' > "$SMALL/AGENTS.md"
+"$TEST_PYTHON" -c 'print("big " * 40000)' > "$SMALL/.agents/skills/newcomer/big.md"
+git -C "$SMALL" add -A
+git -C "$SMALL" commit -qm fixture
 for private in .agents/skills/newcomer docs/map .agents/skills/task-registry/lanes; do
-  printf 'private-notes\n' > "$TMP/repo/$private/private-notes.md"
+  printf 'private-notes\n' > "$SMALL/$private/private-notes.md"
 done
-run "$TEST_PYTHON" "$BUILD" "$TMP/small" --repo "$TMP/repo"
+run "$TEST_PYTHON" "$BUILD" "$TMP/small" --repo "$SMALL"
 assert_exit 0 "small: a repository without the placed skills still builds"
 assert_contains "$output" "/build is placed in scripts/build-map.py but no longer exists" "small: a removed skill is named"
 assert_eq "['newcomer']" "$(ask "$TMP/small" 'd["rings"][-1]["skills"]')" "small: an unplaced skill lands in the Toolkit"
