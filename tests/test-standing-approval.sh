@@ -28,12 +28,8 @@ SLICE_PY="$(under_test .agents/skills/slice/scripts/slice.py)"
 
 flat() { tr -d '\r' < "$1" | tr '\n' ' ' | tr -s ' '; }
 
-# The spec's word measure (test-lean-build-skill.sh): a token is a word when it
-# holds a printable ASCII character.
-count_words() {
-  "$TEST_PYTHON" -c 'import re, sys
-print(sum(1 for p in sys.argv[1:] for w in open(p, encoding="utf-8").read().split() if re.search("[!-~]", w)))' "$@"
-}
+# The spec's word measure: GNU `wc -w` in the C locale (tests/word-count.sh).
+. "$REPO/tests/word-count.sh"
 
 # --- AC5: the reference: one rule, then its five examples ---------------------
 assert_file_exists "$REF" "AC5: asking-the-person.md exists"
