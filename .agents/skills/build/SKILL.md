@@ -7,8 +7,8 @@ argument-hint: ""
 # /build — Autonomous Build Orchestrator
 
 Build every open slice of `tasks/plans/<feature>.md`, from a green baseline to a report `/wrap-up-session` can close.
-A slice closes on evidence: every acceptance criterion has a passing test. The build does not pause between slices;
-it stops only where a step below says so.
+A slice closes on evidence: every acceptance criterion has a passing test. It never pauses between slices, asks only what
+`<this skill>/../../references/asking-the-person.md` names, and reads the plan's `> Owner:` lines first.
 
 ## Rules without a condition
 
@@ -334,4 +334,4 @@ Two proofs run first, because scripts and `/wrap-up-session` read them: confirm 
 
 - **Implementation or test failure**: § *When the evidence stops changing*.
 - **Spec gap found late**: add tasks and loop back.
-- **Build tool missing**: ask the user for the correct command rather than guessing one.
+- **Build tool missing**: ask the user for the command; never guess.

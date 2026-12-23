@@ -789,6 +789,52 @@ assert_exit 0 "recording: a finding with a quote and shell syntax records"
 assert_file_absent "$BOX/qhome/pwned" "recording: finding text is never run by a shell"
 assert_contains "$output" "$Q_SUMMARY" "recording: finding text is kept verbatim"
 
+# debt_repo <name> <setup> — a feature repo, set up by <setup> before its valid
+# GO receipt (holding one SHOULD-FIX) is cut, for the two ways an upsert does
+# not simply record.
+debt_repo() {
+  local repo fp_out
+  repo="$(feature_repo)"
+  "$2" "$repo"
+  OUTCOME_REPO="$repo"
+  fp_out="$(receipt_in "$repo" fingerprint --base main)"
+  make_outcome "$BOX/outcome-$1.json" "$(fp_field 2 "$fp_out")" no 0 GO 0 '"full"' ""
+  "$PY" -c 'import json, sys
+o = json.load(open(sys.argv[1])); o["unresolved"] = [json.loads(sys.argv[2])]
+json.dump(o, open(sys.argv[1], "w"))' "$BOX/outcome-$1.json" \
+    "$(finding_json SHOULD-FIX "$1.py:1" "$1 finding")"
+  receipt_in "$repo" write --outcome "$BOX/outcome-$1.json" >/dev/null
+  printf '%s' "$repo"
+}
+
+# Publication pending: a GitHub tracker that cannot be reached keeps the local
+# record and says the publication is still owed.
+github_tracker() {
+  fixture_copy task-registry/task-tracking-status.md "$1/docs/task-tracking.md"
+  git -C "$1" remote add origin https://github.com/fixture-owner/fixture-repo.git
+}
+REPOP="$(debt_repo pending github_tracker)"
+mkdir -p "$BOX/offline-bin"
+printf '#!/bin/sh\necho "gh: not reachable" >&2\nexit 1\n' > "$BOX/offline-bin/gh"
+chmod +x "$BOX/offline-bin/gh"
+run bash -c 'cd "$1" && PATH="$2:$PATH" "$3" "$4" 2>&1' _ "$REPOP" "$BOX/offline-bin" "$PY" "$REVIEW_DEBT"
+assert_exit 0 "recording: an unreachable tracker still records the finding locally"
+assert_contains "$output" "publication pending)" "recording: the PR body line says the publication is pending"
+assert_contains "$output" "review-debt: 1 recorded — 1 publication pending, 0 failed" \
+  "recording: the summary line counts the pending publication"
+
+# A failed upsert: the registry refuses, nothing is claimed recorded, and the
+# run exits 1 with the registry's own message passed on.
+missing_tracker_config() { printf 'Task tracking instructions: docs/missing.md\n' > "$1/AGENTS.md"; }
+REPOX="$(debt_repo failed missing_tracker_config)"
+run bash -c 'cd "$1" && "$2" "$3" 2>&1' _ "$REPOX" "$PY" "$REVIEW_DEBT"
+assert_exit 1 "recording: a failed upsert makes the run exit 1"
+assert_contains "$output" "failed finding (not recorded — upsert failed)" \
+  "recording: the PR body line says the finding was not recorded"
+assert_contains "$output" "docs/missing.md" "recording: the registry's refusal is passed on"
+assert_contains "$output" "review-debt: 0 recorded — 0 publication pending, 1 failed" \
+  "recording: the summary line counts the failure"
+
 assert_refused 3 "receipt: stale" "recording: a tree with no valid receipt records nothing" -- \
   bash -c 'cd "$1" && printf x > stale.txt && "$2" "$3"' _ "$REPOQ" "$PY" "$REVIEW_DEBT"
 

@@ -30,10 +30,17 @@ the spec against what was built.
   (`<this skill>/../build/references/harness-dispatch.md` § *Blocked exit*). `ready` prints
   that slice as `blocked: <n> <name>` and every open slice whose `Blocked by`
   chain reaches it as `waits: <n> <name> on blocked <m>`, never as `ready:`.
-  A fenced example, or the line under an `[x]` header, is not a state. A human
-  unblocks the slice by deleting the line once the need is met.
+  A fenced example, or the line under an `[x]` header, is not a state. The slice
+  is unblocked by deleting the line once the need is met: by a human, or by the
+  session that reads an `> Owner:` line granting what `needs:` names. The
+  `> Tried:` lines it summarised stay.
   The implicit slice in a flat block follows the same rule. All three fields
   must be nonempty; a malformed line makes `ready` refuse with exit 2.
+- An `> Owner: "<the person's words>" | <YYYY-MM-DD> | supersedes <…>` line under
+  the `## Plan:` heading carries an instruction the person gave during the run
+  (`<this skill>/../../references/asking-the-person.md`). The newest wins, also over
+  the spec's § Decisions row it names. `/slice` keeps every `> Owner:` line when
+  it replaces a block in place.
 - Slice names never start with `/` — Git Bash on Windows rewrites a leading
   `/name` into a path.
 - `> Spec:` stands alone on its line. An existing `## Plan: <feature>`

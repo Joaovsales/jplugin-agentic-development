@@ -49,14 +49,35 @@ precompact "$tmp3" auto
 assert_exit 0 "P1: pre-compact exits 0 when the active plan cannot be decided"
 assert_file_contains "$tmp3/tasks/checkpoint.md" "(unknown: slice:" "P1: a refusal is written into the checkpoint, not swallowed into no plan"
 
-# --- no file index: the snapshot points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
+# --- Case 4: the flush keeps the person's `> Owner:` lines of the checkpoint it replaces ---
 tmp4="$(fixture_repo)"
-mkdir -p "$tmp4/nogh"
-printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$tmp4" > "$tmp4/nogh/gh" && chmod +x "$tmp4/nogh/gh"
-run bash -c 'cd "$1" && PATH="$1/nogh:$PATH" bash "$2" </dev/null' _ "$tmp4" "$HOOK"
+mkdir -p "$tmp4/tasks"
+printf '# Checkpoint — old\n\n## Owner\n> Owner: "no paid calls" | 2026-12-20 | supersedes none\n> Owner: "you can run the browser checks" | 2026-12-21 | supersedes none\n' > "$tmp4/tasks/checkpoint.md"
+precompact "$tmp4" auto
+cp4="$tmp4/tasks/checkpoint.md"
+assert_exit 0 "AC4: pre-compact exits 0 when the checkpoint holds Owner lines"
+assert_file_contains "$cp4" '> Owner: "no paid calls" | 2026-12-20 | supersedes none' "AC4: the first Owner line survives the flush"
+assert_file_contains "$cp4" '> Owner: "you can run the browser checks" | 2026-12-21' "AC4: the second Owner line survives the flush"
+assert_file_contains "$cp4" "## Owner" "AC4: the kept lines sit under ## Owner"
+assert_file_not_matches "$cp4" 'Checkpoint — old' "AC4: the rest of the old checkpoint is replaced"
+# A second flush keeps them again rather than losing them on the next overwrite.
+precompact "$tmp4" auto
+assert_true "AC4: a second flush keeps exactly one copy of each Owner line" \
+  test "$(grep -c '^> Owner:' "$cp4")" -eq 2
+assert_file_not_matches "$cp1" '^## Owner' "AC4: a checkpoint with no Owner lines gets no Owner section"
+# Another branch's flush drops them: they were given for other work.
+git -C "$tmp4" checkout -q -b other-work
+precompact "$tmp4" auto
+assert_file_not_matches "$cp4" '^> Owner:' "AC4: a flush on another branch drops the Owner lines"
+
+# --- no file index: the snapshot points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
+tmp5="$(fixture_repo)"
+mkdir -p "$tmp5/nogh"
+printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$tmp5" > "$tmp5/nogh/gh" && chmod +x "$tmp5/nogh/gh"
+run bash -c 'cd "$1" && PATH="$1/nogh:$PATH" bash "$2" </dev/null' _ "$tmp5" "$HOOK"
 assert_exit 0 "no file index (AC5): pre-compact exits 0"
-assert_file_contains "$tmp4/tasks/checkpoint.md" "(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)" \
+assert_file_contains "$tmp5/tasks/checkpoint.md" "(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)" \
   "no file index (AC5): the snapshot points at the tracker doc"
-assert_file_absent "$tmp4/nogh/called" "no file index (AC5): the flush makes no gh call"
+assert_file_absent "$tmp5/nogh/called" "no file index (AC5): the flush makes no gh call"
 
 finish

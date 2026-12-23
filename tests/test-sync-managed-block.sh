@@ -313,6 +313,16 @@ done
 printf '%s\n' 'jobs:' '  project:' '    # uses: example-org/old-template/.github/workflows/sync-template.yml@master' '    runs-on: ubuntu-latest' > "$caller_path"
 run bash -c 'cd "$1" && bash -c "$2"' bash "$caller_fixture" "$caller_check"
 assert_exit 1 "sync: Step 6.7 ignores a commented-out reusable caller"
+# The commit comes after every step that deletes or migrates (#639): the step
+# that asks for it is the last numbered Step 6.x heading, and Step 6 itself no
+# longer asks.
+step6="$(awk '/^### Step 6 — /{ p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+assert_not_contains "$step6" 'commit the sync' "sync: Step 6 does not ask for the commit before the deletions run"
+last_step6="$(grep -E '^### Step 6\.[0-9]+ ' "$SYNC_SKILL" | tail -1)"
+assert_eq "### Step 6.8 — Commit the Sync" "$last_step6" "sync: the commit is the last Step 6.x, after 6.4's deletions and 6.7's"
+step68="$(awk '/^### Step 6\.8/ { p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+assert_contains "$step68" 'Ask the user if they want to commit the sync' "sync: Step 6.8 asks for the commit"
+assert_contains "$step68" 'sync-keep.candidate' "sync: Step 6.8 commits the bootstrap candidate too"
 step3="$(awk '/^### Step 3 /{ p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
 assert_contains "$step3" '--migrate .claude/project.md --dry-run' "sync: the Step 3 preview shows the migration the user approves"
 

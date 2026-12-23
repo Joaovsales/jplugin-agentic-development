@@ -126,8 +126,10 @@ trees. A name present in both is one skill, read from `.agents/skills/`: the
   grounded Launch, Doctor, Drive, Evidence, Cleanup, and Helpers contract. Its
   declared surface and capability ceiling must satisfy the classified AC. A
   local recipe selects *how* to drive the app; it never relaxes the classifier.
-- With **more than one project-local `verify-<app>` skill**, STOP and ask which
-  application is in scope. List the candidates and do not choose one.
+- With **more than one project-local `verify-<app>` skill**, use the one an
+  `> Owner:` line in the active plan names. With none, STOP and ask which
+  application is in scope. List the candidates and do not choose one. Write
+  the answer as an `> Owner:` line (`<this skill>/../../references/asking-the-person.md`).
 - With **no project-local `verify-<app>` skill**, recommend
   `/create-verification-skill`, then continue through the unchanged generic
   backend resolution below. This is a recommendation only: never create or

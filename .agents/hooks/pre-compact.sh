@@ -43,6 +43,14 @@ write_checkpoint() {
       plan=""
     fi
   fi
+  # The person's instructions with no plan to hold them live under `## Owner`;
+  # this overwrite must not drop them (.agents/references/asking-the-person.md).
+  # They were given for the work on one branch, so another branch's flush drops them.
+  local owners="" old_branch
+  old_branch=$(sed -n 's/^- Branch: //p' tasks/checkpoint.md 2>/dev/null | head -1)
+  if [ -z "$old_branch" ] || [ "$old_branch" = "$branch" ]; then
+    owners=$(grep -E '^[[:space:]]*>[[:space:]]*Owner:' tasks/checkpoint.md 2>/dev/null || true)
+  fi
   spec=""
   [ -n "$plan" ] && spec=$(grep -oE '^> *Spec: *specs/[A-Za-z0-9._/-]+\.md' "$plan" 2>/dev/null | head -1 | grep -oE 'specs/.*' || true)
 
@@ -78,10 +86,16 @@ write_checkpoint() {
     echo "## Active Spec"
     if [ -n "$spec" ]; then echo "- $spec"; else echo "(none discovered)"; fi
     echo ""
+    if [ -n "$owners" ]; then
+      echo "## Owner"
+      echo "$owners"
+      echo ""
+    fi
     echo "## How to Resume"
     echo "1. Read this file, \`tasks/todo.md\` and the active plan file"
     echo "2. Grep \`tasks/solutions/\` frontmatter (problem_type, module, tags) for relevant learnings"
     echo "3. Continue from the first \`[~]\` (or \`[ ]\`) item in \`tasks/todo.md\`, then in the active plan"
+    echo "4. Obey the \`> Owner:\` lines of the plan and of this file; do not ask them again"
   } > tasks/checkpoint.md 2>/dev/null || return 0
 }
 
