@@ -8,8 +8,8 @@ spec: specs/sync-deterministic-retirement.md
 evidence: `.agents/skills/sync/scripts/sync-retire.py` computes its scan set as exactly the roots the current template declares (`compute_plan` calls `parse_syncable_roots` on the template's doc block), so a directory removed from the block is never scanned again; pinned as intended behaviour by `tests/test-sync-retirement.sh` — "a path under a root the doc block does not declare is never scanned". Raised in code review of the deterministic-retirement change, revision: Joaovsales/sync-is-non-deterministic-retired-vs-project-spe @ HEAD
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-04
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -29,3 +29,7 @@ It is not fixable by scanning more: the previous root list is not available to t
 
 Deferred from the deterministic-retirement build and documented in the spec's Edge
 Cases in the meantime. Related: [[sync.syncable-paths-single-source]].
+
+## Closed 2026-12-23
+
+Fixed on master: `sync-retire.py` scans every RETIRED root against template history and removes a file under it when its bytes match a blob the template once shipped there.
