@@ -182,7 +182,6 @@ class Config:
     repository: str = ""
     project: str = ""
     index_path: str = "tasks/todo.md"
-    backlog_path: str = "tasks/backlog.md"
     local_detail_dir: str = "tasks/details"
     require_write_approval: bool = True
     allow_label_creation: bool = False
@@ -420,7 +419,6 @@ def load_config(
         repository=(tracker.get("repository") or "").strip(),
         project=(tracker.get("project") or "").strip(),
         index_path=(tracker.get("index") or "tasks/todo.md").strip(),
-        backlog_path=(tracker.get("backlog") or "tasks/backlog.md").strip(),
         local_detail_dir=(tracker.get("local_detail_dir") or "tasks/details").strip(),
         require_write_approval=require_approval,
         allow_label_creation=_as_bool(tracker.get("allow_label_creation"), False),

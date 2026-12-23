@@ -243,8 +243,6 @@ for f in .claude/skills/tidy/SKILL.md; do
   # AC-8: the write-policy table and its one excluded destination.
   assert_contains "$flat_tidy" "local record is canonical" \
     "tidy: $f states the local-canonical row of the write policy"
-  assert_contains "$flat_tidy" "\`tasks/backlog.md\` is not a destination" \
-    "tidy: $f refuses backlog.md as a destination"
   # AC-9: tracker access is registry-only. The repo-wide coupling guard below
   # covers this too; the explicit pin names the skill when it regresses.
   assert_file_not_matches "$f" "gh issue|/rest/api/" \
@@ -519,8 +517,7 @@ assert_file_contains "project-template/AGENTS.md" "concepts.md" \
 # `lightpanda fetch` executes the scripts. It is optional everywhere: the machines
 # running this workflow differ (no Windows build exists), so each mention must say
 # absence is not an error, or a skill turns a missing optional tool into a blocker.
-for f in .agents/skills/prd/SKILL.md \
-         .agents/skills/brainstorm/SKILL.md; do
+for f in .agents/skills/brainstorm/SKILL.md; do
   assert_file_contains "$f" "lightpanda fetch" \
     "lightpanda: $f offers the JS-capable fetch fallback"
   assert_prose_contains "$f" "not an error" \
@@ -763,9 +760,9 @@ done
 assert_prose_contains "AGENTS.md" 'Interactive work starts with `/go <goal>`' \
   "go: AGENTS.md § Workflow names /go as the interactive entry point"
 flat_agents="$(flatten AGENTS.md)"
-assert_precedes "$flat_agents" '## Workflow: PRD' 'Interactive work starts with `/go <goal>`' \
+assert_precedes "$flat_agents" '## Workflow: Plan' 'Interactive work starts with `/go <goal>`' \
   "go: the /go sentence sits inside § Workflow, not earlier in the file"
-assert_precedes "$flat_agents" 'Interactive work starts with `/go <goal>`' '1. **PRD**' \
+assert_precedes "$flat_agents" 'Interactive work starts with `/go <goal>`' '1. **Specify**' \
   "go: AGENTS.md names /go before Workflow step 1"
 assert_file_matches "README.md" '^\| `/go` \|' \
   "go: the rendered README skills table lists /go"
@@ -1132,7 +1129,7 @@ SDP_5="$(awk '/^### 5\. /{p=1} /^### 6\. Render/{p=0} p' "$SDP_SKILL" | tr -s '[
 assert_file_matches "$PLAN_SKILL" '^### 3\.5\. Review the Spec' "spec-review: /plan carries Step 3.5 between Step 3 and Step 4"
 assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3. Slice" "### 3.5. Review the Spec" "spec-review: /plan Step 3.5 follows Step 3"
 assert_precedes "$(tr -s '[:space:]' ' ' < "$PLAN_SKILL")" "### 3.5. Review the Spec" "### 4. Present" "spec-review: /plan Step 3.5 precedes Step 4"
-for step in "### 4. Present" "### 5. Divergence Check" "### 6. Hand Over"; do
+for step in "### 4. Present" "### 6. Hand Over"; do
   assert_file_contains "$PLAN_SKILL" "$step" "spec-review: /plan keeps its step number — $step"
 done
 assert_file_matches "$SDP_SKILL" '^### 5\. Spec review' "spec-review: /system-design-planning keeps the review at Step 5"
@@ -1321,7 +1318,7 @@ flat_build="$(flatten "$BUILD_SKILL")"
 flat_pd="$(flatten .agents/skills/build/references/parallel-dispatch.md)"
 assert_precedes "$flat_pd" 'Delegation prompt must include' 'BLOCKED is an acceptable result' \
   "blocked: the delegation prompt list carries the blocked exit"
-assert_precedes "$flat_pd" 'BLOCKED is an acceptable result' 'Role-based context injection' \
+assert_precedes "$flat_pd" 'BLOCKED is an acceptable result' 'Context for the agent' \
   "blocked: the blocked exit sits inside the delegation prompt list"
 assert_prose_contains .agents/skills/build/references/parallel-dispatch.md 'references/harness-dispatch.md` § *Blocked exit*' \
   "blocked: the delegation prompt cites § Blocked exit"
@@ -1576,7 +1573,7 @@ assert_eq "1" "$(grep -c 'task-registry.py upsert' "$BUILD_SKILL" | tr -d ' ')" 
   "one-issue: build/SKILL.md names exactly one upsert"
 
 # The delegation prompt carries Delivers and the acceptance criteria, names no claim.
-deleg_build="$(awk '/^## Delegation prompt must include/{p=1} /^## Role-based context injection/{p=0} p' .agents/skills/build/references/parallel-dispatch.md)"
+deleg_build="$(awk '/^## Delegation prompt must include/{p=1} /^## Context for the agent/{p=0} p' .agents/skills/build/references/parallel-dispatch.md)"
 assert_contains "$deleg_build" "Delivers" "one-issue: delegation prompt carries the slice's Delivers"
 assert_contains "$deleg_build" "acceptance criteria" "one-issue: delegation prompt carries the acceptance criteria"
 assert_not_contains "$deleg_build" "claim" "one-issue: delegation prompt names no per-slice claim"

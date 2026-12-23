@@ -63,7 +63,6 @@ mapping lives in `config/agent-policy.toml`.
   constraints with source `user` and are not re-asked; `open` rows seed Step
   2.5's frontier. Proceed straight to Step 2.
 - `git rev-list --count HEAD..@{upstream}` non-zero → pull before reading anything.
-- If `tasks/backlog.md` has a matching item, mark it `[~]` and use its description.
 
 Write the problem statement in at most three sentences: who is affected, what
 changes for them, what is out of scope.
@@ -78,8 +77,7 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
   invariants — enums, constraints, validators.
 - Tests that pin current behaviour at those boundaries.
 - `tasks/solutions/` frontmatter for `architecture-decision` and `pattern`
-  documents in the same module; `tasks/project-context.md` `[ARCHITECTURE]`
-  and `[PROTECTION]` when present.
+  documents in the same module.
 
 When more than three modules are involved, dispatch one scout per module with an
 escape hatch — `<this skill>/../../references/subagent-resilience.md`.
@@ -123,8 +121,9 @@ numbered, with a recommended answer on every question.
 ### 3. Write the architecture spec (MUST persist)
 
 For UI changes, read the project's `DESIGN.md` and carry its direction,
-references and visual rules into the architecture spec. An existing UI
-without a brief stops with `SelectionRequired`; backend and CLI work bypass
+references and visual rules into the architecture spec. A new UI project
+with no `DESIGN.md` runs `/design-stack` first, as `/plan` Step 2 says. An
+existing UI without a brief stops with `SelectionRequired`; backend and CLI work bypass
 the design flow. For a new route/screen or substantial redesign, write
 `design/concepts/<feature>.html` as the reviewable concept. Compute its
 SHA-256 from saved bytes, then cite the concept path and digest in § Decisions
@@ -321,7 +320,7 @@ implementation surface moves.
 ## Integration
 
 - **Replaces**: `/brainstorm` → `/plan` for changes that meet the *When to Use*
-  bar. Not a replacement for `/debug` (bugs) or `/prd` (greenfield projects).
+  bar. Not a replacement for `/debug` (bugs).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);
   `<this skill>/../visual-plan/scripts/plan_render.py` (render, Step 6); `/spec-review`

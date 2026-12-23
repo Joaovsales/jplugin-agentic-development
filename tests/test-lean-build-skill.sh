@@ -29,7 +29,7 @@ done
 # (specs/debug-owns-bug-fixes.md AC1).
 assert_false "AC1: routine-branches.md is gone" -- test -e "$REFS/routine-branches.md"
 for heading in '## Parallel Dispatch Assessment' '## Delegation prompt must include' \
-               '## Role-based context injection' '## Sub-Agent Failure'; do
+               '## Context for the agent' '## Sub-Agent Failure'; do
   assert_file_contains "$PD" "$heading" "AC2: parallel-dispatch.md keeps the heading '$heading'"
 done
 for token in 'isolation: "worktree"' 'Run the affected-test command **centrally, once**' \
@@ -77,7 +77,7 @@ assert_prose_contains "$(under_test .agents/references/review-dispatch-contract.
 # --- AC3: every kept row is in SKILL.md ---------------------------------------
 for token in 'STOP** and run `/plan` first' 'references/design-stack-gates.md' 'slice.py link --plan' \
              'Only `unlinked <id>` runs one upsert' 'Pass `--approve` only when a person started the build' \
-             'the build continues on both' 'Load `tasks/project-context.md`' 'batch.py mode baseline' \
+             'the build continues on both' 'batch.py mode baseline' \
              '**base SHA**' '**green baseline**' 'Affected tests: <command with {base}>' \
              '| `logic` |' '| `integration` |' '| `user-facing` |' 'E2E walkthrough via `/verify-evidence --scope e2e`' \
              '**Wait once.**' '<this skill>/../../references/waiting.md' 'it is a wait, not an attempt' \
@@ -91,7 +91,7 @@ for token in 'STOP** and run `/plan` first' 'references/design-stack-gates.md' '
              '/maintain-verification-skill --scope changed' '`Lint: <command>` and `Typecheck: <command>`' \
              'Phase 2: 3D and video gates' 'Run `/quality-gate` on every file this build changed' \
              'in at most three rounds' 'repeats the previous round' '`> [AMBIGUITY]`' '**do not block**' \
-             'tasks/backlog.md' '**Spec gap found late**' '**Build tool missing**'; do
+             '**Spec gap found late**' '**Build tool missing**'; do
   assert_contains "$FLAT" "$token" "AC3: SKILL.md keeps '$token'"
 done
 for heading in '## Step 0.5 — Isolation' '## Pre-Flight Checks' '## Phase 1 — Slice Execution (TDD Loop)' \
@@ -99,7 +99,7 @@ for heading in '## Step 0.5 — Isolation' '## Pre-Flight Checks' '## Phase 1 �
                '### Step 3 — Fix Failures' '### Slice Close' '## Phase 1.5 — Changed Verification Map' \
                '## Phase 2 — Affected-Test Validation' '## Phase 3 — Quality Gate' \
                '## Phase 4 — Spec Validation (Persistence Loop)' '## Phase 4.5 — Ambiguity Batch Review' \
-               '## Phase 5 — Backlog Update' '## Phase 6 — Build Report' '## When the evidence stops changing'; do
+               '## Phase 6 — Build Report' '## When the evidence stops changing'; do
   assert_file_matches "$SKILL" "^${heading//(/\\(}" "AC3: SKILL.md keeps the heading '$heading'"
 done
 # A deleted row is in neither SKILL.md nor a reference file.

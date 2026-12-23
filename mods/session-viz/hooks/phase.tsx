@@ -9,7 +9,6 @@ const phase = atom({ plugin: 'session-viz', key: 'phase' } as const, INITIAL_PHA
 
 /** Which phase each jplugin skill puts the session in (spec D8); any other skill shows as running and leaves the phase. */
 const PHASE_OF: Readonly<Record<string, Phase>> = {
-  prd: 'PLAN',
   'grill-me': 'PLAN',
   grilling: 'PLAN',
   brainstorm: 'PLAN',

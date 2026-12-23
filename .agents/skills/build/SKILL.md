@@ -102,7 +102,6 @@ with the build. When any is uncommitted in the main checkout, tracked or not, ru
    **STOP** and run `/plan` first. For UI work, run `<this skill>/references/design-stack-gates.md`
    § *Pre-Flight: UI brief and concept approval* before any source edit.
 2. Link the feature issue (below) before the baseline.
-   Load `tasks/project-context.md` if it exists (architecture, protection list).
 3. Record the **base SHA** (`git rev-parse HEAD`) and select the baseline with
    `python3 <this skill>/../wrap-up-session/scripts/batch.py mode baseline`. A worker launched with
    `JPLUGIN_BATCH_ID` gets `skip` and leaves the full suite to the coordinator. A solo session gets `full`: a **green
@@ -304,12 +303,7 @@ round has ended: then halt and give the user the status, because another round o
 
 After Phase 4, grep this build's plan file `tasks/plans/<feature>.md` for lines starting with `> [AMBIGUITY]`
 (Step 1), never context. With none, skip this phase silently. Otherwise show the user every line as one batch, each
-with its pick, its alternatives and its slice, and **do not block** on a reply: proceed to Phase 5.
-
-## Phase 5 — Backlog Update
-
-If `tasks/backlog.md` exists, mark this build's item `[x]` only if every slice closed, and update
-`tasks/project-context.md` `[CURRENT-PHASE]` when the phase is complete.
+with its pick, its alternatives and its slice, and **do not block** on a reply: proceed to Phase 6.
 
 ## Phase 6 — Build Report
 

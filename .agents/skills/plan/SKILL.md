@@ -44,14 +44,6 @@ Before interviewing, load available project context:
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).
 
-2. **Check for `tasks/project-context.md`** — if exists, read it for broader project context (architecture, protection list)
-3. **Check for `tasks/backlog.md`** — if exists and an argument was provided:
-   - Match the argument against backlog item names
-   - If match found: use the backlog item description as the starting point for the spec
-   - Mark the item as `[~]` (in progress) in `tasks/backlog.md`
-   - If no match: list available `[ ]` items and ask user to pick one
-4. **If no backlog exists**: proceed normally (interview from scratch)
-
 ### 1. Interview the User, Carrying Settled Decisions Forward
 Ask clarifying questions to fully understand the feature:
 - What is the desired behavior? What problem does it solve?
@@ -71,8 +63,6 @@ ask only the `open` rows plus whatever the six questions above still leave
 unanswered — settled rows are never re-asked. With neither source, interview
 as described above and fill § Decisions from the answers.
 
-If working from a backlog item, use its description and the PRD context to pre-fill known answers. Only ask about gaps.
-
 Wait for complete answers before proceeding.
 
 ### 1.5. Escalate When the Design Bar Is Met
@@ -86,8 +76,11 @@ re-ask them.
 ### 2. Write the Spec (MUST persist to disk)
 
 For a UI feature, read the project's `DESIGN.md` and carry its direction,
-references and visual rules into the spec. If an existing UI has no brief,
-stop with `SelectionRequired` before planning; non-UI work skips this step.
+references and visual rules into the spec. A new UI project with no
+`DESIGN.md` runs `/design-stack` shared setup, shows its full catalog, and
+records the owner's direction (`spatial` when they give none) with the brief
+writer as `new-ui`, even when scaffold files exist. If an existing UI has no
+brief, stop with `SelectionRequired` before planning; non-UI work skips this step.
 A new route/screen or substantial redesign is a major UI concept: write a
 reviewable `design/concepts/<feature>.html`, compute its SHA-256 from the saved
 bytes, and cite its path and digest in a § Decisions row before `/slice` prints
@@ -309,25 +302,6 @@ nothing is applied. On a match, apply every line:
 
 Then re-run Step 3, so the Build Order, the plan block, the page and the
 prompt match the edited spec.
-
-### 5. Divergence Check
-
-If `tasks/project-context.md` exists, compare the new spec's decisions against it:
-
-- New dependencies or libraries not in the `[ARCHITECTURE]` section
-- Data model changes (new entities, changed relationships)
-- Contradictions with stated technical architecture
-- New non-functional requirements not in `[NON-FUNCTIONAL]`
-
-**If divergence detected**, prompt the user:
-> "This spec introduces [specific change, e.g., 'Redis for caching — not in current architecture']. Update the PRD and project context? (y/n)"
-
-If yes:
-1. Update only the affected sections in the source PRD (`specs/prd-*.md`)
-2. Regenerate `tasks/project-context.md` from the updated PRD
-3. Append the change to the PRD's Revision History table
-
-If no: note the divergence in the spec as a conscious decision and proceed.
 
 ### 6. Hand Over
 

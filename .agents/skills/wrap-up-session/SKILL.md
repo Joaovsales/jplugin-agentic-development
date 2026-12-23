@@ -56,13 +56,10 @@ blocking. Then run `/memory-maintain` (it self-gates).
   session file: the run record (§ *The Pull Request*) and the PR's receipt line are what show
   that wrap-up ran.
 
-### Bug documents and project context
+### Bug documents
 
 A bug found this session gets a `tasks/solutions/bugs/` document (status `open`,
 per `/debug`'s template); a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker.
-If `tasks/project-context.md` exists and the manifests, new directories or
-`git diff --name-only <base-branch>...HEAD` diverge from its `[ARCHITECTURE]`,
-update it and flag the affected PRD sections for review.
 
 ### Shortcut ledger
 

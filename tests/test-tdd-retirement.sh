@@ -77,8 +77,6 @@ assert_sweep_empty "Escape: no 'or at minimum' commit escape hatch anywhere" "$S
 # ── Other entry points still hand off to /build, not /tdd ────────────────────
 assert_file_not_matches ".agents/skills/plan/SKILL.md" '/tdd' \
   "Repoint: plan hands off to /build, not /tdd"
-assert_file_not_matches ".agents/skills/prd/SKILL.md" '/tdd' \
-  "Repoint: prd no longer names /tdd"
 assert_file_not_matches ".agents/skills/brainstorm/SKILL.md" '/tdd' \
   "Repoint: brainstorm no longer names /tdd"
 assert_file_not_matches ".agents/skills/auto-push/SKILL.md" '/tdd' \
