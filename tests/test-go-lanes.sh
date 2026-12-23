@@ -145,6 +145,27 @@ assert_true "GoLanes: the /plan-before-/build rule checked at least one lane" --
 assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
   "GoLanes: investigate never names /wrap-up-session"
 
+# A lane names a skill; it does not describe it, and no chain runs /build after
+# /debug (specs/debug-owns-bug-fixes.md AC6, AC7). Copied descriptions are how
+# the old fix and perf chains outlived the lane change that retired them. The
+# spec, its review record and its plan page quote the old wording on purpose.
+# Each pattern is checked against the spec first, so an empty sweep is evidence.
+lane_wording_sweep() {  # <label> <pattern> <path>...
+  local label="$1" pattern="$2"; shift 2
+  assert_true "GoLanes: positive control for '$label' matches the spec" -- \
+    grep -qF -- "$pattern" specs/debug-owns-bug-fixes.md
+  assert_eq "" "$(grep -rnF --exclude='debug-owns-bug-fixes*' -- "$pattern" "$@")" "GoLanes: $label"
+}
+for root in .agents specs; do
+  assert_file_exists "$root" "GoLanes: lane-wording sweep root $root exists"
+done
+lane_wording_sweep "no skill or spec runs /build after /debug (->)" '/debug -> /build' .agents specs
+lane_wording_sweep "no skill or spec runs /build after /debug (→)" '/debug → /build' .agents specs
+lane_wording_sweep "no skill or spec describes /quality-gate as structural, anti-pattern passes" 'structural, anti-pattern' .agents specs
+lane_wording_sweep "the lane tables carry no /debug, /build chain" '/debug`, `/build' specs/lane-catalogue.md specs/go-front-door.md
+assert_file_not_matches specs/workflow-routing.md '^fix *= */debug, */build' \
+  "GoLanes: the [routines.skills] example has no fix = /debug, /build line"
+
 # --- AC3: no routine host invokes /go ------------------------------------------
 # The routine contract chooses the lane from the label; there is no prompt to
 # match. The session-start hook lists no skills since the plugin took over

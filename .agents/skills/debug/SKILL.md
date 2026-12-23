@@ -8,7 +8,7 @@ harness: universal
 
 # /debug — Bug Investigation & Fix
 
-Fix a bug at its root cause, from reproduction to verified fix. No fix lands
+Fix a bug at its root cause. No fix lands
 before a reproduction and a root cause chosen over the alternatives, because a
 fix aimed at the symptom or the first hypothesis tends to land in the wrong
 component and hide the bug.
@@ -17,8 +17,8 @@ component and hide the bug.
 
 1. **Grep the learning store**: `tasks/solutions/` frontmatter (`problem_type`,
    `module`, `tags`) for the failing area. Its known fix is the first candidate unless the issue supplies a *Proposed fix*. Like
-   any candidate, it waits for Phase 2's failing regression test. When a bug
-   document for this bug exists, update it rather than start a duplicate.
+   any candidate, it waits for Phase 2's failing regression test. An existing bug
+   document is updated, not duplicated.
 2. **Identify the bug**: an issue reference (`#N` or a task ID) is read through
    `task-registry show <ref>` (§ *Issue intake*); otherwise `$ARGUMENTS` is the
    description, and with none, ask for it.
@@ -34,7 +34,7 @@ What a caller hands in becomes the investigation's inputs (`/sweep` issues:
 | *Proposed fix* | **candidate one** in the Phase 0.5 prelude, ahead of any different fix from the learning store. Investigate both and wait for Phase 2's failing regression test before applying either. |
 | *Acceptance Criteria* | the pass condition for Phase 3, and the `- [ ]` criterion rows Phase 2 writes and runs through `/tdd` before the fix |
 | *Evidence* (four-axis tag, `file:line`, `discovered:` stamp) | the prior for the prelude's ranking; a `75` names what it turns on and the prelude reads that first |
-| *`/perf debug` baseline* (the command, its run count, the baseline file `tasks/perf/<slug>-baseline.json` and the expected number) | the Phase 1 reproduction, run verbatim, and the Phase 2 failing proof |
+| *`/perf debug` baseline* (the command, its run count, the baseline file `tasks/perf/<slug>-baseline.json` and the expected number) | the Phase 1 reproduction and the Phase 2 failing proof |
 
 A `tech-debt` task has no reproduction: Phase 1 writes the failing test from its
 acceptance criteria.
@@ -136,7 +136,8 @@ Run the reproduction test, then the affected tests, through
 `<this skill>/../build/scripts/cached-suite.sh -- <command>`, and wait for each once
 (`<this skill>/../../references/waiting.md`). The fix is verified when both
 pass. The full suite runs once, at `/wrap-up-session` § *Full suite*; until it is green, report
-the fix as verified, never as a fixed bug. A regression goes back to Phase 2 under the
+the fix as verified against the reproduction and the affected tests, never as a fixed bug
+(`/verify-evidence` requires the full suite for that claim). A regression goes back to Phase 2 under the
 same evidence rule; when it stops there, report what was fixed, what still fails, and the
 hypotheses for the rest. On a `routine/fix/` branch, a test or verification that cannot start
 for a practical obstacle (a missing service, credential, runtime or fixture) after the

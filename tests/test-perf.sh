@@ -253,6 +253,14 @@ assert_prose_contains "$SKILL" "impact × confidence ÷ effort" "skill: the rank
 # writes (specs/debug-owns-bug-fixes.md AC5).
 assert_file_not_matches "$SKILL" '/build' "skill: Debug mode names no /build"
 assert_prose_contains "$SKILL" "\`/debug\` makes the fix" "skill: Debug mode hands the fix to /debug"
+# /debug's side of the hand-off: the baseline is an intake input and the red
+# proof, so Phase 2's "no automated test, stop and ask" stop never fires for it.
+DEBUG_SKILL="$(under_test .agents/skills/debug/SKILL.md)"
+assert_prose_contains "$DEBUG_SKILL" '| *`/perf debug` baseline* (the command, its run count, the baseline file `tasks/perf/<slug>-baseline.json` and the expected number) | the Phase 1 reproduction and the Phase 2 failing proof |' \
+  "debug: Issue intake has a row for a /perf baseline"
+assert_contains "$(section_body "$DEBUG_SKILL" '## Phase 2 — Fix' '^## ' | tr -s '[:space:]' ' ')" \
+  'For a `/perf` baseline, a test that fails at the baseline is the failing proof when one can exhibit the slowness; otherwise the baseline measurement is, and the `**Regression test**:` line names the baseline command and its file under `tasks/perf/`.' \
+  "debug: Phase 2 takes a failing test or the baseline measurement as a slow path's red proof"
 for script in measure.py scan.py audit.py; do
   assert_file_contains "$SKILL" "scripts/$script" "skill: names scripts/$script"
 done

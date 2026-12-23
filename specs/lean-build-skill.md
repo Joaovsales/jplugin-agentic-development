@@ -308,7 +308,7 @@ and is graded there.
 
 ## Outputs
 
-- A `SKILL.md` of at most 3,500 words, three new reference files and the six
+- A `SKILL.md` of at most 3,500 words, two new reference files and the six
   existing ones.
 - `tasks/eval-results/lean-build/<date>/results.md` with both arms' numbers, the
   rule, the recommendation, the word counts and the reference reads, and the
@@ -371,7 +371,7 @@ and is graded there.
 ## Implementation Paths
 
 - `.agents/skills/build/SKILL.md` — the skill.
-- `.agents/skills/build/references/**` — the three new files and the six existing ones.
+- `.agents/skills/build/references/**` — the two new files and the six existing ones.
 - `.agents/references/review-dispatch-contract.md` — its citation of the delegation prompt.
 - `.agents/skills/yolo/SKILL.md`, `.agents/skills/auto-push/SKILL.md` — their citations of the isolation step and other `/build` sections.
 - `.agents/skills/verify-evidence/SKILL.md`, `.agents/skills/system-design-planning/SKILL.md`, `.agents/skills/wrap-up-session/references/routines.md`, `.agents/skills/wrap-up-session/references/closure-actions.md` — citations of `/build` sections.
