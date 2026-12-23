@@ -14,7 +14,7 @@ nothing else.
 ## Constraints
 
 - Writes no files: no spec, no glossary entry, no store document, no
-  `tasks/todo.md` row. The settled tree lives in the conversation.
+  task-index row. The settled tree lives in the conversation.
 - Needs no repository, and the subject does not have to be software.
 - When the subject is a feature in the current repository, say so and point the
   user at `/brainstorm`, which runs the same interview and records what it

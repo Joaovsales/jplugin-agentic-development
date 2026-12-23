@@ -4,7 +4,7 @@
 ## Session Start Checklist
 
 1. Note the learning-store counts in the session banner. When a task touches a known area, grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) — never bulk-load the store. Consult `tasks/concepts.md` for project terms you do not recognise and use its vocabulary when naming things.
-2. Check `tasks/todo.md` for in-progress work.
+2. Check in-progress work as `docs/task-tracking.md` § *Reading work* says.
 
 ## Workflow: PRD → Plan → Build → Wrap Up
 
@@ -62,7 +62,7 @@ Before marking any task complete, confirm:
 ```
 <jplugin root>/            → The install, not the project: skills/, references/, hooks/, git-hooks/
 specs/                     → Feature specifications
-tasks/todo.md              → Active task index
+tasks/todo.md              → Task index file (local provider; a declared GitHub provider uses its issues)
 tasks/backlog.md           → Ordered work items (from /prd)
 tasks/project-context.md   → Compressed agent briefing (auto-generated)
 tasks/solutions/           → Typed learning store: one doc per learning, grep-first retrieval (schema in its README.md)
@@ -77,11 +77,11 @@ One focused task per sub-agent. A dispatch is a general agent at a tier whose pr
 
 ## Task Tracking
 
-`tasks/todo.md` is an **index**, not the detailed source of truth: one row per task — status box, title, stable ID, provider link, one-line summary, optional dependency marker. Acceptance criteria, discussion and evidence live in the external ticket or the linked spec, read one task at a time through `/task-registry show <task-id>`.
+The task index is an **index**, not the detailed source of truth: one row per task — status box, title, stable ID, provider link, one-line summary, optional dependency marker. It lives in `tasks/todo.md` and the plan files, or, when the configuration declares `provider = github`, in the repository's issues, with unpublished tasks as `tasks/details/<id>.md` files; read it as the tracker doc's § *Reading work* says, either way. Acceptance criteria, discussion and evidence live in the external ticket or the linked spec, read one task at a time through `/task-registry show <task-id>`.
 
 The configuration contract is `docs/task-tracking.md`, or wherever a `Task tracking instructions: <path>` line below the end marker of this file points; start from `/task-registry`'s `templates/task-tracking.md`. A pointer whose target is missing is refused, never read as "no configuration". Provider resolution — an explicit `provider =`, else GitHub when a GitHub remote and an authenticated `gh` both exist, else local Markdown — and the search order are `<jplugin root>/skills/task-registry/references/configuration.md` § *Discovery and selection*.
 
-**No skill talks to a tracker directly.** `/plan`, `/build`, `/verify-evidence`, `/quality-gate` and `/wrap-up-session` reach the tracker only through `/task-registry`. External task creation and status changes require explicit authorization unless the project's configuration enables them.
+**No skill writes to a tracker directly.** `/plan`, `/build`, `/verify-evidence`, `/quality-gate` and `/wrap-up-session` write to the tracker only through `/task-registry`; reads follow the tracker doc's § *Reading work*. External task creation and status changes require explicit authorization unless the project's configuration enables them.
 
 ## Code Economy
 

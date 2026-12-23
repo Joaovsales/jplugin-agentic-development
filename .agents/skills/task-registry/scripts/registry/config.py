@@ -861,6 +861,21 @@ class Selection:
     explicit: bool
 
 
+#: Where the task index lives: `tasks/todo.md` and the plan files, or the tracker.
+FILE_INDEX = "file"
+TRACKER_INDEX = "tracker"
+
+
+def index_owner(selection: Selection) -> str:
+    """`tracker` when the project declared `provider = github`, else `file`.
+
+    The only place the rule is written (specs/tracker-owned-index.md D1). An
+    auto-detected GitHub keeps the file: detection follows whichever `gh` login
+    the machine happens to have, so two clones would keep the index in two places.
+    """
+    return TRACKER_INDEX if selection.provider == "github" and selection.explicit else FILE_INDEX
+
+
 def select_provider(config: Config) -> Selection:
     if config.provider:
         return Selection(config.provider, f"configured in {config.source_path}", True)

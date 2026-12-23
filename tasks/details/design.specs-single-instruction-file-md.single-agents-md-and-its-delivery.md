@@ -8,8 +8,8 @@ spec: specs/single-instruction-file.md
 evidence: design: specs/single-instruction-file.md § Build order, slice 2
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-22
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -21,3 +21,7 @@ Slice 2/6: the managed block in AGENTS.md, CLAUDE.md reduced to @AGENTS.md, .cla
 - [ ] .claude/project.md is absent and every reader is repointed to AGENTS.md with the legacy notice
 - [ ] a fixture project synced from this branch ends with a block in AGENTS.md and the pointer CLAUDE.md in the same run
 - [ ] install.sh writes no ~/.claude/CLAUDE.md; the /eval triggerability report shows no regression and is linked from the PR body
+
+## Closed 2026-12-23
+
+Its slice header in the plan file is `[x]`; this record still said open.

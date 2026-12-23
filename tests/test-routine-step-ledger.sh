@@ -80,4 +80,12 @@ for f in "$CONTRACT" ".agents/skills/wrap-up-session/SKILL.md"; do
     "AC9: $f uses the single literal marker skip: <reason>"
 done
 
+
+# --- sweep and tidy keep their ledger in the host checklist (tracker-owned-index AC8, D5) ---
+for f in .agents/skills/sweep/SKILL.md .claude/skills/tidy/SKILL.md; do
+  assert_prose_contains "$f" "host's own checklist" "AC8: $f keeps its step ledger in the host's own checklist"
+  assert_file_not_matches "$f" '^- Write the \*\*step ledger\*\* rows into|## (Sweep|Tidy): <' \
+    "AC8: $f writes no ledger block into a file"
+done
+
 finish

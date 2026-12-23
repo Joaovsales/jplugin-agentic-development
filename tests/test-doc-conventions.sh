@@ -2459,11 +2459,9 @@ assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`ver
 
 # A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
 # instead of fixed templates, every behaviour kept, at most 1,500 words.
-# The spec's measure is GNU `wc -w` in the C locale (a token is a word when it
-# holds a printable ASCII character), counted in Python because uutils `wc` on
-# CI runners counts every token (test-lean-build-skill.sh § AC5).
-debug_words="$("$TEST_PYTHON" -c 'import re, sys
-print(sum(1 for w in open(sys.argv[1], encoding="utf-8").read().split() if re.search("[!-~]", w)))' .agents/skills/debug/SKILL.md)"
+# The spec's measure is GNU `wc -w` in the C locale (tests/word-count.sh).
+. "$REPO/tests/word-count.sh"
+debug_words="$(count_words .agents/skills/debug/SKILL.md)"
 assert_true "lean debug: SKILL.md is at most 1,500 words ($debug_words)" -- test "$debug_words" -le 1500
 for dead in '^## The Iron Law' '^## Key Principles' '^## Error Handling' '^## When the user says the approach is off' 'Top-3'; do
   assert_file_not_matches .agents/skills/debug/SKILL.md "$dead" "lean debug: no '$dead'"
@@ -2548,5 +2546,21 @@ for token in "~/.pi/agent/agents/" "### The install layout and the one-time migr
              "On Pi the jplugin root is \`~/.agents\`" "lists the" ; do
   assert_file_contains PI_SETUP.md "$token" "PI_SETUP: describes the install layout — '$token'"
 done
+
+
+# --- tracker-owned-index AC8: readers name the task index, never the file -----
+# Only the registry (which owns the file index), /sync and /tidy (which detect the
+# old layout), the earlier one-shot migration and the two hooks name tasks/todo.md;
+# everything else reads open work as the tracker doc's § Reading work says.
+printf 'read tasks/todo.md for open work\n' > "$SWEEP_CTL/todo.md"
+assert_sweep_empty "AC8: no skill or reference outside the allow-list names tasks/todo.md" "$SWEEP_CTL/todo.md" \
+  -- grep -rlF \
+    --exclude-dir=task-registry --exclude-dir=__pycache__ \
+    --exclude=migrate_task_files.py \
+    "tasks/todo.md" -- \
+    $(find .agents/skills .claude/skills -mindepth 1 -maxdepth 1 -type d ! -name task-registry ! -name sync ! -name tidy | sort) \
+    .agents/references
+assert_file_contains .agents/skills/task-registry/templates/task-tracking.md "## Reading work" \
+  "AC8: the tracker doc template says how to read open work"
 
 finish

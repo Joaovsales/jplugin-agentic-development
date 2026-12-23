@@ -16,9 +16,9 @@ evidence: discovered: tidy 2026-09-16 @ 80e265c; corroborated by CI @ 7e6be6c
 proposed-fix: Preferred: run the scheduled routine container as a non-root user, matching CI — this keeps full coverage. Alternative, if root is unavoidable: guard the permission-dependent assertions on os.geteuid()==0 and report them explicitly skipped, accepting the coverage loss on that host.
 <!-- task-registry:end -->
 
-- status: open
+- status: done
 - labels: tech-debt, next
-- updated: 2026-09-16
+- updated: 2026-12-23
 
 ## Summary
 
@@ -31,3 +31,7 @@ Eleven assertions across two test files encode "the OS refuses this write/read";
 ## Acceptance Criteria
 
 - [ ] bash tests/run.sh exits 0 in the routine container, with no permission-dependent assertion silently failing.
+
+## Closed 2026-12-23
+
+Already done: published and closed as #141, and the permission-dependent tests now skip under `id -u` = 0.

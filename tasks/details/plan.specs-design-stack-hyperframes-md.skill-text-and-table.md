@@ -9,8 +9,8 @@ spec: specs/design-stack-hyperframes.md
 evidence: design: specs/design-stack-hyperframes.md § Build Order, slice 4
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-10-16
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -19,3 +19,7 @@ Slice 4/4: The skill, the build phase and the README row describe the new source
 ## Acceptance Criteria
 
 - [ ] AC6, AC7 of specs/design-stack-hyperframes.md
+
+## Closed 2026-12-23
+
+Its slice header in the plan file is `[x]`; this record still said open.

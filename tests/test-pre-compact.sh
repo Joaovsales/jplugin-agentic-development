@@ -70,4 +70,14 @@ git -C "$tmp4" checkout -q -b other-work
 precompact "$tmp4" auto
 assert_file_not_matches "$cp4" '^> Owner:' "AC4: a flush on another branch drops the Owner lines"
 
+# --- no file index: the snapshot points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
+tmp5="$(fixture_repo)"
+mkdir -p "$tmp5/nogh"
+printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$tmp5" > "$tmp5/nogh/gh" && chmod +x "$tmp5/nogh/gh"
+run bash -c 'cd "$1" && PATH="$1/nogh:$PATH" bash "$2" </dev/null' _ "$tmp5" "$HOOK"
+assert_exit 0 "no file index (AC5): pre-compact exits 0"
+assert_file_contains "$tmp5/tasks/checkpoint.md" "(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)" \
+  "no file index (AC5): the snapshot points at the tracker doc"
+assert_file_absent "$tmp5/nogh/called" "no file index (AC5): the flush makes no gh call"
+
 finish

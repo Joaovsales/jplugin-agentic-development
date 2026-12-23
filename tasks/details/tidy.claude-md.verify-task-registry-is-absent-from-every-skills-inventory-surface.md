@@ -12,9 +12,9 @@ evidence: discovered: tidy 2026-09-16 @ 80e265c
 proposed-fix: Add a row for /verify-task-registry to CLAUDE.md § Skills and README.md § Skills, and a line to the SKILLS AVAILABLE block in .claude/hooks/session-start.sh, using the skill description verbatim.
 <!-- task-registry:end -->
 
-- status: open
+- status: done
 - labels: documentation, next
-- updated: 2026-09-16
+- updated: 2026-12-22
 
 ## Summary
 

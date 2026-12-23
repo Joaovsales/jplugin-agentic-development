@@ -8,8 +8,8 @@ spec: specs/sync-deterministic-retirement.md
 evidence: `main` in `.agents/skills/sync/scripts/sync-retire.py` prints the plan and calls `apply_requested_writes` in the same non-interactive run, with no cap on the size of the retirement set and no second confirmation; raised as an advisory owner:human finding in security review of the deterministic-retirement change, revision: Joaovsales/sync-is-non-deterministic-retired-vs-project-spe @ HEAD
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-04
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -28,3 +28,7 @@ Raised as `owner: human` because choosing a default threshold is a policy call, 
 ## Notes
 
 Deferred from the deterministic-retirement build. Related: [[sync.retired-root-orphans]].
+
+## Closed 2026-12-23
+
+Superseded: removal is now bounded by proof, not a count. A file is removed only when its bytes match a blob the template once shipped at that path, so an inflated set can only hold files `git checkout` can restore.

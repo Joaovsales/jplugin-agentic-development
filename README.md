@@ -131,7 +131,7 @@ Skills are **not** copied into `~/.claude/skills/` any more: the plugin manifest
 
 The **SessionStart hook** runs from the plugin (`hooks/hooks.json`) at the start of every Claude Code session. It prints:
 - Learning-store counts from `tasks/solutions/` (documents + needs_review)
-- Pending and in-progress tasks from `tasks/todo.md`
+- Pending and in-progress tasks from `tasks/todo.md`, or, with no file index, a pointer to the tracker doc's § Reading work
 - Current git branch and uncommitted change count
 - One warning line per problem, and nothing when there is none: template drift, an `AGENTS.md` without the managed block in an adopting project, a stale code graph
 
@@ -142,7 +142,7 @@ The **SessionStart hook** runs from the plugin (`hooks/hooks.json`) at the start
 Copies `project-template/` to `~/.agents/project-template/` and registers a global git alias, `git scaffold`, that copies it into the current repository. Git has no post-init hook, so bootstrap is an explicit command rather than a side effect of `git init`. It only ever **adds** files — anything already present is kept byte-for-byte, so it is safe to re-run in any repo:
 
 ```
-tasks/todo.md            ← task index (rows that belong to no plan)
+tasks/todo.md            ← task index (rows that belong to no plan; absent under a declared GitHub provider)
 tasks/plans/<feature>.md ← one plan block per feature
 tasks/solutions/         ← typed learning store (schema in its README.md)
 tasks/history.md         ← session narrative log

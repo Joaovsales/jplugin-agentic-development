@@ -969,4 +969,24 @@ assert_sweep_empty "Stale plugin: the block never invokes claude, only prints it
 assert_sweep_empty "Stale plugin: the block parses JSON without jq or python (D9)" "$SWEEP/control.sh" -- \
   grep -E '(^|[^A-Za-z_])(jq|python3?)([^A-Za-z_]|$)' -- "$SWEEP/code.sh"
 
+# --- no file index: the banner points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
+TR="$(fixture_repo)"
+mkdir -p "$TR/nogh"
+printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$TR" > "$TR/nogh/gh" && chmod +x "$TR/nogh/gh"
+startup "$TR" PATH="$TR/nogh:$PATH"
+assert_contains "$output" "No tasks/todo.md — read open work as docs/task-tracking.md § Reading work says" \
+  "no file index (AC5): the banner points at the tracker doc"
+assert_not_contains "$output" "ACTIVE TASKS  (tasks/todo.md)" "no file index (AC5): no tasks/todo.md section"
+assert_file_absent "$TR/nogh/called" "no file index (AC5): the banner makes no gh call"
+
+# --- file index: `- [ ]` and `- [~]` rows are counted (the old grep never matched the bullet) ---
+LR="$(fixture_repo)"
+mkdir -p "$LR/tasks"
+printf '# Tasks\n\n- [ ] first <!-- task-id: a.one -->\n- [ ] second <!-- task-id: a.two -->\n- [~] third <!-- task-id: a.three -->\n- [x] done <!-- task-id: a.four -->\n' \
+  > "$LR/tasks/todo.md"
+git -C "$LR" add -A && git -C "$LR" commit -qm rows
+startup "$LR"
+assert_contains "$output" "ACTIVE TASKS  (tasks/todo.md) — 2 pending, 1 in-progress" \
+  "file index (AC5): bulleted open and in-progress rows are counted"
+
 finish

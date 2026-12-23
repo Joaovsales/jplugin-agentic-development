@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
+from .config import FILE_INDEX
 from .index import IndexRow, TaskIndexSet, load_task_index
 from .model import Task
 from .providers.base import ProviderError, ProviderStatus, ProviderUnavailable, TrackerProvider
@@ -56,10 +57,14 @@ class TaskLookupError(ValueError):
 class Registry:
     """Holds the configuration and provider one resolution reads through."""
 
-    def __init__(self, config, provider: TrackerProvider, selection_reason: str = "") -> None:
+    def __init__(
+        self, config, provider: TrackerProvider, selection_reason: str = "", index_owner: str = FILE_INDEX
+    ) -> None:
         self.config = config
         self.provider = provider
         self.selection_reason = selection_reason
+        #: `file` or `tracker` (`registry.config.index_owner`): whether writers add index rows.
+        self.index_owner = index_owner
 
     def local_index(self) -> TaskIndexSet:
         """Permissive on purpose: reading is how a malformed index gets diagnosed.

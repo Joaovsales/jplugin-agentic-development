@@ -68,9 +68,9 @@ write_checkpoint() {
     echo ""
     echo "## In-Progress & Pending Tasks (tasks/todo.md)"
     if [ -f tasks/todo.md ]; then
-      grep -E '^[[:space:]]*\[([ ~])\]' tasks/todo.md 2>/dev/null | head -30 || echo "(none)"
+      grep -E '^[[:space:]]*(- )?\[([ ~])\]' tasks/todo.md 2>/dev/null | head -30 || echo "(none)"
     else
-      echo "(no tasks/todo.md)"
+      echo "(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)"
     fi
     echo ""
     echo "## Active Plan"

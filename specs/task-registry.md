@@ -11,6 +11,9 @@ implementation_paths:
 # Spec: Provider-Agnostic Task Registry
 
 > Status: implemented on `feat/task-registry-provider-adapters`.
+>
+> **Amended** by `specs/tracker-owned-index.md` (2026-12-22): under an explicit `provider = github` the GitHub issues are the index and `tasks/todo.md` is not written; the tracker doc's § *Reading work* says how to read open work (amended again 2026-12-23: no `list` command), and `retire-index` converts a leftover file.
+>
 > Inspiration: Matt Pocock's Wayfinder (compact map, child tickets,
 > progressive disclosure, tracker configured through project instructions,
 > local Markdown fallback). Vocabulary and scope are deliberately **not** copied:

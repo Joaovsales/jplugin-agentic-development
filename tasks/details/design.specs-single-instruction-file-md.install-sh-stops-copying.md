@@ -8,8 +8,8 @@ spec: specs/single-instruction-file.md
 evidence: design: specs/single-instruction-file.md § Build order, slice 5
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-09-22
+- status: done
+- updated: 2026-12-23
 
 ## Summary
 
@@ -19,3 +19,7 @@ Slice 5/6: install.sh step 5 removed, one-confirmation removal of stale ~/.claud
 
 - [ ] install.sh writes neither ~/.claude/CLAUDE.md nor ~/.claude/hooks/session-start.sh nor a SessionStart entry; y removes the listed copies, N keeps them with Kept(n) and the double-banner note; a personal ~/.claude/CLAUDE.md is never listed
 - [ ] install-codex.sh writes no ~/.codex/AGENTS.md and strips a pre-seeded block with personal text intact; render_global is gone
+
+## Closed 2026-12-23
+
+Its slice header in the plan file is `[x]`; this record still said open.

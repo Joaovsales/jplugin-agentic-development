@@ -61,6 +61,8 @@ implementation_paths:
 # Spec: One file per plan and per session, so open PRs stop conflicting on tasks/todo.md
 
 > **Partly superseded** by `specs/wrap-up-check-in-recap.md` (2026-12-18): `/wrap-up-session` no longer writes session files and the pre-push hook no longer reads them.
+>
+> **Amended** by `specs/tracker-owned-index.md` (2026-12-22): under an explicit `provider = github` there is no `tasks/todo.md`; a routine's step list goes in the PR body, and `/sweep` and `/tidy` keep their ledgers in the host checklist.
 
 ## Behavior
 

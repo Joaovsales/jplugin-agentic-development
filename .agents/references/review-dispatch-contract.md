@@ -35,7 +35,7 @@ tie-break is not one: it takes only the disputed findings Phase 3 gives it.
 |---|------|------------------------------------------|
 | 1 | The `<base>...HEAD` diff — inline when small, else truncated-plus-path per *Large-Artifact Handoff* | it can run `git diff`, but not know which base this session used |
 | 2 | **Every spec relevant to this session** — each spec's path **and** the AC list verbatim, with the checkbox state stripped | nothing in a diff names the spec it implements |
-| 3 | The `tasks/todo.md` and plan-file (`tasks/plans/<feature>.md`) entries completed this run | separates "not implemented" from "next task, deliberately" |
+| 3 | The task-index entries (the tracker doc's § *Reading work*) and plan-file (`tasks/plans/<feature>.md`) entries completed this run | separates "not implemented" from "next task, deliberately" |
 | 4 | The `[AMBIGUITY]` lines emitted this run | a decision already made and recorded reads as a defect |
 | 5 | The `TODO(shortcut):` markers touching changed files | same: a documented limit is a decision, not a finding, except as `finding-model.md` § *Deferrals* says |
 | 6 | The boundary — review issues **introduced** by this session; pre-existing patterns are out of scope | today this is stated to the orchestrator and never to the agent |
