@@ -115,20 +115,18 @@ Initialize:
 
 Persist `{ service, iteration, last_sha, started_at }` to `tasks/deploy-state.json` so a session resume can pick up where polling left off.
 
-**Polling loop** (until terminal status or timeout):
+**Wait once** (until terminal status or timeout), as `<this skill>/../../references/waiting.md` says:
 
-- **github-checks path**: call `mcp__github__get_commit` with the current commit SHA. Filter the returned check runs by name against the runbook's `check_contexts` list. **All matching contexts must resolve to success** — some services publish more than one check run per commit (e.g. separate Preview and Production contexts), and a single failure on any context fails the target.
+- **github-checks path**: a blocking wait — `<this skill>/../wrap-up-session/scripts/gh_pr.py checks <n> --watch`, or the commit's check runs filtered by name against the runbook's `check_contexts` list. **All matching contexts must resolve to success** — some services publish more than one check run per commit (e.g. separate Preview and Production contexts), and a single failure on any context fails the target.
   - States: `queued`, `in_progress`, `pending` → keep waiting
   - State `completed` with conclusion `success` → that context is done
   - State `completed` with conclusion `failure` / `cancelled` / `timed_out` → record the failing context, abort polling, jump to Step D
-- **cli path**: run the runbook's `cli_status_command`. Parse the JSON output for a `state` or `status` field. Map values:
+- **cli path**: run the runbook's `cli_status_command` at growing intervals until `timeout`. Parse the JSON output for a `state` or `status` field. Map values:
   - `pending` / `building` / `queued` → keep waiting
   - `success` / `ready` / `live` → done
   - `failed` / `error` / `cancelled` → jump to Step D
 
-**Poll intervals**: 15 seconds for the first 2 minutes, then 30 seconds. Cap total wait at `timeout` minutes.
-
-**Transient errors** (network failure, GitHub API 5xx, runbook command exit 124) are retried at the polling layer with exponential backoff (5s → 10s → 20s, then back to normal interval). They do **not** consume a fix iteration.
+**Transient errors** (network failure, GitHub API 5xx, runbook command exit 124) are retried at the waiting layer. They do **not** consume a fix iteration.
 
 **Terminal states:**
 
@@ -281,9 +279,9 @@ Clean up `tasks/deploy-state.json` only on `ALL_GREEN` or `SKIPPED` — leaving 
 
 ## Edge Cases
 
-- **Commit SHA changes mid-loop** (user pushed a new commit manually, force-pushed, or amended): on the next poll cycle, `git rev-parse HEAD` differs from `last_sha` in the state file. Abort the loop, warn the user: `Commit SHA changed during deployment verification — aborting loop. Re-run /verify-deployment to start over.`
+- **Commit SHA changes mid-loop** (user pushed a new commit manually, force-pushed, or amended): when the wait returns, `git rev-parse HEAD` differs from `last_sha` in the state file. Abort the loop, warn the user: `Commit SHA changed during deployment verification — aborting loop. Re-run /verify-deployment to start over.`
 - **Multiple check runs per service**: handled by checking that **all** contexts in `check_contexts` resolve to success. If 2 of 3 succeed and 1 fails, the target is FAILED.
-- **No check runs returned within the first 30 seconds** (the service hasn't picked up the push yet): keep polling at the normal cadence. Don't escalate this as a failure — the service may be slow to register.
+- **No check runs returned within the first 30 seconds** (the service hasn't picked up the push yet): keep waiting. Don't escalate this as a failure — the service may be slow to register.
 - **Runbook references a CLI that isn't installed**: `auth_check_command` exits non-zero (command not found = exit 127), which triggers the AUTH_FAILED path. Report includes "command not found — install the CLI or switch to github-checks".
 - **`.claude/deployments/` directory missing entirely**: there are no runbooks to validate against. Skip verification with: `No runbooks found in .claude/deployments/. Run /setup-deployment to populate.`
 - **The `Deployment Targets` section references a runbook file that doesn't exist**: skip that target with `<service>: runbook file not found at <path>`. Continue with other targets.
@@ -299,6 +297,6 @@ These properties of this skill are load-bearing:
 2. **Auth failure does not consume a fix-iteration slot.** AUTH_FAILED is a separate terminal state, reached before any iteration counter increments.
 3. **Each fix iteration produces a NEW commit.** Never amend. Each retry needs a distinct SHA for the deployment service to rebuild.
 4. **Maximum 3 fix iterations.** After the third failed build, write the report and stop. The user must intervene.
-5. **Transient API errors retry at the polling layer**, not at the fix-loop layer. A flaky GitHub Checks call should not consume a fix attempt.
+5. **Transient API errors retry at the waiting layer**, not at the fix-loop layer. A flaky GitHub Checks call should not consume a fix attempt.
 6. **State persists across re-runs** via `tasks/deploy-state.json`, scoped by `{commit_sha, service}` so resuming is possible. Cleared only on `ALL_GREEN` or `SKIPPED`.
 7. **Pre-flight rejects uncommitted changes** so the fix loop never accidentally commits unrelated work.

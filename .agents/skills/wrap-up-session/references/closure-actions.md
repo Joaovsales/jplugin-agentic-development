@@ -261,10 +261,11 @@ registration-checked `ci: none`.
 
 **A `## Deployment Targets` row applies to the pushed branch** — the section
 below the `AGENTS.md` end marker (or, until `/sync` moves it, still in
-`.claude/project.md`, which `/verify-evidence` reads second with a one-line
+`.claude/project.md`, which `/verify-deployment` reads second with a one-line
 notice, Claude Code only), matched by `^## Deployment Targets[[:space:]]*$`:
-run `/verify-evidence --scope deployment` to poll, fetch logs on failure, and
-loop a delegated fix cycle up to 3 iterations, and record its evidence.
+run `/verify-deployment`, which loads each target's runbook from
+`.claude/deployments/`, waits for the build, fetches logs on failure and loops
+a delegated fix cycle up to 3 iterations, and record its evidence.
 
 That skill may push its own fix commit, so compare the head it leaves
 against the head this loop pushed: `git rev-parse HEAD` differing from the
@@ -281,9 +282,10 @@ re-entry is spent ends the run `partial` (`mark-draft`).
 **No target applies, or `--skip-deploy` was passed**: report `deploy: n/a`
 with a one-line reason — `--skip-deploy`, no `## Deployment Targets`
 section, or no row matching the pushed branch — recorded in the Done report
-as `Deployments: not applicable — <reason>`. With no section, also scan
-`tasks/deployments/*.md` for signal files; when any exist, nudge the user to
-type `/setup-deployment`.
+as `Deployments: not applicable — <reason>`. With no section, still run
+`/verify-deployment`: it checks the runbooks' `detect_files` in
+`.claude/deployments/` and nudges the user to type `/setup-deployment` when a
+deploy signal file exists.
 
 ## Recording the closure
 
