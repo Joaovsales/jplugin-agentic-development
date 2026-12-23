@@ -5,7 +5,7 @@
   "human_result": null,
   "models": {},
   "parent_run_id": null,
-  "pr": null,
+  "pr": 654,
   "recorded_at": "2026-12-23T19:01:03Z",
   "run_id": "claude-project-thread-c4306l-65e98cee4427",
   "schema": "run-ledger/1",
