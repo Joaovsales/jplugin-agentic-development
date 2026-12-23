@@ -15,7 +15,7 @@ the repository facts that change a decision, and the few sequences that must run
 
 ## Skill File Structure
 
-Every skill lives in `.agents/skills/<skill-name>/SKILL.md` — the one canonical tree. Pi and Codex read it from `~/.agents/skills/`; Claude Code loads the same tree through the `jplugin` plugin manifest (`.claude-plugin/plugin.json`), so a new skill needs no second copy. Frontmatter declares `harness: universal`, or `harness: claude` for a skill that only makes sense on one harness, instead of living in a harness-specific directory. Inside the body, `<this skill>` is the skill's loaded directory and `<jplugin root>` two levels up: name a helper as `<this skill>/scripts/...`, because the install path differs per harness.
+Every skill lives in `.agents/skills/<skill-name>/SKILL.md` — the one canonical tree. Pi and Codex read it from `~/.agents/skills/`; Claude Code loads the same tree through the `jplugin` plugin manifest (`.claude-plugin/plugin.json`), so a new skill needs no second copy. Frontmatter declares `harness: universal`, or `harness: claude` for a skill that only makes sense on one harness, instead of living in a harness-specific directory. Inside the body, `<this skill>` is the skill's loaded directory and `<jplugin root>` two levels up: name a helper by `<this skill>` and its path inside the skill, because the install path differs per harness.
 
 ```
 .agents/skills/
@@ -84,10 +84,6 @@ Capitals and absolute wording make current models over-apply a rule to cases it 
 **A rule with no valid exception** — a dry run before a tracker write, blinding in an eval — is
 written as one plain sentence with its reason. Keep these rare; most rules have an exception the
 reason already explains.
-
-**Internal skills are leaves.** A skill the model invokes on its own does its job and returns; only
-a skill a person types (`/go`, `/build`, `/wrap-up-session`) orchestrates others. A cycle between
-model-invoked skills makes each harder to reason about and to test.
 
 ## When to Add Reference Documents
 

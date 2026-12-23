@@ -193,6 +193,11 @@ else
     echo "📚  No learning store yet — /learn creates tasks/solutions/ on first write."
   fi
 fi
+# The glossary's one-time bootstrap sweep waits on /memory-maintain, which runs
+# only on demand, so a fresh install would keep the pending marker forever.
+if grep -qxF '> Sweep: pending' tasks/concepts.md 2>/dev/null; then
+  echo "📖  Glossary sweep pending in tasks/concepts.md — /memory-maintain fills it once"
+fi
 
 # ── Active Tasks ─────────────────────────────────────────────────────────────
 TODO_FILE="tasks/todo.md"

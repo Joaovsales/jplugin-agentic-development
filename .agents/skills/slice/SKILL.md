@@ -146,7 +146,7 @@ Plan: `## Plan: <feature>` in `tasks/plans/<feature>.md`, <N> slices, ready set 
 Files: <implementation_paths, comma-separated>.
 Instructions:
 1. `/build`'s pre-flight links the feature issue: one upsert, only when `slice.py link` prints `unlinked <id>`. The planning session filed nothing.
-2. Build the ready set, then each slice its blockers release. A slice edits only its Surface in § Build Order.
+2. Build the ready set, then each slice its blockers release. A parallel-dispatched slice edits only its Surface in § Build Order; any slice reports a file outside it as a `[SURFACE]` line.
 3. Follow § Decisions: every row is settled. A gap the spec leaves is an `[AMBIGUITY]` line, never a question to the user.
 4. Close every slice with a `> Handover:` line; after the last one run `/wrap-up-session`.
 Constraints: <one line per § Decisions row the builder must keep; omit the field when none>

@@ -125,8 +125,8 @@ test passes. A legacy block's `TDD` rows run the same way
 
 ### When the evidence stops changing
 
-`/build` § *When the evidence stops changing* applies here as written. Write each `> Tried:` line into the bug document's investigation
-narrative, where its dead ends already belong. Ask the user instead of resetting when the
+`/build` § *When the evidence stops changing* applies here as written. Dead ends worth keeping
+go into the bug document's narrative once the fix lands. Ask the user instead of resetting when the
 evidence points at the design (each fix exposes new coupling or symptoms elsewhere): that is
 the user's architecture question, not a harder bug.
 
@@ -147,12 +147,12 @@ reproduction was confirmed is not a regression: it goes to
 
 ## Phase 4 — Record & Learn
 
-Several root causes are fixed one at a time, each with its own bug document and
-verification.
+Several root causes are fixed one at a time, each with its own verification and,
+when it carries a lesson, its own bug document.
 
 **The bug document** is written once, at fix time, and only when the bug
 teaches something the next session could trip over again; the merged regression
-test is the proof of the fix, so a bug with no reusable lesson gets none. It
+test proves the fix. It
 lives at `tasks/solutions/bugs/<slug>.md` (directory created when absent),
 follows the [bug document template](templates/bug-report-template.md), and its
 `**Regression test**:` line names the test Phase 2 ran red and then green. A

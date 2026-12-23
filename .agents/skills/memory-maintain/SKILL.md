@@ -1,6 +1,6 @@
 ---
 name: memory-maintain
-description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Run on demand, when the store feels noisy or the banner shows needs_review documents.
+description: Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Run on demand, when the store feels noisy or the banner shows needs_review documents or a pending glossary sweep.
 harness: universal
 ---
 
@@ -10,8 +10,9 @@ Keep the typed learning store healthy: resolve `needs_review` documents, merge
 duplicates, prune stale content, correct contradicted claims. The store schema
 and category map live in `tasks/solutions/README.md`.
 
-Run it on demand: when the session banner counts `needs_review` documents, when
-retrieval keeps returning near-duplicates, or after a burst of `/learn` writes.
+Run it on demand: when the session banner counts `needs_review` documents or a
+pending glossary sweep, when retrieval keeps returning near-duplicates, or after
+a burst of `/learn` writes.
 Each run does Phase 0 when `tasks/concepts.md` asks for it, then Phases 1–4.
 An absent or empty store with no pending glossary marker has nothing to do:
 say so in one line and stop.

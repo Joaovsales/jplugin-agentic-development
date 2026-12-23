@@ -1842,11 +1842,12 @@ TIDY_SKILL=.claude/skills/tidy/SKILL.md
 shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
 assert_file_not_contains .agents/skills/wrap-up-session/SKILL.md 'Shortcut ledger' \
   "shortcuts: wrap-up prints no ledger"
-assert_contains "$shortcuts_row" "(#|//|--|/\\*|<!--) ?TODO\\(shortcut\\):" \
+ledger="$(grep -F 'grep -rnE' "$TIDY_SKILL" | grep -F 'TODO\(shortcut\):')"
+assert_contains "$ledger" "(#|//|--|/\\*|<!--) ?TODO\\(shortcut\\):" \
   "shortcuts: the ledger pattern matches #, //, --, /* and <!-- prefixes"
 # The samples run through the pattern the check actually runs. They are built
 # from a variable so this file never becomes a ledger row itself.
-pattern="$(printf '%s' "$shortcuts_row" | sed -n "s/.*grep -rnE '\([^']*\)'.*/\1/p")"
+pattern="$(printf '%s' "$ledger" | sed -n "s/.*grep -rnE '\([^']*\)'.*/\1/p")"
 tag='TODO(shortcut):'
 for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
   hit="$(printf '%s\n' "$marker" | grep -cE "$pattern" || true)"
@@ -1854,6 +1855,8 @@ for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
 done
 assert_eq "0" "$(printf 'a `%s` marker in prose\n' "$tag" | grep -cE "$pattern" || true)" \
   "shortcuts: a marker mentioned in prose is not a ledger row"
+assert_eq "4" "$(printf '%s' "$shortcuts_row" | awk -F'|' '{print NF-1}')" \
+  "shortcuts: the table row keeps its three cells (the pattern lives in the notes)"
 assert_contains "$shortcuts_row" '`no-trigger`' \
   "shortcuts: /tidy's shortcuts check reports no-trigger markers"
 assert_contains "$shortcuts_row" 'Tier 1' \
@@ -2271,7 +2274,7 @@ assert_prose_contains .agents/skills/build/references/resume.md '`Dispatched` li
   "stall: Dispatched lines are not attempts"
 DEBUG_STALL="$(section_body .agents/skills/debug/SKILL.md "### When the evidence stops changing" '^##' | tr -s '[:space:]' ' ')"
 for needle in "\`/build\` § *When the evidence stops changing* applies here as written" \
-  "Write each \`> Tried:\` line into the bug document's investigation narrative" \
+  "Dead ends worth keeping go into the bug document's narrative once the fix lands" \
   "Ask the user instead of resetting when the evidence points at the design"; do
   assert_contains "$DEBUG_STALL" "$needle" "stall: /debug § When the evidence stops changing says '$needle'"
 done
@@ -2388,7 +2391,7 @@ assert_contains "$DEBUG_PRELUDE" 'state the reproduction, the cause you picked w
 assert_contains "$DEBUG_PRELUDE" 're-run the prelude with the new information' \
   "lean debug: a redirect re-runs the prelude"
 assert_contains "$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ' | tr -s '[:space:]' ' ')" \
-  'Several root causes are fixed one at a time, each with its own bug document' \
+  'Several root causes are fixed one at a time, each with its own verification' \
   "lean debug: Phase 4 fixes several root causes one at a time"
 DEBUG_P5="$(section_body .agents/skills/debug/SKILL.md "## Phase 5 — Report" '^## ' | tr -s '[:space:]' ' ')"
 for item in 'the root cause, with its `file:line`' 'the fix and the files changed' \

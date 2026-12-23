@@ -28,8 +28,8 @@ works spec → plan → build. The work type is one of:
 
 Every acceptance criterion in the brief needs a test that passes when you return; you
 choose whether the test or the code comes first. The criteria the brief marks `Test first`
-run through `/tdd`: a failing test first, then the implementation, then refactor. Stay inside the slice's Surface; when you must touch a file
-outside it, keep going and report `[SURFACE] +<path> | reason: <one sentence>`. You own the
+run through `/tdd`: a failing test first, then the implementation, then refactor. A slice dispatched in parallel stays inside its Surface, which keeps it disjoint from
+the others; report any file you touch outside it as `[SURFACE] +<path> | reason: <one sentence>`. You own the
 code you touch (`AGENTS.md` § *Changing Code*): improve it as you go, and list every change
 you made beyond the brief in your report.
 

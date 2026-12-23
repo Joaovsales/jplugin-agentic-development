@@ -210,6 +210,18 @@ startup "$N"
 assert_contains "$output" "No learning store yet" \
   "M3: storeless repo gets the bootstrap line"
 
+# --- #671: a pending glossary sweep is named, since nothing else runs it -------
+G="$(fixture_repo)"
+mkdir -p "$G/tasks"
+printf '# Concepts\n\n> Sweep: pending\n' > "$G/tasks/concepts.md"
+startup "$G"
+assert_contains "$output" "Glossary sweep pending in tasks/concepts.md — /memory-maintain fills it once" \
+  "glossary: a pending sweep marker gets one banner line"
+printf '# Concepts\n\n> Sweep: done 2026-12-23\n' > "$G/tasks/concepts.md"
+startup "$G"
+assert_not_contains "$output" "Glossary sweep pending" \
+  "glossary: a finished sweep prints nothing"
+
 # --- No maintenance nudge: /memory-maintain runs on demand ----------------
 H="$(fixture_repo)"
 mkdir -p "$H/tasks/solutions/patterns"
