@@ -99,7 +99,7 @@ When the bug cannot be reproduced, ask for more context. Unattended on a `routin
 paths. In the session, run the bug through `/tdd`: write the test that exhibits it, run it, and
 read the failure (it must be the reported symptom), then fix the root cause and run the test green. A delegated fix (Builder tier, `debug` work type, the same
 brief plus the root cause and reproduction) spells out the same order: the failing test and its red output first, the fix after; its report shows
-both runs. Name the test on the bug document's `**Regression test**:` line. For a `/perf`
+both runs. Name the test on the bug document's `**Regression test**:` line when there is one. For a `/perf`
 baseline, a test that fails at the baseline is the failing proof when one can exhibit the
 slowness; otherwise the baseline measurement is, and the `**Regression test**:` line names the
 baseline command and its file under `tasks/perf/`. When no automated
