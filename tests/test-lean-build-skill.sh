@@ -129,14 +129,8 @@ done
 assert_false "AC4: there are exactly six unconditional rules" -- bash -c "printf '%s' \"\$1\" | grep -q '7\\. '" _ "$RULES"
 
 # --- AC5: the word limits ------------------------------------------------------
-# The spec's measure is GNU `wc -w` in the C locale: a whitespace-separated token
-# is a word when it holds a printable ASCII character, so a standalone `§` or `—`
-# is not. Counted here in Python, because uutils `wc` (Ubuntu 26.04 runners)
-# counts every token and would move the limit with the host.
-count_words() {
-  "$TEST_PYTHON" -c 'import re, sys
-print(sum(1 for p in sys.argv[1:] for w in open(p, encoding="utf-8").read().split() if re.search("[!-~]", w)))' "$@"
-}
+# The spec's measure is GNU `wc -w` in the C locale (tests/word-count.sh).
+. "$(dirname "$0")/word-count.sh"
 words="$(count_words "$SKILL")"
 assert_true "AC5: SKILL.md is at most 3,500 words ($words)" test "$words" -le 3500
 total="$(count_words "$SKILL" "$REFS"/*.md)"
