@@ -2010,8 +2010,8 @@ for rb in .claude/deployments/*.md; do
   assert_eq "1" "$(printf '%s\n' "$front" | grep -cx "name: $(basename "$rb" .md)")" \
     "closure deploy: $rb's name matches its filename stem"
 done
-assert_eq "true" "$([ "$runbooks" -gt 0 ] && echo true || echo false)" \
-  "closure deploy: .claude/deployments/ ships at least one runbook (non-vacuity)"
+assert_true "closure deploy: .claude/deployments/ ships at least one runbook (non-vacuity)" \
+  -- [ "$runbooks" -gt 0 ]
 
 # --- closure record: record-closure and mark-draft are described, and the ---
 # Done report carries a Closure line. specs/quality-receipt-closure.md AC13.
