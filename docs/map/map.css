@@ -89,7 +89,8 @@ details.grp{border-top:1px solid var(--line)}details.grp summary{display:flex;ju
 #list{position:fixed;inset:64px 0 0;overflow:auto;padding:0 max(16px,2vw) 24px;display:none}
 body.list #list{display:block}
 body.list #scene,body.list #labels{display:none}
-body.list #panel,body.list #dock,body.list #hint{display:none}
+body.list:not(.detail) #panel,body.list #dock,body.list #hint{display:none}
+@media(min-width:901px){body.list.detail #list{right:calc(min(400px,100vw - 32px) + 16px)}}
 #list .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 #list section{background:#0a0f22;border:1px solid var(--line);border-radius:12px;padding:14px}
 #list h2{font-size:20px;margin-bottom:4px}

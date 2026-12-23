@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SKILLS = ".agents/skills"
@@ -60,9 +61,8 @@ FOLDERS = [
     ("mods/", "Claude Code mods (session-viz)"), ("project-template/", "What /sync installs downstream"),
     ("scripts/", "Release, render and migration scripts"), ("codex/", "Codex adapter"), ("config/", "Agent policy"),
 ]
-EXTRA = ["AGENTS.md", "README.md", "hooks/hooks.json", "docs/task-tracking.md", "docs/conventions.md"]
+EXTRA = ["AGENTS.md", "README.md", "hooks/hooks.json", "docs/task-tracking.md"]
 TEXT = (".md", ".py", ".sh", ".json", ".toml", ".yml", ".yaml", ".css", ".txt", ".js", ".html")
-
 
 
 def word_count(text):
@@ -83,8 +83,9 @@ def owner(path):
 
 
 def tracked_files(repo):
+    """Every tracked file; the build reads nothing else, so it cannot publish a private one."""
     out = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], check=True, capture_output=True).stdout
-    return [path for path in out.decode("utf-8").split("\0") if path]
+    return [path for path in out.decode("utf-8").split("\0") if (repo / path).is_file()]
 
 
 def openable(path):
@@ -135,11 +136,15 @@ def read_skills(contents, paths, skill_names, skill_calls):
     return skills
 
 
-def read_lanes(repo):
+def read_lanes(repo, tracked):
     registry = repo / SKILLS / "task-registry"
     sys.path.insert(0, str(registry / "scripts"))
     from registry.lanes import load_catalogue
-    catalogue = load_catalogue(str(registry / "lanes"))
+    with tempfile.TemporaryDirectory() as lanes_dir:  # load_catalogue reads a whole folder
+        for path in tracked:
+            if path.startswith(f"{SKILLS}/task-registry/lanes/"):
+                shutil.copy(repo / path, lanes_dir)
+        catalogue = load_catalogue(lanes_dir)
     lanes = []
     for name in catalogue.names:
         lane = catalogue.lane(name)
@@ -167,7 +172,7 @@ def place(skill_names):
 def build(repo):
     """(map data, file texts) for the repository at `repo`."""
     tracked = tracked_files(repo)
-    paths = sorted(path for path in tracked if openable(path) and (repo / path).is_file())
+    paths = sorted(path for path in tracked if openable(path))
     sizes = {path: (repo / path).stat().st_size for path in paths}
     contents = {path: (repo / path).read_text(encoding="utf-8", errors="replace")
                 for path in paths if sizes[path] <= MAX_FILE}
@@ -183,7 +188,7 @@ def build(repo):
         "version": json.loads((repo / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
         "phases": phases, "rings": rings,
         "core": {"skills": CORE_SKILLS, "files": [path for path in paths if owner(path) == "core"]},
-        "skills": skills, "lanes": read_lanes(repo),
+        "skills": skills, "lanes": read_lanes(repo, tracked),
         "stores": [{"path": path, "role": role, "about": about,
                     "users": [name for name in skill_names if path in texts[name]]} for path, role, about in STORES],
         "folders": [{"path": path, "role": role, "files": sum(name.startswith(path) for name in tracked)}
@@ -193,13 +198,22 @@ def build(repo):
     return data, contents
 
 
+def copy_page(repo, out):
+    out.mkdir(parents=True, exist_ok=True)
+    for path in tracked_files(repo):
+        if path.startswith("docs/map/"):
+            target = out / path[len("docs/map/"):]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(repo / path, target)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build the Jplugin star map as a static site.")
     parser.add_argument("out", type=Path, help="folder to write the site into")
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args()
     data, contents = build(args.repo)
-    shutil.copytree(args.repo / "docs/map", args.out, dirs_exist_ok=True)
+    copy_page(args.repo, args.out)
     for name, value in (("map-data.json", data), ("map-files.json", contents)):
         (args.out / name).write_text(json.dumps(value, separators=(",", ":")), encoding="utf-8")
     print(f"map: {len(data['skills'])} skills, {len(data['lanes'])} lanes, {len(contents)} files -> {args.out}")

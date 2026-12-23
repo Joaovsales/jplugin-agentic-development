@@ -46,17 +46,23 @@ cp -R "$REPO_ROOT/docs/map" "$TMP/repo/docs/map"
 cp -R "$REPO_ROOT/.agents/skills/task-registry" "$TMP/repo/.agents/skills/task-registry"
 cp "$REPO_ROOT/.claude-plugin/plugin.json" "$TMP/repo/.claude-plugin/plugin.json"
 printf -- '---\nname: newcomer\ndescription: New here.\n---\nRun /task-registry.\n' > "$TMP/repo/.agents/skills/newcomer/SKILL.md"
-printf 'secret\n' > "$TMP/repo/.agents/skills/newcomer/untracked.md"
+printf '# Agent Instructions\n' > "$TMP/repo/AGENTS.md"
+"$TEST_PYTHON" -c 'print("big " * 40000)' > "$TMP/repo/.agents/skills/newcomer/big.md"
 git -C "$TMP/repo" init -q
 git -C "$TMP/repo" add -A
-git -C "$TMP/repo" rm -q --cached .agents/skills/newcomer/untracked.md
 git -C "$TMP/repo" -c user.name=t -c user.email=t@example.com commit -qm fixture
+for private in .agents/skills/newcomer docs/map .agents/skills/task-registry/lanes; do
+  printf 'private-notes\n' > "$TMP/repo/$private/private-notes.md"
+done
 run "$TEST_PYTHON" "$BUILD" "$TMP/small" --repo "$TMP/repo"
 assert_exit 0 "small: a repository without the placed skills still builds"
 assert_contains "$output" "/build is placed in scripts/build-map.py but no longer exists" "small: a removed skill is named"
 assert_eq "['newcomer']" "$(ask "$TMP/small" 'd["rings"][-1]["skills"]')" "small: an unplaced skill lands in the Toolkit"
 assert_eq "['task-registry']" "$(ask "$TMP/small" 'd["skills"]["newcomer"]["calls"]')" "small: a /skill mention becomes a link"
-assert_eq "False" "$(ask "$TMP/small" 'any("untracked" in p for p in f)')" "small: an untracked file is never embedded"
+assert_eq "" "$(grep -rl 'private-notes' "$TMP/small"; find "$TMP/small" -name 'private-notes*')" \
+  "small: an untracked file is never copied, embedded or named"
+assert_eq "(True, False)" "$(ask "$TMP/small" 'tuple(".agents/skills/newcomer/big.md" in x for x in (d["skills"]["newcomer"]["files"], f))')" \
+  "small: a file over the size limit is listed without its text"
 
 begin_case "browser: the page shows the generated data"
 PY="${PLAN_PAGE_PYTHON:-$TEST_PYTHON}"
@@ -74,6 +80,9 @@ fi
 run "$PY" "$FIX/check_page.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "browser: the page passes"
 assert_contains "$output" " 0 problems" "browser: it was checked"
+
+run "$PY" "$FIX/check_page.py" "$TMP/small" ${BROWSER[@]+"${BROWSER[@]}"}
+assert_exit 0 "browser: a file over the size limit says so"
 
 # sabotage: a page that drops a skill fails the check
 cp -R "$TMP/site" "$TMP/broken"

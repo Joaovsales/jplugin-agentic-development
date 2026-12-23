@@ -12,13 +12,14 @@ const rel = p => p.startsWith(SK) ? p.slice(SK.length) : p;
 
 async function loadFiles() {
   if (FILES) return FILES;
-  if (!filesP) filesP = (async () => {
+  filesP ||= (async () => {
     const r = await fetch('map-files.json');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const rd = r.body.getReader(); const parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('tmeta').textContent = `loading ${(got / 1048576).toFixed(1)} MB`; }
     const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
     FILES = JSON.parse(new TextDecoder().decode(buf)); return FILES;
-  })();
+  })().catch(e => { filesP = null; throw e; }); // a later click tries again
   return filesP;
 }
 
@@ -91,9 +92,9 @@ function hubPanel(h) {
 function corePanel() {
   const by = g => D.core.files.filter(g);
   P.innerHTML = `<p class="kicker">The sun</p><h2>Core</h2><p>What every skill leans on: the agent instructions, shared contracts, session hooks, the task registry, and the stores the phases write to.</p>
-  ${[['Instructions', by(p => !p.includes('/') || p.startsWith('docs/')).map(fileRow)],
+  ${[['Instructions', by(p => !p.includes('/') || p.startsWith('docs/')).map(p => fileRow(p))],
      ['Shared references', by(p => p.startsWith('.agents/references/')).map(p => fileRow(p, '.agents/references/'))],
-     ['Hooks', by(p => p.includes('hooks')).map(fileRow)],
+     ['Hooks', by(p => p.includes('hooks')).map(p => fileRow(p))],
      ['Task registry', [skillRow('task-registry')]],
      ['Stores', D.stores.map(s => `<button class="row" data-store="${esc(s.path)}"><b>${esc(s.path)}</b><i>${s.users.length} skills</i><small>${esc(s.role)}</small></button>`)],
      ['CI', by(p => p.startsWith('.github/')).map(p => fileRow(p, '.github/workflows/'))],
@@ -112,7 +113,7 @@ function skillPanel(s) {
   ${(lanesVia[s] || []).length ? `<h3>Reached from these lanes</h3><p class="note">Not a lane step itself, but a skill on the lane calls or mentions it (${esc(k.calledBy.filter(c => D.lanes.some(l => l.chain.includes(c))).map(c => '/' + c).join(', '))}).</p><div class="chips">${lanesVia[s].map(laneChip).join('')}</div>` : ''}
   <h3>Calls or mentions</h3>${sChips(k.calls)}<h3>Called or mentioned by</h3>${sChips(k.calledBy)}
   ${stores.length ? `<h3>Writes or reads</h3><div class="chips">${stores.map(x => `<button class="chip" data-store="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
-  <h3>Files</h3><div class="rows">${k.files.map(fileRow).join('')}</div>`;
+  <h3>Files</h3><div class="rows">${k.files.map(p => fileRow(p)).join('')}</div>`;
 }
 function lanePanel(n) {
   const l = D.lanes.find(x => x.name === n), c = laneColor[n], st = laneStart(l);
@@ -146,6 +147,8 @@ function render() {
   P.scrollTop = 0; crumbs(); laneBar(); decoBar();
 }
 function crumbs() {
+  // the list view shows the panel only while something is selected
+  document.body.classList.toggle('detail', !!(state.focus || state.lane || state.view || state.simp || state.tour));
   const c = [['Map', 'home']];
   const f = state.focus;
   if (f) { const h = f.t === 'hub' ? f.h : hubOf[f.s]; c.push([h.name, 'hub:' + h.id]); if (f.t === 'skill') c.push(['/' + f.s, 'skill:' + f.s]); }
@@ -184,8 +187,8 @@ $('tcopy').onclick = () => navigator.clipboard?.writeText($('tpath').textContent
 function listView() {
   const sec = h => `<section><h2>${esc(h.name)}</h2><p>${esc(h.blurb)}</p>${h.skills.map(skillRow).join('')}</section>`;
   $('list').innerHTML = `<h2 style="margin:8px 0 12px">Phases</h2><div class="grid">${D.phases.map(sec).join('')}</div>
-  <h2 style="margin:24px 0 12px">Outer ring and core</h2><div class="grid">${D.rings.map(sec).join('')}<section><h2>Core</h2><p>Instructions, references, hooks and CI</p>${D.core.skills.map(skillRow).join('')}${D.core.files.map(fileRow).join('')}</section></div>
-  <h2 style="margin:24px 0 12px">Lanes</h2><div class="grid">${D.lanes.map(l => `<section style="border-color:${laneColor[l.name]}"><h2>${esc(l.name)}</h2><p>${esc(GROUPS.find(g => g[0] === l.kind)[1])}</p>${stepList(l)}</section>`).join('')}</div>`;
+  <h2 style="margin:24px 0 12px">Outer ring and core</h2><div class="grid">${D.rings.map(sec).join('')}<section><h2>Core</h2><p>Instructions, references, hooks and CI</p>${D.core.skills.map(skillRow).join('')}${D.core.files.map(p => fileRow(p)).join('')}</section></div>
+  <h2 style="margin:24px 0 12px">Lanes</h2><div class="grid">${D.lanes.map(l => `<section style="border-color:${laneColor[l.name]}"><h2><button class="lk" data-lane="${esc(l.name)}">${esc(l.name)}</button></h2><p>${esc(GROUPS.find(g => g[0] === l.kind)[1])}</p>${stepList(l)}</section>`).join('')}</div>`;
 }
 
 /* ---------- 3D ---------- */
@@ -459,7 +462,7 @@ function setPiecesV2() {
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4, len = ringR - 2.4 - .5, sp = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, len, 8), dark); sp.position.set(Math.cos(a) * (2.4 + len / 2), 0, Math.sin(a) * (2.4 + len / 2)); sp.rotation.set(0, -a, Math.PI / 2); st.add(sp);
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .5, 12), metal); collar.position.set(Math.cos(a) * 2.55, 0, Math.sin(a) * 2.55); collar.rotation.set(0, -a, Math.PI / 2); st.add(collar); }
   const truss = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, 30), dark); truss.position.y = -4.4; st.add(truss);
-  for (const z of [-1, 1]) for (const yo of [-1.4, 1.4]) { const w = new THREE.Group(); const frame = new THREE.Mesh(new THREE.BoxGeometry(12.4, .26, 3.6), dark); const pn = new THREE.Mesh(new THREE.BoxGeometry(12, .3, 3.2), cells); w.add(frame, pn); w.position.set(0, -4.4 + yo * 0, z * 13 + yo * 2.2); w.rotation.x = .25 * z; st.add(w); }
+  for (const z of [-1, 1]) for (const yo of [-1.4, 1.4]) { const w = new THREE.Group(); const frame = new THREE.Mesh(new THREE.BoxGeometry(12.4, .26, 3.6), dark); const pn = new THREE.Mesh(new THREE.BoxGeometry(12, .3, 3.2), cells); w.add(frame, pn); w.position.set(0, -4.4, z * 13 + yo * 2.2); w.rotation.x = .25 * z; st.add(w); }
   const rad = new THREE.Mesh(new THREE.BoxGeometry(.12, 3.5, 6), new THREE.MeshStandardMaterial({ color: 0xeef1f6, roughness: .9 })); rad.position.set(0, -7, 0); st.add(rad);
   const navR = glow('#ff4d5e', 3, .9), navG = glow('#4dff9e', 3, .9); navR.position.set(0, -4.4, -19.5); navG.position.set(0, -4.4, 19.5); st.add(navR, navG);
   const strobe = glow('#ffffff', 5, 1); strobe.position.y = 7.8; st.add(strobe);
@@ -696,6 +699,7 @@ function go(a, fromBack) {
   if (!fromBack && a !== here()) { hist.push(here()); if (hist.length > 50) hist.shift(); }
   const [t, v] = a.split(':');
   idle = 0;
+  if (state.tour) { leaveTour(); state.lane = null; }
   if (t !== 'view') { state.view = null; state.store = null; }
   if (t === 'view') { state.focus = null; state.lane = null; state.view = v; }
   else if (t === 'home') { state.focus = null; state.lane = null; flyHome(); }
@@ -716,7 +720,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.file) openFile(d.file);
   else if (d.crumb) go(d.crumb);
-  else if (d.lane) { endTour(); go('lane:' + d.lane); }
+  else if (d.lane) go('lane:' + d.lane);
   else if (d.skill) { if (b.closest('#term')) $('term').classList.remove('on'); go('skill:' + d.skill); }
   else if (d.hub) go('hub:' + d.hub);
 });
@@ -726,7 +730,7 @@ addEventListener('keydown', e => {
   if (state.tour) return endTour();
   if (hist.length) back(); else if (state.focus || state.lane || state.view) go('home');
 });
-$('simp').onclick = () => { state.simp = !state.simp; $('simp').setAttribute('aria-pressed', state.simp); if (state.simp) { state.focus = null; state.lane = null; flyHome(); } render(); paint(); };
+$('simp').onclick = () => { leaveTour(); state.simp = !state.simp; $('simp').setAttribute('aria-pressed', state.simp); if (state.simp) { state.focus = null; state.lane = null; flyHome(); } render(); paint(); };
 $('view').onclick = () => { const on = !document.body.classList.contains('list'); document.body.classList.toggle('list', on); $('view').setAttribute('aria-pressed', on); $('view').textContent = on ? '3D' : 'List'; if (on) listView(); };
 
 /* ---------- tour ---------- */
@@ -748,7 +752,8 @@ function tourStep() {
   P.querySelectorAll('[data-tour]').forEach(b => b.onclick = () => { T.i = +b.dataset.tour; tourStep(); });
   crumbs();
 }
-function endTour() { if (!state.tour) return; state.tour = null; $('tour').setAttribute('aria-pressed', 'false'); render(); paint(); }
+function leaveTour() { state.tour = null; $('tour').setAttribute('aria-pressed', 'false'); }
+function endTour() { leaveTour(); render(); paint(); }
 $('tour').onclick = () => { if (state.tour) return endTour(); $('tour').setAttribute('aria-pressed', 'true'); if (document.body.classList.contains('list')) $('view').click(); startTour(); };
 
 /* ---------- boot ---------- */

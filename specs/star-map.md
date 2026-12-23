@@ -42,7 +42,7 @@ The `map` workflow builds and deploys the site to GitHub Pages on every push to
 - A skill nobody placed lands in the Toolkit; a placed skill that was removed is
   dropped with a line on stderr. Neither fails the build, so a skill change never
   has to touch the map.
-- An untracked file is never read, so a local build cannot embed a private one.
+- Only tracked files are read or copied, so a local build cannot publish a private one.
 - A file over 120 KB is listed without its text, and the page links to GitHub.
 - Without WebGL or three.js (a blocked CDN), the page opens its list view.
 - A Pages site of a public, personally owned repository is public. Private Pages
@@ -62,5 +62,5 @@ The `map` workflow builds and deploys the site to GitHub Pages on every push to
 
 - AC1: building this repository puts every skill in exactly one place and every lane on the map, and embeds nothing from `tasks/`.
 - AC2: an unplaced skill lands in the Toolkit, a removed one is named on stderr, and both builds exit 0.
-- AC3: an untracked file is never embedded.
-- AC4: with every other host blocked, the page lists every skill and lane, opens a file, and raises no page error.
+- AC3: an untracked file is never copied, embedded or named, wherever it sits.
+- AC4: with every other host blocked, the page lists every skill and lane, opens a skill, the tour and a file, and raises no page error; a file over the size limit says so.
