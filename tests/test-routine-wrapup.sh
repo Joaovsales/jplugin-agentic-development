@@ -48,19 +48,15 @@ for tree in .agents; do
   assert_not_contains "$step75" "gh_pr.py create" \
     "AC7: $tree Step 7.5 points at the procedure instead of restating it"
 
-  # --- AC6: --draft iff the routine is plan ----------------------------------
-  assert_prose_contains "$r" "routine_branch.py" \
-    "AC6: $tree/wrap-up-session reads the routine from the branch with the shared parser"
-  assert_prose_contains "$f" "--draft" \
-    "AC6: $tree/wrap-up-session names the draft flag"
-  assert_prose_contains "$r" "when and only when the routine is \`plan\`" \
-    "AC6: $tree states --draft is passed when AND ONLY WHEN the routine is plan"
-
-  # --- AC6: issue linkage in the body, closure on merge ----------------------
-  assert_prose_contains "$r" "Closes #N" \
+  # --- the caller owns the PR's shape (specs/routine-agnostic.md D19) --------
+  assert_prose_contains "$f" "The caller owns the PR's shape; wrap-up reads no branch name." \
+    "D19: $tree/wrap-up-session takes title, linkage and draft flag from its caller"
+  assert_prose_contains "$f" "or \`--draft\` and \`Refs #N\` on the \`plan\` lane" \
+    "AC6: $tree opens a draft with Refs #N for the plan lane alone"
+  assert_prose_contains "$f" "\`/go\` hands over \`Closes #N\` for the issue it was given" \
     "AC6: $tree states the body carries Closes #N"
-  assert_prose_contains "$r" "Refs #N" \
-    "AC6: $tree states plan's body carries Refs #N instead"
+  assert_file_not_matches "$f" 'routine/|routine_branch' \
+    "D19: $tree/wrap-up-session names no routine branch or branch parser"
 
   # --- AC6: a multi-issue list must repeat the keyword per issue -------------
   # GitHub binds a closing keyword to the ONE reference that immediately
@@ -94,17 +90,6 @@ for tree in .agents; do
     "AC6: $tree/wrap-up-session never closes an issue itself"
   assert_file_not_matches "$r" "gh issue" \
     "AC6: $tree routines.md never closes an issue itself"
-
-  # --- AC7: a branch outside routine/ keeps today's behavior -----------------
-  assert_prose_contains "$r" "outside the \`routine/\` namespace" \
-    "AC7: $tree names the non-routine case explicitly"
-  assert_prose_contains "$r" "exactly as it does today" \
-    "AC7: $tree states a non-routine branch keeps today's behavior"
-
-  # --- the bad-link edge case: report loudly, still open the PR ---------------
-  # A routine branch whose issue is missing must not discard the session's work.
-  assert_prose_contains "$r" "open the PR anyway" \
-    "Edge: $tree opens the PR even when the issue link is bad"
 
   # --- AC11: an unattended run that produces no PR is never SILENT -----------
   # R4 as written ("every session ends in a PR") is false today and this does not
@@ -171,20 +156,21 @@ for tree in .agents; do
   # specs/github-rest-in-sandboxes.md AC11: no `gh pr` anywhere in the four
   # wrap-up documents -- every such subcommand is GraphQL and fails in the
   # cloud sandbox, so a form that creeps back in is a PR that cannot open there.
-  for doc in "$f" "$ca" "$r" "$tree/skills/task-registry/routine-prompts/README.md"; do
+  for doc in "$f" "$ca" "$r"; do
     assert_file_not_matches "$doc" 'gh pr([^a-z_]|$)' \
       "AC11 (REST): $doc names no gh pr subcommand"
   done
   assert_file_contains "$tree/skills/wrap-up-session/scripts/pr_linkage.py" 'gh_pr.py create' \
     "AC11 (REST): $tree pr_linkage.py's docstring names gh_pr.py create as the step it precedes"
 
-  # The scope test is the parser, not the prefix: `routine/plna/90-x` matches
-  # `routine/` and belongs to no routine.
+  # Unattended is known only from the prompt or the caller (specs/routine-agnostic.md D16).
   unattended="$(awk '/^### Unattended detection/{f=1;next} f&&/^##/{exit} f' "$r")"
   assert_contains "$terminal" "Unattended detection" \
     "AC11: $tree's assertion points at the unattended-detection rule"
-  assert_contains "$unattended" "routine_branch.py" \
-    "AC11: $tree decides 'is this a routine branch' with the parser that owns the format"
+  assert_contains "$unattended" "only when its prompt says nobody is watching, or its caller declares it" \
+    "D16: $tree knows a run is unattended only from its prompt or its caller"
+  assert_not_contains "$unattended" "branch is a routine branch" \
+    "D16: $tree reads no branch name to decide"
 
   # --- the contract document is reachable from the skill that implements it ---
   assert_file_contains "$f" "references/routines.md" \
@@ -235,7 +221,7 @@ simplify_steps="$(awk 'index($0, "### `simplify` — steps") == 1 {f=1; next} f 
 assert_contains "$simplify_steps" "simplify.md" "simplify: the steps section points to its lane file"
 assert_contains "$(printf '%s' "$simplify_steps" | tr -s '[:space:]' ' ')" "**replaces spine steps 1–3**" \
   "simplify: the weekly entry replaces select, claim and branch"
-assert_file_matches "$r" '^\| `routine/simplify/<YYYYMMDD>-sweep` \| none \|.*`Closes #N` per fixed `simplify` issue' \
-  "simplify: the weekly branch is ready and closes the issues it fixed"
+assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "\`/make-it-simpler --weekly\` hands over \`refactor(simplify): week of <YYYY-MM-DD>\` and \`Closes #N\` per fixed issue" \
+  "simplify: the weekly PR is ready and closes the issues it fixed"
 
 finish

@@ -200,7 +200,6 @@ assert_true "GoLanes: the improve lane's cues carry 'add', so the label is what 
 GO_INVOCATION='(^|[^A-Za-z0-9_/.-])/go([^A-Za-z0-9_/-]|$)'
 HOST_ROOTS=".agents/skills/sweep .claude/skills/tidy .agents/skills/yolo .agents/skills/auto-push
   .agents/skills/wrap-up-session/references .agents/skills/task-registry/lanes
-  .agents/skills/task-registry/routine-prompts
   .agents/hooks"
 # A negative sweep passes on nothing if a root moved or the regex is dead, so
 # every root is asserted present and the skill's own file is the positive

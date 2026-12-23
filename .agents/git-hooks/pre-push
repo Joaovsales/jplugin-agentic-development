@@ -30,8 +30,8 @@ PUSH_REFS=$(cat)
 PUSH_REMOTE_URL="${2:-}"
 
 # ── Unattended scan — blocks, and runs before the kill switch ────────────────
-# A push of a `routine/` branch, or one a caller declares unattended with
-# UNATTENDED_SCAN=1 (/yolo, /auto-push, an unattended /wrap-up-session), runs the
+# A push a caller declares unattended with UNATTENDED_SCAN=1 (/yolo,
+# /auto-push, an unattended /wrap-up-session) runs the
 # deterministic ruleset over what the push adds and the session transcript.
 # specs/unattended-scan.md is the contract. It runs before SKIP_PREPUSH because an
 # unattended agent can set an environment variable; `git push --no-verify` stays
@@ -50,12 +50,7 @@ INSTALLED_SCAN="$(cd "$(dirname "$0")" && pwd)/jplugin"
 unattended_scan() {
   _local_ref="$1"; _local_sha="$2"; _remote_ref="$3"; _remote_sha="$4"
   case "$_local_sha" in *[!0]*) ;; *) return 0 ;; esac   # branch deletion
-  if [ "${UNATTENDED_SCAN:-0}" != "1" ]; then
-    case "$_local_ref $_remote_ref" in
-      refs/heads/routine/*|*" refs/heads/routine/"*) ;;
-      *) return 0 ;;
-    esac
-  fi
+  [ "${UNATTENDED_SCAN:-0}" = "1" ] || return 0
   # The negotiated remote tip anchors an update. A new ref queries fully
   # qualified base refs on that same server once; local refs establish no trust.
   _anchor="$_remote_sha"

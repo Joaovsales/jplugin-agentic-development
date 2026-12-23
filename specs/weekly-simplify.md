@@ -3,9 +3,7 @@ implementation_paths:
   - .agents/skills/make-it-simpler/**
   - .agents/skills/task-registry/lanes/simplify.md
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/skills/task-registry/routine-prompts/**
   - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/wrap-up-session/scripts/routine_branch.py
   - .claude/skills/tidy/SKILL.md
   - docs/task-tracking.md
   - AGENTS.md
@@ -47,13 +45,13 @@ cloud run, and its mechanical checks were already suite tests.
 | D4 | One batched PR; diff stats split code / tests / skill prose / other; no spec, plan or filed issue; nothing clears the bar → no PR; an earlier PR still open is carried forward by cherry-pick into the new branch and closed, because merging the default branch into it would put the week's other work under the unattended scan | settled |
 | D5 | `/quality-gate` and `/wrap-up-session` still run; the reviewer drops a finding with no reproduction | settled |
 | D6 | The `tidy` routine, its lane and its prompt are deleted; `/tidy` stays a hand-run skill | settled |
-| D7 | The `simplify` lane keeps its label selector, so downstream configurations still load; its chain loses `/plan` and `/build` | settled |
+| D7 | The `simplify` lane keeps the `simplify` label among its cues (specs/routine-agnostic.md D12); its chain loses `/plan` and `/build` | settled |
 | D8 | `/wrap-up-session`'s session file and run-ledger record still land: every session writes them and cost tracking reads them | settled |
 
 ## Acceptance Criteria
 
 1. `/make-it-simpler` is its `SKILL.md` alone: no ranking script and no reference pages.
 2. `task-registry lanes simplify` prints the chain `/make-it-simpler -> /quality-gate -> /wrap-up-session`.
-3. No `tidy` lane, routine prompt, routine-table row or `CONTRACT_ROUTINES` entry remains.
-4. The routine contract's linkage table has one simplify row, `routine/simplify/<YYYYMMDD>-sweep`, closing each fixed `simplify` issue.
+3. No `tidy` lane or routine-table row remains.
+4. `/wrap-up-session` § *Draft and linkage* gives the weekly simplify PR, titled `refactor(simplify): week of <YYYY-MM-DD>`, a `Closes #N` line per fixed `simplify` issue (specs/routine-agnostic.md replaced the `routine/simplify/<YYYYMMDD>-sweep` branch).
 5. `bash tests/run.sh` passes.

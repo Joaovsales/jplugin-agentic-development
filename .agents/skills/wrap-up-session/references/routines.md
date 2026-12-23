@@ -15,8 +15,8 @@ Where a routine *lives* is out of scope: an Orca prompt, a Docker job, a Claude
 skill, a shell script — any host works, because this document is the whole
 contract. What is emphatically **in** scope is the step list, for the reason in
 *The step ledger* below.
-The prompt each host runs is one file per routine in
-`<jplugin root>/skills/task-registry/routine-prompts/`.
+A scheduled task's prompt is the skill call itself (`/sweep --routine <lens>`,
+`/make-it-simpler --weekly`), and an issue trigger's is the front door given `#N`.
 
 ## Why there is no autonomy computation
 
@@ -57,17 +57,6 @@ work run the same steps.
 and `workflow` are producers — see *Producers* below. Consumers run on the **Builder** tier,
 producers on the **Planner** tier; cadence is the operator's call, typically
 daily for consumers and weekly for producers.
-
-### Adding a routine
-
-The branch parser is general over routine names, so a new routine never
-touches the regex — but it is not a documentation-only change either. A new
-routine is a new lane file with `routine:` set in
-`<this skill>/../task-registry/lanes/` (specs/lane-catalogue.md), plus
-`DEFAULT_KIND_PRECEDENCE` for any new selector label, this document's routine
-table, `routine_branch.CONTRACT_ROUTINES`, and the template's `[routines.skills]`
-block — each of the last three a mirror pinned to the catalogue by test. The
-regex is general; the vocabulary is not, and the vocabulary is where the work is.
 
 ## Selecting an issue
 
@@ -145,7 +134,7 @@ names it as `reclaimable`. A label with no lease comment counts from when
 the label went on. With the local provider the label alone is the claim.
 
 Every routine also excludes any issue that already has an **open linked pull
-request** — from a `routine/` branch or from a human. The wider rule is the
+request**, whoever opened it. The wider rule is the
 deliberate one: an issue with a PR open against it is being worked on, and the
 routine has nothing to add by opening a second one. That is a read rather than a
 write, and it is strictly more accurate than closing the issue on PR creation
@@ -156,29 +145,6 @@ a candidate's timeline it could not read or page to the end. An unanswerable exc
 reads as "nothing is in flight", which is indistinguishable from a clean backlog
 and re-picks every issue already under review.
 
-## The branch carries the routine and the issue
-
-`/wrap-up-session` opens the PR but runs in a later context and cannot know which
-issue the session addressed. Rather than a state file, the routine encodes both
-facts where every harness preserves them:
-
-```
-routine/<name>/<issue-number>-<slug>
-```
-
-`routine/plan/90-auxiliary-input-contract`, `routine/fix/97-recipe-morph-beats`.
-
-The `routine/` namespace exists because anchoring on bare routine names does not
-work. `feature/2024-refactor` correctly fails to match, but `fix/2024-refactor`
-**matches** and yields issue 2024 — a human branch that never opted in, silently
-linked to an unrelated issue. No human branch starts with `routine/`.
-
-Both directions live in `<this skill>/../wrap-up-session/scripts/routine_branch.py`:
-`format_routine_branch(routine, issue, slug)` creates the branch and
-`parse_routine_branch(branch)` reads it back. Routines call the formatter rather
-than building the string, so the serialization has a round-trip test. A branch
-outside the namespace yields no routine and no issue, and wrap-up behaves exactly
-as it does today — the convention is opt-in by shape.
 
 ## Issue closure happens on merge
 
@@ -249,7 +215,7 @@ ledger exists to prevent, reproduced in the document that prevents it.
 |---|---|---|
 | 1 | Read the issue the harness's trigger named with `task-registry show`; the front door routes on its labels | — |
 | 2 | Nothing to claim: one harness event starts one session | — |
-| 3 | Create the branch: `routine_branch.py format <name> <issue> <slug>` | — |
+| 3 | Work on the branch the harness started the session on | — |
 | 4 | **The routine-specific work.** See each routine below | — |
 | 5 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
 
@@ -357,11 +323,7 @@ finding's file and title so a later run **updates** the same task rather than
 minting a second one — and a docs-only PR whose body carries `Refs #N` for
 every issue in the record's *Filed* section. Never `Closes`: nothing was fixed.
 
-The branch number is a **run stamp** (`YYYYMMDD`), not an issue. The formatter
-and parser treat it as any other positive integer; `/wrap-up-session` does not
-look it up. `CONTRACT_ROUTINES` in `routine_branch.py` carries every producer's name so the
-branch formats, and the registry reads them as `routine: producer` lanes from the
-lane catalogue: it files issues, it does not pick them up.
+A producer files issues; it does not pick them up.
 
 ### Producer spine
 
@@ -370,7 +332,7 @@ Stated once, like the consumer spine, and for the same reason.
 | # | Step | Gate |
 |---|---|---|
 | 1 | `task-registry doctor` — records the destination policy the findings will take (local canonical, external issue, or publication pending). `janitor` additionally requires exactly one project-local `verify-<app>` skill: missing → loud non-zero naming `/create-verification-skill`, no branch, no PR | — |
-| 2 | Create the branch: `routine_branch.py format <name> <YYYYMMDD> sweep`. A branch that already exists is a second run the same day: loud non-zero, no second branch | — |
+| 2 | Today's `chore(sweep): <name> <YYYY-MM-DD>` PR already open: a second run the same day, loud non-zero, nothing opened | — |
 | 3 | `/sweep --routine <name>` — read the backlog, run the engine, verify, file, write the session record | **non-skippable** — the sweep is the routine's entire artifact |
 | 4 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
 
@@ -422,8 +384,7 @@ workflow` prints it. The rows are not restated here (specs/lane-catalogue.md).
 
 ## Wrap-up on a routine branch
 
-Everything the wrap-up skill does only on a `routine/` branch or for an
-unattended caller. An interactive session on an ordinary branch never reads
+Everything the wrap-up skill does only for an unattended caller. An interactive session on an ordinary branch never reads
 this section.
 
 ### Step-ledger rows
@@ -435,69 +396,20 @@ here, because a deleted row reads as a routine that never had that gate, and an
 absent gate leaves no trace in the diff a reviewer reads. Each routine's list is
 in § *Step ledger* above.
 
-### What the branch tells you
-
-A routine encodes the routine name and the issue number in the branch, under a
-reserved namespace, because wrap-up runs in a context that never saw the issue:
-
-```bash
-python3 <this skill>/../wrap-up-session/scripts/routine_branch.py parse "$(git branch --show-current)"
-```
-
-Exit 0 prints `<routine> <issue>`. **Exit 3** means the branch is **outside the
-`routine/` namespace** — no routine, no issue, and wrap-up behaves exactly as it
-does today. That is the ordinary case and not an error; the convention is opt-in
-by shape, so no existing workflow changes behavior.
-
-Treat only 3 that way. Any other non-zero code is the script failing to run, and
-reading that as "not a routine branch" is how a routine silently ships a PR with
-no `Closes #N` and no `--draft`.
-
 ### Draft and linkage
 
-| Branch | Flags | Title | Body carries |
-|---|---|---|---|
-| `routine/plan/<n>-<slug>` | `--draft` | conventional | `Refs #N` |
-| `routine/janitor/<YYYYMMDD>-sweep` | none | `chore(sweep): janitor <YYYY-MM-DD>` (`— clean` suffix when nothing was filed) | step ledger, the record path `tasks/sweeps/<YYYY-MM-DD>-janitor.md`, and `Refs #N` for **every** issue in the record's *Filed* section — never `Closes` |
-| `routine/architect/<YYYYMMDD>-sweep` | none | `chore(sweep): architect <YYYY-MM-DD>`, same suffix rule | as `janitor`, with the record at `tasks/sweeps/<YYYY-MM-DD>-architect.md` |
-| `routine/workflow/<YYYYMMDD>-sweep` | none | `chore(sweep): workflow <YYYY-MM-DD>`, same suffix rule as `janitor` | as `janitor`, with the record at `tasks/sweeps/<YYYY-MM-DD>-workflow.md`, the sessions examined and left unexamined, and the cursor position |
-| `routine/simplify/<YYYYMMDD>-sweep` | none | `refactor(simplify): week of <YYYY-MM-DD>` | `/make-it-simpler` § *PR body*, and `Closes #N` per fixed `simplify` issue |
-| any other `routine/<name>/<n>-<slug>` | none | conventional | `Closes #N` |
-| outside `routine/` | none | conventional | whatever the session warrants |
-
-A producer branch's number is a **run stamp** (`YYYYMMDD`), not an issue, and so
-is the weekly `routine/simplify/<YYYYMMDD>-sweep` branch's. A stamp is never
-looked up as one, so the "issue is missing or closed" report below does not
-apply to it; the issues a simplify PR closes are the ones its body names, and
-the issues a producer PR references are the ones the session
-record's *Filed* section lists, read from that file. When the record says
-`Filed: none`, the body carries no `Refs` line and says so.
-
-`--draft` is passed **when and only when the routine is `plan`**. A plan is a
-proposal, so it opens as a draft; every other routine ends at a ready PR because
-human review *is* the gate that the deleted policy lattice tried to compute.
-
-The body carries the linkage and the tracker closes the issue **on merge**. No
-step here closes an issue itself: that keeps the provider coupling guard intact
-so every tracker keeps working, removes "PR created but close failed" as a
-failure mode, and stops an abandoned PR from leaving a closed issue with no fix.
-`plan` uses `Refs #N` rather than `Closes #N` precisely so a merged plan leaves
-the issue open for the build that implements it.
-
-**If the branch is a routine branch but the issue is missing or closed**: report
-it loudly, non-zero, naming the issue — and **open the PR anyway**. A bad link
-must not discard the session's work.
+The caller hands wrap-up its title, linkage and draft flag:
+`/wrap-up-session` § *Draft and linkage*. Wrap-up reads no branch name.
 
 ### Unattended scan
 
-The pre-push hook scans every push of a branch under `routine/`, and every push
-made with `UNATTENDED_SCAN=1`, with `scripts/unattended_scan.py`: a fixed,
+The pre-push hook scans every push made with `UNATTENDED_SCAN=1`, and no other, with `scripts/unattended_scan.py`: a fixed,
 standard-library ruleset over the lines the push adds and the session's
 tool-call commands (`--transcript "${UNATTENDED_SCAN_TRANSCRIPT:-auto}"`). A
 high-severity hit (exit 1) or a scan that could not run (exit 2) refuses the
-push with `BLOCKED: unattended scan …`; medium hits print and pass. A branch
-outside `routine/` is scanned only when the push declares itself, so an
-unattended run (§ *Unattended detection*) pushes with `UNATTENDED_SCAN=1`.
+push with `BLOCKED: unattended scan …`; medium hits print and pass. The branch
+name says nothing, so an unattended run (§ *Unattended detection*) pushes with
+`UNATTENDED_SCAN=1`.
 `SKIP_PREPUSH=1` does not skip it. `specs/unattended-scan.md` is the contract;
 the rules, their fixtures and their known false negatives are
 `scripts/unattended-scan-rules.json`, and a project adds rules — never removes
@@ -531,24 +443,11 @@ acknowledgement or continue to the PR assertion.
 ### Unattended detection
 
 The terminal PR assertion runs on unattended runs only. A run is unattended
-when either holds:
-
-1. The branch is a routine branch. Exit 0 means yes; exit 3 means no.
-   `routine/` is a prefix, but only the parser knows which names under it are
-   real — `routine/plna/90-x` is nobody's branch, and matching the prefix
-   would read it as a routine run.
-
-   ```bash
-   python3 <this skill>/../wrap-up-session/scripts/routine_branch.py \
-     parse "$(git branch --show-current)"
-   ```
-
-2. The caller declared it. `/yolo` and `/auto-push` each carry a
-   **Terminal PR assertion — unattended** row in the override table they pass
-   to wrap-up.
-   Their branches are ordinary feature branches, so nothing about the branch name
-   says a human stopped watching; only the caller knows, so only the caller can
-   say.
+only when its prompt says nobody is watching, or its caller declares it:
+`/yolo` and `/auto-push` each carry a **Terminal PR assertion — unattended**
+row in the override table they pass to wrap-up, and `/sweep` and
+`/make-it-simpler --weekly` say so when their prompt does. No branch name says
+a human stopped watching; only the prompt or the caller knows.
 
 What that changes is stated where it applies: `/wrap-up-session` § *Quality receipt*
 (*Approving a HOLD*) and § *Terminal PR assertion*.
@@ -557,8 +456,7 @@ What that changes is stated where it applies: `/wrap-up-session` § *Quality rec
 
 | Situation | Behavior |
 |---|---|
-| Branch outside `routine/` | No routine, no issue. Wrap-up opens a PR exactly as today. Not an error. |
-| Branch inside `routine/`, issue missing or closed | Loud non-zero exit naming the issue — **and open the PR anyway**. A bad link must not discard the work. |
+| The issue the front door was given is missing or closed | Unattended: stop non-zero naming it. |
 | Issue carries two kind labels | Precedence resolves it; the routine records which label matched. |
 | Issue carries no kind label | Never selected. The routine reports the count so the gap is visible. |
 | Issue already carries the claim label | Skipped as in-flight while its lease holds; `reclaimable` once the lease lapsed with no open PR. |

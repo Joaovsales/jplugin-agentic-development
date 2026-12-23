@@ -1,6 +1,4 @@
 ---
-routine: consumer
-selects: enhancement, documentation
 cues: enhancement, documentation, add, change, support, new behaviour
 ends: ready PR
 ---

@@ -66,11 +66,9 @@ assert_prose_contains "$CANON" "never select a routine" \
 assert_prose_contains "$CANON" "not selected by any routine" \
   "Contract: an issue with no kind label is never selected"
 
-# --- branch convention -------------------------------------------------------
-assert_file_contains "$CANON" "routine/<name>/<issue-number>-<slug>" \
-  "Contract: the branch convention is stated"
-assert_file_contains "$CANON" "routine_branch.py" \
-  "Contract: the contract names the parser/formatter that implements it"
+# --- no branch convention: the harness names the branch (specs/routine-agnostic.md D15)
+assert_file_not_matches "$CANON" 'routine/|routine_branch' \
+  "Contract: the contract names no routine branch and no branch parser"
 
 # --- terminal artifact and issue linkage -------------------------------------
 assert_prose_contains "$CANON" "Refs #N" \
@@ -105,8 +103,8 @@ spine="$(awk '/^### The shared spine/{f=1;next} f&&/^### /{exit} f' "$CANON")"
 assert_contains "$spine" "task-registry show" \
   "Contract: step 1 reads the issue with a command that exists"
 assert_not_contains "$spine" "task-registry claim" "Contract: no step claims the issue (specs/routine-agnostic.md D4)"
-assert_contains "$spine" "routine_branch.py format" \
-  "Contract: step 3 creates the branch through the shared formatter"
+assert_contains "$spine" "the branch the harness started the session on" \
+  "Contract: step 3 works on the harness's branch"
 assert_contains "$spine" "/wrap-up-session" "Contract: the spine reaches /wrap-up-session"
 assert_contains "$spine" "non-skippable" "Contract: the spine marks its non-skippable gates"
 
@@ -218,31 +216,6 @@ plan_section="$(awk 'index($0, "### `plan` — steps") == 1 {found=1; next} foun
 assert_file_contains "$LANES/plan.md" '`/plan <ref>`' "Contract: plan's lane step is /plan"
 assert_contains "$plan_section" "deliberately absent" \
   "Contract: plan states WHY it carries no build or quality gate"
-
-# --- the routine table is a mirror of the catalogue, pinned ------------------
-# Names, selectors and the deferral all live in the lane files' frontmatter now;
-# the table stays because it is what a human reads first, and this is what keeps
-# it honest.
-table_names="$(sed -nE 's/^\| `([a-z-]+)` \|.*/\1/p' "$CANON" | sort | paste -sd' ' -)"
-catalogue_view="$("$TEST_PYTHON" -c '
-from registry.lanes import catalogue
-c = catalogue()
-print(" ".join(c.routines))
-for name, labels in sorted(c.selectors.items()):
-    print(name + ": " + " ".join(labels))' | tr -d '\r')"
-assert_eq "$(printf '%s\n' "$catalogue_view" | head -1)" "$table_names" \
-  "Contract: the routine table's rows are exactly the catalogue's routines"
-while IFS= read -r line; do
-  [ -n "$line" ] || continue
-  name="${line%%:*}"
-  row="$(grep -E "^\| \`$name\` \|" "$CANON")"
-  for label in ${line#*: }; do
-    assert_contains "$row" "\`$label\`" \
-      "Contract: $name's table row carries its catalogue selector $label"
-  done
-done <<EOF
-$(printf '%s\n' "$catalogue_view" | tail -n +2)
-EOF
 
 # --- the ledger rule itself --------------------------------------------------
 assert_prose_contains "$CANON" "skip: <reason>" \

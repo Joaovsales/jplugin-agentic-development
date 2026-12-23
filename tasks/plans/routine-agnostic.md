@@ -27,5 +27,7 @@
 ### Slice 3/4 — No routine branches or prompts
 - [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
 
+> Dispatched: attempt 1 · gate base 99a5cb8ae50b1b855738ce8010c31de94455fc0f · 2026-12-23T20:40Z · returned 2026-12-23T20:42Z
+
 ### Slice 4/4 — Retire routines.md
 - [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green

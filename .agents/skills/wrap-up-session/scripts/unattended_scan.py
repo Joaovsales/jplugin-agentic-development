@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """unattended_scan.py — a deterministic scan of what an unattended session did.
 
-An unattended push (a `routine/` branch, or a caller that declares itself
-unattended) is reviewed by models, and two model runs over one input can
+An unattended push (one whose caller declares it with UNATTENDED_SCAN=1) is
+reviewed by models, and two model runs over one input can
 disagree. This scan cannot: a fixed ruleset of regular expressions, read from
 `unattended-scan-rules.json` beside this file, runs over the commands the
 session's tool calls named (its transcript) and the lines its push adds (its

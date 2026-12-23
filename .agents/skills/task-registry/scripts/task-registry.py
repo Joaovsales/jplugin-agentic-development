@@ -380,12 +380,7 @@ def _lanes(root: str, name):
 
 
 def _lane_block(lane) -> str:
-    kind = lane.routine if lane.is_routine else "interactive"
-    lines = [f"lane:    {lane.name} ({kind})"]
-    if lane.selects:
-        lines.append(f"  selects: {', '.join(lane.selects)}")
-    if lane.is_interactive:
-        lines.append(f"  cues:    {lane.cues}")
+    lines = [f"lane:    {lane.name}", f"  cues:    {lane.cues}"]
     lines.append(f"  chain:   {' -> '.join(lane.chain) or 'none'}")
     lines.append(f"  ends:    {lane.ends}")
     return "\n".join(lines)

@@ -115,7 +115,7 @@ Run this pass when no scope argument is supplied.
    containing proven verification corrections. For `clean` or `blocked`, create
    no PR. Keep run notes in scratch storage, never in the commit. **When invoked
    from `/sweep`**, defer this step to the caller: leave proven corrections
-   staged on the sweep branch, open no PR, and return the product regressions
+   staged on the branch the sweep runs on, open no PR, and return the product regressions
    and coverage gaps as the sweep's candidates — the sweep owns the PR and the
    session record is its run notes.
 
@@ -123,10 +123,10 @@ Run this pass when no scope argument is supplied.
 
 - Called with `--scope changed` by `/build` and `/wrap-up-session` before their
   E2E verification gate for user-facing session changes.
-- Called directly or by approved scheduling for a complete audit.
+- Called directly for a complete audit; the weekly scheduled audit is `/sweep --routine janitor`.
 - Called with no scope by `/sweep --routine janitor`, which files each verified
   regression as a `bug` through `/task-registry` and carries any proven map
-  correction on its own branch.
+  correction in its own PR.
 - Maintains output from `/create-verification-skill`; live driving follows the
   selected project skill and `/verify-evidence --scope e2e` capability rules.
 

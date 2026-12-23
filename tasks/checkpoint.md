@@ -1,4 +1,4 @@
-# Checkpoint — 2026-12-23T20:04:28Z
+# Checkpoint — 2026-12-23T20:27:03Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -15,7 +15,6 @@
 ## Active Plan
 - tasks/plans/routine-agnostic.md
 - [ ] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
-- [ ] Remove issue selection and claiming — `select`, `selectors`, `claim`, `workflow`, `routines.py`, `lease.py`, the provider claim methods and `[routines]` configuration are gone; `/go #N` matches cues; weekly simplify reads `simplify` issues through § *Reading work*
 - [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
 - [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
 

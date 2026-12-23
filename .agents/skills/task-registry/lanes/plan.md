@@ -1,6 +1,4 @@
 ---
-routine: consumer
-selects: design-decision
 cues: design-decision, spec only, decide between, design decision, no implementation yet
 ends: draft PR carrying a spec
 ---

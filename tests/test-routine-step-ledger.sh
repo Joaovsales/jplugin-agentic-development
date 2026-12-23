@@ -51,12 +51,11 @@ for tree in .agents; do
   assert_prose_contains "$CONTRACT" "never deleted" \
     "AC9: $tree forbids deleting a skipped row"
 
-  # --- the ledger is visible in the report the session ends on ---------------
+  # --- the ledger lives in the PR body; the report has no Routine line --------
+  # specs/routine-agnostic.md D19: wrap-up reads no branch, so it has no routine to name.
   done_report="$(awk '/^## Done/{f=1} f&&/^## Claude Code Enhancements/{exit} f' "$skill")"
-  assert_contains "$done_report" "Routine:" \
-    "AC9: $tree the Done report carries a Routine line"
-  assert_contains "$done_report" "skipped" \
-    "AC9: $tree the Done report names the skipped-step count"
+  assert_not_contains "$done_report" "- Routine:" \
+    "routine-agnostic D19: $tree the Done report carries no Routine line"
 done
 
 # --- the contract is the other half of the convention ------------------------

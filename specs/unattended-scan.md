@@ -15,8 +15,8 @@ implementation_paths:
 
 ## Summary
 
-An unattended push — a `routine/` branch, or a caller that declares itself
-unattended — is scanned by a fixed, standard-library-only ruleset before it
+An unattended push — one whose caller declares it with `UNATTENDED_SCAN=1` —
+is scanned by a fixed, standard-library-only ruleset before it
 leaves the machine. The scan reads the commands the session ran (its transcript)
 and the lines the push adds (its diff) through one text normalisation, and a
 high-severity hit refuses the push. The rules are data with their own fixtures
@@ -56,9 +56,9 @@ added source lines.
 Each hit prints one finding in the finding-model format — `high` is
 `MUST-FIX`, `medium` is `SHOULD-FIX`, always `confidence: 75`,
 `autofix_class: manual`, `owner: human` — sorted by source, location and rule
-id, followed by one summary line. The pre-push hook runs the scan for every
-pushed branch under `routine/`, and for any push made with `UNATTENDED_SCAN=1`
-(the caller-declared case: `/yolo`, `/auto-push`), passing
+id, followed by one summary line. The pre-push hook runs the scan for any push made
+with `UNATTENDED_SCAN=1` (the caller-declared case: `/yolo`, `/auto-push`, an
+unattended `/wrap-up-session`), and for no other, passing
 `--transcript "${UNATTENDED_SCAN_TRANSCRIPT:-auto}"` and `--head <local sha>`,
 plus `--base <range base>`: the negotiated remote tip for updates, or the merge
 base of the server anchor and pushed commit for new refs. A new branch is
@@ -172,8 +172,8 @@ restore remote access, fetch the push remote to obtain the anchor, and retry.
 
 | # | Question | Decision | Source | Why |
 |---|---|---|---|---|
-| 1 | Where does the block happen? | In the pre-push git hook, for `routine/` branches and `UNATTENDED_SCAN=1` pushes | assumed | The hook runs on every push whatever the model remembers; wrap-up already treats a hook refusal as a terminal exit |
-| 2 | Which `routine/` branches? | Every branch under the `routine/` prefix, not only the ones `routine_branch.py` parses | assumed | Over-including is the safe direction for a scan, and the hook stays free of a Python call for the check |
+| 1 | Where does the block happen? | In the pre-push git hook, for `UNATTENDED_SCAN=1` pushes alone (specs/routine-agnostic.md D16: the branch name is the harness's and says nothing) | assumed | The hook runs on every push whatever the model remembers; wrap-up already treats a hook refusal as a terminal exit |
+| 2 | Which branches? | None by name: the `routine/` namespace is gone (specs/routine-agnostic.md D15) | user | Joao, 2026-12-23: the harness decides how a run executes |
 | 3 | Rule format | One JSON schema for the built-in and the project file, fixtures and gaps inside each rule | assumed | Fixtures and blind spots sit next to the pattern they describe (AC1, AC4), and the loader can prove a project rule the same way |
 | 4 | What part of the transcript is scanned? | Tool-call commands and paths only; written content is the diff's job | assumed | Tool results and prose (issue bodies, file reads) would match the rules' own vocabulary on every run |
 | 5 | Does `SKIP_PREPUSH=1` skip the scan? | No — the scan runs before the kill switch | assumed | An unattended agent can set an environment variable; `--no-verify` stays the human override and is a documented gap |
@@ -186,9 +186,9 @@ restore remote access, fetch the push remote to obtain the anchor, and retry.
 - AC1: Every built-in rule carries at least one `match` and one `no_match`
   fixture, and the scanner refuses (exit 2) a rule file in which any rule lacks
   one or any fixture disagrees with its pattern.
-- AC2: A push of a `routine/` branch whose diff or transcript hits a
+- AC2: A push made with `UNATTENDED_SCAN=1` whose diff or transcript hits a
   high-severity rule is refused by the pre-push hook with exit 1, `SKIP_PREPUSH=1`
-  notwithstanding; a clean routine push and a non-routine push pass; a medium
+  notwithstanding; a clean declared push and an undeclared push pass; a medium
   hit prints and passes; `/wrap-up-session` names the refusal and the finding it
   files.
 - AC3: Two scans of the same diff and transcript print byte-identical output and

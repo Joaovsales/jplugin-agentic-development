@@ -84,11 +84,6 @@ DEFAULT_KIND_LABELS: Mapping[str, str] = {
 
 DEFAULT_PRIORITY_LABELS: Mapping[str, str] = {"now": "high", "next": "medium"}
 
-#: The step every chain must end on. `/wrap-up-session` is the review gate whose
-#: omission shipped #93 green, and `references/routines.md` marks it
-#: "non-skippable for every routine without exception".
-TERMINAL_ROUTINE_SKILL = "/wrap-up-session"
-
 #: Where a lane chain's skills are looked for: the install's tree, then the
 #: project's own `.agents/skills` for a skill the project ships itself. An
 #: absolute root ignores the project root it is joined to.

@@ -649,12 +649,11 @@ assert_sweep_empty "task-registry: no skill outside the registry calls a tracker
 # specs/github-rest-in-sandboxes.md AC9. A Claude Code cloud sandbox reaches GitHub
 # through a proxy that accepts REST and refuses GraphQL, and `gh auth status` exits
 # non-zero there although every REST call succeeds. The provider therefore probes
-# `gh api user`, and the four documents that state the environment requirement say
+# `gh api user`, and the three documents that state the environment requirement say
 # the same thing: `gh api user` succeeding, never `gh auth status`.
 for doc in .agents/skills/task-registry/references/configuration.md \
            .agents/skills/task-registry/templates/task-tracking.md \
-           docs/task-tracking.md \
-           .agents/skills/task-registry/routine-prompts/README.md; do
+           docs/task-tracking.md; do
   assert_file_contains "$doc" 'gh api user' \
     "reachability (AC9): $doc states the requirement as \`gh api user\`"
   assert_file_not_matches "$doc" 'gh auth status' \
@@ -2031,7 +2030,8 @@ for lane in .agents/skills/task-registry/lanes/*.md; do
   assert_file_not_matches "$lane" 'wrap-up-session` — review passes' \
     "routine spine: $lane no longer says wrap-up runs review passes"
 done
-for lane in architect fix improve janitor plan workflow; do
+# The sweep lanes' one step, /sweep, runs wrap-up itself (specs/routine-agnostic.md D18).
+for lane in fix improve plan; do
   assert_file_contains ".agents/skills/task-registry/lanes/$lane.md" \
     "\`/wrap-up-session\` — checks the quality receipt, tests" \
     "routine spine: lanes/$lane.md names the quality receipt check"
