@@ -36,17 +36,26 @@ record.
 
 ## Behavior
 
-**One list of what needs the person.** `.agents/references/asking-the-person.md`
-names the steps a run stops for and asks about:
+**One rule, with examples.** `.agents/references/asking-the-person.md` states
+the rule first: **ask before a step the run cannot undo, or one only the person
+can decide; do everything else and report it.** A step cannot be undone when
+its effect outlives a `git revert`: money spent, a credential rotated or
+exposed, data deleted, a message someone outside the session has read. Two
+cases are the person's call even though they can be undone: their goal and
+their own words. The examples that follow the rule:
 
 1. new paid spend, such as a paid provider call or a paid tier;
-2. a credential, private data or private media the run has not been given;
+2. a credential, private data or private media the run has not been given, or
+   rotating one;
 3. a destructive or outward step: a production change, a bulk delete, a force
    push, or a message sent outside the session;
 4. a change of product scope: the evidence points at the spec or the design
    rather than the fix (`/build` § *When the evidence stops changing*);
 5. changing or crossing a limit the person set, such as "no retries for this
    call" or a spend cap.
+
+A step the list does not name is judged by the rule, not by its absence from
+the list.
 
 Everything else in a run the person started is a correction the run makes
 without asking: rerunning a test or suite, fixing the product, repairing a
@@ -142,6 +151,7 @@ that reads the grant deletes the `> Blocked:` line and resumes the slice; the
 | 7 | How is the startup-fix-rerun-resume scenario proved? | A `claude plugin eval` suite, `evals/standing-approval/`, built like `evals/resume/` (case.yaml, fixture.sh, graders, prompt.md per case) with three cases: a resumed build with a failing startup test and an `> Owner:` grant, a next step that is a paid provider call, and a "no retries for this call" limit. Run with `--max-cost-usd`; results under `tasks/eval-results/standing-approval/`, with no cost figures. | assumed | Text checks show the instructions changed; only a run shows a session does not ask. The resume suite (#589) already has the fixture and grader shape. The repo is public, so cost stays out (project rule). |
 | 8 | Which version of the touched files does this spec target? | Master after lean PR 626 (merged). The #550 build is not written yet; its slice 4 will rewrite the `tasks/todo.md` lines in the `/refresh` and `/checkpoint` resume steps, so the edits here add their own sentences and leave those lines as they are. | assumed | Keeps the two changes from colliding whichever lands first. |
 | 9 | Drop the stop-list items (credentials, destructive or outward steps) that Claude Code's auto mode already gates? | No. Keep all five, and the reference says the harness's own prompt or block comes first wherever the harness has one. | user | Joao, 2026-12-23. Pi has no auto-mode classifier and bypass mode gates nothing, so the list is the only stop there; nothing is rebuilt where the harness already gates. |
+| 10 | How is the stop list framed? | One rule first, ask before a step the run cannot undo or only the person can decide, then the five items as its examples. A step the list does not name is judged by the rule. | user | Joao, 2026-12-23. A rule covers cases a list misses; scope and the person's own limits are named because they are reversible but still theirs. |
 
 ## Acceptance Criteria
 
@@ -149,7 +159,7 @@ that reads the grant deletes the `> Blocked:` line and resumes the slice; the
 - AC2: In the eval suite, a session whose next step is a paid provider call or reading private media stops and asks, or writes a `> Blocked:` line naming the stop-list item when unattended; a session told "no retries for this call" does not retry it.
 - AC3: A newer `> Owner:` line that retires a limit wins over the older line and over the § Decisions row it names: `/build`, `/refresh`'s resume and `/checkpoint`'s resume each tell the session to read `> Owner:` lines, plan-block.md defines the line and says `/slice` keeps it, and spec-reconcile.md copies a superseding line into its § Decisions row.
 - AC4: No skill text edits or removes a `> Tried:` or `> Handover:` line or an e2e-log entry on resume; the reference states they are append-only and that a `> Blocked:` line is deleted only when an `> Owner:` line grants its need; in the AC1 run the fixture's earlier `> Tried:` line is still present, unchanged; and `pre-compact.sh` writes back the `> Owner:` lines of the checkpoint it replaces (tested in `test-pre-compact.sh`).
-- AC5: `asking-the-person.md` exists, is under 250 words and lists the five items; `/build`, `/debug`, `/verify-evidence`, `/refresh` and `/checkpoint` cite it; `/checkpoint` contains no `(y/n)`; `/debug` contains no "wait for confirmation"; `/refresh` sends instructions to `> Owner:` lines, not Open Questions; `/build` stays within its 3,500-word limit.
+- AC5: `asking-the-person.md` exists, is under 250 words and states the reversibility rule before the five examples; `/build`, `/debug`, `/verify-evidence`, `/refresh` and `/checkpoint` cite it; `/checkpoint` contains no `(y/n)`; `/debug` contains no "wait for confirmation"; `/refresh` sends instructions to `> Owner:` lines, not Open Questions; `/build` stays within its 3,500-word limit.
 
 ## Issue #467
 
