@@ -12,4 +12,4 @@
 - [ ] Lanes and branches without routines — lanes carry only `cues` and `ends`, the producer lanes carry cues, `routine_branch.py` knows only the run-stamp form
 
 ### Slice 4/4 — Retire routines.md and add the run prompts
-- [ ] Retire routines.md and add the run prompts — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; `issue.md` (and, per Q2, `verify-app.md`) added; living specs, `AGENTS.md` and the glossary match; suite green
+- [ ] Retire routines.md and add the run prompts — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; `issue.md` added, `janitor` named as the weekly verification audit; living specs, `AGENTS.md` and the glossary match; suite green
