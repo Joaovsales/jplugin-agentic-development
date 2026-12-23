@@ -86,7 +86,6 @@ expected_headings="$(printf '%s\n' \
   "## Workflow: Plan → Build → Wrap Up" \
   "## Review Gate Taxonomy" \
   "## Core Principles" \
-  "## Quality Gate" \
   "## Key Directories" \
   "## Agents" \
   "## Task Tracking" \

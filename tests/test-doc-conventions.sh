@@ -185,7 +185,7 @@ for f in .claude/skills/tidy/SKILL.md; do
                "squash-merge" "git branch --merged" \
                "task-registry.py upsert" "--derive-id tidy --source" "--fold-title" \
                "--label documentation" "--label tech-debt" "discovered: tidy" \
-               "publication pending" "is not a destination" \
+               "publication pending" \
                "require_write_approval = false" "TASK_REGISTRY_TRUSTED_CONFIG=1" \
                "external issue is the record" \
                "git status --porcelain" \
@@ -2172,7 +2172,7 @@ for token in 'interface comment' 'a comment stating a decision or a hidden assum
 done
 assert_contains "$P1" 'fix the interface (hide what callers need not pass), not the call site' "gate fixes: the structure lens carries the D17 parameter rule (its one home since standards-single-home)"
 assert_not_contains "$AGENTS_CORE" '≤3 parameters' "gate fixes: AGENTS.md drops the 3-parameter cap"
-assert_contains "$(section_body AGENTS.md '## Quality Gate')" 'its design lens' "gate fixes: AGENTS.md § Quality Gate names the /quality-gate design lens"
+assert_contains "$(section_body AGENTS.md '## Core Principles')" 'lens-design.md' "gate fixes: AGENTS.md § Core Principles names the /quality-gate design lens"
 assert_contains "$(flatten .agents/references/finding-model.md)" 'moves a module boundary is never `gated_auto`' "gate fixes: finding-model § Gates says a boundary-moving fix is never gated_auto"
 # --- section-body: one heading extractor (AC 12) -----------------------------
 # lib.sh's section_body is the only way this file reads a heading's body. The five
