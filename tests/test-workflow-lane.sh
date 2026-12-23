@@ -39,7 +39,7 @@ front="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$LANE" 2>/dev/null)"
 assert_eq "routine: producer" "$(printf '%s\n' "$front" | grep '^routine:')" \
   "lane: frontmatter declares routine: producer"
 assert_contains "$front" "ends: " "lane: frontmatter states what the lane ends with"
-for key in selects cues deferred; do
+for key in selects cues; do
   assert_not_contains "$front" "$key:" "lane: a producer carries no $key: key"
 done
 view="$("$TEST_PYTHON" - <<'PY' 2>&1
@@ -49,14 +49,12 @@ lane = c.lane("workflow")
 print("producer:", "workflow" in c.producers)
 print("selector:", "workflow" in c.selectors)
 print("chain:", " -> ".join(lane.chain))
-print("deferred:", "workflow" in c.deferred)
 print("interactive:", lane.is_interactive)
 PY
 )"
 assert_contains "$view" "producer: True" "lane: the catalogue lists workflow among the producers"
 assert_contains "$view" "selector: False" "lane: workflow selects no label — a producer files, it never selects"
 assert_contains "$view" "chain: /sweep -> /wrap-up-session" "lane: the chain is /sweep then /wrap-up-session"
-assert_contains "$view" "deferred: False" "lane: workflow is not deferred"
 assert_contains "$view" "interactive: False" "lane: workflow is reachable by no /go cue"
 assert_file_contains "$LANE" "/sweep --routine workflow" "lane: step 1 runs the workflow lens through /sweep"
 assert_file_contains "$LANE" "non-skippable" "lane: its gates are non-skippable"

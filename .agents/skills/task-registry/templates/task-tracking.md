@@ -109,9 +109,6 @@ kind_precedence = bug, design-decision, simplify, tech-debt, enhancement, docume
 ; `now`/`next` are deliberately absent: priority orders candidates WITHIN a
 ; routine's pool and never selects a routine. Selecting on both axes gave two
 ; routines a claim on the same issue in a third of all cases.
-;
-; `build` is also absent — it is deferred, and a selector for a routine nobody
-; runs would let a deferred capability fail a live check.
 [routines.selectors]
 plan = design-decision
 fix = bug, tech-debt
@@ -148,7 +145,6 @@ improve = /plan, /build, /quality-gate, /wrap-up-session
 ; project that declared that chain replaces it with this line, or the lane
 ; keeps planning and building after a review that writes no spec.
 simplify = /make-it-simpler, /quality-gate, /wrap-up-session
-build = /build, /quality-gate, /wrap-up-session
 
 ; ---------------------------------------------------------------------------
 ; Where `in_progress` and `blocked` come from. They are NEVER inferred from

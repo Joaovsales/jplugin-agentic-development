@@ -1,6 +1,6 @@
 ---
 name: system-design-planning
-description: "Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract."
+description: "Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract."
 argument-hint: "[#issue | task-id | feature idea or problem statement]"
 disable-model-invocation: false
 harness: universal
@@ -76,8 +76,10 @@ Ground the proposal in what exists. Every fact carries a `file:line`.
 - Entities and status fields the change reads or writes, with their current
   invariants — enums, constraints, validators.
 - Tests that pin current behaviour at those boundaries.
-- `tasks/solutions/` frontmatter for `architecture-decision` and `pattern`
-  documents in the same module.
+- ADRs (`problem_type: architecture-decision`) and `pattern` documents in
+  `tasks/solutions/` for the same module, found by grepping frontmatter; read
+  only the matches, and a decision that reverses an ADR names its path
+  (`tasks/solutions/architecture/<slug>.md`) in its Why.
 
 When more than three modules are involved, dispatch one scout per module with an
 escape hatch — `<this skill>/../../references/subagent-resilience.md`.
@@ -145,7 +147,7 @@ checked against them:
 | Data models | entities with invariants; illegal-state list with the construct that forbids each; a transition table for every status field; migration and compatibility | which field combinations are nonsense, and does the type forbid them? |
 | Risks | one row per risk: `ID`, likelihood and impact as H/M/L, mitigation, the slice that carries it — or `None identified — <why>` | what could still go wrong, and who catches it? |
 | Build order | left empty here — `/slice` fills it in Step 3.5; its Delivers text is where "contract exposed" lives, since its table has no separate column for it | can each slice ship alone, and is the riskiest unknown first? |
-| Decisions | hard-to-reverse choices with `ID` and `Status` (`settled` / `open`), recommended option, what makes each option wrong | what is expensive to change later? |
+| Decisions | the `/plan` table — `ID`, `Question`, `Decision`, `Why`, `Source`, `ADR`; an `open` row lists its options in Decision with the recommended one named, Why says what would make the decision wrong; `Source` is `user`, `assumed` or `open`; `ADR` is `yes` when the decision is hard to reverse, surprising without context and a real trade-off | what is expensive to change later? |
 | Open questions | `ID`, the question, the slices it `Blocks` (or `none`), who it is needed from | what must be answered before which slice? |
 | Acceptance Criteria, Implementation Paths | the `/plan` living-contract format: present-tense criteria as plain bullets, the paths as one marked `tree` fence, `implementation_paths` frontmatter | which files appear, change or go? |
 
@@ -319,7 +321,7 @@ implementation surface moves.
 
 ## Integration
 
-- **Replaces**: `/brainstorm` → `/plan` for changes that meet the *When to Use*
+- **Replaces**: `/plan` for changes that meet the *When to Use*
   bar. Not a replacement for `/debug` (bugs).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);

@@ -15,8 +15,7 @@
 #   3. a configured label absent upstream exits NON-ZERO NAMING IT. "Nothing
 #      matched" and "the vocabulary is wrong" must not share an exit code.
 #
-# The check covers the three ACTIVE routines. `build` is deferred behind #97/#98
-# and must not be able to fail this gate for a capability nobody ships yet.
+# The check covers the consumer routines that ship a selector.
 . "$(dirname "$0")/lib.sh"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -194,9 +193,7 @@ assert_contains "$defaults" "chain: bug,design-decision,simplify,tech-debt,enhan
 assert_contains "$defaults" "selector-union: bug,design-decision,documentation,enhancement,simplify,tech-debt" \
   "AC12: the shipped default selectors cover every label in the precedence chain"
 assert_contains "$defaults" "routines: fix,improve,plan,simplify" \
-  "AC12: only the four ACTIVE consumer routines ship a selector -- build is deferred"
-assert_not_contains "$defaults" "routines: build" \
-  "AC12: build ships no selector, so it cannot fail this gate"
+  "AC12: the four consumer routines ship a selector"
 assert_contains "$defaults" "claim: in-progress" \
   "Concurrency: the claim label defaults to in-progress"
 assert_contains "$defaults" "mirror-claim-status: False" \
@@ -516,7 +513,7 @@ assert_contains "$unknown_out" "refactor" "AC12: the refusal names the invented 
 # Config's CONTRACT_ROUTINES is the catalogue's `routines` view, so the pin here
 # is that each consumer routine is a lane file that says so.
 contract_doc="$REPO/.agents/skills/wrap-up-session/references/routines.md"
-for routine in plan fix improve simplify build; do
+for routine in plan fix improve simplify; do
   assert_file_contains "$contract_doc" "$routine" \
     "AC8: the contract document defines the '$routine' routine"
   assert_file_contains "$REPO/.agents/skills/task-registry/lanes/$routine.md" \
@@ -2200,9 +2197,9 @@ done
 # ============================================================================
 # `select` answers "what should this routine do next"; nothing answered "I am
 # looking at issue N, what runs?" `select_routine` has always known, but it is
-# wired only as a FILTER and returns a bare None for five distinct situations —
-# no kind label, an unknown label, a claimed issue, a routine that exists, and a
-# routine that is deferred. Collapsed into one None they are indistinguishable,
+# wired only as a FILTER and returns a bare None for four distinct situations —
+# no kind label, an unknown label, a claimed issue, and a routine that exists.
+# Collapsed into one None they are indistinguishable,
 # and a nightly wrapper cannot tell "nothing to do" from "this tool is broken".
 #
 # So both channels are pinned for every outcome: the words a human reads AND the
@@ -2230,9 +2227,9 @@ assert_contains "$wf_plan_out" "plan" "workflow: #14 resolves to the plan routin
 assert_contains "$wf_plan_out" "/plan -> /wrap-up-session" \
   "AC1: plan's chain is its own, not a shared default"
 
-# -- outcome 2: resolves to the deferred `build` routine ----------------------
-# Reachable only by configuration: `build` ships no selector, because a selector
-# for a routine nobody runs would let a deferred capability fail a live gate.
+# -- outcome 2: a selector for the retired `build` routine is refused --------
+# `build` was retired (#98, not planned) and its lane deleted. A project that
+# still declares it gets a load-time refusal naming the key, not a silent drop.
 F_BUILD="$(gh_project)"
 write_config "$F_BUILD" <<'EOF'
 [routines]
@@ -2244,20 +2241,13 @@ improve = enhancement, documentation
 build = question
 EOF
 write_labels "$F_BUILD" bug design-decision enhancement documentation tech-debt question in-progress
-cat > "$F_BUILD/ghdata/issues.json" <<'EOF'
-[{"number":20,"title":"Ship the thing","state":"open","html_url":"https://github.com/o/r/issues/20",
-  "labels":[{"name":"question"}],"assignees":[],
-  "created_at":"2026-08-01T00:00:00Z","updated_at":"2026-08-01T00:00:00Z","body":""}]
-EOF
 wf_build_out="$(run_workflow "$F_BUILD" 20)"; wf_build_code=$?
-assert_eq "0" "$wf_build_code" \
-  "AC2: a deferred routine is an ANSWER, not a failure — it exits 0"
-assert_contains "$wf_build_out" "/build -> /quality-gate -> /wrap-up-session" \
-  "AC2: the deferred routine's chain is still printed"
-assert_contains "$wf_build_out" "deferred" \
-  "AC2: the output says build is deferred rather than presenting it as runnable"
-assert_contains "$wf_build_out" "#98" \
-  "AC2: the deferral names the issue tracking it, so the reader can check the status"
+assert_eq "2" "$wf_build_code" \
+  "workflow: a configured selector for the retired build routine is a configuration error"
+assert_contains "$wf_build_out" "retired routine 'build'" \
+  "workflow: the refusal names build as retired, not unknown"
+assert_contains "$wf_build_out" "delete the line" \
+  "workflow: the refusal tells the operator the fix"
 
 # -- outcome 3: no kind label ------------------------------------------------
 wf_untriaged_out="$(run_workflow "$F_SEL" 15)"; wf_untriaged_code=$?
@@ -2268,7 +2258,7 @@ assert_contains "$wf_untriaged_out" "no kind label" \
 assert_contains "$wf_untriaged_out" "design-decision" \
   "AC2: the untriaged outcome names the labels that WOULD route it"
 assert_not_contains "$wf_untriaged_out" "chain:" \
-  "AC2: an untriaged issue prints no chain — the five Nones stay distinct"
+  "AC2: an untriaged issue prints no chain — the four Nones stay distinct"
 
 # -- outcome 4: already claimed ----------------------------------------------
 wf_claimed_out="$(run_workflow "$F_SEL" 12)"; wf_claimed_code=$?

@@ -94,6 +94,10 @@ or status term whose meaning is local to this project — add it to
 definition refined in place, never a duplicate bullet. Standard industry terms
 do not qualify — `/memory-maintain` prunes them.
 
+Read the session's spec too (the plan's `> Spec:` line): a project-specific
+term the spec uses that `tasks/concepts.md` lacks is added the same way. No
+interview writes the glossary; this is where its terms arrive.
+
 If `tasks/concepts.md` is absent (project predates the seed), recreate the
 template seed in full — the format header, a `> Sweep: pending` marker line,
 the `## Harness vocabulary` section **with its six entries** (tier, gate,

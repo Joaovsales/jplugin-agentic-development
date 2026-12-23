@@ -22,7 +22,7 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
   exploration and the managed `planner` role for planning. Resolve the
   `ceiling-planner-floor` role's floor against the parent tier before dispatch; inherit when the
   parent meets the floor. The provider mapping lives in `config/agent-policy.toml`.
-- The planning phase requires the strongest reasoning model for architecture decisions
+- The planning phase requires the strongest reasoning model for design decisions
 
 ## Steps
 
@@ -40,12 +40,16 @@ Before interviewing, load available project context:
      are about to spec. A closed-but-superseded PR often names the merged one.
    - Grep the tree for a skill, module, or script that already covers it. If one
      exists, the plan is an extension of it or a justification for not extending.
+   - Grep `tasks/solutions/` frontmatter for ADRs (`problem_type: architecture-decision`)
+     in the same module, and read only the matches; a decision that reverses an
+     ADR names its path (`tasks/solutions/architecture/<slug>.md`) in its Why.
 
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).
 
-### 1. Interview the User, Carrying Settled Decisions Forward
-Ask clarifying questions to fully understand the feature:
+### 1. Interview Through `/grilling`, Carrying Settled Decisions Forward
+Invoke `/grilling` with the feature as the root of the design tree and these
+six questions as the seed frontier:
 - What is the desired behavior? What problem does it solve?
 - What are the inputs and outputs?
 - What are the edge cases and failure modes?
@@ -56,12 +60,16 @@ Ask clarifying questions to fully understand the feature:
 Before asking, look for a settled tree: a `specs/<feature-name>.md` that
 already carries a § Decisions table, or a `/grilling` run in this
 conversation whose frontier is already empty for this feature. `/grill-me`
-and `/brainstorm` are the user's optional precursors to `/plan` — a feature
-may go through either and never reach this skill. When a settled tree
-exists, print `DECISIONS CARRIED: <n> from <spec path | conversation>` and
-ask only the `open` rows plus whatever the six questions above still leave
+is the user's optional precursor to `/plan` — a feature may go through it and
+never reach this skill. When a settled tree exists, print
+`DECISIONS CARRIED: <n> from <spec path | conversation>` and seed the frontier
+with only the `open` rows plus whatever the six questions above still leave
 unanswered — settled rows are never re-asked. With neither source, interview
-as described above and fill § Decisions from the answers.
+from the six questions and fill § Decisions from the answers.
+
+When the approach itself is still open, the first round lays out two or three
+approaches, each with its trade-offs, and recommends one; the user's pick
+becomes a § Decisions row.
 
 Wait for complete answers before proceeding.
 
@@ -161,13 +169,19 @@ implementation_paths:
 
 ## Decisions
 
-| # | Question | Decision | Source | Why |
-|---|---|---|---|---|
-| 1 | [question] | [decision] | user | [reason] |
+| ID | Question | Decision | Why | Source | ADR |
+|---|---|---|---|---|---|
+| D1 | [question] | [decision] | [reason, and what would make it wrong] | user | yes |
 
 `Source` is `user` for an answer the user gave in the interview, `assumed`
-for one `/plan` picked without asking (state why in the row), and `open` for
-one nobody has decided yet.
+for one `/plan` picked without asking (Why says why), and `open` for one
+nobody has decided yet: an `open` row lists its options in the Decision cell
+as `A) … B) …` and names the recommended one. `ADR` is `yes` when the
+decision is hard to reverse, surprising without context, and the result of a
+real trade-off — all three; otherwise the cell is empty. A row that
+reverses an ADR names its path (`tasks/solutions/architecture/<slug>.md`)
+in Why. `/wrap-up-session`
+writes the `yes` rows to the ADR store once the build is done.
 
 ## Open questions
 [Optional]
@@ -265,7 +279,7 @@ prints `not ready: <ids>` instead of a build prompt.
 - **Not ready is shown, not hidden.** When the re-run of Step 3 prints
   `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
   prints that line in place of the build prompt (§ 6, *Not ready*). The user settles an `RV` row
-  by naming its option letter, A or B, as the row's options cell lists them.
+  by naming its option letter, A or B, as the row's Decision cell lists them.
 - **A settled `RV` row is a change request.** When the user settles an
   `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
   the record's report, `specs/<feature-name>.review.md` — and re-run Step 3.
@@ -305,11 +319,12 @@ the spec is now <current hash>: re-render the plan and review again` — and
 nothing is applied. On a match, apply every line:
 
 - `<ID>: answer — <text>` settles the question: move it into § Decisions as a
-  `settled` row when it decides something, otherwise delete it from
+  `user` row when it decides something, otherwise delete it from
   § Open questions.
 - `<ID>: pick <letter> — <note>` settles the open decision on that option,
-  lettered in the order its Options cell lists them; the note joins the
-  rationale.
+  lettered in the order its Decision cell lists them: rewrite the Decision
+  cell to the chosen option and change its Source from `open` to `user`; the
+  note joins Why.
 - `<ID>: questioned — <note>` becomes a spec edit that resolves the note, or
   an `open` decision row when it needs the user's call.
 - `<ID>: ok` changes nothing.

@@ -200,10 +200,11 @@ an unattended one, and no unattended run settles the row on B or calls `waive`.
 
 ### Gate rows
 
-Write each row in the table's own shape, with no `|` in any cell you fill. In an architecture-format table the ID
-goes in the `ID` or `#` cell and the title in the `Decision` or `Question` cell. A `/plan`-format table has no
-Options column: there the title goes in the `Question` cell and the options in the `Decision` cell. `open` goes in
-the `Status` cell or, in a table with no Status column, the `Source` cell.
+Write each row with no `|` in any cell you fill. In the six-column table (`| ID | Question | Decision | Why | Source
+| ADR |`) the ID goes in `ID`, the title in `Question`, the options in `Decision`, `open` in `Source`, and `ADR` stays
+empty. A spec written in an older shape is not migrated: fill its own columns — the ID in the `ID` or `#` cell, the
+title in the `Decision` or `Question` cell, the options in an `Options` cell when the table has one and otherwise in
+`Decision`, and `open` in the `Status` cell or, with no Status column, the `Source` cell.
 
 | ID | Title | Options |
 |----|-------|---------|

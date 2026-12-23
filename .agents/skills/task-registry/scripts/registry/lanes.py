@@ -60,7 +60,7 @@ SHIPPED_LANES_DIR = os.path.normpath(
 )
 
 ROUTINE_KINDS = ("consumer", "producer")
-FRONTMATTER_KEYS = ("routine", "selects", "cues", "ends", "deferred")
+FRONTMATTER_KEYS = ("routine", "selects", "cues", "ends")
 OPTIONAL_SUFFIX = "— optional"
 
 _STEM_RE = re.compile(r"^[a-z][a-z-]*$")
@@ -89,7 +89,6 @@ class Lane:
     routine: Optional[str] = None
     selects: Tuple[str, ...] = ()
     cues: str = ""
-    deferred: str = ""
 
     @property
     def is_routine(self) -> bool:
@@ -131,10 +130,6 @@ class LaneCatalogue:
     @property
     def producers(self) -> Tuple[str, ...]:
         return tuple(name for name in self.names if self.lanes[name].routine == "producer")
-
-    @property
-    def deferred(self) -> Mapping[str, str]:
-        return {name: self.lanes[name].deferred for name in self.names if self.lanes[name].deferred}
 
     @property
     def selectors(self) -> Mapping[str, Tuple[str, ...]]:
@@ -204,7 +199,6 @@ def _read_lane(path: str) -> Lane:
         routine=front.get("routine") or None,
         selects=_csv(front.get("selects")),
         cues=front.get("cues", ""),
-        deferred=front.get("deferred", ""),
     )
     _validate(lane, refuse)
     return lane
@@ -296,8 +290,6 @@ def _validate(lane: Lane, refuse) -> None:
         refuse(f"routine: {lane.routine!r} — must be one of {', '.join(ROUTINE_KINDS)}")
     if lane.selects and lane.routine != "consumer":
         refuse("`selects:` is allowed only with `routine: consumer` — only a consumer selects issues")
-    if lane.deferred and lane.routine is None:
-        refuse("`deferred:` is allowed only on a routine lane — an interactive lane is never scheduled")
     if not lane.is_routine and not lane.is_interactive:
         refuse(
             "a lane is a routine (`routine:`), interactive (`cues:`), or both — "

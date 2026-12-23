@@ -11,7 +11,6 @@ const phase = atom({ plugin: 'session-viz', key: 'phase' } as const, INITIAL_PHA
 const PHASE_OF: Readonly<Record<string, Phase>> = {
   'grill-me': 'PLAN',
   grilling: 'PLAN',
-  brainstorm: 'PLAN',
   plan: 'PLAN',
   'system-design-planning': 'PLAN',
   slice: 'PLAN',
