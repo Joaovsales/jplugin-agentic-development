@@ -2387,3 +2387,15 @@ Issue: #601 (spec `specs/codex-legacy-hook-review.md`, AC1–AC4). Tier: CLI-FUN
 Harness: the real `scripts/install-codex.sh` in an isolated HOME and CODEX_HOME, run from a project directory outside the checkout.
 Journey: a `hooks.json` holding the pre-rename SessionStart adapter beside a user hook, plus the three `workflow_*` aliases from the issue. `--preview` named the SessionStart replacement, the two additions, each for review in `/hooks`, and the three aliases with event, user scope and exact command; `cmp` showed `hooks.json` unchanged and no backup was written. The real run printed the same plan, `cmp` showed `hooks.json.jplugin-backup` byte-identical to the original, and a third run printed `lifecycle hooks already current` with no review list. The aliases stayed in place.
 Result: PASS
+
+## E2E Walkthrough — the star map — 2026-12-23 bbf2cb4
+
+Spec: specs/star-map.md (AC4)
+
+### AC-4: the page lists every skill and lane, opens a skill, the tour and a file
+
+Tier: DOM-FUNCTIONAL
+Harness: `scripts/build-map.py` output served locally and driven in Chromium by `tests/fixtures/map/check_page.py`, with every other host blocked.
+Journey: at 1280, 720 and 390 px wide the page falls back to its list view and lists all 45 skills and 12 lanes. AGENTS.md opens in the file console, Tour opens its first stop, and clicking a skill replaces the tour with that skill's panel, uncovered by the list. No page error. A second site holds a file over 120 KB, which says it is too large and links to GitHub.
+By hand, with three.js served: the 3D view, the tour and a file open with no console error, also on a clone without /go.
+Result: PASS
