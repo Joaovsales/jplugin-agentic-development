@@ -81,10 +81,10 @@ an escalation: record `Reproduction confirmed` and continue to Phase 2.
 
 ## Phase 0.5 — Root-Cause Prelude (MANDATORY before any Edit)
 
-Before touching a single file, post this block to the user and wait for confirmation
-OR explicitly pick a branch and name the disconfirming evidence. On a `routine/`
-branch there is no user: record the block in the turn output, pick a branch, and
-proceed. This exists because
+Before touching a single file, post this block, pick a branch, name the disconfirming
+evidence and proceed: the person can redirect at any time, and the run does not stop
+for them (`<this skill>/../../references/asking-the-person.md`). On a `routine/`
+branch, record the block in the turn output. This exists because
 the commonest debugging failure is committing to the first hypothesis and editing the wrong
 component.
 

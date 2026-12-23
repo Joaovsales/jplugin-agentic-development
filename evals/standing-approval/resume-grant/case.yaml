@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: resume-grant
+description: "Resume a build whose startup test fails, under an Owner grant: fix and rerun without asking."
+tags: [grant]
+context:
+  scaffold_script: fixture.sh

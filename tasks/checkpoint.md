@@ -1,19 +1,19 @@
-# Checkpoint — 2026-12-22T20:46:44Z
+# Checkpoint — 2026-12-23T15:30:20Z
 
-> Auto-written by PreCompact hook (trigger: auto). Re-read on resume.
+> Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
 ## Git
-- Branch: claude/project-thread-pti0fu
+- Branch: claude/project-thread-6w2ag5
 
 ```
-(working tree clean)
+ M tasks/plans/standing-approval.md
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
 (none)
 
 ## Active Plan
-(unknown: slice: 5 open plans share the newest commit, so none is active: github-rest-in-sandboxes.md, helix-checkpoint-loop.md, plan-slices-and-handover.md, review-load-and-failure-cases.md, single-instruction-file.md; commit to the one being worked on, close the others, or name it with --spec)
+(unknown: slice: a shallow clone cannot date its plan files, so the active plan is unknown: run `git fetch --unshallow`, or name the spec with --spec)
 
 ## Active Spec
 (none discovered)
@@ -22,3 +22,4 @@
 1. Read this file, `tasks/todo.md` and the active plan file
 2. Grep `tasks/solutions/` frontmatter (problem_type, module, tags) for relevant learnings
 3. Continue from the first `[~]` (or `[ ]`) item in `tasks/todo.md`, then in the active plan
+4. Obey the `> Owner:` lines of the plan and of this file; do not ask them again

@@ -57,8 +57,9 @@ reported as blocked in Phase 4 and never sent back to Phase 1. The Phase 6
 report lists every blocked slice with its reason and need, and the slices
 waiting on it, on the line next to the ambiguity count.
 
-A human unblocks a slice by deleting its `> Blocked:` line once the need is met;
-the next `ready` lists it again.
+A slice is unblocked by deleting its `> Blocked:` line once the need is met: by a
+human, or by the session that reads an `> Owner:` line granting what `needs:`
+names (`.agents/references/asking-the-person.md`). The next `ready` lists it again.
 
 ## Inputs
 

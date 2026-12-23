@@ -49,4 +49,25 @@ precompact "$tmp3" auto
 assert_exit 0 "P1: pre-compact exits 0 when the active plan cannot be decided"
 assert_file_contains "$tmp3/tasks/checkpoint.md" "(unknown: slice:" "P1: a refusal is written into the checkpoint, not swallowed into no plan"
 
+# --- Case 4: the flush keeps the person's `> Owner:` lines of the checkpoint it replaces ---
+tmp4="$(fixture_repo)"
+mkdir -p "$tmp4/tasks"
+printf '# Checkpoint — old\n\n## Owner\n> Owner: "no paid calls" | 2026-12-20 | supersedes none\n> Owner: "you can run the browser checks" | 2026-12-21 | supersedes none\n' > "$tmp4/tasks/checkpoint.md"
+precompact "$tmp4" auto
+cp4="$tmp4/tasks/checkpoint.md"
+assert_exit 0 "AC4: pre-compact exits 0 when the checkpoint holds Owner lines"
+assert_file_contains "$cp4" '> Owner: "no paid calls" | 2026-12-20 | supersedes none' "AC4: the first Owner line survives the flush"
+assert_file_contains "$cp4" '> Owner: "you can run the browser checks" | 2026-12-21' "AC4: the second Owner line survives the flush"
+assert_file_contains "$cp4" "## Owner" "AC4: the kept lines sit under ## Owner"
+assert_file_not_matches "$cp4" 'Checkpoint — old' "AC4: the rest of the old checkpoint is replaced"
+# A second flush keeps them again rather than losing them on the next overwrite.
+precompact "$tmp4" auto
+assert_true "AC4: a second flush keeps exactly one copy of each Owner line" \
+  test "$(grep -c '^> Owner:' "$cp4")" -eq 2
+assert_file_not_matches "$cp1" '^## Owner' "AC4: a checkpoint with no Owner lines gets no Owner section"
+# Another branch's flush drops them: they were given for other work.
+git -C "$tmp4" checkout -q -b other-work
+precompact "$tmp4" auto
+assert_file_not_matches "$cp4" '^> Owner:' "AC4: a flush on another branch drops the Owner lines"
+
 finish
