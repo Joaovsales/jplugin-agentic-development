@@ -138,8 +138,6 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
   `TASK_REGISTRY_TRUSTED_CONFIG=1`) → the issue is the record. Approval required and
   absent, or provider unreachable → local record canonical, **publication pending**,
   reported, never dropped. Only a failed *local* write stops the run.
-- **`tasks/backlog.md` is not a destination.** It is `/prd`'s artifact and `/plan`'s
-  intake; nothing in the routine architecture reads it for discovered work.
 - **No tracker CLI or REST call.** `gh pr list` is permitted (pull requests are not
   task state); `gh issue` and `/rest/api/` are not — the coupling guard in
   `tests/test-doc-conventions.sh` applies to this skill as to every other.
@@ -214,7 +212,6 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
 ```
 CLAUDE.local.md          — personal overrides, gitignored by design
 graphify-out/graph.json  — per-project graph, generated, optional
-tasks/backlog.md         — /prd artifact, absent in projects that never ran /prd
 docs/task-tracking.md    — optional registry configuration; absence selects a provider
 ~/.pi/agent/models.json  — Pi's model registry; lives in the operator's home, never in the repo
 graphify — external per-machine CLI registered in CLAUDE.md on purpose (#48)
@@ -243,8 +240,7 @@ installed:prior-year-evidence — user's own skill under ~/.claude/skills; insta
   maps documentation drift to `documentation` and structural drift to `tech-debt`,
   and carries the `discovered: tidy <date> @ <sha>` evidence stamp.
 - **AC-8** The skill states the write-policy table verbatim in spirit (local
-  canonical / external record / publication pending) and that `tasks/backlog.md` is
-  not a destination.
+  canonical / external record / publication pending).
 - **AC-9** The skill contains no `gh issue` and no `/rest/api/` — the coupling guard
   in `tests/test-doc-conventions.sh` stays green.
 - **AC-10** The skill states Laws 1, 3, 9 and 10: clean tree, red suite first, one

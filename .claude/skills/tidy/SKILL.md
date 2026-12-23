@@ -206,8 +206,6 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
   A policy refusal is `publication pending`. A failed **local** write STOPs the run
   naming the path, and so does an external write that fails *after* pre-flight
   passed — that is an outage, not policy, and the STOP names the task ID.
-- **`tasks/backlog.md` is not a destination.** It is `/prd`'s artifact and `/plan`'s
-  intake; nothing in the routine architecture reads it for discovered work.
 - **No tracker CLI or REST call.** `gh pr list` is permitted — pull requests are not
   task state. The tracker's issue subcommands and any tracker HTTP path are not;
   the coupling guard in `tests/test-doc-conventions.sh` applies to this skill as
@@ -302,7 +300,6 @@ Paths the `refs` check accepts as absent and installed-only skill directories
 ```
 CLAUDE.local.md — personal overrides, gitignored by design
 graphify-out/graph.json — per-project code graph, generated, optional
-tasks/backlog.md — /prd artifact, absent in projects that never ran /prd
 docs/task-tracking.md — optional registry configuration; absence selects a provider
 ~/.pi/agent/models.json — Pi's model registry; lives in the operator's home, never in the repo
 graphify — an external per-machine CLI (README § Optional — graphify), registered in the README skills table on purpose; not a tree skill

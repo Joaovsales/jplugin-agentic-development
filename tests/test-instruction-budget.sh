@@ -83,10 +83,9 @@ assert_eq "1" "$(grep -c '' CLAUDE.md)" \
 # --- fixed heading set, in order ---------------------------------------------
 expected_headings="$(printf '%s\n' \
   "## Session Start Checklist" \
-  "## Workflow: PRD → Plan → Build → Wrap Up" \
+  "## Workflow: Plan → Build → Wrap Up" \
   "## Review Gate Taxonomy" \
   "## Core Principles" \
-  "## Quality Gate" \
   "## Key Directories" \
   "## Agents" \
   "## Task Tracking" \

@@ -297,7 +297,7 @@ assert_eq "" "$uncovered" \
   "ModelTier: every Pi per-call model rule names the one exception or cites model-routing.md § Rules"
 
 # --- 13. Codex dispatch uses named Scout and floor profiles ------------------
-for skill in plan prd grilling system-design-planning; do
+for skill in plan grilling system-design-planning; do
   assert_prose_contains ".agents/skills/$skill/SKILL.md" 'managed `explorer` role' \
     "ModelTier: $skill names Codex's read-only explorer"
 done
@@ -315,7 +315,7 @@ assert_prose_contains .agents/skills/build/references/harness-dispatch.md 'Inher
   "ModelTier: the Codex escalated fix inherits only from a stronger parent"
 assert_prose_contains .agents/skills/build/references/harness-dispatch.md "the \`builder\` role's agent file pins Builder" \
   "ModelTier: Codex escalation does not reuse the Builder-pinned agent"
-for skill in plan build prd grilling system-design-planning; do
+for skill in plan build grilling system-design-planning; do
   assert_file_not_matches ".agents/skills/$skill/SKILL.md" 'gpt-[0-9]' \
     "ModelTier: $skill keeps Codex model IDs in policy"
 done

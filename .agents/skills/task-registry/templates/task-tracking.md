@@ -24,7 +24,6 @@ repository = my-org/my-repo
 ; Paths. Defaults shown. `index` is the file index, used unless the
 ; provider is declared `github` above.
 index = tasks/todo.md
-backlog = tasks/backlog.md
 local_detail_dir = tasks/details
 
 ; true  — `--apply` alone is not enough; external writes also need `--approve`

@@ -50,9 +50,8 @@ review states that load before it reports anything:
 Load assumed: <who and how many run this> (source: <path | none found>)
 ```
 
-Look for it in this order: the spec's § Edge Cases and § Decisions, the
-`[NON-FUNCTIONAL]` section of `tasks/project-context.md`, then the README and the
-deploy or routine config. The reviewer reads these itself; they are not a
+Look for it in this order: the spec's § Edge Cases and § Decisions, then the
+README and the deploy or routine config. The reviewer reads these itself; they are not a
 dispatch item. With no source anywhere, write
 `Load assumed: one operator, one process (source: none found)`. Several sessions
 sharing one clone is load too — a shared register such as a task index file can race.
