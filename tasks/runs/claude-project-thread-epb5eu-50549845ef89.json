@@ -1,0 +1,19 @@
+{
+  "base_sha": "50549845ef89b48215ba9f16f3e7123670daaeab",
+  "branch": "claude/project-thread-epb5eu",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 651,
+  "recorded_at": "2026-12-23T18:50:15Z",
+  "run_id": "claude-project-thread-epb5eu-50549845ef89",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "cse_01WdhihC2TeCPYZjSMo2Aw5b"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

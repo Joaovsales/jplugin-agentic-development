@@ -46,9 +46,13 @@ Rules:
 - Paths may overlap between specs. The mapping is many-to-many: one changed file
   may select several specs, and all of them are examined.
 
-A spec also carries a human-readable `## Implementation Paths` section explaining
-each path's role. **Frontmatter is the matching contract; the section is
+A spec also carries a human-readable `## Implementation Paths` section: one
+`tree` fence mapping the files the change touches, each marked `+` new, `~`
+changed, `-` deleted or `>` moved (unmarked entries are context), with a short
+note only where the path does not say why. The visual plan draws it as Before
+and After columns. **Frontmatter is the matching contract; the section is
 explanatory.** They are maintained together and neither substitutes for the other.
+Specs written before the tree keep their bullet lists; they still render.
 
 ## Legacy specs
 

@@ -116,7 +116,7 @@ checkbox records an intention, and a spec records a fact.
 
 Spec template:
 
-```markdown
+````markdown
 ---
 implementation_paths:
   - src/feature/**
@@ -182,9 +182,16 @@ one nobody has decided yet.
 - AC3: [Verifiable criterion 3]
 
 ## Implementation Paths
-- `src/feature/**` — [what this code does for the feature]
-- `tests/test_feature.py` — [what it verifies]
+
+```tree
+src/feature/
+  export.py         ~ [why it changes, when the name does not say]
+  split.py          + [what the new file is for]
+  legacy_export.py  -
+tests/
+  test_feature.py   + [what it verifies]
 ```
+````
 
 A vague requirement is rewritten as a measurable acceptance criterion before
 it enters § Acceptance Criteria, and the rewrite is shown to the user.
@@ -202,7 +209,14 @@ and write connected sentences, not slash-packed shorthand: "an export over
 § Build Order is not written here — `/slice` writes it in Step 3.
 
 `implementation_paths` is the matching contract; the `## Implementation Paths`
-section explains each path's role to a human. Paths are repository-relative
+section is one `tree` fence that maps the files the change touches. Each entry
+sits two spaces under its directory, and two spaces after the name comes its
+mark: `+` new, `~` changed, `-` deleted, `>` moved (the note names the
+destination); an entry with no mark is unchanged context. A note follows the
+mark only when the path does not already say why the file changes, and never
+restates an acceptance criterion. `/visual-plan` draws the fence as Before and
+After columns, and the marks tell the builder which files to create and which
+to delete. Paths are repository-relative
 POSIX paths or globs — never absolute, never `..`. Only `*` and `?` (neither
 crosses `/`) and `**` (which does) are accepted. Declare the complete current
 surface, including tests and configuration whose changes can alter or verify the

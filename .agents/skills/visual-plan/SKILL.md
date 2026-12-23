@@ -61,9 +61,10 @@ edits from this skill.
    Known sections become typed components — Summary, Decisions, Acceptance
    Criteria, Risks, Open questions, Constraints, Component contracts, Data
    models, Build Order — and every other `##` section renders as plain
-   markdown. Fenced `flow` and `sequence` blocks become SVG diagrams; a `text`
-   fence that looks like an ASCII diagram sits in a collapsed text-diagram
-   disclosure.
+   markdown. Fenced `flow` and `sequence` blocks become SVG diagrams; a `tree`
+   fence (the § Implementation Paths file map) becomes Before and After file
+   trees; a `text` fence that looks like an ASCII diagram sits in a collapsed
+   text-diagram disclosure.
 
 2. **On a refusal**, the renderer prints one `<spec>:<line>: <reason>` line
    for each problem in the known sections and diagrams (a ragged table row, a
