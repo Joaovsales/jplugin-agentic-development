@@ -519,7 +519,7 @@ assert_file_contains "$WRAP/SKILL.md" 'BLOCKED: unattended scan' \
   "Unattended scan: wrap-up names the refusal"
 assert_file_contains "$WRAP/SKILL.md" 'UNATTENDED_SCAN=1' \
   "Unattended scan: an unattended wrap-up push declares itself"
-assert_file_contains "$WRAP/references/routines.md" '--derive-id unattended-scan' \
+assert_file_contains "$WRAP/references/unattended.md" '--derive-id unattended-scan' \
   "Unattended scan: wrap-up files the finding through /task-registry"
 
 # ── § exit-branches: typecheck and lint failures block the push (exit 1) ─────

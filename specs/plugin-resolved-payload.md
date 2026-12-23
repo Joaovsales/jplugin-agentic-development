@@ -46,7 +46,6 @@ implementation_paths:
   - tests/test-doc-conventions.sh
   - tests/test-citations.sh
   - tests/test-lane-catalogue.sh
-  - tests/test-routine-skills.sh
   - tests/test-how-why-skills.sh
   - tests/test-perf.sh
   - tests/test-plan-render.sh

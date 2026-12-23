@@ -1,9 +1,6 @@
 ---
 implementation_paths:
   - .agents/skills/task-registry/scripts/task-registry.py
-  - .agents/skills/task-registry/scripts/registry/routines.py
-  - .agents/skills/task-registry/scripts/registry/lease.py
-  - .agents/skills/task-registry/scripts/registry/escalation.py
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/registry/lanes.py
   - .agents/skills/task-registry/scripts/registry/upsert.py
@@ -13,11 +10,8 @@ implementation_paths:
   - .agents/skills/task-registry/references/configuration.md
   - .agents/skills/task-registry/templates/task-tracking.md
   - .agents/skills/task-registry/lanes/**
-  - .agents/skills/task-registry/routine-prompts/**
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/references/unattended.md
-  - .agents/skills/wrap-up-session/scripts/routine_branch.py
   - .agents/skills/wrap-up-session/scripts/pr_linkage.py
   - .agents/skills/wrap-up-session/scripts/unattended_scan.py
   - .agents/skills/wrap-up-session/scripts/unattended-scan-rules.json

@@ -2,7 +2,7 @@
 title: Materialize workflow gates in `tasks/todo.md`
 date: 2026-09-05
 problem_type: architecture-decision
-module: .agents/skills/wrap-up-session/references/routines.md, .agents/skills/auto-improve, tasks/todo.md
+module: .agents/skills/wrap-up-session/references/unattended.md, .agents/skills/auto-improve, tasks/todo.md
 tags: [workflow-gates, task-register, gate-ledger, temporal-ordering]
 applies_when: A workflow guard must run in a particular order and omission would otherwise be silent
 migrated_from: tasks/memory.md
@@ -19,7 +19,7 @@ engine that carried the original citation was deleted wholesale — 923 lines of
 policy plus 728 of tests — and the materialized rows were deliberately kept, as
 the one part worth salvaging. They now live as a convention rather than an
 engine: each routine names an ordered, mandatory step list
-(`.agents/skills/wrap-up-session/references/routines.md` § *Step ledger*), and
+(`.agents/skills/wrap-up-session/references/unattended.md` § *Step ledger*), and
 `/auto-improve` Phase 3 writes this run's steps before it starts any of them.
 
 Two properties do the work, and both were lost when the rows were only prose:

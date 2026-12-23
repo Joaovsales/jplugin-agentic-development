@@ -23,8 +23,6 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/registry/upsert.py
   - .agents/skills/task-registry/lanes/*.md
   - .agents/skills/wrap-up-session/references/closure-actions.md
-  - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/task-registry/routine-prompts/*.md
   - .agents/skills/sync/SKILL.md
   - .agents/skills/quality-gate/SKILL.md
   - .agents/skills/quality-gate/scripts/receipt.py

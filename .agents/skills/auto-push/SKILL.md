@@ -110,7 +110,7 @@ this session, unattended after the `y`, so Step 3 runs
 is always reviewed (specs/spec-review-trigger.md D3).
 
 **No `y` crosses a `not ready:` line**
-(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan
+(`<this skill>/../go/SKILL.md` § *Crossing the plan
 handover*). When `/slice` prints `not ready: <ids>`, `/plan` asks no `y`: it
 shows each open row with its options, as its Step 4 does, and the user
 settles them first. `/slice` re-runs, and the `y` question is asked only once

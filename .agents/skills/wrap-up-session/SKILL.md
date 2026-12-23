@@ -18,7 +18,7 @@ on, `closure.py` names each action and this skill performs it; the only later
 edits are the loop's own repairs, each re-checked by the receipt and the suite
 before it is pushed. **Every early STOP ends through § *Terminal PR
 assertion***. What applies only to an
-unattended caller is `references/routines.md` § *Wrap-up on a routine branch*.
+unattended caller is `references/unattended.md`.
 
 ## Bookkeeping
 
@@ -47,7 +47,7 @@ blocking. Then run `/memory-maintain` (it self-gates).
   (`upsert --apply`) are a separate, explicitly authorized step.
 - **When the caller hands a step list** (`/sweep`, `/make-it-simpler --weekly`): write it
   into the PR body, each skipped step keeping its row with `skip: <reason>` —
-  `references/routines.md` § *Step-ledger rows*.
+  `references/unattended.md` § *Step ledger*.
 - The task files and `tasks/history.md` record only facts known **before** the push
   (Decision 7). CI, conflict-repair and deployment outcomes are never written here — only in
   the PR body's `## Closure` section and the report.
@@ -108,7 +108,7 @@ in the session diff and task evidence, so a user-facing bug fix still enters:
 
 It runs before the receipt and the suite, which then cover what it writes;
 internal-only sessions skip it and the map silently. A blocked walkthrough on an
-unattended fix follows `references/routines.md` § *E2E handoff on an unattended fix*.
+unattended fix follows `references/unattended.md` § *E2E handoff on an unattended fix*.
 
 ## Gate
 
@@ -191,7 +191,7 @@ The `commit-push` action; hooks stay enabled for every commit the loop makes.
 1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A batch worker ran only affected tests, so it leaves the document `verified` for the coordinator (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
-2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
+2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/unattended.md` § *Unattended scan*).
 3. Report `push: ok`; `push: non-ff` with the branch, which the engine routes to
    `references/closure-actions.md` § *Conflict repair*, never a rebase; or
    `push: denied`. Other failures: `references/closure-actions.md` § *Push failures*
@@ -246,7 +246,7 @@ locally follows `references/closure-actions.md` § *Local worktree merge*.
 Runs last, and **runs even when an earlier gate stopped the run** — the exits it
 exists to make loud are exactly the ones that end wrap-up early. **Scope:
 unattended runs only**; an **interactive** run is exempt, because a human is
-watching. Detection: `references/routines.md` § *Unattended detection*. Then:
+watching. Detection: `references/unattended.md` § *What "unattended" means*. Then:
 
 ```bash
 python3 <this skill>/scripts/gh_pr.py view "$(git branch --show-current)" --json number,url -q .url

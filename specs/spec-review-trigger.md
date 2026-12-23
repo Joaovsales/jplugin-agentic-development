@@ -9,7 +9,6 @@ implementation_paths:
   - .agents/skills/yolo/SKILL.md
   - .agents/skills/auto-push/SKILL.md
   - .agents/skills/make-it-simpler/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/visual-plan/scripts/plan_model.py
   - .agents/skills/visual-plan/scripts/plan_page.py
   - specs/spec-review.md

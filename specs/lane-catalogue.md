@@ -8,10 +8,8 @@ implementation_paths:
   - .agents/skills/task-registry/SKILL.md
   - .agents/skills/task-registry/templates/task-tracking.md
   - .agents/skills/go/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - tests/test-lane-catalogue.sh
   - tests/test-go-lanes.sh
-  - tests/test-routines-contract.sh
   - tasks/concepts.md
 ---
 

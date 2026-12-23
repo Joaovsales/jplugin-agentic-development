@@ -17,8 +17,8 @@ logic of its own: every gate the human meets belongs to a skill the lane
 invokes (`/plan`'s build prompt, which a human crosses by starting a fresh
 session, `/debug`'s root-cause prelude, `/system-design-planning`'s
 **approved**). Every code-changing lane passes through exactly one of them by
-construction. For an ownerless lane the plan handover is honoured as
-`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* says.
+construction. For an ownerless lane the plan handover is honoured as § *Crossing the plan
+handover* says.
 
 A **lane** is one markdown file in the task-registry skill's `lanes/` directory
 (specs/lane-catalogue.md): its frontmatter carries the cues `/go` matches, an
@@ -164,14 +164,51 @@ does not open with a skill) is done in place. A step whose case does not apply
 — `babysit`'s `/debug` when no job is red, `improve`'s `/plan` when
 `/system-design-planning` wrote the spec — keeps its line with a `skip:`
 reason, which is the step ledger's own convention. At the planner step of an
-ownerless lane (`improve`, `refactor`, `babysit`) the session stops at the
-build prompt, per § *Crossing the plan handover* of
-`<this skill>/../wrap-up-session/references/routines.md`: append
+ownerless lane (`improve`, `refactor`, `babysit`) an attended session stops at
+the build prompt, per § *Crossing the plan handover*: append
 ` — handed over: build prompt` to each remaining line after the planner step
 instead of running it, and the fresh session started with the prompt runs
 them. Resuming interrupted work
 needs nothing from `/go`: the session banner already opens on the first
 unfinished row the chain skills wrote.
+
+### Crossing the plan handover
+
+`/plan` and `/system-design-planning` end the planning session with a build
+prompt and never build. A lane that chains a planner into `/build` crosses that
+handover one of three ways:
+
+- **A skill that owns a Step 6 override** — `/auto-push`, `/yolo` — crosses
+  on its own terms; none is restated here. `simplify` never crosses: its chain
+  has no planner.
+- **An unattended lane run with no owning skill** — the ownerless lanes are
+  `improve`, `refactor` and `babysit`; unattended is
+  `<this skill>/../wrap-up-session/references/unattended.md` § *What
+  "unattended" means*. The run prints no build prompt and `/build` runs in
+  place, in the same session. The issue `/go` was given (`#N`) is the plan's
+  feature issue: `/slice` writes it as the block's `> Issue:` line, so
+  `slice.py link` prints `issue <ref>` and the pre-flight files nothing. The
+  same override covers `/system-design-planning`'s hand-over. It is one of the
+  named exceptions to the fresh-session rule (`AGENTS.md` step 3). The planner's
+  review step runs `slice.py review-trigger --spec specs/<feature>.md --unattended`
+  and its slice step `/slice specs/<feature>.md --unattended`, so the spec is
+  always reviewed before the in-place build (specs/spec-review-trigger.md D3).
+- **An interactive lane run with no owning skill** — the handover is honoured:
+  the build prompt stays the session's last message, `/go` appends
+  ` — handed over: build prompt` to each lane line after the planner step, and
+  its reply precedes the prompt. The build session runs those steps.
+
+**No caller crosses a `not ready:` line.** When `/slice` prints
+`not ready: <ids>` in place of the build prompt — a `/spec-review` row left
+`open`, or a review that did not run — every way above stops there: an
+attended run puts the rows to the user, and an unattended one builds nothing
+and reports the line. An override never answers a row whose ID begins `RV`;
+only the user settles one, on option A or B.
+
+An in-place build runs in a context the planning already fills, which is the
+case `/build` § *Who implements a slice* delegates for: its slices usually go to
+a sub-agent with a fresh context. The `plan` lane stops at its planner, so none
+of this applies to it.
 
 ### 4. Reply
 

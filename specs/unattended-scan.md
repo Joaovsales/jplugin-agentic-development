@@ -4,7 +4,6 @@ implementation_paths:
   - .agents/skills/wrap-up-session/scripts/unattended-scan-rules.json
   - .agents/git-hooks/pre-push
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - tests/test-unattended-scan.sh
   - tests/test-pre-push-gate.sh
 ---

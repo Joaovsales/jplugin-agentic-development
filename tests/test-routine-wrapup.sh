@@ -17,11 +17,11 @@ cd "$REPO"
 
 for tree in .agents; do
   f="$tree/skills/wrap-up-session/SKILL.md"
-  # Routine-only rules live in the contract's wrap-up section.
-  r="$tree/skills/wrap-up-session/references/routines.md"
+  # What applies only when nobody is watching lives in references/unattended.md.
+  r="$tree/skills/wrap-up-session/references/unattended.md"
   ca="$tree/skills/wrap-up-session/references/closure-actions.md"
-  assert_file_matches "$r" '^## Wrap-up on a routine branch' \
-    "AC6: $tree routines.md carries the routine-only wrap-up section"
+  assert_file_matches "$r" '^## What "unattended" means' \
+    "AC5: $tree unattended.md says what unattended means"
 
   # --- AC7: exactly one place describes PR creation --------------------------
   # `gh_pr.py create` is the executable proof. Prose may point AT the procedure from
@@ -89,7 +89,7 @@ for tree in .agents; do
   assert_file_not_matches "$f" "gh issue" \
     "AC6: $tree/wrap-up-session never closes an issue itself"
   assert_file_not_matches "$r" "gh issue" \
-    "AC6: $tree routines.md never closes an issue itself"
+    "AC6: $tree unattended.md never closes an issue itself"
 
   # --- AC11: an unattended run that produces no PR is never SILENT -----------
   # R4 as written ("every session ends in a PR") is false today and this does not
@@ -164,24 +164,23 @@ for tree in .agents; do
     "AC11 (REST): $tree pr_linkage.py's docstring names gh_pr.py create as the step it precedes"
 
   # Unattended is known only from the prompt or the caller (specs/routine-agnostic.md D16).
-  unattended="$(awk '/^### Unattended detection/{f=1;next} f&&/^##/{exit} f' "$r")"
-  assert_contains "$terminal" "Unattended detection" \
+  unattended="$(awk '/^## What "unattended" means/{f=1;next} f&&/^## /{exit} f' "$r" | tr -s '[:space:]' ' ')"
+  assert_contains "$terminal" 'What "unattended" means' \
     "AC11: $tree's assertion points at the unattended-detection rule"
   assert_contains "$unattended" "only when its prompt says nobody is watching, or its caller declares it" \
     "D16: $tree knows a run is unattended only from its prompt or its caller"
-  assert_not_contains "$unattended" "branch is a routine branch" \
+  assert_contains "$unattended" "No branch name" \
     "D16: $tree reads no branch name to decide"
 
-  # --- the contract document is reachable from the skill that implements it ---
-  assert_file_contains "$f" "references/routines.md" \
-    "AC7: $tree/wrap-up-session cites the routine contract"
+  # --- the unattended reference is reachable from the skill that implements it ---
+  assert_file_contains "$f" "references/unattended.md" \
+    "AC5: $tree/wrap-up-session cites references/unattended.md"
 done
 
-# The other half of the scope rule: an unattended run on an ORDINARY branch is
-# invisible to the parser, so the caller has to say so. A skill that invokes
-# wrap-up unattended and never declares it silently opts out of the assertion.
-# `/sweep` is not listed: its producers run on a `routine/<name>/<stamp>-sweep`
-# branch, which the parser rule above already reads as unattended.
+# The other half of the scope rule: no branch says a run is unattended, so the
+# caller has to. A skill that invokes wrap-up unattended and never declares it
+# silently opts out of the assertion. `/sweep` and weekly simplify pass on what
+# their scheduled prompt said (references/unattended.md).
 for caller in yolo auto-push; do
   for tree in .agents; do
     c="$REPO/$tree/skills/$caller/SKILL.md"
@@ -215,12 +214,7 @@ for caller in yolo auto-push; do
   done
 done
 
-# --- the weekly simplify routine's wrap-up rules --------------------------------
-r=.agents/skills/wrap-up-session/references/routines.md
-simplify_steps="$(awk 'index($0, "### `simplify` — steps") == 1 {f=1; next} f && /^### / {exit} f' "$r")"
-assert_contains "$simplify_steps" "simplify.md" "simplify: the steps section points to its lane file"
-assert_contains "$(printf '%s' "$simplify_steps" | tr -s '[:space:]' ' ')" "**replaces spine steps 1–3**" \
-  "simplify: the weekly entry replaces select, claim and branch"
+# --- the weekly simplify run's wrap-up rules ------------------------------------
 assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "\`/make-it-simpler --weekly\` hands over \`refactor(simplify): week of <YYYY-MM-DD>\` and \`Closes #N\` per fixed issue" \
   "simplify: the weekly PR is ready and closes the issues it fixed"
 

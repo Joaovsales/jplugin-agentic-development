@@ -118,7 +118,7 @@ for tree in $TREES; do
   f="$tree/skills/go/SKILL.md"
   [ -f "$f" ] || continue
   assert_prose_contains "$f" "Crossing the plan handover" \
-    "GoLanes: $f cites the routines.md section that owns the handover rule"
+    "GoLanes: $f holds the section that owns the handover rule"
   assert_prose_contains "$f" "handed over: build prompt" \
     "GoLanes: $f names the handed-over append as its second block edit"
   assert_prose_contains "$f" "the reply precedes the build prompt" \
@@ -133,7 +133,7 @@ for lane in improve refactor babysit; do
   assert_file_exists "$f" "GoLanes: $f exists"
   [ -f "$f" ] || continue
   assert_prose_contains "$f" "Crossing the plan handover" \
-    "GoLanes: $f cites the routines.md section that owns the handover rule"
+    "GoLanes: $f cites /go's section that owns the handover rule"
   assert_file_not_matches "$f" "where the human is asked before code changes" \
     "GoLanes: $f no longer says where the human is asked before code changes"
 done

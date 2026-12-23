@@ -3,7 +3,6 @@ implementation_paths:
   - .agents/skills/make-it-simpler/**
   - .agents/skills/task-registry/lanes/simplify.md
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .claude/skills/tidy/SKILL.md
   - docs/task-tracking.md
   - AGENTS.md

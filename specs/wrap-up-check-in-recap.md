@@ -6,7 +6,6 @@ implementation_paths:
   - .agents/skills/build/scripts/run_ledger.py
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/wrap-up-session/references/closure-actions.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/sync/SKILL.md
   - .claude/skills/tidy/SKILL.md
   - tasks/wrap-up-debt.md

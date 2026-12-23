@@ -3,14 +3,6 @@ implementation_paths:
   - .agents/skills/sweep/SKILL.md
   - .agents/skills/sweep/references/lens-janitor.md
   - .agents/skills/sweep/references/lens-architect.md
-  - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/task-registry/routine-prompts/README.md
-  - .agents/skills/task-registry/routine-prompts/janitor.md
-  - .agents/skills/task-registry/routine-prompts/architect.md
-  - .agents/skills/task-registry/routine-prompts/fix.md
-  - .agents/skills/task-registry/routine-prompts/improve.md
-  - .agents/skills/task-registry/routine-prompts/plan.md
-  - .agents/skills/wrap-up-session/scripts/routine_branch.py
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/task-registry/**
   - .agents/skills/debug/SKILL.md
@@ -21,11 +13,6 @@ implementation_paths:
   - .agents/hooks/session-start.sh
   - tests/test-sweep-routines.sh
   - tests/test-sweep-handoff.sh
-  - tests/test-routine-branch.sh
-  - tests/test-routine-selectors.sh
-  - tests/test-routines-contract.sh
-  - tests/test-routine-escalation-handoff.sh
-  - tests/test-task-escalation.sh
 ---
 
 > **Amended** by `specs/tracker-owned-index.md` (2026-12-22): the step ledger lives in the host's own checklist (TodoWrite, `update_plan`, Pi's todo), not `tasks/todo.md`.

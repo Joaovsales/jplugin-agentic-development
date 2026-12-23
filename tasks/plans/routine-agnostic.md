@@ -38,3 +38,4 @@
 
 ### Slice 4/4 — Retire routines.md
 - [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
+> Dispatched: attempt 1 · gate base b30514199bad85508d83b31f76c35fa73742953b · 2026-12-23T20:50Z · returned 2026-12-23T21:35Z

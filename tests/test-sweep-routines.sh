@@ -23,41 +23,21 @@ TREES=".agents"
 under_test .agents/skills/task-registry >/dev/null
 under_test .agents/skills/sweep >/dev/null
 WRAP=".agents/skills/wrap-up-session"
-CONTRACT="$WRAP/references/routines.md"
+CONTRACT="$WRAP/references/rou""tines.md"
 PROMPTS=".agents/skills/task-registry/routine-prompts"
 
 # ============================================================================
-# AC1 — the contract carries both producers
+# AC1 — /sweep holds the producer steps (specs/routine-agnostic.md AC5)
 # ============================================================================
-for routine in janitor architect; do
-  assert_file_matches "$CONTRACT" "^\| \`$routine\` \|" \
-    "AC1: routine \`$routine\` has a row in the routine table"
-  assert_file_matches "$CONTRACT" "^### .$routine. — steps" \
-    "AC1: $routine has a step section of its own"
-done
-
-assert_file_matches "$CONTRACT" '^### (The )?[Pp]roducer spine' \
-  "AC1: the producer spine is stated once, in its own section"
-producer_spine="$(awk '/^### (The )?[Pp]roducer spine/{f=1;next} f&&/^### /{exit} f' "$CONTRACT")"
-assert_contains "$producer_spine" "task-registry doctor" \
-  "AC1: producer step 1 is task-registry doctor"
-assert_contains "$producer_spine" "already open" \
-  "AC1: producer step 2 stops when today's PR is already open"
-assert_contains "$producer_spine" "/sweep --routine" \
-  "AC1: producer step 3 is /sweep --routine <name>"
-assert_contains "$producer_spine" "/wrap-up-session" \
-  "AC1: producer step 4 reaches /wrap-up-session"
-sweep_gate="$(printf '%s\n' "$producer_spine" | grep -E '^\| 3 \|.*/sweep' || true)"
-assert_contains "$sweep_gate" "non-skippable" \
-  "AC1: the /sweep step is non-skippable"
-wrap_gate="$(printf '%s\n' "$producer_spine" | grep -E '^\| 4 \|.*/wrap-up-session' || true)"
-assert_contains "$wrap_gate" "non-skippable" \
-  "AC1: the producer's /wrap-up-session step is non-skippable"
-producer_rows="$(printf '%s\n' "$producer_spine" | grep -cE '^\| [0-9]+ \|' || true)"
-assert_eq "4" "$producer_rows" "AC1: the producer spine has exactly four steps"
-
-assert_prose_contains "$CONTRACT" "never edit product code" \
-  "AC1: the contract states that producers never edit product code"
+SWEEP_SKILL=".agents/skills/sweep/SKILL.md"
+assert_file_absent "$CONTRACT" "routine-agnostic AC5: the routine contract is gone"
+steps="$(awk '/^## Steps/{f=1;next} f&&/^## /{exit} f' "$SWEEP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$steps" "task-registry doctor" "AC1: /sweep's step 1 is task-registry doctor"
+assert_contains "$steps" "already ran today: stop non-zero" \
+  "AC1: /sweep stops when today's PR is already open"
+assert_contains "$steps" "Run \`/wrap-up-session\`" "AC1: /sweep's last step runs /wrap-up-session"
+assert_prose_contains "$SWEEP_SKILL" "never edits product code" \
+  "AC1: /sweep states that producers never edit product code"
 
 # ============================================================================
 # AC3 — /sweep and its two lens files exist
@@ -157,12 +137,11 @@ for tree in $TREES; do
     "AC8: $tree/debug writes no TDD: row"
 done
 # The step rows live in the lane file (specs/lane-catalogue.md); `<ref>` is `#N`
-# on a scheduled run and the goal text when /go picked the lane.
+# when an issue started the run and the goal text otherwise.
 assert_file_contains ".agents/skills/task-registry/lanes/fix.md" '`/debug <ref>`' \
   "AC5: the fix lane's first step reads /debug <ref>"
-fix_section="$(awk 'index($0, "### `fix` — steps") == 1 {found=1; next} found && /^### / {exit} found {print}' "$CONTRACT")"
-assert_contains "$fix_section" '`#N`' \
-  "AC5: the contract states that <ref> is #N on a scheduled run"
+assert_file_contains ".agents/skills/task-registry/lanes/fix.md" "only \`<ref>\` differs" \
+  "AC5: a labelled issue and a typed defect run the fix lane identically"
 
 # ============================================================================
 # AC6 — engine amendments

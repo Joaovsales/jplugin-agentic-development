@@ -24,27 +24,25 @@ already provides (syncable-path copies, agent tables, frontmatter,
 asset references) are **delegated, not duplicated**: the sweep runs the suite and
 reads its failures.
 
-## Position in the routine contract
+## Position among the producers
 
-The contract in `.agents/skills/wrap-up-session/references/routines.md` knows two
-shapes: a **producer** verifies and files, editing nothing; a **consumer** selects
-an issue and fixes it. `/tidy` is deliberately
-**neither a producer nor a consumer**, and says so:
+A **producer** such as `/sweep` verifies and files, editing nothing; whoever picks
+an issue up later fixes it. `/tidy` is deliberately **not a producer**, and says so:
 
 - It **edits** — but only Tier 0 (§ *Risk tiers*): mechanical, reversible,
   tree-content changes that are cheaper to make than to file. Filing "delete
-  `hookout.txt`" for a consumer to pick up cold tomorrow costs more than the fix.
+  `hookout.txt`" for a later run to pick up cold costs more than the fix.
 - It **files** everything else exactly as a producer does — `task-registry upsert`
-  with a derived ID, the dedupe set, a session record — so the `fix` and `improve`
-  consumers pick the work up through their normal selectors.
+  with a derived ID, the dedupe set, a session record — so a later run
+  picks the work up like any other issue.
 - Every tree edit still ends in a human-reviewed pull request. The skill commits
   onto whatever branch it was given and **opens no pull request**; the operator's
   `/wrap-up-session` opens it. Review *is* the gate.
 
 `/tidy` runs by hand, on the operator's machine: half its checks read that
 machine (`installed`, `worktrees`, `strays`, `graph`, `tools`) and have nothing
-to read in a fresh cloud checkout. It is no scheduled routine; the weekly
-`simplify` routine covers leftovers in the tree, and the suite's own tests
+to read in a fresh cloud checkout. It is never scheduled; the weekly
+simplify task covers leftovers in the tree, and the suite's own tests
 (`tests/test-skills-table.sh`, `tests/test-citations.sh`, the retirement tests)
 catch the mechanical drift on the pull request that causes it.
 
@@ -163,17 +161,17 @@ Every finding lands in exactly one tier, and the tier decides what the pass may 
   <path>`, `bash install.sh` (answering `y` to its removal lists — the pre-plugin skill copies and the stale global copies), a reference whose basename resolves to
   two files, a closed plan block to archive into `tasks/history.md`.
 - **Tier 2 — larger than a tidy pass.** Filed through `/task-registry` (§ *Filing*)
-  for a consumer routine: a doc section describing retired behaviour, a hook that
+  for a later run: a doc section describing retired behaviour, a hook that
   still branches on a retired skill, a register that needs restructuring.
 
 ## Filing a Tier 2 finding
 
 Read the **dedupe set** first, exactly as
-`.agents/skills/sweep/SKILL.md` § *2. Read the backlog* defines it; an
-escalated task is hands-off — its existing reference goes in the session record.
+`.agents/skills/sweep/SKILL.md` § *2. Read the backlog* defines it; a
+task already open is hands-off — its existing reference goes in the session record.
 
-One `upsert` per verified finding, mirroring `/sweep` § *5. File* so the consumers'
-selectors and the dedupe rules apply unchanged:
+One `upsert` per verified finding, mirroring `/sweep` § *5. File* so the dedupe rules
+apply unchanged:
 
 ```bash
 python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
@@ -246,7 +244,7 @@ python3 .agents/skills/task-registry/scripts/task-registry.py upsert --apply \
 11. **A finding is never silently dropped.** Unfilable → local record and
     `publication pending` in the report.
 12. **`/tidy` reports; it does not decide what work exists.** Tier 2 output is a
-    proposal a consumer routine or a human acts on, never a change the skill made
+    proposal a later run or a human acts on, never a change the skill made
     on its own authority.
 
 ## Outputs

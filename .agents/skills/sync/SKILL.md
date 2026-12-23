@@ -510,9 +510,8 @@ nothing — on an invalid `sync-keep` pattern or a syncable root the template
 cannot vouch for.
 
 Retired content was folded into surviving skills, not dropped: `simplify` and
-`deslop` → `/quality-gate` Phase 1 and Phase 2; `verify-e2e` → `/verify-evidence --scope e2e`; `route` → the routine contract
-at `<this skill>/../wrap-up-session/references/routines.md`, plus
-`task-registry select`/`claim` and `/wrap-up-session` § *The Pull Request*.
+`deslop` → `/quality-gate` Phase 1 and Phase 2; `verify-e2e` → `/verify-evidence --scope e2e`; `route` → `/go`
+and `/wrap-up-session` § *The Pull Request*.
 
 ### Step 6.5 — Unmigrated Learning Store Check
 

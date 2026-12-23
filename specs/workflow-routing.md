@@ -7,7 +7,6 @@ implementation_paths:
   - CLAUDE.md
   - tests/test-task-registry.sh
   - tests/test-routine-*.sh
-  - tests/test-routines-contract.sh
 ---
 
 # Shrinking the task registry

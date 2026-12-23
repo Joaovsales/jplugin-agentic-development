@@ -4,7 +4,6 @@ implementation_paths:
   - .agents/skills/quality-gate/SKILL.md
   - .agents/skills/wrap-up-session/scripts/closure.py
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/references/closure-actions.md
   - tests/test-quality-receipt.sh
   - tests/test-closure.sh

@@ -7,26 +7,20 @@ implementation_paths:
   - .agents/skills/wrap-up-session/SKILL.md
   - .agents/skills/sweep/SKILL.md
   - .agents/skills/verify-task-registry/**
-  - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/task-registry/routine-prompts/fix.md
   - docs/task-tracking.md
   - specs/sweep-routines.md
   - specs/category-routines.md
   - specs/workflow-routing.md
   - tests/test-sweep-routines.sh
   - tests/test-sweep-handoff.sh
-  - tests/test-routines-contract.sh
-  - tests/test-routine-selectors.sh
-  - tests/test-routine-skills.sh
   - tests/test-task-registry.sh
-  - tests/test-task-escalation.sh
-  - tests/test-routine-escalation-handoff.sh
-  - tests/test-routine-reproduction-e2e.sh
   - tests/fixtures/task-registry/**
 ---
 
 # Spec: Escalate blocked routine investigations
 
+> Superseded by specs/routine-agnostic.md: `task-registry escalate` and the routine escalation handoff are gone; an unattended `/debug` that cannot reproduce stops non-zero (§ *Unattended stop*). The text below is kept as history.
+>
 > Origin: [#126](https://github.com/Joaovsales/jplugin-agentic-development/issues/126) and user review · Revised 2026-09-11 · Review status: **awaiting human review — critic ACCEPT after 2 revision-review safeguards (D10/D11), 0 declined; no implementation applied**
 > Visual: specs/routine-reproduction-report.plan.html
 

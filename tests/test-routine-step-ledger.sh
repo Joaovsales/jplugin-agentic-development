@@ -17,16 +17,16 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-CONTRACT=".agents/skills/wrap-up-session/references/routines.md"
+CONTRACT=".agents/skills/wrap-up-session/references/unattended.md"
 
 for tree in .agents; do
   skill="$tree/skills/wrap-up-session/SKILL.md"
 
   # --- the step list's one home: the PR body -------------------------------
   step2="$(awk '/^### Task register/{f=1;next} f&&/^##/{exit} f' "$skill")"
-  # The rule itself lives in the contract's wrap-up section; the skill points at it.
-  rows="$(awk '/^### Step-ledger rows/{f=1;next} f&&/^##/{exit} f' "$CONTRACT")"
-  assert_contains "$step2" "Step-ledger rows" \
+  # The rule itself lives in references/unattended.md; the skill points at it.
+  rows="$(awk '/^## Step ledger/{f=1;next} f&&/^## /{exit} f' "$CONTRACT" | tr -s '[:space:]' ' ')"
+  assert_contains "$step2" "Step ledger" \
     "AC9: $tree § Task register points at the contract's step-ledger rule"
   assert_contains "$rows" "step list into the PR body" \
     "AC9: $tree Step 2 writes the routine's step list into the PR body"
