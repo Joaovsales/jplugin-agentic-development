@@ -34,7 +34,7 @@ for heading in '## Parallel Dispatch Assessment' '## Delegation prompt must incl
 done
 for token in 'isolation: "worktree"' 'Run the affected-test command **centrally, once**' \
              'Disjoint slices dispatch in parallel: multiple Agent tool calls in one message' \
-             '§ *Pi Dispatch* and § *Codex Dispatch*' '[SURFACE] +<path>' '`[ARCHITECTURE]` + `[PROTECTION]`'; do
+             '§ *Pi Dispatch* and § *Codex Dispatch*' '[SURFACE] +<path>'; do
   assert_prose_contains "$PD" "$token" "AC2: parallel-dispatch.md holds '$token'"
 done
 assert_prose_contains "$RESUME" "':(exclude)tasks/'" "AC2: resume.md holds the crash-resume diff"

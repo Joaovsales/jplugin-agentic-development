@@ -665,7 +665,7 @@ def _add_backlog_notes(paths: Paths, plan: MigrationPlan) -> None:
     open_items = [row for row in backlog_index.rows if row.status not in TERMINAL_STATUSES]
     plan.notes.append(
         f"{paths.backlog_path}: {len(open_items)} open item(s) left in place — the backlog "
-        "stays the ordered queue; publish from it deliberately, not automatically"
+        "is not read by any skill; publish what is still wanted as tasks, deliberately"
     )
 
 

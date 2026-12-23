@@ -43,7 +43,6 @@ on a condition in § *Termination Conditions* or a user interrupt.
   FAIL is logged with the reason they were not.
 - New work goes through Phase A. `/build` runs without `/plan` only to resume a plan left open by
   an earlier iteration.
-- Mark a backlog item `[x]` only when it was built.
 - The whole loop runs in a worktree (§ *Isolation*).
 
 ---
@@ -165,7 +164,7 @@ autonomous. Run it to completion. Its pre-flight runs without `--approve`:
 unattended, the project's approval floor decides whether the feature issue
 lands or goes `local-pending`.
 
-- Phases 1–5 run as normal (slices close on passing tests, declared checks, quality gate, spec validation, backlog update).
+- Phases 1–5 run as normal (slices close on passing tests, declared checks, quality gate, spec validation).
 - Phase 6 (build report) is required — paste it into `tasks/yolo-log.md`.
 - If `/build`'s Phase 4 spec validation HALTS after 3 rounds: this iteration is a FAIL. Increment `consecutive_failures` and continue the outer loop (don't escalate to user yet).
 - If `/build` stalls after its one reset, or the evidence points at the spec or design (`/build` § *When the evidence stops changing*): there is no user to ask — the iteration is a FAIL with the `> Blocked:` line, nothing is pushed for it, and the loop continues.

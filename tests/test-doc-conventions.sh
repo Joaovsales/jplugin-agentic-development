@@ -2342,7 +2342,7 @@ assert_prose_contains .agents/skills/yolo/SKILL.md 'approved HOLD, marks the ite
   "scaffolding: /yolo's MUST-FIX/receipt gate still blocks the push"
 assert_prose_contains .agents/skills/auto-push/SKILL.md 'approved HOLD, blocks the push' \
   "scaffolding: /auto-push's MUST-FIX/receipt gate still blocks the push"
-for gate in 'every iteration gets its entry before the next one starts' 'Mark a backlog item `[x]` only when it was built.'; do
+for gate in 'every iteration gets its entry before the next one starts'; do
   assert_prose_contains .agents/skills/yolo/SKILL.md "$gate" "scaffolding: /yolo keeps the gate '$gate'"
 done
 assert_prose_contains .agents/skills/yolo/SKILL.md 'emit the `[AMBIGUITY]` line' \

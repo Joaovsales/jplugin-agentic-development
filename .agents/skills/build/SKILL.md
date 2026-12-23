@@ -151,7 +151,7 @@ python3 <this skill>/../slice/scripts/slice.py ready --plan tasks/plans/<feature
 
 It prints each ready slice, its surface and every intersecting pair; a slice carrying `> Blocked:` prints as
 `blocked: <n> <name>` and every slice its `Blocked by` chain reaches as `waits: <n> <name> on blocked <m>` — neither
-is dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiting slices stay `[ ]` and incomplete. Phases 1.5–5 run over closed slices only. An intersecting pair with no blocker
+is dispatched. Phase 1 ends when `ready` names no ready slice; blocked and waiting slices stay `[ ]` and incomplete. Phases 1.5–4.5 run over closed slices only. An intersecting pair with no blocker
 between them is a plan defect, serialized in table order and reported.
 
 **Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it re-reads what this session holds. Delegate only
