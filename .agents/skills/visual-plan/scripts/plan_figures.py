@@ -3,6 +3,7 @@
 from typing import Callable, Optional, Set
 
 import plan_svg
+import plan_tree
 from plan_cards import icon, label
 from plan_diagrams import Flow
 from plan_md import Block, esc
@@ -40,9 +41,12 @@ def dag_figure(plan: Plan, blocked: Set[int]) -> str:
 
 
 def diagram_hook(plan: Plan) -> Callable[[Block], Optional[str]]:
-    """A render_blocks hook that turns parsed flow / sequence fences into figures."""
+    """A render_blocks hook that turns parsed flow / sequence / tree fences into figures."""
     def hook(block: Block) -> Optional[str]:
         if block.kind == "code" and block.line in plan.diagrams:
-            return dsl_figure(block, plan.diagrams[block.line])
+            diagram = plan.diagrams[block.line]
+            if plan_tree.is_tree(diagram):
+                return plan_tree.render_tree(diagram, "file-map-%d" % block.line, block.text)
+            return dsl_figure(block, diagram)
         return None
     return hook

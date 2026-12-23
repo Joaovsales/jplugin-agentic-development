@@ -250,6 +250,64 @@ assert_contains "$ESC" 'Client &lt;script&gt;' "flow-sequence: the escaped node 
 assert_contains "$ESC" 'Gateway &amp; Co' "flow-sequence: an ampersand in a node name is escaped"
 assert_contains "$ESC" 'get &lt;id&gt; &amp; &quot;flag&quot;' "flow-sequence: sequence message text is escaped"
 
+printf '\n--- file map: a tree fence renders as Before and After columns ---\n'
+render file-map
+assert_eq "0" "$status" "file-map: a marked tree renders"
+MAP="$(between '<figure class="file-map"' '</figure>' "$(cat "$TMP/file-map.html" 2>/dev/null)")"
+BEFORE="$(between '<div class="fm-col fm-before">' '</ul>' "$MAP")"
+AFTER="$(between '<div class="fm-col fm-after">' '</ul>' "$MAP")"
+assert_contains "$BEFORE" 'old_export.py' "file-map: Before lists the file the change deletes"
+assert_not_contains "$BEFORE" 'split.py' "file-map: Before leaves out the file the change adds"
+assert_contains "$AFTER" 'split.py' "file-map: After lists the new file"
+assert_not_contains "$AFTER" 'old_export.py' "file-map: After leaves out the deleted file"
+assert_not_contains "$AFTER" 'legacy/' "file-map: After drops a directory whose only entry is deleted"
+assert_contains "$AFTER" 'to src/util/helpers.py' "file-map: a move names its destination"
+assert_contains "$AFTER" 'config.py' "file-map: an unmarked entry stays as context"
+assert_contains "$MAP" '2 new</span>' "file-map: the head counts new files"
+assert_contains "$MAP" '1 deleted</span>' "file-map: the head counts deleted files"
+assert_contains "$MAP" 'Files the export split touches' "file-map: the caption line becomes the figure caption"
+assert_contains "$MAP" '<span class="visually-hidden"> (new)</span>' "file-map: each mark is also spoken, not shown by colour alone"
+assert_not_contains "$MAP" '<b>over</b>' "file-map: markup in a note is escaped"
+assert_contains "$BEFORE" 'fm-row fm-deleted' "file-map: Before marks the deleted file"
+assert_file_contains "$REPO_ROOT/.agents/references/jplugin-theme.css" '.fm-before .fm-deleted .fm-name { text-decoration: line-through; }' \
+  "file-map: the theme strikes a deleted file through in Before"
+assert_failure fail-tree-mark 7 "tree mark must be one of"
+assert_failure fail-tree-indent 7 "indented deeper"
+# tree_case <name> <tree body> — a one-fence spec in $TMP/tree, rendered from its own directory
+mkdir -p "$TMP/tree"
+tree_case() {
+  printf '# Spec: %s\n\n## Implementation Paths\n\n```tree\n%s\n```\n' "$1" "$2" > "$TMP/tree/$1.md"
+  run in_dir "$TMP/tree" "$TEST_PYTHON" "$RENDER" "$1.md" -o "$TMP/tree/$1.html"
+}
+tree_refused() {  # <name> <tree body> <reason-needle>
+  tree_case "$1" "$2"
+  assert_eq "1" "$status" "file-map: $1 exits 1"
+  assert_contains "$output" "$1.md:" "file-map: $1 names <spec>:<line>"
+  assert_contains "$output" "$3" "file-map: $1 names the reason"
+  assert_file_absent "$TMP/tree/$1.html" "file-map: $1 writes no page"
+}
+tree_refused dir-mark 'src/  ~' "takes no mark"
+tree_refused move-no-dest 'a.py  >' "must name its destination"
+tree_refused under-file "$(printf 'a.py  ~\n  b.py  +')" "which is a file"
+tree_refused odd-indent "$(printf 'src/\n   b.py  +')" "two spaces per level"
+printf '# Spec: Bullets\n\n## Implementation Paths\n\n- `src/a.py` — the old bullet form\n' > "$TMP/tree/bullets.md"
+run in_dir "$TMP/tree" "$TEST_PYTHON" "$RENDER" bullets.md -o "$TMP/tree/bullets.html"
+assert_eq "0" "$status" "file-map: a spec written before the tree still renders"
+assert_contains "$(cat "$TMP/tree/bullets.html" 2>/dev/null)" '<li><code>src/a.py</code> — the old bullet form</li>' "file-map: its bullet list renders as a list"
+
+printf '\n--- file map: the templates write the tree, and reconciliation settles it ---\n'
+PLAN_TMPL="$REPO_ROOT/.agents/skills/plan/SKILL.md"
+ARCH_TMPL="$REPO_ROOT/.agents/skills/system-design-planning/templates/architecture-spec-template.md"
+for f in "$PLAN_TMPL" "$ARCH_TMPL"; do
+  assert_eq "1" "$(awk '/^## Implementation Paths$/{getline; getline; print; exit}' "$f" | grep -c '^```tree$')" \
+    "file-map: $(basename "$(dirname "$f")") opens § Implementation Paths with a tree fence"
+done
+assert_prose_contains "$PLAN_TMPL" '`+` new, `~` changed, `-` deleted, `>` moved' "file-map: /plan states the four marks"
+assert_prose_contains "$REPO_ROOT/specs/README.md" 'one `tree` fence mapping the files the change touches' "file-map: specs/README.md describes the tree"
+assert_prose_contains "$REPO_ROOT/.agents/skills/wrap-up-session/references/spec-reconcile.md" \
+  'Drop each `-` entry, put each `>` entry at its destination, remove the `+` and `~` marks' \
+  "file-map: reconciliation settles a landed tree to the current surface"
+
 printf '\n--- risks: cards sort by impact then likelihood with text H/M/L labels ---\n'
 RISKS="$(between '<section class="sec sec-risks' '</section>' "$FULL")"
 ORDER="$(printf '%s' "$RISKS" | grep -o 'id="r[0-9]"' | tr -d '\n')"
@@ -561,7 +619,7 @@ for what, item in expected(doc):
     if norm(item).replace(" ", "") not in squeezed:
         print("%s missing: %s" % (what, norm(item)[:80]))
 EOF
-for name in full legacy legacy-dialects plan-shape diagram-escape risks-none; do
+for name in full legacy legacy-dialects plan-shape diagram-escape risks-none file-map; do
   (cd "$FIX" && "$TEST_PYTHON" "$RENDER" "$name.md" -o "$TMP/preserve-$name.html" >/dev/null 2>&1)
   assert_eq "" "$("$TEST_PYTHON" "$TMP/preserve.py" "$(dirname "$RENDER")" "$FIX/$name.md" "$TMP/preserve-$name.html" 2>&1)" \
     "preservation: every AC sentence, table row, code line and numeric limit of $name.md is in its page"
