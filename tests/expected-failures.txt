@@ -1746,13 +1746,6 @@ tests/test-task-index-retire.sh msys-ci retire-index: a second run has nothing t
 
 # tests/test-task-registry-cli.sh: the GitHub mock is unreachable from Python on Windows (PATHEXT resolves the real gh.exe); tracker-owned index cases — #129
 tests/test-task-registry-cli.sh msys-ci upsert new.prewritten: a prewritten row holds the summary and new issue link; a fresh task adds none
-tests/test-task-registry-cli.sh msys-ci list (AC4): a complete tracker listing exits 0
-tests/test-task-registry-cli.sh msys-ci list (AC4): an open issue is printed as an index row
-tests/test-task-registry-cli.sh msys-ci list (AC4): the row carries the issue link
-tests/test-task-registry-cli.sh msys-ci list (AC4): a pending record is listed under pending:
-tests/test-task-registry-cli.sh msys-ci list (AC4): the last line counts open and pending tasks
-tests/test-task-registry-cli.sh msys-ci list (R1): the tracker is asked for open issues only
-tests/test-task-registry-cli.sh msys-ci list (AC4): --all lists closed issues too
 
 # tests/test-task-registry-regressions-github.sh: the GitHub mock is unreachable from Python on Windows (PATHEXT resolves the real gh.exe); tracker-owned index cases — #129
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC1): a new task becomes an issue and no row

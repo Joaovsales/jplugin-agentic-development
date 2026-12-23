@@ -969,27 +969,15 @@ assert_sweep_empty "Stale plugin: the block never invokes claude, only prints it
 assert_sweep_empty "Stale plugin: the block parses JSON without jq or python (D9)" "$SWEEP/control.sh" -- \
   grep -E '(^|[^A-Za-z_])(jq|python3?)([^A-Za-z_]|$)' -- "$SWEEP/code.sh"
 
-# --- tracker index: a declared GitHub provider is shown offline (tracker-owned-index AC5) ---
+# --- no file index: the banner points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
 TR="$(fixture_repo)"
-mkdir -p "$TR/docs" "$TR/tasks/details" "$TR/tasks/plans" "$TR/nogh"
-printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\n```\n' > "$TR/docs/task-tracking.md"
-printf '# Pending one\n\n<!-- task-registry:begin -->\ntask-id: pending.one\nkind: task\n<!-- task-registry:end -->\n\n- status: open\n' \
-  > "$TR/tasks/details/pending.one.md"
-printf '# Old one\n\n<!-- task-registry:begin -->\ntask-id: old.one\nkind: task\n<!-- task-registry:end -->\n\n- status: done\n' \
-  > "$TR/tasks/details/old.one.md"
-printf '## Plan: alpha\n> Spec: specs/alpha.md\n> Issue: #7\n\n### Slice 1/1 — only\n- [ ] only — the open slice\n' > "$TR/tasks/plans/alpha.md"
-printf '# Tasks\n\n- [~] a leftover row <!-- task-id: leftover.x -->\n' > "$TR/tasks/todo.md"
+mkdir -p "$TR/nogh"
 printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$TR" > "$TR/nogh/gh" && chmod +x "$TR/nogh/gh"
-git -C "$TR" add -A && git -C "$TR" commit -qm tracker
 startup "$TR" PATH="$TR/nogh:$PATH"
-assert_contains "$output" "📋  TASKS  GitHub issues — task-registry list · 1 pending publication in tasks/details/" \
-  "tracker index (AC5): the banner names the issues and counts the pending records"
-assert_not_contains "$output" "ACTIVE TASKS  (tasks/todo.md)" "tracker index (AC5): no tasks/todo.md section"
-assert_file_absent "$TR/nogh/called" "tracker index (AC5): the banner makes no gh call"
-hook_in "$TR" '{"source":"compact"}' CCW_SESSION_GUARD=0 PATH="$TR/nogh:$PATH"
-assert_contains "$output" "Active task: - [ ] only — the open slice" \
-  "tracker index (AC5): the compact restore picks the active task from the active plan"
-assert_not_contains "$output" "leftover row" "tracker index (AC5): the compact restore never reads tasks/todo.md"
+assert_contains "$output" "No tasks/todo.md — read open work as docs/task-tracking.md § Reading work says" \
+  "no file index (AC5): the banner points at the tracker doc"
+assert_not_contains "$output" "ACTIVE TASKS  (tasks/todo.md)" "no file index (AC5): no tasks/todo.md section"
+assert_file_absent "$TR/nogh/called" "no file index (AC5): the banner makes no gh call"
 
 # --- file index: `- [ ]` and `- [~]` rows are counted (the old grep never matched the bullet) ---
 LR="$(fixture_repo)"

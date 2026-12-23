@@ -27,8 +27,8 @@ configuration says `provider = github` keeps no `tasks/todo.md`: open work is th
 repository's open issues, and a task that cannot be published yet is its
 `tasks/details/<id>.md` file alone, with no row anywhere. Plan files keep only
 their feature row. An auto-detected GitHub provider keeps the file, because
-detection follows whichever `gh` login the machine has. Every reader asks
-`list`, so none of them learns which one applies.
+detection follows whichever `gh` login the machine has. Readers follow the tracker doc's § *Reading work*, which holds the
+commands for the index this project has.
 
 ## Iron Laws
 
@@ -58,8 +58,6 @@ All commands take `--repo <path>` (default: cwd) and print a bounded summary.
 
 ```bash
 python3 <this skill>/scripts/task-registry.py doctor
-python3 <this skill>/scripts/task-registry.py list            # open work, wherever the index lives
-python3 <this skill>/scripts/task-registry.py list --offline  # no tracker read (the hooks)
 python3 <this skill>/scripts/task-registry.py show recipe.morph-live-grid
 python3 <this skill>/scripts/task-registry.py upsert <task-id> --apply \
   --title '...' --kind research --spec specs/x.md \
@@ -76,7 +74,6 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | Command | Reads | Local writes | External writes |
 |---------|-------|--------------|-----------------|
 | `doctor` | provider | no | no |
-| `list` | the index: tracker issues and pending records, or the file rows | no | no |
 | `retire-index` | `tasks/todo.md` + the issues its rows link | `--apply`: pending records, deletes the file | no |
 | `show` | one task | no | no |
 | `upsert` | one task | `--apply` only | `--apply` (+ approval) |
@@ -97,22 +94,15 @@ the tracker does not have. Everything else that yields no routine to start —
 an unknown reference, a closed issue, a tracker that did not answer — exits `1`.
 A nightly wrapper pages on `2` and does not on `1`.
 
-### `list` — open work, wherever the index lives
+### Reading open work
 
-`list` prints one index row per open, in-progress or blocked task (`--all`: every
-task). Under a file index the rows come from `tasks/todo.md` and the plan files.
-Under a tracker index they come from the tracker's open issues, followed by the
-pending records under a `pending:` line, each `<id> — <title> (tasks/details/<id>.md)`.
-The last line is `<n> open, <m> pending publication`. A record is pending when
-its status is open, in progress or blocked and no row marks it done or links its
-issue; every other details file is history and never counted.
-
-Exit `1` when the tracker cannot be read: the failure is named on a `failed:`
-line and the pending records are still printed. `--offline` reads no tracker and
-never fails on the network: it names where the index lives, then the pending
-records (tracker) or the file rows (file). Only a declared provider can make the
-tracker the index there, so it detects nothing. Like every read, it prints titles
-and links only; a body is `show`.
+There is no `list` command. Open work is read as the project's tracker doc
+(`docs/task-tracking.md`, or the path `AGENTS.md` points to) says in
+§ *Reading work*: plain `gh api` calls under a declared GitHub provider, the
+`[ ]` and `[~]` rows of `tasks/todo.md` and the plan files otherwise. Start
+from `templates/task-tracking.md` § *Reading work*. A record in `tasks/details/`
+is pending when its status is open, in progress or blocked and no row marks it
+done or links its issue; every other details file is history.
 
 ### `retire-index` — drop a leftover `tasks/todo.md` under a declared GitHub provider
 

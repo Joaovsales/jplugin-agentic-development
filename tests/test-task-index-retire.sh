@@ -60,8 +60,9 @@ assert_file_absent "$R/tasks/todo.md" "retire-index (AC6): --apply deletes tasks
 assert_file_exists "$R/tasks/details/local.one.md" "retire-index (AC6): the local row's pending record stays"
 assert_file_exists "$R/tasks/details/task.a-plain-row-nobody-filed.md" "retire-index (AC6): the plain row's pending record is written"
 assert_eq "$(cat "$R/history.before")" "$(cat "$R/tasks/details/done.one.md")" "retire-index (AC6): a history record is untouched"
-run sh -c 'cd "$1" && PATH="/nonexistent:$PATH" "$2" "$3" list --offline --repo "$1"' sh "$R" "$PY" "$CLI"
-assert_contains "$output" "3 pending publication" "retire-index (AC6): the local, plain and reopened rows are the pending records"
+# The tracker doc's § Reading work command for unpublished tasks.
+assert_eq "3" "$(grep -lE '^- status: (open|in_progress|blocked)$' "$R"/tasks/details/*.md | wc -l | tr -d ' ')" \
+  "retire-index (AC6): the local, plain and reopened rows are the pending records"
 assert_file_contains "$R/tasks/details/drift.one.md" "status: open" "retire-index (AC6): the open row's record is reopened, so its work survives"
 
 printf '\n--- a second run, and the preconditions ---\n'

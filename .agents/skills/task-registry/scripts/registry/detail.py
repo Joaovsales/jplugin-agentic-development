@@ -23,8 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
-from .config import FILE_INDEX, TRACKER_INDEX
-from .index import ACTIVE_STATUSES, PLANS_DIR, IndexRow, TaskIndexSet, is_pending, load_task_index, render_row
+from .config import FILE_INDEX
+from .index import IndexRow, TaskIndexSet, load_task_index
 from .model import Task
 from .providers.base import ProviderError, ProviderStatus, ProviderUnavailable, TrackerProvider
 
@@ -142,59 +142,6 @@ class Registry:
             return (f"task-registry show: no task with reference '{task_id}' locally or in the provider", 1)
         row = index.by_id(task.id) or index.by_id(task_id)
         return ("\n".join(_render_detail(task.id, row, task, report)), report.exit_code)
-
-
-    def list_open(self, include_all: bool = False, offline: bool = False) -> Tuple[str, int]:
-        """`task-registry list`: the index as rows, wherever it lives (D4).
-
-        A file index prints the rows of `tasks/todo.md` and the plan files; a
-        tracker index prints the tracker's tasks, then the pending records in
-        `tasks/details/`. `offline` reads no tracker (the hooks). Titles, ids,
-        links and summaries only: a body is `show <id>` (Iron Law 4).
-        """
-        index = self.local_index()
-        wanted = (lambda task: True) if include_all else (lambda task: task.status in ACTIVE_STATUSES)
-        lines: List[str] = []
-        code = 0
-        if self.index_owner == TRACKER_INDEX:
-            lines.append(f"index: tracker ({self.provider.name})")
-            rows: List[str] = []
-            if not offline:
-                rows, failure = self._tracker_rows(wanted, include_all)
-                lines += rows
-                if failure:
-                    lines.append(f"failed: {failure}")
-                    code = 1
-            pending = self._pending_records(index)
-            if pending:
-                lines.append("pending:")
-                lines += [f"  {task.id} — {task.title} ({task.external.url})" for task in pending]
-            counts = f"{len(pending)} pending publication"
-            lines.append(counts if offline else f"{len(rows)} open, {counts}")
-            return "\n".join(lines), code
-        lines.append(f"index: file ({self.config.index_path} and {PLANS_DIR}/)")
-        shown = [row for row in index.rows if wanted(row.task)]
-        lines += [render_row(row.task) for row in shown]
-        lines.append(f"{len(shown)} open, 0 pending publication")
-        return "\n".join(lines), code
-
-    def _tracker_rows(self, wanted, include_all: bool) -> Tuple[List[str], str]:
-        """Index rows for the tracker's tasks, and the failure that cut the read short ("" when none)."""
-        status = self.provider.discover()
-        if not status.available:
-            return [], f"{self.provider.name} unreachable: {status.detail}"
-        try:
-            tasks = self.provider.list_tasks(open_only=not include_all)
-        except (ProviderError, ProviderUnavailable) as exc:
-            return [], str(exc)
-        return [render_row(task) for task in tasks if wanted(task)], ""
-
-    def _pending_records(self, index: TaskIndexSet) -> List[Task]:
-        """The `tasks/details/` records that are unpublished work (`is_pending`)."""
-        from .providers.local import LocalMarkdownProvider
-
-        local = LocalMarkdownProvider(self.config, self.provider.gate)
-        return [task for task in local.list_tasks() if is_pending(task, index.by_id(task.id))]
 
 
 def _render_detail(task_id: str, row: Optional[IndexRow], external: Optional[Task], report: Report):

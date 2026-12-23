@@ -59,6 +59,15 @@ implementation_paths:
 > Visual: specs/tracker-owned-index.plan.html
 > Review: run 1 · 8 findings — 8 applied, 0 declined, 0 open · spec 3757524233f9 · tracker-owned-index.review.md
 
+> **Amended 2026-12-23 (owner: "Trim 630, then merge").** A spike showed an agent reads open work
+> as well from a short § *Reading work* section of the tracker doc (plain `gh api` REST calls,
+> since `gh issue list/view` are GraphQL and some sessions refuse them) as from a command.
+> So there is no `task-registry list`: D4 is now "readers follow the tracker doc's § *Reading
+> work*", and D6 holds with no Python in the hooks: with no `tasks/todo.md` they print one
+> pointer line to that section. AC4 and AC5 below are amended to match; R1 lapses. The rest of
+> this spec (D1-D3, D5, D7, `upsert`, `retire-index`) is unchanged. Where the text below still
+> names `list`, read § *Reading work*.
+
 ## Summary
 
 A project that declares `provider = github` keeps no `tasks/todo.md`. Open work
@@ -324,7 +333,7 @@ Constraints: only an explicit `provider = github` drops the index (D1); an unpub
 | D1 | Which projects drop `tasks/todo.md` | A) only an explicit `provider = github` · B) any resolved GitHub provider, auto-detected included | A | A is wrong if downstream projects rely on auto-detection and want the file gone; B is wrong because auto-detection depends on the machine's `gh` login, so two clones would keep the index in two places | settled (owner confirmed 2026-12-22) |
 | D2 | Where an unpublished task lives | A) its `tasks/details/<id>.md` file only · B) a row in `tasks/todo.md` as today | A | A is wrong if a human wants a single file to scan; `list` covers that. B brings back the #552 append conflict | settled (owner confirmed 2026-12-22) |
 | D3 | A deferral recorded while a plan is active | A) an issue linked to the feature issue with `link_parent`, no plan-file row · B) an issue plus a plan-file row | A | A is wrong if #329 removes `link_parent`; this spec is then its caller and keeps it. B duplicates status that goes stale | settled (owner confirmed 2026-12-22) |
-| D4 | How readers get open work | A) one `task-registry list` command for both providers · B) each reader branches on the provider | A | B spreads the rule over a dozen skills | settled |
+| D4 | How readers get open work | A) one `task-registry list` command for both providers · B) each reader branches on the provider · C) the tracker doc's § *Reading work* | C (amended 2026-12-23, was A) | the spike showed plain `gh api` reads from the doc match the command; B spreads the rule over a dozen skills | settled |
 | D5 | Where step ledgers and `/go` lane blocks go | A) `/sweep` and `/tidy` ledgers in the host's own checklist; `/go` lane blocks in `tasks/lanes/<branch-slug>.md`; both under every provider · B) everything in the host checklist · C) `tasks/todo.md` except under declared GitHub | A | B loses the lane `/wrap-up-session` reads back for the run record (`specs/go-lane-record.md`, PR 615), often in a later session; C keeps the append conflict for local projects and two homes for one record | settled (owner confirmed 2026-12-22) |
 | D6 | What the hooks show | A) offline: where open work lives, and the pending count · B) call `list` from the hook | A | B adds network latency and a failure mode to every session start | settled |
 | D7 | How this repository and downstream projects convert | A) `task-registry retire-index`, dry run first, never run by `/sync` · B) `/sync` runs it | A | B commits project-owned changes for the user, which `/sync` never does | settled |
@@ -340,8 +349,8 @@ Constraints: only an explicit `provider = github` drops the index (D1); an unpub
 - AC1: In a fixture repository that declares `provider = github`, with `gh` stubbed, `upsert --apply` for a new task creates the issue and leaves `tasks/todo.md` absent; with approval required it writes only `tasks/details/<id>.md` and prints that publication is pending.
 - AC2: Under the same fixture, `upsert --plan tasks/plans/<feature>.md --apply` adds no row to the plan file, calls `link_parent` with the feature issue when the feature row is linked, and still refreshes the feature row's link when the upsert is the feature's own.
 - AC3: Two branches of that fixture that each record a different pending task merge with no conflict (`git merge-tree`).
-- AC4: `task-registry list` prints the open issues as index rows and the pending records, exits 1 naming the failure with the pending records still printed when `gh` fails, and under a local-provider fixture prints the rows of `tasks/todo.md` and the plan files.
-- AC5: With `gh` absent from `PATH`, the session-start hook under a declared GitHub provider prints the tracker line and the pending count and no `tasks/todo.md` section, its post-compaction branch names no `tasks/todo.md`, and the pre-compact snapshot's resume steps name the active plan and `task-registry list`; under the local provider the session-start hook counts `- [ ]` and `- [~]` rows correctly.
+- AC4 (amended 2026-12-23): `docs/task-tracking.md` and `templates/task-tracking.md` carry a § *Reading work* section: REST `gh api` reads for open issues (pull requests dropped), one issue, its blockers and sub-issues, and a grep for pending records; the template adds the file-index variant. `tests/test-doc-conventions.sh` pins the template section.
+- AC5 (amended 2026-12-23): With no `tasks/todo.md` and a `gh` on `PATH` that records any call, the session-start banner and the pre-compact snapshot each print one line pointing at the tracker doc's § *Reading work*, and neither runs `gh`; with a `tasks/todo.md`, the session-start hook counts `- [ ]` and `- [~]` rows correctly.
 - AC6: `retire-index` on a fixture `tasks/todo.md` holding an open linked row, an open row whose issue is closed, an open local row and an open plain row reports each, keeps the local row's pending record and writes one for the plain row (two in all), leaves every history record untouched, deletes the file on `--apply`, and a second run prints `nothing to do`.
 - AC7: A pending task published by a later `upsert` loses its `tasks/details/<id>.md` file after the readback confirms the issue.
 - AC8: `/go`, `/sweep` and `/tidy` write no block into `tasks/todo.md`; `/go` writes its lane block to `tasks/lanes/<branch-slug>.md`, and `run_ledger.py record --lane-from` on that file stores the lane. `test-doc-conventions.sh` refuses any file under `.agents/skills/`, `.claude/skills/` or `.agents/references/` that names `tasks/todo.md`, except the files on its allow-list: the `task-registry` skill (which owns the local index), `sync/SKILL.md` (which detects the old layout and a leftover index), `slice/scripts/migrate_task_files.py` (the earlier one-shot migration) and the two hooks.

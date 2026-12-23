@@ -131,7 +131,7 @@ Skills are **not** copied into `~/.claude/skills/` any more: the plugin manifest
 
 The **SessionStart hook** runs from the plugin (`hooks/hooks.json`) at the start of every Claude Code session. It prints:
 - Learning-store counts from `tasks/solutions/` (documents + needs_review)
-- Pending and in-progress tasks from the task index (`task-registry list --offline`)
+- Pending and in-progress tasks from `tasks/todo.md`, or, with no file index, a pointer to the tracker doc's § Reading work
 - Current git branch and uncommitted change count
 - One warning line per problem, and nothing when there is none: template drift, an `AGENTS.md` without the managed block in an adopting project, a stale code graph
 

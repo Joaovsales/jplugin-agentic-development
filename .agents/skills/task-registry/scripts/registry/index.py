@@ -667,7 +667,7 @@ def is_tracker_linked(task: Task) -> bool:
 def is_pending(task: Task, row: Optional[IndexRow] = None) -> bool:
     """Whether a `tasks/details/<id>.md` record is unpublished work, not history.
 
-    The one predicate `list`, the hooks and `doctor` count with. A record is
+    The one predicate `upsert`, `retire-index` and `doctor` count with. A record is
     history when it or its index row (`row`, the one holding its id, if any) is
     done or cancelled, or when the row links it to a tracker issue: its status
     then lives in that issue.

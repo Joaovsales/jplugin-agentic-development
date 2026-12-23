@@ -56,8 +56,8 @@ because it could.
 Only a declared provider moves the index, because detection follows whichever
 `gh` login a machine has, and two clones would keep the index in two places
 (`registry/config.py` `index_owner`, the one place the rule is written). Readers
-never branch on it: they run `task-registry list`, which prints the index from
-wherever it lives.
+never branch on it: the tracker doc's § *Reading work* holds the commands
+that read open work for the index this project has.
 
 `doctor` prints the selection and the reason:
 

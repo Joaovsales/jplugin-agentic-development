@@ -65,7 +65,7 @@ class LocalMarkdownProvider(TrackerProvider):
         return ProviderStatus(True, f"local Markdown store at {self.config.local_detail_dir}/")
 
     # -------------------------------------------------------------------- reads
-    def list_tasks(self, open_only: bool = False) -> List[Task]:
+    def list_tasks(self) -> List[Task]:
         if not os.path.isdir(self.detail_dir):
             return []
         tasks: List[Task] = []
@@ -73,7 +73,7 @@ class LocalMarkdownProvider(TrackerProvider):
             if not name.endswith(".md") or name == "README.md":
                 continue
             tasks.append(self._read(os.path.join(self.detail_dir, name)))
-        return [t for t in tasks if t.status not in ("done", "cancelled")] if open_only else tasks
+        return tasks
 
     def get_task(self, ref: ExternalRef) -> Task:
         path = self._path_for(ref.id)

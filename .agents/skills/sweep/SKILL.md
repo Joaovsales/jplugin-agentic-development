@@ -66,8 +66,7 @@ sweep. Then:
 
 ### 2. Read the backlog
 
-Read the backlog through `/task-registry`: `task-registry list` for the open
-rows, then `task-registry show <id>` for each (the index is the list, the
+Read the backlog: the open tasks the tracker doc's § *Reading work* lists, then `task-registry show <id>` for each (the index is the list, the
 ticket is the detail) and load every **open** task's title, summary, and evidence. This is the **dedupe set**: a candidate whose
 `file:line` already appears in an open task's summary or evidence updates *that*
 task at step 5 instead of minting a new one.

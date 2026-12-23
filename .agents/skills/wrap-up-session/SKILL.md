@@ -42,7 +42,7 @@ blocking. Then run `/memory-maintain` (it self-gates).
 
 ### Task register
 
-- Mark completed items `[x]` in the session's plan file and the task index (`task-registry list`); under a declared GitHub provider the issues are the index and their own state is the mark. Detect orphan unchecked tasks.
+- Mark completed items `[x]` in the session's plan file and the task index (the tracker doc's § *Reading work*); under a declared GitHub provider the issues are the index and their own state is the mark. Detect orphan unchecked tasks.
 - Read one task's full record only when a decision turns on it
   (`python3 <this skill>/../task-registry/scripts/task-registry.py show <task-reference>`),
   and paste none into the summary or commit message. External writes
@@ -88,7 +88,7 @@ Pass `--session-spec` with the spec the build prompt named, so its plan stays ac
 closed. Take the change set once, before any spec is written. Give each candidate exactly one
 outcome — `updated`, `unchanged` or `deferred` — and record each `deferred` one through
 `task-registry.py upsert --derive-id spec-reconciliation`, with `--plan <the plan file the build
-prompt named>` when this session built one (none: the task goes to the index `task-registry list` reads). If that local
+prompt named>` when this session built one (none: the task goes to the task index). If that local
 record cannot be written, STOP wrap-up and end through § *Terminal PR assertion*.
 
 ### Changed verification map

@@ -28,7 +28,7 @@ needs.
 
 | Content | Lives in | Never in |
 |---------|----------|----------|
-| status box, title, ID, link, one-line summary, dependency marker | the index row (`task-registry list`): a `tasks/todo.md` or plan-file row, or the issue itself under a declared GitHub provider | — |
+| status box, title, ID, link, one-line summary, dependency marker | the index row (the tracker doc's § *Reading work*): a `tasks/todo.md` or plan-file row, or the issue itself under a declared GitHub provider | — |
 | acceptance criteria | external ticket, or the linked spec | the index |
 | discussion, decisions, review notes | ticket comments | the index |
 | long-form design | `specs/<feature>.md` | the index, the ticket body |
@@ -43,7 +43,7 @@ appear under `show` and are *absent* from the index.
 
 The index is the summary, so its length is the repository's own. In order:
 
-1. `list` prints only open work, and `select --routine <name>` narrower still — it answers
+1. § *Reading work* lists only open work, and `select --routine <name>` narrower still — it answers
    "what can I do now", which is usually the actual question.
 2. Rows carrying no `task-id` are almost always first: run
    `python3 <template-clone>/scripts/migrate-task-registry.py --repo . --apply` (a one-shot in

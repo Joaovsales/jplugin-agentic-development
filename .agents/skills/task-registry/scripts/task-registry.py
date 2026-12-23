@@ -54,7 +54,7 @@ from registry.config import (  # noqa: E402
 from registry.closure import close_merged  # noqa: E402
 from registry.lanes import LaneCatalogueError, catalogue  # noqa: E402
 from registry.lease import claimant_identity, holder as lease_holder  # noqa: E402
-from registry.providers import FALLBACK_PROVIDER, build_provider  # noqa: E402
+from registry.providers import build_provider  # noqa: E402
 from registry.providers.base import (  # noqa: E402
     ProviderError,
     ProviderUnavailable,
@@ -90,7 +90,7 @@ from registry.upsert import derive_id, upsert_task  # noqa: E402
 
 COMMANDS = (
     "show", "doctor", "upsert", "selectors", "select", "claim", "workflow", "escalate",
-    "lanes", "closes", "list", "retire-index",
+    "lanes", "closes", "retire-index",
 )
 
 
@@ -135,11 +135,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="who `claim` claims as (default: the Actions run, else this host and checkout)",
     )
     parser.add_argument("--verbose", action="store_true", help="print every finding")
-    parser.add_argument("--all", action="store_true", help="list every task, done and cancelled included (list)")
-    parser.add_argument(
-        "--offline", action="store_true",
-        help="read no tracker: where the index lives, then the pending records or the file rows (list; the hooks)",
-    )
     parser.add_argument("--report", help="also write the output to this file")
     parser.add_argument("--reason", help="escalation reason")
     parser.add_argument("--reproduction-state", help="escalation reproduction verdict")
@@ -292,13 +287,7 @@ def _run(argv, redact) -> int:
         print(redact(output))
         return code
 
-    # `list --offline` serves the hooks, which make no network call: only a
-    # declared provider can make the tracker the index, so nothing is detected.
-    offline = args.command == "list" and args.offline
-    selection = (
-        Selection(config.provider or FALLBACK_PROVIDER, "offline: declared provider only", bool(config.provider))
-        if offline else select_provider(config)
-    )
+    selection = select_provider(config)
     provider_name = args.provider or selection.provider
     reason = (
         f"--provider {provider_name}" if args.provider else selection.reason
@@ -372,8 +361,6 @@ def _dispatch(args, config, registry: Registry, apply_writes: bool):
             registry, task, apply_writes, keep_summary=args.summary is None, plan=args.plan
         )
         return ("\n".join(lines), code)
-    if command == "list":
-        return registry.list_open(include_all=args.all, offline=args.offline)
     if command == "retire-index":
         return retire_index(registry, apply_writes)
     if command == "doctor":

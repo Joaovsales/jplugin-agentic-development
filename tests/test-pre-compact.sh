@@ -49,23 +49,14 @@ precompact "$tmp3" auto
 assert_exit 0 "P1: pre-compact exits 0 when the active plan cannot be decided"
 assert_file_contains "$tmp3/tasks/checkpoint.md" "(unknown: slice:" "P1: a refusal is written into the checkpoint, not swallowed into no plan"
 
-# --- tracker index: resume steps name the active plan and task-registry list (tracker-owned-index AC5) ---
+# --- no file index: the snapshot points at the tracker doc and calls nothing (tracker-owned-index AC5) ---
 tmp4="$(fixture_repo)"
-mkdir -p "$tmp4/docs" "$tmp4/tasks/details" "$tmp4/tasks/plans" "$tmp4/nogh"
-printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\n```\n' > "$tmp4/docs/task-tracking.md"
-printf '# Pending one\n\n<!-- task-registry:begin -->\ntask-id: pending.one\nkind: task\n<!-- task-registry:end -->\n\n- status: open\n' \
-  > "$tmp4/tasks/details/pending.one.md"
-printf '## Plan: demo\n> Spec: specs/demo.md\n> Issue: #7\n\n### Slice 1/1 — only\n- [ ] only — the plan slice\n' > "$tmp4/tasks/plans/demo.md"
+mkdir -p "$tmp4/nogh"
 printf '#!/bin/sh\necho called >> "%s/nogh/called"\nexit 1\n' "$tmp4" > "$tmp4/nogh/gh" && chmod +x "$tmp4/nogh/gh"
-git -C "$tmp4" add -A && git -C "$tmp4" commit -qm tracker
 run bash -c 'cd "$1" && PATH="$1/nogh:$PATH" bash "$2" </dev/null' _ "$tmp4" "$HOOK"
-cp4="$tmp4/tasks/checkpoint.md"
-assert_exit 0 "tracker index (AC5): pre-compact exits 0"
-assert_file_contains "$cp4" "Open Work (GitHub issues — task-registry list)" "tracker index (AC5): the open-work section names the tracker"
-assert_file_contains "$cp4" "pending.one" "tracker index (AC5): the pending record is listed"
-assert_file_contains "$cp4" "Continue from the active plan's first open slice, then \`task-registry list\`" \
-  "tracker index (AC5): the resume steps name the active plan and task-registry list"
-assert_file_not_matches "$cp4" 'tasks/todo\.md' "tracker index (AC5): the snapshot never names tasks/todo.md"
-assert_file_absent "$tmp4/nogh/called" "tracker index (AC5): the flush makes no gh call"
+assert_exit 0 "no file index (AC5): pre-compact exits 0"
+assert_file_contains "$tmp4/tasks/checkpoint.md" "(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)" \
+  "no file index (AC5): the snapshot points at the tracker doc"
+assert_file_absent "$tmp4/nogh/called" "no file index (AC5): the flush makes no gh call"
 
 finish
