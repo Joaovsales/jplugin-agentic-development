@@ -39,8 +39,10 @@ needed to resume lives on disk:
 - `tasks/solutions/` — typed learnings (grep frontmatter, load only what's relevant)
 - `specs/<feature>.md` — the contract
 
-If any in-flight decision exists only in chat, append it to `tasks/checkpoint.md`
-now (Open Questions / Blockers).
+If an instruction from the person exists only in chat, write it now as an `> Owner:`
+line (`<this skill>/../../references/asking-the-person.md`), so the fresh context obeys
+it instead of asking again. Only a question still unanswered goes under the
+checkpoint's Open Questions / Blockers.
 
 ### 3. Hand off to a fresh context
 
@@ -51,6 +53,7 @@ Emit the minimal resume instruction, then start a clean context:
 1. Read tasks/checkpoint.md (state + how-to-resume)
 2. Read tasks/todo.md; continue from the first [~] (else [ ]) item
 3. Grep tasks/solutions/ frontmatter for learnings relevant to the active task
+4. Obey the plan's and the checkpoint's `> Owner:` lines; do not ask them again
 Do NOT replay prior work — the checkpoint is the source of truth.
 ```
 

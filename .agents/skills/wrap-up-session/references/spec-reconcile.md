@@ -78,6 +78,10 @@ shared file unrelated to this spec all produce `unchanged`. Grepping the diff fo
 words that appear in the spec is not this step: it rewrites specs that did not
 change and misses the ones that did.
 
+An `> Owner:` line in the completed plan whose `supersedes` names a § Decisions
+row makes that spec `updated`: rewrite the row's decision to the line's
+instruction, source `user`, so the spec stays the contract after the build.
+
 For `updated`, trace the **complete current feature flow** rather than copying
 paths out of the diff, then replace stale metadata with the smallest accurate set
 of paths covering that surface. This is what repairs old mappings when files move
