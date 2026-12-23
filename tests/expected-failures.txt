@@ -1335,7 +1335,7 @@ tests/test-session-recap.sh msys-ci tool calls are counted by name, only at or a
 tests/test-session-recap.sh msys-ci a first skill of debug routes direct-skill to fix
 tests/test-session-recap.sh msys-ci plan is ambiguous between the lanes whose chain starts with /plan
 tests/test-session-recap.sh msys-ci build is ambiguous between the lanes whose chain holds /build
-tests/test-session-recap.sh msys-ci brainstorm is unrouted
+tests/test-session-recap.sh msys-ci diagram is unrouted
 tests/test-session-recap.sh msys-ci quality-gate is unrouted
 tests/test-session-recap.sh msys-ci no skill in the window routes none
 tests/test-session-recap.sh msys-ci a second deep for a session replaces the first

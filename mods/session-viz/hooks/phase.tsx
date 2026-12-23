@@ -12,7 +12,6 @@ const PHASE_OF: Readonly<Record<string, Phase>> = {
   prd: 'PLAN',
   'grill-me': 'PLAN',
   grilling: 'PLAN',
-  brainstorm: 'PLAN',
   plan: 'PLAN',
   'system-design-planning': 'PLAN',
   slice: 'PLAN',

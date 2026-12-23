@@ -302,7 +302,7 @@ begin_case "AC4 deep"
 D="$(new_store)"
 sr window --data "$D" --source proj-a --kind project --tz "$TZ_NAME" >/dev/null
 IN="$(fixture_dir)/lines.jsonl"
-for s in s-debug s-plan s-build s-brain s-qg s-none s-repl s-secret s-read; do light "$s"; done > "$IN"
+for s in s-debug s-plan s-build s-diagram s-qg s-none s-repl s-secret s-read; do light "$s"; done > "$IN"
 sr ingest --data "$D" --source proj-a --in "$IN" >/dev/null
 PG="$(fixture_dir)"
 IN_W="2026-12-10T12:00:00Z"; BEFORE="2026-12-07T02:59:59Z"; AFTER="2026-12-14T03:00:00Z"
@@ -335,9 +335,9 @@ page "$PG/build.json" "$IN_W|Skill|{\"skill\": \"build\"}"
 sr deep --data "$D" --source proj-a --session s-build "$PG/build.json" >/dev/null
 assert_eq "ambiguous babysit,improve,refactor" "$(jget "$D/.pending/proj-a/deep-s-build.json" 'd["route_source"]+" "+",".join(d["lane_candidates"])')" \
   "build is ambiguous between the lanes whose chain holds /build"
-page "$PG/brain.json" "$IN_W|Skill|{\"skill\": \"brainstorm\"}"
-sr deep --data "$D" --source proj-a --session s-brain "$PG/brain.json" >/dev/null
-assert_eq "unrouted" "$(jget "$D/.pending/proj-a/deep-s-brain.json" 'd["route_source"]')" "brainstorm is unrouted"
+page "$PG/diagram.json" "$IN_W|Skill|{\"skill\": \"diagram\"}"
+sr deep --data "$D" --source proj-a --session s-diagram "$PG/diagram.json" >/dev/null
+assert_eq "unrouted" "$(jget "$D/.pending/proj-a/deep-s-diagram.json" 'd["route_source"]')" "diagram is unrouted"
 page "$PG/qg.json" "$IN_W|Skill|{\"skill\": \"quality-gate\"}"
 sr deep --data "$D" --source proj-a --session s-qg "$PG/qg.json" >/dev/null
 assert_eq "unrouted" "$(jget "$D/.pending/proj-a/deep-s-qg.json" 'd["route_source"]')" "quality-gate is unrouted"

@@ -125,8 +125,8 @@ carrying its ➡️ recommendation.
 
 ## Integration
 
-- Called by: `/grill-me` (typed by the user, writes nothing) and `/brainstorm`
-  Step 3 (with its domain-modeling layer active).
+- Called by: `/grill-me` (typed by the user, writes nothing), `/plan` Step 1
+  and `/system-design-planning` § 2.5.
 - Writes: nothing for ordinary single-session interviews; resumable planning
   records decisions in the existing draft spec as described above.
 

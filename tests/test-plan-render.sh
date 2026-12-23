@@ -661,7 +661,7 @@ SDP_TMPL="$REPO_ROOT/.agents/skills/system-design-planning/templates/architectur
 for heading in '## Summary' '## Risks' '## Open questions'; do
   assert_file_contains "$SDP_TMPL" "$heading" "template: has $heading"
 done
-assert_file_contains "$SDP_TMPL" '| ID | Decision | Options | Recommended | Wrong when | Status |' "template: Decisions carry ID and Status columns"
+assert_file_contains "$SDP_TMPL" '| ID | Question | Decision | Why | Source | ADR |' "template: Decisions carry the six-column table"
 assert_file_contains "$SDP_TMPL" '| ID | Risk | Likelihood | Impact | Mitigation | Slice |' "template: Risks carry the typed columns"
 assert_file_contains "$SDP_TMPL" '| ID | Question | Blocks | Needed from |' "template: Open questions carry the typed columns"
 assert_file_contains "$SDP_TMPL" '```flow' "template: System design shows a flow diagram"

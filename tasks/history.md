@@ -1641,3 +1641,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: older specs keep their bullet lists and still render. Frontmatter `implementation_paths` is unchanged.
 - Not done: a one-space mark glued to its note (`a.py +new`) still parses as an unmarked name (gate round 2 NITPICK, known limit).
 - Learnings captured: none.
+### [2026-12-23] — One Decisions table, ADRs at wrap-up, /brainstorm retired (#463)
+- Key changes: `/plan` and `/system-design-planning` write one § Decisions table (`| ID | Question | Decision | Why | Source | ADR |`), `/spec-review` writes RV rows in it and still fills old shapes; spec reconciliation gains § Write the ADRs, writing `ADR` = `yes` rows to `tasks/solutions/architecture/` with a `Source:` backlink; planners grep ADRs first. `/brainstorm` and its domain-modeling layer are deleted; `/plan` Step 1 runs `/grilling` with an approaches round; the `none` lane runs `/grilling`; `/learn` takes glossary terms from the session's spec.
+- Behavior change: `/grill-me` points feature work at `/plan`; the session-recap fixture's unrouted skill is `diagram`.
+- Not done: tests/test-gate-integrity.sh's clean-filter assertion fails in the cloud container (git 2.43) and on untouched master there; CI is the proof.
+- Learnings captured: tooling/git-2-43-reports-a-filtered-file-of-another-size-as-modified.md.

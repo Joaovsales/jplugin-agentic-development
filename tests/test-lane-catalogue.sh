@@ -107,7 +107,7 @@ assert_contains "$views" "fix-first-step: \`/debug <ref>\`" \
   "AC1: the first skill step of a routine lane takes <ref>"
 assert_contains "$views" "babysit-chain: /receive-review -> /debug -> /plan -> /build -> /wrap-up-session" \
   "AC1: babysit's two branches are two skill steps, so the chain is linear"
-assert_contains "$views" "none-chain: /brainstorm" "AC1: none routes to /brainstorm"
+assert_contains "$views" "none-chain: /grilling" "AC1: none routes to /grilling"
 
 # --- AC1: config.py resolves its five names from the catalogue, lazily --------
 lazy="$("$PY" - <<'PY'
