@@ -1836,18 +1836,17 @@ for body in "$CLEAN_QG" "$AGENTS_CORE"; do
 done
 
 # --- shortcuts: the ledger, on demand -----------------------------------------
-# specs/review-load-and-failure-cases.md AC7. /wrap-up-session § Shortcut ledger
-# stays the one home of the command and format; /tidy cites it rather than
-# restating the grep, so the two cannot drift. The pattern now matches C-block
-# and HTML comment markers too; tests/test-instruction-budget.sh holds wrap-up
-# to its 300 lines.
-WRAP_SKILL=.agents/skills/wrap-up-session/SKILL.md
-ledger="$(grep -F 'TODO\(shortcut\):' "$WRAP_SKILL")"
-assert_contains "$ledger" "(#|//|--|/\\*|<!--) ?TODO\\(shortcut\\):" \
+# specs/review-load-and-failure-cases.md AC7. The ledger runs on demand from
+# /tidy's shortcuts check, its one home; wrap-up no longer prints it (#671).
+TIDY_SKILL=.claude/skills/tidy/SKILL.md
+shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
+assert_file_not_contains .agents/skills/wrap-up-session/SKILL.md 'Shortcut ledger' \
+  "shortcuts: wrap-up prints no ledger"
+assert_contains "$shortcuts_row" "(#|//|--|/\\*|<!--) ?TODO\\(shortcut\\):" \
   "shortcuts: the ledger pattern matches #, //, --, /* and <!-- prefixes"
-# The samples run through the pattern the skill actually prints. They are built
+# The samples run through the pattern the check actually runs. They are built
 # from a variable so this file never becomes a ledger row itself.
-pattern="$(printf '%s' "$ledger" | sed -n "s/.*grep -rnE '\([^']*\)'.*/\1/p")"
+pattern="$(printf '%s' "$shortcuts_row" | sed -n "s/.*grep -rnE '\([^']*\)'.*/\1/p")"
 tag='TODO(shortcut):'
 for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
   hit="$(printf '%s\n' "$marker" | grep -cE "$pattern" || true)"
@@ -1855,16 +1854,10 @@ for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
 done
 assert_eq "0" "$(printf 'a `%s` marker in prose\n' "$tag" | grep -cE "$pattern" || true)" \
   "shortcuts: a marker mentioned in prose is not a ledger row"
-TIDY_SKILL=.claude/skills/tidy/SKILL.md
-shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
-assert_contains "$shortcuts_row" '`/wrap-up-session` § *Shortcut ledger*' \
-  "shortcuts: /tidy's shortcuts check cites the ledger's one home"
 assert_contains "$shortcuts_row" '`no-trigger`' \
   "shortcuts: /tidy's shortcuts check reports no-trigger markers"
 assert_contains "$shortcuts_row" 'Tier 1' \
   "shortcuts: a no-trigger marker is Tier 1"
-assert_not_contains "$shortcuts_row" 'grep -rnE' \
-  "shortcuts: /tidy cites the ledger command instead of restating it"
 
 # --- no wrap-up reviewer: wrap-up dispatches no reviewer of its own ----------
 # specs/quality-receipt-closure.md AC7. Before #188, wrap-up ran 4 dispatched

@@ -56,14 +56,6 @@ blocking.
   session file: the run record (§ *The Pull Request*) and the PR's receipt line are what show
   that wrap-up ran.
 
-### Shortcut ledger
-
-List every `TODO(shortcut):` marker (`AGENTS.md` § *Code Economy*) —
-`grep -rnE '(#|//|--|/\*|<!--) ?TODO\(shortcut\):' . --exclude-dir={.git,node_modules,dist,build,vendor}`
-— one line each, `<file>:<line> — <limit>. upgrade: <trigger>.`, tagging one with
-no upgrade path `no-trigger`, then `<N> shortcuts, <M> without a trigger.` No
-markers: print nothing. It never blocks the commit.
-
 ## Reconcile
 
 ### Spec reconciliation
@@ -263,7 +255,8 @@ legitimate no-PR exits into a non-zero exit:
 ### Report
 
 Write it for a reader who did not watch the session: a failed, skipped or partial line is stated first and in
-full words, with its reason; no shorthand coined during the run.
+full words, with its reason; no shorthand coined during the run. Leave out a line that does not apply to this
+session (no routine, no deployment targets, an interactive run) rather than fill it.
 
 ```
 Session wrapped up.
@@ -274,12 +267,12 @@ Session wrapped up.
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]
-- Routine: [<name> #N — S steps, K skipped / none — not a routine branch]
+- Routine: [<name> #N — S steps, K skipped]
 - Pushed: [yes / no — reason]
 - PR: [#N opened / #N description re-synced — what changed / #N already accurate / #N linkage repaired — <refs> / none]
-- Deployments: [results / not applicable — <reason> / SKIPPED / NONE]
+- Deployments: [results / SKIPPED — <reason>]
 - Closure: [complete / partial — <state, reason> / partial — closure engine failed]
-- Unattended PR assertion: [PASS / FAILED — no PR, reason / N/A — interactive]
+- Unattended PR assertion: [PASS / FAILED — no PR, reason]
 ```
 
 `Closure:` quotes `closure.py`'s terminal line — `state=`, `reason=`, and `draft=`
