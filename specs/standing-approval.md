@@ -119,6 +119,7 @@ that reads the grant deletes the `> Blocked:` line and resumes the slice; the
   paid calls") covers exactly that.
 - **Several `verify-<app>` skills**: `/verify-evidence` asks which one only when
   no `> Owner:` line names it; the answer becomes one.
+- **The harness's own approvals** (Claude Code's permission modes and auto mode, Codex's approval policy, Pi's tool settings) decide whether a tool call may run. They are a separate layer and they win: the stop list only decides when the agent itself asks the person a question. An `> Owner:` line never answers a permission prompt or lifts an auto-mode block, and `asking-the-person.md` says so in one sentence. When the harness blocks a correction, the session reports the block; it does not turn it into a new approval question.
 - **A HOLD receipt** is still approved per fingerprint in `/wrap-up-session`
   (D6). The approval covers the findings the receipt leaves, and a changed tree
   can carry new ones.
