@@ -1,105 +1,99 @@
 # Review record: specs/routine-agnostic.md
-> Run: 2 · general-purpose · dispatch a1c68f8c747f08c62 · spec 55da597ba378
+> Run: 3 · general-purpose · dispatch a714f59048c4ec4ce · spec e129da1f8f29
 
 ## Answers
 
 | Finding | Lens | Severity | Confidence | Class | Owner | Answer | Basis |
 |---------|------|----------|------------|-------|-------|--------|-------|
-| 1 | readiness | MUST-FIX | 100 | manual | agent | applied | — |
-| 2 | design | MUST-FIX | 100 | manual | human | applied | — |
-| 3 | design | MUST-FIX | 75 | gated_auto | agent | applied | — |
-| 4 | zoom-out | SHOULD-FIX | 100 | gated_auto | agent | applied | — |
-| 5 | readiness | SHOULD-FIX | 75 | manual | human | applied | — |
+| 1 | readiness | MUST-FIX | 85 | manual | human | applied | — |
+| 2 | readiness | MUST-FIX | 90 | manual | human | applied | — |
+| 3 | zoom-out | SHOULD-FIX | 80 | manual | human | applied | — |
+| 4 | readiness | SHOULD-FIX | 85 | manual | human | applied | — |
+| 5 | readiness | SHOULD-FIX | 80 | manual | human | applied | — |
 | 6 | readiness | SHOULD-FIX | 75 | manual | human | applied | — |
-| 7 | readiness | SHOULD-FIX | 75 | manual | human | applied | — |
-| 8 | readiness | SHOULD-FIX | 75 | manual | human | applied | — |
-| 9 | design | SHOULD-FIX | 75 | manual | human | applied | — |
-| 10 | design | SHOULD-FIX | 75 | manual | human | applied | — |
-| 11 | readiness | NITPICK | 75 | gated_auto | agent | applied | — |
-| 12 | readiness | NITPICK | 75 | gated_auto | agent | applied | — |
-| 13 | zoom-out | NITPICK | 50 | advisory | agent | declined | Keeping the third argument leaves every caller and the live weekly simplify task's prompt text unchanged; format now refuses any value but sweep, so the argument carries no ambiguity. |
-| 14 | design | NITPICK | 75 | gated_auto | agent | applied | — |
-| 15 | comprehension | NITPICK | 75 | gated_auto | agent | applied | — |
-| 16 | readiness | NITPICK | 75 | gated_auto | agent | applied | — |
+| 7 | readiness | SHOULD-FIX | 70 | manual | human | applied | — |
+| 8 | readiness | NITPICK | 70 | manual | human | applied | — |
+| 9 | readiness | NITPICK | 75 | gated_auto | agent | applied | — |
+| 10 | zoom-out | NITPICK | 80 | gated_auto | agent | applied | — |
+| 11 | design | SHOULD-FIX | 75 | manual | human | applied | — |
+| 12 | design | SHOULD-FIX | 70 | manual | human | applied | — |
+| 13 | design | SHOULD-FIX | 70 | manual | human | applied | — |
+| 14 | comprehension | NITPICK | 65 | manual | human | applied | — |
+| 15 | comprehension | NITPICK | 60 | manual | human | applied | — |
 
 ## Report
 
 ~~~
-review-nonce: 77dfde65fbf9022dc709ce8d28a4b466
-What this proposes: Jplugin stops deciding when a routine runs and which issue it works on. A routine becomes one prompt file under `task-registry/routine-prompts/` that names one skill, and the harness's scheduler or issue trigger fires it. The change deletes issue selection, claiming, leases, escalation, the `[routines]` configuration, the routine/selector lane frontmatter, the issue form of `routine/` branches and `wrap-up-session/references/routines.md`. It adds an `issue.md` prompt that runs `/go #N` unattended for a Claude Code issue event, and possibly a weekly `verify-app.md` audit. The reason is about 8,500 lines of machinery that only the weekly simplify routine uses, plus the owner's choice to stay agnostic about routines and accept that Codex and Pi lose unattended issue pickup.
-How the existing system works, per this spec: `task-registry` has `select`, `selectors`, `claim`, `workflow` and `escalate` commands. Consumer routines (`fix`, `improve`, `plan`) poll open issues by selector label in kind-precedence order, claim one with a label and a lease, and branch as `routine/<name>/<issue>-<slug>`, which wrap-up parses to add `Closes`/`Refs #N` and decide draft or ready. Producer routines (`janitor`, `architect`, `workflow`) and weekly simplify use run-stamp branches `routine/<name>/<YYYYMMDD>-sweep`. Lane files carry `routine:`/`selects:`/`deferred:` next to `cues:`, `/go #N` routes through `task-registry workflow`, and an unattended `/debug` that cannot reproduce escalates through `task-registry escalate`. `routines.md` holds the whole contract: selection, the step ledger, the plan-handover override, draft and linkage, the unattended scan and unattended detection.
-comprehension: 1 finding(s)
-zoom-out: 2 finding(s)
-readiness: 8 finding(s)
-design: 5 finding(s)
+review-nonce: aa605b479ac616cd2e97a7a2c7c19a9e
+What this proposes: Jplugin stops scheduling its own work. Each "routine" becomes an ordinary skill call that the person schedules in their harness, for example `/make-it-simpler --weekly` or `/sweep --routine janitor`. The machinery that existed only for self-scheduling is deleted: issue selection, claim leases, `escalate`, the `[routines]` configuration, `routine-prompts/`, `routine_branch.py` and the `routine/` branch namespace. A run counts as unattended only when its prompt or a calling skill says so, and the pre-push scan keys on `UNATTENDED_SCAN=1` alone. Codex and Pi lose unattended issue pickup on purpose.
+How the existing system works, per this spec: A routine host runs a prompt file from `routine-prompts/`. That prompt picks an issue by selector label (`select`), takes a claim label with a lease (`claim`), and makes a `routine/<name>/<n>-<slug>` branch. It then runs the lane's steps and ends in `/wrap-up-session`, which reads the branch name to decide the PR's draft flag, its `Closes`/`Refs` linkage, whether the run is unattended, and whether the push is scanned. `/go #N` routes through `task-registry workflow`, which maps labels to a routine. A fix run that cannot reproduce calls `escalate`, which puts a hold label on the issue. Weekly simplify is the only routine actually scheduled anywhere.
+comprehension: 2 findings
+zoom-out: 2 findings
+readiness: 8 findings
+design: 3 findings
 
-1. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: agent] specs/routine-agnostic.md:182 — `verify-app.md` depends on a `/maintain-verification-skill` step-7 deferral that only exists for `/sweep`, and that skill is outside every Surface (lens: readiness)
-  evidence: spec L182 "`/maintain-verification-skill` full pass on `routine/verify-app/<YYYYMMDD>-sweep`, with its step 7 deferred to the caller as under `/sweep`"; AC7 L271 "with the skill's PR step deferred to `/wrap-up-session`". Repository: `.agents/skills/maintain-verification-skill/SKILL.md:114-119` "**When invoked from `/sweep`**, defer this step to the caller…". No `maintain-verification-skill` path appears in the frontmatter `implementation_paths`, § Implementation Paths, or slice 4's Surface.
-  failure: when the skill runs directly from `verify-app.md` it is not "invoked from `/sweep`", so step 7 opens its own PR. Either the builder edits a file outside the Surface (a `[SURFACE]` report and a design choice about the deferral wording), or AC7's single wrap-up-owned PR titled `chore(verify): app audit` cannot be met.
+1. [MUST-FIX | confidence: 85 | autofix_class: manual | owner: human] specs/routine-agnostic.md:113 — A scheduled `/sweep --routine <lens>` never reaches `/wrap-up-session`, so it opens no PR. The spec never says whether `/sweep` now calls wrap-up itself. (lens: readiness)
+  evidence: spec: "harness scheduler -> session : (1) start; prompt is the skill call, e.g. /sweep --routine janitor" and "skill -> wrap-up : (3) /wrap-up-session" (lines 111–113); repo: `.agents/skills/sweep/SKILL.md` § 7 "Stop. This skill commits nothing but the record and opens nothing. The producer spine's step 4 runs `/wrap-up-session`". `lanes/janitor.md` step 2 is `/wrap-up-session`, and the spine (`routines.md` § *Producer spine*) is what `routine-prompts/janitor.md` runs today, and the spec deletes both.
+  failure: The builder has to pick. If `/sweep` is left alone, every scheduled sweep ends with the record committed on the harness branch and no PR, which breaks the `chore(sweep)` PR shape and AC7's duplicate check. If `/sweep` is made to call wrap-up, `/go` on the janitor/architect/workflow lanes (whose chain D7 keeps) runs `/wrap-up-session` twice. The producer-spine precondition (`doctor` plus the `verify-<app>` check before any work) also has no stated new home.
 
-2. [MUST-FIX | confidence: 100 | autofix_class: manual | owner: human] specs/routine-agnostic.md:157 — `verify-app` is conditional on open Q2 in the contract but unconditional in AC4, and Q2 claims to block only slice 4 (lens: design)
-  evidence: L157 "`janitor`, `architect`, `workflow`, `simplify`, `verify-app` (the last only if Q2 keeps the prompt)"; AC4 L268 "for `janitor`, `architect`, `workflow`, `simplify` and `verify-app`" (no condition); Q2 L260 "Blocks | 4". AC4 is delivered by slice 3 (L307).
-  failure: slice 3 has to decide whether `routine_branch.py` accepts `verify-app` before Q2 is answered. Whichever it picks, either L157 or AC4 is violated, and dropping the prompt later means reopening slice 3's code and test.
+2. [MUST-FIX | confidence: 90 | autofix_class: manual | owner: human] specs/routine-agnostic.md:242 — D12 says `task-registry show` exits 1 for a closed issue. It does not: `show` prints the issue with its status and exits 0. Only the `workflow` command being deleted refuses closed issues. (lens: readiness)
+  evidence: spec: "A closed, unknown or unreadable issue (exit 1) or a misconfigured tracker (exit 2) stops an unattended run non-zero"; AC9: "unattended, it stops non-zero on a `show` exit 1 or 2". repo: `registry/detail.py:144` returns `report.exit_code` after rendering `status: {task.status}`; the closed-issue refusal lives only in `task-registry.py:962-969` (`if task.is_terminal: ... no routine starts on a closed task ... , 1`), inside `workflow`. Line 129 also leaves attended behaviour on exit 2 unstated (today `/go` refuses the whole request).
+  failure: An issue trigger fires on a closed issue (for example one relabelled after a fix). `/go #N` gets exit 0, matches a lane and builds a duplicate fix PR for finished work. AC9 passes, because it pins only exit codes `show` never returns for this case.
 
-3. [MUST-FIX | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:144 — the `doctor` obsolete line is a fixed string naming all three sections in the contract, but AC2 says it names only the sections present (lens: design)
-  evidence: L144 "prints `obsolete: [routines] [routines.selectors] [routines.skills] — no longer read; delete them` when any is present"; AC2 L266 "prints one `obsolete:` line naming the sections present".
-  failure: a project that carries only `[routines]` gets a line telling it to delete two sections it does not have (contract), or a line that differs from the contract string (AC2). The test pins whichever reading the builder picks.
+3. [SHOULD-FIX | confidence: 80 | autofix_class: manual | owner: human] specs/routine-agnostic.md:242 — Routing `/go #N` by matching labels against `cues:` drops the label-to-lane mapping. D12 says the cues already carry it, but the lane files show they don't. (lens: zoom-out)
+  evidence: spec: "The cues already carry what a label implies; a label-only router is the machinery being removed." repo: `lanes/fix.md` has `selects: bug, tech-debt` but `cues: broken, fails, wrong output, regression, error text pasted`; `lanes/improve.md` has `selects: enhancement, documentation` but cues `add, change, support, new behaviour`; `lanes/plan.md` has `selects: design-decision` and no cue naming it.
+  failure: A `bug`-labelled issue titled "Add a retry when X times out" matches improve's `add` cue and routes to `improve` (Closes, a ready PR, a planner) instead of `fix` (`/debug` first). Either keep the one-line `selects:` hint for `/go` or add the label names to each consumer lane's cues. The spec does neither, and no AC pins any label-to-lane outcome.
 
-4. [SHOULD-FIX | confidence: 100 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:265 — `upsert_task_result` "stays for its other callers", but `escalation.py` is its only production caller (lens: zoom-out)
-  evidence: AC1 "and `upsert_task_result` stays for its other callers". Repository: the only non-test caller is `.agents/skills/task-registry/scripts/registry/escalation.py:254` `return upsert_task_result(registry, task, apply=True)`. The other references are tests (`tests/test-task-registry-providers.sh:354`, `test-task-registry-structure.sh:374`, `test-task-registry-regressions-github.sh:590`).
-  failure: the builder keeps a function, plus its `preserve_existing` path and the `EXISTING_HELD` disposition from `_preserved_result` (`upsert.py:477`), that nothing ships to call once slice 1 deletes escalation. That breaks AGENTS.md "remove what your change left unused" and leaves tests pinning dead code.
+4. [SHOULD-FIX | confidence: 85 | autofix_class: manual | owner: human] specs/routine-agnostic.md:244 — D14 names 7 living specs. About 22 more have `implementation_paths` naming the deleted files, so wrap-up's spec reconciliation selects them with no direction. One of them is the escalation spec itself. (lens: readiness)
+  evidence: spec: "`category-routines.md` and `github-claim-status.md` get a `> Superseded…` line …; `lane-catalogue`, `sweep-routines`, `workflow-routing`, `unattended-scan` and `weekly-simplify` are edited". repo: `specs/routine-reproduction-report.md` ("# Spec: Escalate blocked routine investigations", whose paths include `routines.md`, `routine-prompts/fix.md` and `tests/test-task-escalation.sh`). Others whose frontmatter names `routines.md`, `routine_branch.py` or `routine-prompts/`: `lane-plan-handover.md`, `make-it-simpler.md`, `spec-review-trigger.md`, `quality-receipt-closure.md`, `wrap-up-phases.md`, `debug-owns-bug-fixes.md`, `task-registry.md`, `tracker-owned-index.md` and others. `spec-reconcile.md` step 2 selects "specs whose `implementation_paths` frontmatter intersects the change set".
+  failure: The build session's wrap-up gets 20+ unplanned reconciliation candidates outside every slice Surface. It either rewrites them ad hoc or defers each as a task. The escalation spec stays a live, unsuperseded contract for a deleted command.
 
-5. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:115 — the `/go #N` unattended path has no rule for a closed issue, a misconfigured tracker, or a failed read (lens: readiness)
-  evidence: L125 "`task-registry show` (3) | sync | the command's existing provider timeout, exit 1; `/go` matches the goal text alone and says so". Repository: `.agents/skills/go/SKILL.md:59-60` today refuses on exit 2 ("A misconfigured tracker is never routed around"), and `workflow` exits 1 for a closed issue.
-  failure: in an `issue.md` run the goal text is just `#N`. A failed `show` therefore matches no cue and routes to `none`, which runs `/brainstorm` unattended. A closed issue is read successfully and routed into a lane that ships a PR. The builder has to choose between stopping non-zero and routing anyway for exit 1, exit 2 and a closed issue.
+5. [SHOULD-FIX | confidence: 80 | autofix_class: manual | owner: human] specs/routine-agnostic.md:247 — D17 asks the build session to edit the scheduled task "once the build PR has merged to master". A build session ends at wrap-up's PR, and a human merges it. No AC or slice step says how the session waits for the merge or who does the edit otherwise. (lens: readiness)
+  evidence: spec: "The build session, once the build PR has merged to master (the scheduled run checks out master, so an earlier edit would pair the new prompt with the old files)"; build prompt line 307: "Once the build PR has merged to master, and not before, update scheduled task `trig_01BHC4eZXKRieg2fbCood7bZ`". No AC1–AC12 mentions the task, and no slice row owns it.
+  failure: The builder either polls for a merge that may come days later, edits early (the mismatch D17 forbids), or ends without editing. In the last case the next weekly run reads the deleted `routine-prompts/simplify.md` and fails. This is R1, with no test and no owner.
 
-6. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:246 — the end state of an unattended `/debug` that cannot reproduce has no exit status, and its interaction with wrap-up's Terminal PR assertion is undefined (lens: readiness)
-  evidence: D8 L246 "opens no PR and ends with a final message stating what it tried and the question it needs answered"; AC10 L274 says the same. D10 L248 deletes "the fix-escalation terminal". Repository: `routines.md:446-454`, the exception that today stops wrap-up's terminal assertion from running after an escalation.
-  failure: with the exception gone, the builder must decide whether `/debug` exits 0 or non-zero and whether the `fix` lane still reaches `/wrap-up-session`, whose unattended Terminal PR assertion would then report `FAILED — no PR`. Different readings give different harness-visible outcomes for the same no-repro run.
+6. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:168 — The PR-shape table is keyed on "Run", but wrap-up today learns the run kind, the issue number and the draft flag only from the branch. The spec doesn't say what wrap-up reads instead, or whether the `/go #N` rows apply to attended runs. (lens: readiness)
+  evidence: spec: "| `/go #N`, `plan` lane | conventional | `Refs #N` | yes |" and line 104 "reads: the prompt's or caller's declaration"; repo: `wrap-up-session/SKILL.md:216` "On a `routine/` branch the flags, title and issue linkage come from `references/routines.md` § *Draft and linkage*", which `routine_branch.py parse` drives. The "issue missing or closed → report loudly and open the PR anyway" rule and the report's `Routine:` line (`SKILL.md:286`) have no stated fate.
+  failure: The builder invents the declaration (an argument, the `## Lane:` block, conversation memory) and decides alone whether an attended `/go #N` now gets `Closes #N` and a draft for `plan`. Two builders would ship different wrap-up behaviour, and no AC pins either.
 
-7. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:272 — "filtering the local index by label" is impossible because index rows carry no labels (lens: readiness)
-  evidence: AC8 "adding `labels=simplify&sort=created&direction=asc` on GitHub and filtering the local index by label otherwise". Repository: `task-registry/templates/task-tracking.md` § Reading work, the file index command `grep -nE '^[[:space:]]*(- )?\[[ ~]\]' tasks/todo.md tasks/plans/*.md`. Labels live only in detail files (`providers/local.py:39` `labels` field).
-  failure: the builder has to invent the local lookup (scan `tasks/details/*.md` for `- labels:`, or something else) and decide what `Closes #N` means for a local record. The AC's test cannot be written as stated.
+7. [SHOULD-FIX | confidence: 70 | autofix_class: manual | owner: human] specs/routine-agnostic.md:258 — Weekly simplify loses `select`'s "skip issues with an open linked PR" rule. The oldest open `simplify` issue, already fixed by last week's still-open PR, is picked again every week. (lens: readiness)
+  evidence: spec AC8: "finds the oldest open `simplify` issue by reading open issues … `labels=simplify&sort=created&direction=asc`"; repo: `routines.md` spine step 1 "`task-registry select` … skips issues already carrying the claim label or any open linked PR"; `make-it-simpler/SKILL.md:83` carries the old PR's commits forward but says nothing about its `Closes #N` lines.
+  failure: Each week reworks or re-reports the same issue. When the old PR is closed, its `Closes #N` linkage is dropped unless the builder copies it into the new body. The spec doesn't say to, so the carried fix merges without closing its issue.
 
-8. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:115 — no prompt or README text says which issue event should start `issue.md` (lens: readiness)
-  evidence: L115 "GitHub issue labeled (harness trigger) -> session : (1) new session, prompt pasted from routine-prompts/issue.md"; L175-176 say the README lists "what the environment needs" but name no trigger filter; AC6 pins only the unattended declaration, `UNATTENDED_SCAN=1` and the plan/Refs rule.
-  failure: the builder writes `issue.md` and the README without saying which label or event to filter on. An operator who wires "any issue labeled" then starts an unattended, PR-shipping run on every label change, including `now`, `next` and `in-progress`. The builder either invents a trigger label (a design choice) or ships none.
+8. [NITPICK | confidence: 70 | autofix_class: manual | owner: human] specs/routine-agnostic.md:240 — D10 moves § *Crossing the plan handover* into `/go` verbatim in effect, but that section is built on concepts the spec deletes. (lens: readiness)
+  evidence: spec: "§ *Crossing the plan handover* moves into `/go`"; repo: `routines.md:276-280` "unattended is § *Unattended detection*. … The routine's claimed issue is the plan's feature issue: `/slice` writes it as the block's `> Issue:` line". AC11 also removes AGENTS.md's "routine with no owning skill" wording without giving the replacement exception text.
+  failure: The builder must reword the `> Issue:` source (claimed issue becomes `#N`?) and the AGENTS.md step-3 exception on their own, and could leave a dangling "claimed issue" in the one rule that lets an unattended run build in place.
 
-9. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:248 — issue-event runs lose the PR step ledger that existed for unattended runs, and the spec never says so (lens: design)
-  evidence: D10 "The step ledger … survives there for run-stamp PRs"; L183 lists no ledger for `issue.md` runs. Repository: `routines.md:233-245` "Silent omission is the one thing that is never allowed. Pipeline #93 shipped green with `/quality-gate` … never having run". Consumer `routine/fix` and `routine/improve` PRs carry a ledger today.
-  failure: `issue.md` replaces those consumer routines but runs on ordinary branches, so its unattended ready PRs carry no ledger and a skipped gate leaves no trace in the PR. Restoring this later means editing `unattended.md`, `issue.md` and `test-routine-step-ledger.sh`. Either decide it explicitly in § Decisions or extend the ledger to declared runs.
+9. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:288 — Slice 2's Delivers includes AC8's behaviour ("weekly simplify reads `simplify` issues through § *Reading work*"), but its ACs column lists only 1, 2 and 9. AC8 sits in slice 3. (lens: readiness)
+  evidence: spec line 288: "weekly simplify reads `simplify` issues through § *Reading work* | … | 1, 2, 9"; line 289: "| 3, 4, 6, 7, 8 |".
+  failure: Slice 2 must rewrite `/make-it-simpler --weekly` (removing `select` breaks it), but its close checks no criterion for that edit. The test for it arrives a slice later.
 
-10. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:244 — deleting the three producer lanes (D7) changes session recap's routing, which contradicts D6's "unchanged in behaviour" (lens: design)
-  evidence: D6 L244 "Keep simplify, `/sweep` producers, session recap and the unattended scan … unchanged in behaviour"; D7 L245 "Delete the three lane files". Repository: `.agents/skills/session-recap/scripts/session_recap.py:376-385`. `route()` infers a lane from the first skill, so a session starting `/sweep` is today `ambiguous` among `architect, janitor, workflow`; after the deletion it becomes `unrouted`.
-  failure: the weekly recap analysis reclassifies every sweep session, and no AC or test (AC3 only pins `runnable_lanes()`) catches the change. The builder must also decide whether `route()` should special-case `/sweep`.
+10. [NITPICK | confidence: 80 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:253 — AC3's `session_recap.runnable_lanes()` clause, and the `session_recap.py` Implementation Paths entry, describe a change the code doesn't need. (lens: zoom-out)
+  evidence: spec line 275: "`session_recap.py` — reads lanes with no `routine:`"; repo: `session-recap/scripts/session_recap.py:361-365` already returns `{name: … for name in lanes.names if name != "none"}`, and the file contains no `routine` string.
+  failure: A builder hunts for a `routine:` dependency in `session_recap.py` that doesn't exist and adds the file to slice 3's surface check, which then reports it `untouched:`.
 
-11. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:214 — the spec calls the hold label `escalated`, but the shipped label is `needs-investigation` (lens: readiness)
-  evidence: L214 "the `escalated` label stop[s] having meaning"; L221 "Issues already carrying `in-progress` or `escalated` labels"; AC10 "`upsert` treats no `escalated` label specially". Repository: `registry/config.py:133` `DEFAULT_ESCALATION_LABEL = "needs-investigation"`.
-  failure: the release note and the obsolete-line text the builder writes name a label no project carries, and a builder grepping for `escalated` misses the `escalation_label` paths.
+11. [SHOULD-FIX | confidence: 75 | autofix_class: manual | owner: human] specs/routine-agnostic.md:103 — The ownership table gives the PR's title and shape two owners: the skill, and `/wrap-up-session` + `unattended.md`. (lens: design)
+  evidence: line 103: "The skill the prompt calls … | the work, its PR title and body, and its stop rule"; line 104: "`/wrap-up-session` + `references/unattended.md` (new) | … the PR shape a sweep or weekly simplify asks for".
+  failure: Changing a sweep PR title means editing both `/sweep` and `unattended.md` (review card S1), and the two will drift. This is the "pinned mirror" pattern the change is meant to remove.
 
-12. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:152 — the parse contract says "exit 2 the script failed", but a crash exits 1 (lens: readiness)
-  evidence: L152 "exit 3 not a run-stamp branch | exit 2 the script failed"; L158 "any other non-zero is a crash". Repository: `routine_branch.py:144-149`. Parse returns 3 or 0, an uncaught exception exits 1, and only argparse errors give 2.
-  failure: a builder following L152 may add a catch-all that maps crashes to 2, or write a test that expects 2 from a crash.
+12. [SHOULD-FIX | confidence: 70 | autofix_class: manual | owner: human] specs/routine-agnostic.md:172 — Writing a step ledger "for every unattended run" extends it from routine branches to `/yolo` and `/auto-push` runs. The spec never says what those runs' "mandatory steps" are, and no AC pins it. (lens: design)
+  evidence: "The step ledger is the PR body's list of the run's mandatory steps … it is written for every unattended run"; AC5 only requires `unattended.md` to "hold … the step ledger". Repo: `routines.md` § *Step-ledger rows* applies only "on a `routine/` branch".
+  failure: A `/yolo` PR body either gains an invented ledger or quietly lacks one. Both pass every AC, so this change in an existing feature's behaviour ships untested.
 
-13. [NITPICK | confidence: 50 | autofix_class: advisory | owner: agent] specs/routine-agnostic.md:151 — `format <name> <YYYYMMDD> sweep` keeps a positional argument whose only valid value is a constant (lens: zoom-out)
-  evidence: L151 "routine_branch.py format <name> <YYYYMMDD> sweep -> routine/<name>/<YYYYMMDD>-sweep". Repository: `routine_branch.py:131-134`, where the third argument is a free slug.
-  failure: once only the `-sweep` form exists, callers still pass a word that carries no information. The builder must decide what `format janitor 20261223 other` does (refuse it or ignore it), and the spec does not say.
+13. [SHOULD-FIX | confidence: 70 | autofix_class: manual | owner: human] specs/routine-agnostic.md:256 — The issue-trigger prompt that replaces the fix, improve and plan routines ("`/go #N`, saying nobody is watching") is documented by no skill. AC6 requires the scheduled-prompt guidance only of `/make-it-simpler`, `/sweep` and `/session-recap`. (lens: design)
+  evidence: AC6: "`/make-it-simpler`, `/sweep` and `/session-recap` each say in their `SKILL.md` that a scheduled task's prompt is the skill call and that it should say nobody is watching"; line 119: "prompt /go #N, saying nobody is watching"; R3 mitigation relies on "the skills that ship scheduled runs say in their descriptions to put 'nobody is watching' in the prompt".
+  failure: An operator wiring a GitHub issue trigger finds no instructions in `/go`. They write `/go #N` alone, the run is treated as attended, and it waits on a question nobody answers. That is R3, for the one path the spec adds.
 
-14. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:143 — no AC pins the removal of the nine CLI flags (lens: design)
-  evidence: L143 "Removed flags | `--routine`, `--claimant`, `--reason`, … `--blocker-file`"; AC1 L265 names only commands and modules. Repository: `task-registry.py:128-145` defines them.
-  failure: the flags can survive as dead argparse options with no test failing. Adding a flag clause to AC1 makes the removal checkable.
+14. [NITPICK | confidence: 65 | autofix_class: manual | owner: human] specs/routine-agnostic.md:157 — § *What "unattended" means* uses three cross-references a newcomer can't resolve from the spec or `tasks/concepts.md`. (lens: comprehension)
+  evidence: "a step `asking-the-person.md` lists becomes a `> Blocked:` line" (no path; the file is `<jplugin root>/references/asking-the-person.md`); "`/wrap-up-session`'s HOLD approval and terminal PR assertion keep their unattended rules"; line 240 "§ *Crossing the plan handover*". None of these is defined in the spec or the glossary.
+  failure: A reader can't tell which rules survive the move into `unattended.md`, or what an unattended run does at a planner step, without opening `routines.md`, which the spec deletes.
 
-15. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:176 — "the two write switches for publishing issues" is used without saying what they are (lens: comprehension)
-  evidence: L176 "the two write switches for publishing issues". Neither the spec nor `tasks/concepts.md` defines them; they are `require_write_approval = false` and `TASK_REGISTRY_TRUSTED_CONFIG=1` in `routine-prompts/README.md`.
-  failure: a reader cannot tell which configuration the trimmed README must keep, so the builder may drop or rename the switch text while trimming selector content.
-
-16. [NITPICK | confidence: 75 | autofix_class: gated_auto | owner: agent] specs/routine-agnostic.md:269 — the AC5 grep also matches the stale `config.cpython-313.pyc` and misses `.claude/skills/verify-task-registry` (lens: readiness)
-  evidence: AC5 "`grep -rn 'references/routines.md' .agents AGENTS.md README.md docs` prints nothing". Repository: `.agents/skills/task-registry/scripts/registry/__pycache__/config.cpython-313.pyc` and `.claude/skills/verify-task-registry/SKILL.md` and `features/README.md` all name `routines.md`. The `.claude` tree is outside the grep, and only `tidy` is covered by AC11.
-  failure: the grep prints "Binary file … matches" unless the pycache is regenerated, and `verify-task-registry` keeps a dangling pointer that no AC requires fixing. Narrowing the AC to `--include='*.md' --include='*.py'` and adding `.claude` fixes both.
+15. [NITPICK | confidence: 60 | autofix_class: manual | owner: human] specs/routine-agnostic.md:77 — The Problem section lists what is deleted but never says how a routine run flows today (select → claim → branch → lane → wrap-up reading the branch). The "how it works today" paraphrase has to be rebuilt from glossary entries this spec deletes. (lens: comprehension)
+  evidence: "Jplugin carries about 8,500 lines of routine machinery … The machinery re-implements what harnesses already give: schedules, issue-event triggers, one session per event, branch naming and permission modes."
+  failure: A reviewer can't check that each piece of today's spine gets a new owner or an explicit deletion. That gap is how the wrap-up-after-sweep step (finding 1) and the closed-issue refusal (finding 2) slipped through.
 
 ## Not verified
-- Whether Claude Code's GitHub issue trigger exists as the spec describes, and whether Codex and Pi lack one (harness facts, not in the tree).
-- Whether the build-lane deletion PR (D9) also removes `deferred` handling in `session_recap.py` and `lanes.py`; the tree still ships `lanes/build.md` with no `cues:`, which AC3's "refuses a lane missing either" would reject until that PR merges.
-- The plan file (`tasks/plans/routine-agnostic.md`) holds only slice header rows, so slice Surfaces were checked against the spec's § Build Order table, not a fuller plan.
-- I did not trace every test listed in AC12 for references to moved section names (`§ Unattended detection`, `§ Draft and linkage`) beyond confirming that the files exist.
+- Whether `task-registry show` exits 2 on a misconfigured tracker (D12 assumes it does); I did not run it.
+- R3's claim that the harness's run view shows a waiting question.
+- Whether `tests/lib.sh` flags `tests/expected-failures.txt` rows left behind for assertions removed from kept test files (for example the 60 rows for `test-task-registry-regressions-github.sh`). AC12 only removes the rows of deleted files.
 ~~~
