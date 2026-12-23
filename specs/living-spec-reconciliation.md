@@ -69,9 +69,10 @@ Paths follow these rules:
 - They may name source, configuration, tests, or other files whose changes can
   alter or verify the specified behavior.
 - Paths may overlap between specs; the mapping is many-to-many.
-- A spec also carries a human-readable `## Implementation Paths` section that
-  explains each path's role. Frontmatter is the matching contract; the section
-  is explanatory.
+- A spec also carries a human-readable `## Implementation Paths` section, a
+  marked `tree` fence of the files the change touches; reconciliation settles a
+  landed tree to the current surface. Frontmatter is the matching contract; the
+  section is explanatory.
 
 New specs created by the workflow use this format. Existing specs migrate
 lazily when reconciliation determines that they are affected.

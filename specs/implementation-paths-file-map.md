@@ -62,8 +62,9 @@ keeps every line of the spec.
 - A spec written before this format keeps its bullet list and renders as
   before; nothing migrates.
 - Notes are escaped and take inline markdown only.
-- Once the change lands, wrap-up's spec reconciliation settles the tree to the
-  current surface: deleted entries go, moved entries sit at their destination,
+- Once the base branch carries the change, a later wrap-up's spec
+  reconciliation settles the tree to the current surface (while the change is
+  still the branch's own, the marks stay so its PR shows Before and After): deleted entries go, moved entries sit at their destination,
   and the marks are removed. An unmarked tree is a valid current-surface map.
 
 ## Decisions
@@ -83,7 +84,7 @@ keeps every line of the spec.
 - AC3: The figure head counts each mark, a `caption:` line becomes its caption, and each mark is also given as text for screen readers.
 - AC4: An unknown mark, a mark with one space before it, a mark on a directory, a move with no destination, an entry under a file, an odd indent, or an entry indented past its directory exits 1 with `<spec>:<line>: <reason>` and writes no page.
 - AC6: Before strikes a deleted file through, and a spec whose § Implementation Paths is still a bullet list renders it as a list.
-- AC7: Wrap-up's spec reconciliation settles a landed tree to the current surface: no `-` entries, moved entries at their destination, no marks.
+- AC7: Wrap-up's spec reconciliation settles a tree whose change the base branch already carries to the current surface: no `-` entries, moved entries at their destination, no marks.
 - AC5: `/plan`'s spec template, the architecture spec template and `specs/README.md` describe § Implementation Paths as the marked tree, and the architecture template still renders.
 
 ## Implementation Paths
