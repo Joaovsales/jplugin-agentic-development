@@ -314,14 +314,6 @@ for lane in plan fix improve build; do
   assert_contains "$first" "<ref>" "AC3: $lane's first step takes <ref>"
 done
 
-# The code-changing interactive lanes reach a human gate before /build.
-for lane in refactor perf babysit; do
-  flat="$(flatten "$LANES_DIR/$lane.md")"
-  gate='/plan'
-  pos_plan="$(first_pos "$flat" '/plan')"; pos_debug="$(first_pos "$flat" '/debug')"
-  if [ -n "$pos_debug" ] && { [ -z "$pos_plan" ] || [ "$pos_debug" -lt "$pos_plan" ]; }; then gate='/debug'; fi
-  assert_precedes "$flat" "$gate" '/build' "AC3: $lane names /plan or /debug before /build"
-done
 assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
   "AC3: investigate never names /wrap-up-session"
 
@@ -560,8 +552,8 @@ assert_contains "$doctor_cli" "broken.md" "AC2: doctor's catalogue: line names t
 printf '\n-- perf modes --\n'
 perf="$(reg lanes perf --repo "$REPO" 2>&1)"; code=$?
 assert_eq "0" "$code" "perf: lanes perf exits 0"
-assert_contains "$perf" "/perf -> /debug -> /build -> /quality-gate -> /wrap-up-session" \
-  "perf: the chain opens with /perf and keeps the debug loop"
+assert_contains "$perf" "/perf -> /debug -> /quality-gate -> /wrap-up-session" \
+  "perf: the chain opens with /perf and /debug makes the fix"
 step1="$(grep -E '^1\. ' "$LANES_DIR/perf.md")"
 assert_contains "$step1" "**Audit**" "perf: step 1 names Audit mode"
 assert_contains "$step1" "**Debug**" "perf: step 1 names Debug mode"

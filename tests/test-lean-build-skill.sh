@@ -19,13 +19,15 @@ REFS="$(dirname "$SKILL")/references"
 FLAT="$(flatten "$SKILL")"
 PD="$REFS/parallel-dispatch.md"
 RESUME="$REFS/resume.md"
-ROUTINE="$REFS/routine-branches.md"
 PLANBLOCK="$(under_test .agents/skills/slice/references/plan-block.md)"
 
-# --- AC2: three new reference files, each holding its moved text --------------
-for f in "$PD" "$RESUME" "$ROUTINE"; do
+# --- AC2: two new reference files, each holding its moved text ----------------
+for f in "$PD" "$RESUME"; do
   assert_true "AC2: $(basename "$f") exists" test -f "$f"
 done
+# routine-branches.md was deleted: no lane runs /build on a routine/fix/ branch
+# (specs/debug-owns-bug-fixes.md AC1).
+assert_false "AC1: routine-branches.md is gone" -- test -e "$REFS/routine-branches.md"
 for heading in '## Parallel Dispatch Assessment' '## Delegation prompt must include' \
                '## Role-based context injection' '## Sub-Agent Failure'; do
   assert_file_contains "$PD" "$heading" "AC2: parallel-dispatch.md keeps the heading '$heading'"
@@ -36,10 +38,6 @@ for token in 'isolation: "worktree"' 'Run the affected-test command **centrally,
   assert_prose_contains "$PD" "$token" "AC2: parallel-dispatch.md holds '$token'"
 done
 assert_prose_contains "$RESUME" "':(exclude)tasks/'" "AC2: resume.md holds the crash-resume diff"
-for token in '`verification-blocked` with `reproduction-state=reproduced`' 'Canonical unattended escalation owner' \
-             'practical obstacle'; do
-  assert_prose_contains "$ROUTINE" "$token" "AC2: routine-branches.md holds '$token'"
-done
 assert_prose_contains "$PLANBLOCK" "is one **implicit slice** whose surface is the spec's \`implementation_paths\`" \
   "AC2: plan-block.md holds the implicit slice"
 for token in 'each `TDD:` row is marked `[x]` as it passes' 'an unfinished slice writes `unfinished: <rows>`' \
@@ -54,8 +52,11 @@ for token in 'isolation: "worktree"' '**Resuming a crashed slice.**' "':(exclude
              'whose surface is the spec'"'"'s `implementation_paths`' 'Phase 6 counts nested'; do
   assert_not_contains "$FLAT" "$token" "AC2: SKILL.md no longer holds '$token'"
 done
-assert_file_not_matches "$SKILL" 'routine/fix/.*(verification-blocked|escalation owner)' \
-  "AC2: SKILL.md holds no routine-branch step"
+assert_file_not_matches "$SKILL" 'routine/fix/' "AC1: SKILL.md names no routine/fix/ branch"
+assert_file_not_matches "$SKILL" '/debug' "AC1: SKILL.md names no /debug"
+assert_contains "$(section_body "$SKILL" '## Phase 1.5')" 'STOPS the build and reports the maintainer'"'"'s evidence.' \
+  "AC1: Phase 1.5 stops on a blocked map with no branch exception"
+assert_contains "$FLAT" '**STOP** and run `/plan` first' "AC1: pre-flight still stops and names /plan"
 assert_file_not_matches "$SKILL" '^#+ *Parallel Dispatch Assessment' "AC2: SKILL.md has no Parallel Dispatch Assessment section"
 
 # --- AC2: SKILL.md names each conditional reference with its condition -------
@@ -63,8 +64,6 @@ assert_contains "$FLAT" 'references/parallel-dispatch.md` when `slice.py ready` 
   "AC2: SKILL.md names parallel-dispatch.md with its condition"
 assert_contains "$FLAT" "references/resume.md\` when an open slice header's last \`> Dispatched:\` line has no \`returned\`" \
   "AC2: SKILL.md names resume.md with its condition"
-assert_contains "$FLAT" 'On a `routine/fix/` branch, read `<this skill>/references/routine-branches.md`' \
-  "AC2: SKILL.md names routine-branches.md with its condition"
 assert_contains "$FLAT" 'For UI work' "AC2: SKILL.md names the UI condition"
 assert_contains "$FLAT" 'references/design-stack-gates.md' "AC2: SKILL.md names design-stack-gates.md"
 assert_contains "$FLAT" '`> Candidates: <N>`' "AC2: SKILL.md names the candidates condition"

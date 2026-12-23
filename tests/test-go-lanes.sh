@@ -121,30 +121,50 @@ for lane in improve refactor babysit; do
     "GoLanes: $f no longer says where the human is asked before code changes"
 done
 
-# --- AC7: the interactive lanes /go picks reach a human gate before /build -----
-# /plan ends at the build prompt, which a human crosses by starting a fresh
-# session; /debug's prelude stops before any edit. Nothing
-# else in these chains asks, so one of them must come first. The lane files are
-# the registry's, pinned in full by tests/test-lane-catalogue.sh; this is the one
-# property /go's own contract depends on.
+# --- AC7: /build runs a plan, so /plan comes first ----------------------------
+# /build reads a plan file in tasks/plans/ and only /plan writes one, so every
+# lane that names /build names /plan before it. The rule runs over every lane
+# file, not a list, so a new lane is checked without an edit here. The build
+# lane is the one exception: it reads a merged spec instead of writing one.
+# /debug is no gate before /build: it fixes a defect end to end and leaves no
+# plan for /build to read (specs/debug-owns-bug-fixes.md).
 # fix has no /build step: /debug owns the fix end to end, so its gate precedes /quality-gate.
 assert_precedes "$(flatten "$LANES_DIR/fix.md")" '/debug' '/quality-gate' \
   "GoLanes: $LANES_DIR/fix.md names /debug before /quality-gate"
-for lane in improve refactor perf babysit; do
-  f="$LANES_DIR/$lane.md"
-  assert_file_exists "$f" "GoLanes: $f exists"
-  [ -f "$f" ] || continue
+lanes_with_build=0
+for f in "$LANES_DIR"/*.md; do
+  [ "$(basename "$f")" = build.md ] && continue
   flat="$(flatten "$f")"
-  gate='/plan'
-  pos_plan="$(first_pos "$flat" '/plan')"
-  pos_debug="$(first_pos "$flat" '/debug')"
-  if [ -n "$pos_debug" ] && { [ -z "$pos_plan" ] || [ "$pos_debug" -lt "$pos_plan" ]; }; then
-    gate='/debug'
-  fi
-  assert_precedes "$flat" "$gate" '/build' "GoLanes: $f names /plan or /debug before /build"
+  [ -n "$(first_pos "$flat" '/build')" ] || continue
+  lanes_with_build=$((lanes_with_build + 1))
+  assert_precedes "$flat" '/plan' '/build' "GoLanes: $f names /plan before /build"
 done
+# A glob that matched nothing would pass the loop vacuously.
+assert_true "GoLanes: the /plan-before-/build rule checked at least one lane" -- \
+  test "$lanes_with_build" -gt 0
 assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
   "GoLanes: investigate never names /wrap-up-session"
+
+# A lane names a skill; it does not describe it, and no chain runs /build after
+# /debug (specs/debug-owns-bug-fixes.md AC6, AC7). Copied descriptions are how
+# the old fix and perf chains outlived the lane change that retired them. The
+# spec, its review record and its plan page quote the old wording on purpose.
+# Each pattern is checked against the spec first, so an empty sweep is evidence.
+lane_wording_sweep() {  # <label> <pattern> <path>...
+  local label="$1" pattern="$2"; shift 2
+  assert_true "GoLanes: positive control for '$label' matches the spec" -- \
+    grep -qF -- "$pattern" specs/debug-owns-bug-fixes.md
+  assert_eq "" "$(grep -rnF --exclude='debug-owns-bug-fixes*' -- "$pattern" "$@")" "GoLanes: $label"
+}
+for root in .agents specs; do
+  assert_file_exists "$root" "GoLanes: lane-wording sweep root $root exists"
+done
+lane_wording_sweep "no skill or spec runs /build after /debug (->)" '/debug -> /build' .agents specs
+lane_wording_sweep "no skill or spec runs /build after /debug (→)" '/debug → /build' .agents specs
+lane_wording_sweep "no skill or spec describes /quality-gate as structural, anti-pattern passes" 'structural, anti-pattern' .agents specs
+lane_wording_sweep "the lane tables carry no /debug, /build chain" '/debug`, `/build' specs/lane-catalogue.md specs/go-front-door.md
+assert_file_not_matches specs/workflow-routing.md '^fix *= */debug, */build' \
+  "GoLanes: the [routines.skills] example has no fix = /debug, /build line"
 
 # --- AC3: no routine host invokes /go ------------------------------------------
 # The routine contract chooses the lane from the label; there is no prompt to

@@ -85,7 +85,8 @@ tasks; its Debug-only steps are kept with ` — skip: audit mode`.
    `tasks/perf/<slug>-baseline.json`, before any edit.
 3. Expected: the same back-of-the-envelope estimate as Audit step 3.
 4. Hand the baseline (the reproduction) and the expected number to `/debug`,
-   then `/build` the fix.
+   which makes the fix (`specs/debug-owns-bug-fixes.md`: `/build` needs a plan
+   file this mode never writes).
 5. After: the same command with the same N, saved as `<slug>-after.json`;
    `measure.py compare` prints the verdict and the Markdown table the PR body
    quotes — baseline, expected and after, one command.
@@ -276,7 +277,7 @@ Constraints: The perf check lives in /quality-gate Phase 3, not a new /sweep rou
 
 ## Acceptance Criteria
 
-- AC1: `task-registry lanes perf` prints step 1 naming both modes with their cues, a `/perf` first skill step, `/debug` before `/build`, and the chain `/perf -> /debug -> /build -> /quality-gate -> /wrap-up-session`; the lane's `cues:` carry both audit and slowness phrases; `/go` states that a how-fast or audit goal is `perf`, not `investigate`.
+- AC1: `task-registry lanes perf` prints step 1 naming both modes with their cues, a `/perf` first skill step, `/debug` making the fix, and the chain `/perf -> /debug -> /quality-gate -> /wrap-up-session`; the lane's `cues:` carry both audit and slowness phrases; `/go` states that a how-fast or audit goal is `perf`, not `investigate`.
 - AC2: `measure.py run --runs N` reports `runs`, `samples`, `min`, `median`, `max`, `spread`, `spread_pct`; `--runs` below 5 and `summarize` with fewer than 5 samples exit 2; a run whose command exits non-zero exits 1 naming the run.
 - AC3: `measure.py compare` reports `improved` only when every after run is below the baseline minimum, `within-noise` whenever the ranges overlap (including a lower median with one run inside the baseline band), `regressed` for the mirror; refuses different commands, units or run counts; its Markdown carries baseline, expected and after columns.
 - AC4: `scan.py` over `tests/fixtures/perf/shop/` reports the planted N+1 query, the await inside a loop and the independent-await waterfall, each at its exact `file:line`, in both the Python and the JavaScript fixture, and reports nothing for the fixture's clean functions (including `.map(async …)` and dependent awaits).

@@ -109,7 +109,7 @@ Audit mode changes no product code and opens no PR.
 2. **Baseline** before any edit:
    `measure.py run --runs 10 -- <command> > tasks/perf/<slug>-baseline.json`.
 3. **Expected** — the estimate from `references/estimate.md`, with its basis.
-4. Hand both to `/debug <ref>` as the reproduction; `/build` makes the fix with
+4. Hand both to `/debug <ref>` as the reproduction; `/debug` makes the fix with
    a test or measurement that fails at the baseline and passes after.
 5. **After** — the same command and the same `--runs`, into
    `<slug>-after.json`, then
