@@ -91,7 +91,7 @@ question still unanswered under the checkpoint's Open Questions. `/checkpoint`
 does the same, and commits the checkpoint without asking, so it travels with the
 branch's next push.
 
-**Debugging does not wait.** `/debug` Phase 0.5 posts the Top-3 block, picks a
+**Debugging does not wait.** `/debug` Phase 0.5 states the root-cause prelude, picks a
 branch, names the disconfirming evidence and proceeds. The person can redirect
 at any time; the run does not stop for them.
 

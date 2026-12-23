@@ -100,8 +100,7 @@ with the build. When any is uncommitted in the main checkout, tracked or not, ru
 
 1. The plan file `tasks/plans/<feature>.md` has open `[ ]` slices and its spec is in `specs/`; when either is missing,
    **STOP** and run `/plan` first. For UI work, run `<this skill>/references/design-stack-gates.md`
-   § *Pre-Flight: UI brief and concept approval* before any source edit. On a `routine/fix/` branch, read
-   `<this skill>/references/routine-branches.md`: Phases 1.5, 2 and 4 hand a blocked verification back to `/debug`.
+   § *Pre-Flight: UI brief and concept approval* before any source edit.
 2. Link the feature issue (below) before the baseline.
    Load `tasks/project-context.md` if it exists (architecture, protection list).
 3. Record the **base SHA** (`git rev-parse HEAD`) and select the baseline with
@@ -271,7 +270,7 @@ When the ready set is exhausted and one of the closed slices has a `user-facing`
 `/maintain-verification-skill --scope changed` with the session intent, the base-to-HEAD diff and the touched specs,
 before Phase 2 so its map edits are tested and reviewed too. With no project-local verification skill, recommend
 `/create-verification-skill`; never generate or launch one. `clean` and `changed` continue; `blocked` STOPS the build
-and reports the maintainer's evidence, except on a `routine/fix/` branch (Pre-Flight).
+and reports the maintainer's evidence.
 
 ## Phase 2 — Affected-Test Validation
 

@@ -96,10 +96,9 @@ ends: ready PR
 Runs when the goal reports something broken, or an issue carries a `fix`
 selector label. A typed defect and a labelled issue run identically.
 
-1. `/debug <ref>` — root cause before code; the prelude stops before any edit until a candidate is confirmed
-2. `/build` — builds any rows `/debug` left open; `/debug` has already run the fix through `/tdd`, so no fix ships without a failing test that now passes — **non-skippable**
-3. `/quality-gate` — structural, anti-pattern, and APOSD passes (runs inside the build's Phase 3; the row records where it ran) — **non-skippable**
-4. `/wrap-up-session` — review, tests, commit, push, PR — **non-skippable**
+1. `/debug <ref>` — root cause before code, then the fix through `/tdd`
+2. `/quality-gate` — `/debug` has already run the fix through `/tdd`, so no fix ships without a failing test that now passes — **non-skippable**
+3. `/wrap-up-session` — checks the quality receipt, tests, commit, push, and the pull request — **non-skippable**
 
 ## Reply
 
@@ -288,7 +287,7 @@ Twelve files. The five that exist today move; `feature` is folded into
 | Lane | `routine` | `selects` | `cues` | Chain (derived) | `ends` |
 |---|---|---|---|---|---|
 | `plan` | consumer | design-decision | spec only, decide between, design decision, no implementation yet | `/plan`, `/wrap-up-session` | draft PR carrying a spec |
-| `fix` | consumer | bug, tech-debt | broken, fails, wrong output, regression, error text pasted | `/debug`, `/build`, `/quality-gate`, `/wrap-up-session` | ready PR |
+| `fix` | consumer | bug, tech-debt | broken, fails, wrong output, regression, error text pasted | `/debug`, `/quality-gate`, `/wrap-up-session` | ready PR |
 | `improve` | consumer | enhancement, documentation | add, change, support, new behaviour | `/plan`, `/build`, `/quality-gate`, `/wrap-up-session` | ready PR |
 | `build` | consumer | — | — | `/build`, `/quality-gate`, `/wrap-up-session` | ready PR (deferred: #97/#98) |
 | `janitor` | producer | — | — | `/sweep`, `/wrap-up-session` | docs-only PR carrying the session record |
@@ -296,7 +295,7 @@ Twelve files. The five that exist today move; `feature` is folded into
 | `tidy` | producer | — | — | `/tidy`, `/wrap-up-session` | PR carrying the record and Tier 0 repairs |
 | `investigate` | — | — | how does X work, where should X live, why was Y built this way, is Z safe, compare A and B | (none — its `/how`, `/why` and `/checkpoint` steps end ` — optional`) | a cited answer, no diff |
 | `refactor` | — | — | rename, extract, inline, dedupe, move, no behaviour change | `/plan`, `/build`, `/quality-gate`, `/wrap-up-session` | PR quoting the before and after proof |
-| `perf` | — | — | audit performance, how fast is this app, performance audit, slow, latency, memory, takes N seconds, a profile attached | `/perf`, `/debug`, `/build`, `/quality-gate`, `/wrap-up-session` | Audit: ranked report and one filed task per finding; Debug: PR quoting baseline, expected and after numbers (specs/perf-audit-and-debug.md) |
+| `perf` | — | — | audit performance, how fast is this app, performance audit, slow, latency, memory, takes N seconds, a profile attached | `/perf`, `/debug`, `/quality-gate`, `/wrap-up-session` | Audit: ranked report and one filed task per finding; Debug: PR quoting baseline, expected and after numbers (specs/perf-audit-and-debug.md) |
 | `babysit` | — | — | PR URL or number plus get it green, address the comments, CI red | `/receive-review`, `/debug`, `/plan`, `/build`, `/wrap-up-session` | PR merge-ready, or a named blocker |
 | `none` | — | — | no lane matches, or the goal is large or unclear | `/brainstorm` | whatever `/brainstorm` produces |
 

@@ -6,7 +6,6 @@ cd "$REPO"
 
 for tree in .agents; do
   debug="$tree/skills/debug/SKILL.md"
-  build="$tree/skills/build/references/routine-branches.md"
   verify="$tree/skills/verify-evidence/SKILL.md"
   wrap="$tree/skills/wrap-up-session/SKILL.md"
   prompt="$tree/skills/task-registry/routine-prompts/fix.md"
@@ -15,19 +14,24 @@ for tree in .agents; do
     "AC2: $tree/debug defines one escalation owner"
   assert_eq "1" "$(grep -c 'task-registry.py escalate' "$debug" || true)" \
     "AC2: $tree/debug states the escalation command once"
-  assert_eq "5" "$(grep -c 'Canonical unattended escalation owner' "$debug" || true)" \
-    "AC2: $tree/debug routes all four reproduction stop sites and the no-regression-test stop to the owner"
+  # Each stop routes to the owner: no reproduction (prelude, Phase 1), no
+  # automated test (Phase 2), a verification that cannot start (Phase 3).
+  for phase in '## Phase 0.5' '## Phase 1' '## Phase 2' '## Phase 3'; do
+    assert_contains "$(section_body "$debug" "$phase")" 'Canonical unattended escalation owner' \
+      "AC2: $tree/debug's $phase names the escalation owner"
+  done
   assert_prose_contains "$debug" "Reproduction confirmed" \
     "AC1: $tree/debug retains the reproduced path"
   assert_prose_contains "$debug" "continue to Phase 2" \
     "AC1: $tree/debug continues when work is progressable"
 
-  assert_prose_contains "$build" "practical obstacle" \
-    "AC2: $tree/build distinguishes an execution blocker from a regression"
-  assert_prose_contains "$build" "Canonical unattended escalation owner" \
-    "AC2: $tree/build hands fix-routine blockers to debug's owner"
-  assert_prose_contains "$build" 'verification-blocked` with `reproduction-state=reproduced' \
-    "AC2: $tree/build preserves confirmed reproduction in a valid escalation pair"
+  phase3="$(section_body "$debug" '## Phase 3')"
+  assert_contains "$phase3" "practical obstacle" \
+    "AC2: $tree/debug's Phase 3 distinguishes an execution blocker from a regression"
+  assert_contains "$phase3" 'verification-blocked` with `reproduction-state=reproduced' \
+    "AC2: $tree/debug's Phase 3 preserves confirmed reproduction in a valid escalation pair"
+  assert_contains "$phase3" "fails its assertion stays a regression" \
+    "AC2: $tree/debug's Phase 3 keeps a failing assertion in the repair loop"
   assert_prose_contains "$verify" "structured blocked outcome" \
     "AC2: $tree/verify returns blocked evidence to its caller"
   assert_prose_contains "$verify" "must not invoke" \
