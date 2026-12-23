@@ -124,8 +124,7 @@ done
 # --- AC7: /build runs a plan, so /plan comes first ----------------------------
 # /build reads a plan file in tasks/plans/ and only /plan writes one, so every
 # lane that names /build names /plan before it. The rule runs over every lane
-# file, not a list, so a new lane is checked without an edit here. The build
-# lane is the one exception: it reads a merged spec instead of writing one.
+# file, not a list, so a new lane is checked without an edit here.
 # /debug is no gate before /build: it fixes a defect end to end and leaves no
 # plan for /build to read (specs/debug-owns-bug-fixes.md).
 # fix has no /build step: /debug owns the fix end to end, so its gate precedes /quality-gate.
@@ -133,7 +132,6 @@ assert_precedes "$(flatten "$LANES_DIR/fix.md")" '/debug' '/quality-gate' \
   "GoLanes: $LANES_DIR/fix.md names /debug before /quality-gate"
 lanes_with_build=0
 for f in "$LANES_DIR"/*.md; do
-  [ "$(basename "$f")" = build.md ] && continue
   flat="$(flatten "$f")"
   [ -n "$(first_pos "$flat" '/build')" ] || continue
   lanes_with_build=$((lanes_with_build + 1))

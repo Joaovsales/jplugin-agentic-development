@@ -76,7 +76,7 @@ that trusts a false green will happily build on top of it for hours.
 | Use `/yolo` when… | Use something else when… |
 |---|---|
 | User wants a complete feature shipped end-to-end with minimal supervision | Spec is genuinely ambiguous and needs a real interview → use `/plan` |
-| Idea is well-scoped (one feature, one bug fix, one refactor) | Architecture decision is unsettled → use `/brainstorm` first |
+| Idea is well-scoped (one feature, one bug fix, one refactor) | Design is unsettled → use `/plan` first |
 | The branch is disposable / experimental | Touching production-critical paths without review → use `/auto-push` (requires plan approval) |
 | Backlog already exists and user wants it ground through | One-off task that doesn't need the full review machinery → just write the code |
 

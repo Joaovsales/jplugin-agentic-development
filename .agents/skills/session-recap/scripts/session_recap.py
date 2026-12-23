@@ -359,11 +359,10 @@ def window_tokens(history: Sequence[Observation], obs: Observation) -> Dict[str,
 # --- lanes and routes ---------------------------------------------------------
 
 def runnable_lanes() -> Dict[str, Tuple[str, ...]]:
-    """Runnable lane name -> chain of skill names without the slash; `none` and deferred lanes left out."""
+    """Runnable lane name -> chain of skill names without the slash; `none` left out."""
     lanes = catalogue()
-    deferred = lanes.deferred
     return {name: tuple(step.lstrip("/") for step in lanes.lane(name).chain)
-            for name in lanes.names if name != "none" and name not in deferred}
+            for name in lanes.names if name != "none"}
 
 
 def route(skills: Sequence[str], go_lane: Optional[str] = None) -> Dict[str, object]:

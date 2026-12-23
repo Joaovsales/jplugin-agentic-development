@@ -87,7 +87,7 @@ done
 
 
 # --- system-design-planning: documentation contract present in both tree copies ---
-# The skill replaces /brainstorm -> /plan for boundary-crossing changes, so the
+# The skill replaces /plan for boundary-crossing changes, so the
 # pins are the handoffs that make it interchangeable with /plan downstream: the
 # fixed section order of the spec it writes, the registry-only intake and filing,
 # the shared renderer, the approval gate wording, and the plan block /build reads.
@@ -519,8 +519,7 @@ assert_file_contains "project-template/AGENTS.md" "concepts.md" \
 # `lightpanda fetch` executes the scripts. It is optional everywhere: the machines
 # running this workflow differ (no Windows build exists), so each mention must say
 # absence is not an error, or a skill turns a missing optional tool into a blocker.
-for f in .agents/skills/prd/SKILL.md \
-         .agents/skills/brainstorm/SKILL.md; do
+for f in .agents/skills/prd/SKILL.md; do
   assert_file_contains "$f" "lightpanda fetch" \
     "lightpanda: $f offers the JS-capable fetch fallback"
   assert_prose_contains "$f" "not an error" \
@@ -961,7 +960,7 @@ done
 # negative pins that keep the retired ceremony (a hand-written plan block, a
 # 'y' gate, a build invocation, an upsert call) from creeping back in.
 PLAN_SKILL=.agents/skills/plan/SKILL.md
-for token in "DECISIONS CARRIED" "/grill-me" "/brainstorm" \
+for token in "DECISIONS CARRIED" "/grill-me" "/grilling" \
              "Escalating to /system-design-planning" \
              "What is the desired behavior?" "What are the inputs and outputs?" \
              "What are the edge cases and failure modes?" \
@@ -996,8 +995,6 @@ assert_contains "$flat_plan" '`open` for one nobody has decided yet' \
   "plan: SKILL.md defines Source \`open\`"
 
 # Negative pins: the ceremony this spec removed must not reappear here.
-assert_file_not_matches "$PLAN_SKILL" 'Invoke `/grilling' \
-  "plan: SKILL.md never itself invokes /grilling"
 assert_file_not_matches "$PLAN_SKILL" 'Invoke `/build' \
   "plan: SKILL.md never itself invokes /build"
 assert_file_not_matches "$PLAN_SKILL" "Does this spec and plan meet your requirements" \
@@ -1113,7 +1110,7 @@ assert_not_contains "$(awk '/^### 9\. Hand off/{p=1} /^## Why the steps hold/{p=
   "one-issue: system-design-planning § Hand off names no /slice --file"
 
 # §2.5 carries the mandatory /grilling invocation, at column 0 so the
-# chain test can pin it beside /brainstorm's and /grill-me's.
+# chain test can pin it beside /plan's and /grill-me's.
 assert_file_matches "$SDP_SKILL" '^Invoke `/grilling' \
   "design-planning: §2.5 invokes /grilling"
 
@@ -1254,24 +1251,6 @@ assert_file_contains "$SDP_TEMPLATE" "## Build order" \
   "design-planning: template keeps the Build order heading"
 assert_prose_contains "$SDP_TEMPLATE" "/slice fills this section's table" \
   "design-planning: template says /slice fills the Build order table"
-
-# --- brainstorm: Step 6's template carries § Decisions with a Source column ---
-# specs/plan-slices-and-handover.md AC11. /plan Step 1 carries a settled tree
-# forward only when it can read a § Decisions table -- Step 6 must write one,
-# every row `user`, so a brainstormed spec is on equal terms with a planned
-# one.
-BRAINSTORM_SKILL=.agents/skills/brainstorm/SKILL.md
-assert_file_contains "$BRAINSTORM_SKILL" "## Decisions" \
-  "brainstorm: Step 6 template carries a Decisions section"
-assert_file_contains "$BRAINSTORM_SKILL" "| Source |" \
-  "brainstorm: Step 6 template's Decisions table carries a Source column"
-
-# Decisions sits between the free-form design section and Acceptance
-# Criteria -- the template has no Edge Cases heading of its own, so the
-# order check degrades to Decisions-before-Acceptance-Criteria only.
-flat_brainstorm="$(flatten "$BRAINSTORM_SKILL")"
-assert_precedes "$flat_brainstorm" '## Decisions' '## Acceptance Criteria' \
-  "brainstorm: template lists Decisions before Acceptance Criteria"
 
 # --- build: /build files slices, reads the ready set, closes with a handover ---
 # specs/plan-slices-and-handover.md AC12. Pre-flight files an unlinked slice
@@ -1651,7 +1630,7 @@ assert_precedes "$flat_handovers" '## Handovers' 'pr_linkage.py check' \
 # pins are the vocabulary a reader needs to find the skills, the two retired
 # gates as negative pins, and the five glossary terms in tasks/concepts.md.
 WORKFLOW="$(awk '/^## Workflow/{p=1} p&&/^## Review Gate/{exit} p' AGENTS.md)"
-for token in "/grill-me" "/brainstorm" "DECISIONS CARRIED" "/grilling" \
+for token in "/grill-me" "DECISIONS CARRIED" "/grilling" \
              "/system-design-planning" "/slice" "build prompt" "fresh session" \
              "> Handover:" "never builds and never files" \
              "Spec and plan are ready to be built" "upsert <id>" \
@@ -2067,7 +2046,7 @@ for lane in .agents/skills/task-registry/lanes/*.md; do
   assert_file_not_matches "$lane" 'wrap-up-session` — review passes' \
     "routine spine: $lane no longer says wrap-up runs review passes"
 done
-for lane in architect build fix improve janitor plan workflow; do
+for lane in architect fix improve janitor plan workflow; do
   assert_file_contains ".agents/skills/task-registry/lanes/$lane.md" \
     "\`/wrap-up-session\` — checks the quality receipt, tests" \
     "routine spine: lanes/$lane.md names the quality receipt check"

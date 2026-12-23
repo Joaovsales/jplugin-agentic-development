@@ -31,7 +31,7 @@ class Plan:
     build: Optional[BuildOrder] = None
     risks: Optional[Risks] = None
     questions: List[Question] = field(default_factory=list)
-    diagrams: Dict[int, object] = field(default_factory=dict)  # fence line -> Flow | Sequence
+    diagrams: Dict[int, object] = field(default_factory=dict)  # fence line -> Flow | Sequence | FileTree
     review: Optional["ReviewStatus"] = None  # the `> Review:` line's status, read from the spec alone (D13)
 
     @property

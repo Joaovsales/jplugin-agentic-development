@@ -1,0 +1,19 @@
+{
+  "base_sha": "b645cdd41be81fd1dfa8d71c478b91398b810c05",
+  "branch": "claude/project-thread-su7l0e",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 655,
+  "recorded_at": "2026-12-23T19:05:06Z",
+  "run_id": "claude-project-thread-su7l0e-b645cdd41be8",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "cse_01WdhihAomNsh2YgngDPUngS"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

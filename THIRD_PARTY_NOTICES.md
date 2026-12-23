@@ -60,8 +60,7 @@ The upstream pstack material is licensed as follows:
 
 ## Matt Pocock skills
 
-The adapted `grilling` and `grill-me` skills and the domain-modeling layer in
-`brainstorm/references/domain-modeling.md` in this repository come from
+The adapted `grilling` and `grill-me` skills in this repository come from
 [mattpocock/skills](https://github.com/mattpocock/skills), pinned at revision
 `5bcbabacf49c8158152a05ce361e0b5b846dd888`.
 
@@ -70,7 +69,6 @@ Original source files:
 - [`LICENSE`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/LICENSE)
 - [`skills/productivity/grilling/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/productivity/grilling/SKILL.md)
 - [`skills/productivity/grill-me/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/productivity/grill-me/SKILL.md)
-- [`skills/engineering/domain-modeling/SKILL.md`](https://github.com/mattpocock/skills/blob/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/engineering/domain-modeling/SKILL.md)
 
 The upstream mattpocock/skills material is licensed as follows:
 

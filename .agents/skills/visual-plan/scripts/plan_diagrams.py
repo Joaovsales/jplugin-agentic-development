@@ -9,6 +9,7 @@ flow:      `A -> B : label` (or `-->` dashed), `group <Name>: a, b`,
 sequence:  `A -> B : msg` calls (`->>` too), `A --> B : msg` replies (`-->>`),
            `participant <name>`, `alt <cond>` / `else <cond>` / `end`,
            `caption: <text>`, `%%` comments.
+tree:      a file map, parsed by `plan_tree.py`.
 """
 
 import re
@@ -16,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from plan_md import SpecError
+from plan_tree import parse_tree
 
 _MARK = re.compile(r"^(?P<name>.*?)\s*\((?P<mark>new|changed)\)\s*$", re.I)
 _FLOW_EDGE = re.compile(r"^(?P<a>[^:]+?)\s+(?P<arrow>-->|->)\s+(?P<b>[^:]+?)\s*(?::\s*(?P<label>.*\S))?\s*$")
@@ -167,4 +169,6 @@ def parse_diagram(lang: str, body: str, fence_line: int) -> Optional[object]:
         return parse_flow(body, fence_line)
     if lang == "sequence":
         return parse_sequence(body, fence_line)
+    if lang == "tree":
+        return parse_tree(body, fence_line)
     return None
