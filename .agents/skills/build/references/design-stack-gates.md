@@ -10,6 +10,8 @@ Runs inside *Pre-Flight Checks* step 2, after the spec is read.
    - For UI work, read and validate the project `DESIGN.md` before any source
      edit. Existing UI with no brief is `SelectionRequired`; stop that UI
      slice, preserve the current visual rules, and leave non-UI slices usable.
+     For motion the brief allows, pick the tool from
+     `<this skill>/../../references/motion.md`.
    - For a major UI concept, read the spec's concept path and SHA-256, hash
      the saved concept bytes, and inspect the actual user-started build prompt.
      It must name the exact digest. An unattended run, missing digest, changed

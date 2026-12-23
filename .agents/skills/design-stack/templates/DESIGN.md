@@ -19,6 +19,9 @@ Keep navigation and primary actions predictable across screen sizes.
 ## Motion
 Use short, purposeful transitions to show spatial relationships. Respect
 reduced-motion preferences and never make motion necessary to understand state.
+Build it with the `motion` package when the project can take a dependency,
+and with platform APIs (`linear()`, Web Animations, View Transitions) when it
+cannot.
 
 ## Accessibility
 Use semantic controls, visible focus, keyboard access, and sufficient contrast.
