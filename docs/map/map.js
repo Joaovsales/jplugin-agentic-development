@@ -41,7 +41,7 @@ function model() {
 function stepList(l, on) {
   const st = laneStart(l), rows = [];
   if (st === 'go') rows.push(['go', 'Reads your goal, matches it to this lane\'s cues and starts the route.']);
-  for (const t of l.steps) { const m = t.match(/^`\/([\w-]+)/); rows.push([m && D.skills[m[1]] ? m[1] : null, short(t).replace(/^\/[\w-]+( <ref>)?\s*—\s*/, '')]); }
+  for (const t of l.steps) { const m = t.match(/^`\/([\w-]+)/); rows.push([m && D.skills[m[1]] ? m[1] : null, short(t).replace(/^\/[\w-]+[^—]*—\s*/, '')]); }
   rows.push([null, 'Ends with: ' + l.ends]);
   return `<p class="note">Read top to bottom: each step starts when the one above it finishes. Click a skill to open it.</p><ol class="steps" style="--c:${laneColor[l.name]}">${rows.map(([sk, say], i) => `<li class="${on === sk ? 'on' : ''}"><em>${i + 1}</em><div>${sk ? `<button data-skill="${esc(sk)}">/${esc(sk)}</button>` : ''}<p>${esc(say)}</p></div></li>`).join('')}</ol>`;
 }
@@ -738,7 +738,7 @@ function tourStops() {
   const l = D.lanes.find(x => x.name === 'improve');
   if (!l) return [];
   return [{ s: 'go', say: 'You give /go a goal in plain words. It matches the cues "add, change, support" and picks the improve lane.' }]
-    .concat(l.chain.map((s, i) => ({ s, say: short(l.steps[i + (l.steps.length - l.chain.length)]).replace(/^\/[\w-]+( <ref>)? — /, '') }))).filter(x => D.skills[x.s]);
+    .concat(l.chain.map((s, i) => ({ s, say: short(l.steps[i + (l.steps.length - l.chain.length)]).replace(/^\/[\w-]+[^—]*—\s*/, '') }))).filter(x => D.skills[x.s]);
 }
 function startTour() {
   state.tour = { stops: tourStops(), i: 0 }; state.lane = 'improve'; state.focus = null; paint(); tourStep();
@@ -760,6 +760,8 @@ function endTour() { leaveTour(); render(); paint(); }
 $('tour').onclick = () => { if (state.tour) return endTour(); $('tour').setAttribute('aria-pressed', 'true'); if (document.body.classList.contains('list')) $('view').click(); startTour(); };
 
 /* ---------- boot ---------- */
+// the panel and the dock start below the header, however many rows it wraps to
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head', Math.max(64, e.target.offsetHeight) + 'px')).observe(document.querySelector('header'));
 (async () => {
   try { D = await (await fetch('map-data.json')).json(); }
   catch (e) { $('load').textContent = 'Could not load the map data: ' + e.message; return; }

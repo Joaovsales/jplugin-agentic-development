@@ -18,11 +18,15 @@ from pathlib import Path
 from playwright.sync_api import TimeoutError as NeverHappened, sync_playwright
 
 
-VIEWPORTS = {"desktop": (1280, 720), "tablet": (800, 1000), "phone": (390, 844)}
+VIEWPORTS = {"desktop": (1280, 720), "tablet": (720, 1000), "phone": (390, 844)}
 # the panel is on screen, nothing covers it, and its heading is the argument
 PANEL_SAYS = """text => { const panel = document.getElementById('panel'), box = panel.getBoundingClientRect();
   return panel.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
     && panel.querySelector('h2')?.textContent === text; }"""
+# nothing covers the lower edge of any header button
+HEADER_CLEAR = """() => [...document.querySelectorAll('#acts button')].filter(button => button.offsetParent).every(button => {
+  const box = button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 3)); })"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -76,6 +80,9 @@ def check(page, origin, data, embedded):
         click(f"#panel [data-file='{path}']")
         expect("document.getElementById('tbody').textContent.includes('too large')", f"{path} does not say it is too large")
         click("#tclose")
+    longest = max(data["skills"], key=len)  # its breadcrumb wraps the header
+    click(f"#list [data-skill='{longest}'] >> nth=0")
+    expect(HEADER_CLEAR, "a header button is covered or off screen")
     return problems
 
 
