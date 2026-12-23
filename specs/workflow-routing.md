@@ -131,7 +131,7 @@ The override section:
 ```ini
 [routines.skills]
 plan    = /plan, /build, /wrap-up-session
-fix     = /debug, /build, /wrap-up-session
+fix     = /debug, /quality-gate, /wrap-up-session
 improve = /brainstorm, /build, /quality-gate, /wrap-up-session
 ```
 
@@ -172,7 +172,7 @@ downstream copies.
 ### 3. `workflow <issue-ref>` — the R2 command
 
 ```
-task-registry workflow 77     # → fix    /debug → /build → /wrap-up-session
+task-registry workflow 77     # → fix    /debug → /quality-gate → /wrap-up-session
 ```
 
 ~40 LOC over `select_routine()`, which already performs the lookup as a filter.

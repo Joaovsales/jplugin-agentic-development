@@ -249,6 +249,10 @@ assert_prose_contains "$SKILL" "Fewer than **5 runs** is refused" "skill: the fi
 assert_prose_contains "$SKILL" "\`improved\` only when every after run is faster than every baseline run" "skill: the noise rule"
 assert_prose_contains "$SKILL" "\`within-noise\` is never reported as an improvement" "skill: within-noise is not a win"
 assert_prose_contains "$SKILL" "impact × confidence ÷ effort" "skill: the ranking formula"
+# Debug mode hands the fix to /debug; /build needs a plan file this lane never
+# writes (specs/debug-owns-bug-fixes.md AC5).
+assert_file_not_matches "$SKILL" '/build' "skill: Debug mode names no /build"
+assert_prose_contains "$SKILL" "\`/debug\` makes the fix" "skill: Debug mode hands the fix to /debug"
 for script in measure.py scan.py audit.py; do
   assert_file_contains "$SKILL" "scripts/$script" "skill: names scripts/$script"
 done

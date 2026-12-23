@@ -43,15 +43,17 @@ wrong component and hide the bug instead of removing it.
 
 ### Issue intake
 
-An issue filed by `/sweep` (see `specs/sweep-routines.md`) was written so a
-cheaper model can work it cold, and this skill is where that pays off:
+What a caller hands in becomes the investigation's inputs. An issue filed by
+`/sweep` (see `specs/sweep-routines.md`) was written so a cheaper model can work
+it cold, and a `/perf debug` baseline is already a measured reproduction:
 
-| Issue section | Becomes |
+| Input | Becomes |
 |---|---|
 | *Reproduction* (numbered steps; last line `observed: … / expected: …`) | the reproduction step of Phase 1 — run it verbatim before anything else |
 | *Proposed fix* | **candidate one** in the Phase 0.5 prelude, ahead of any different fix from the learning store. Investigate both and wait for Phase 2's failing regression test before applying either. |
 | *Acceptance Criteria* | the pass condition for Phase 3, and the `- [ ]` criterion rows Phase 2 writes and runs through `/tdd` before the fix |
 | *Evidence* (four-axis tag, `file:line`, `discovered:` stamp) | the prior for the prelude's ranking; a `75` names what it turns on and the prelude reads that first |
+| *`/perf debug` baseline* (the command, its run count, the baseline file `tasks/perf/<slug>-baseline.json` and the expected number) | the Phase 1 reproduction, run verbatim, and the Phase 2 failing proof |
 
 A `tech-debt` task read this way has no reproduction: its proposed fix and
 evidence enter the prelude the same way, and Phase 1 writes the failing test
@@ -149,7 +151,10 @@ read the failure — it must be the reported symptom — before touching the fix
 cause, not the symptom, and run the test green. A delegated fix goes to a Builder-tier agent with the
 same brief, the `debug` work type, the root cause, the affected files and lines, the reproduction, and the same
 order spelled out: the failing test and its red output first, the fix after; its report shows
-both runs. Name the test on the bug document's `**Regression test**:` line. When no automated
+both runs. Name the test on the bug document's `**Regression test**:` line. For a `/perf`
+baseline, a test that fails at the baseline is the failing proof when one can exhibit the
+slowness; otherwise the baseline measurement is, and the `**Regression test**:` line names the
+baseline command and its file under `tasks/perf/`. When no automated
 test can exhibit the bug, stop before editing and ask the user how to prove it; unattended on a
 `routine/fix/` branch, invoke § *Canonical unattended escalation owner*.
 
