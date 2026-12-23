@@ -8,6 +8,8 @@ implementation_paths:
 
 # Spec: Memory maintenance history counting
 
+> Superseded in part by #671: /memory-maintain runs on demand, so it no longer counts history headings or has a light pass.
+
 ## Behavior
 
 The heavy-pass gate and session-start reminder count both session heading formats

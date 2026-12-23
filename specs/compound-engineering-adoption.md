@@ -45,6 +45,8 @@ implementation_paths:
 
 # Spec: Compound Engineering Mechanism Adoption
 
+> Superseded in part by #671: /learn's five-dimension overlap scoring was replaced by § *3. Update Before You Add*.
+
 > Source analysis: `EveryInc/compound-engineering-plugin` @ `249f68c` (2026-08-04, MIT).
 > Seven mechanisms adopted into this harness. Ideas and protocols only — no code,
 > prose, or file is copied verbatim from the source repo.

@@ -1,5 +1,7 @@
 # Spec: Context & Memory Management Hardening (P1–P5)
 
+> Superseded in part by #671: /memory-maintain no longer has light and heavy passes; it runs on demand.
+
 > Derived from June-2026 research on long-running agent harnesses (Anthropic
 > "Effective harnesses for long-running agents", Mastra "Observational Memory",
 > "Self-Compacting LM Agents"). Closes the workflow's in-task context-control gap

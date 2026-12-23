@@ -36,6 +36,8 @@ implementation_paths:
 
 # Spec: ADRs, One Decisions Table, and No /brainstorm
 
+> Superseded in part by #671: /learn's overlap scoring is now § *3. Update Before You Add*.
+
 > Review: run 2 · 5 findings — 5 applied, 0 declined, 0 open · spec 0b806479a6a3 · adr-decisions.review.md
 
 ## Summary

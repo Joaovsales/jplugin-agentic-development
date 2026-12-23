@@ -20,6 +20,8 @@ implementation_paths:
 
 # Spec: Review load and failure cases
 
+> Superseded in part by #671: the shortcut ledger moved from /wrap-up-session § *Shortcut ledger* to /tidy's `shortcuts` check, which keeps the wider pattern; wrap-up no longer prints it.
+
 Five review ideas adapted from ponytail (`DietrichGebert/ponytail`, MIT —
 `skills/ponytail-review`, `skills/ponytail-audit`, `skills/ponytail-debt`),
 restated in this harness's own words and fitted to the four-axis Finding Model.

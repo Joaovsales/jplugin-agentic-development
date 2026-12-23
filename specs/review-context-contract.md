@@ -13,6 +13,8 @@ implementation_paths:
 
 # Spec: Review Context Contract
 
+> Superseded in part by #671: the shortcut ledger moved from /wrap-up-session to /tidy's `shortcuts` check.
+
 > Reviewer sub-agents receive scope and code. They do not receive intent. This
 > spec gives them a dispatch contract as explicit as the one implementers already
 > have, and closes the two Finding-Model gaps that the missing intent was hiding.
