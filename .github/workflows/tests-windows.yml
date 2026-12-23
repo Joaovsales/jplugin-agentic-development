@@ -70,6 +70,18 @@ jobs:
           command -v python3 py || true
           uname -a
           nproc
+      - name: Probe spawn costs (temporary, #179)
+        run: |
+          t() { local n=$1; shift; local s=$(date +%s%N); for _ in $(seq $n); do "$@" >/dev/null 2>&1; done; echo "PROBE $* : $(( ($(date +%s%N)-s)/n/1000000 )) ms"; }
+          d=$(mktemp -d); cd "$d"; git init -q .; git commit -q --allow-empty -m x
+          printf '{"scripts":{"x":"exit 0"}}' > package.json
+          t 20 git rev-parse HEAD
+          t 20 bash -c :
+          t 20 python3 -c 0
+          t 10 node -e 0
+          t 5 npm run --silent x
+          t 20 cp package.json p2
+          t 20 mkdir -p a/b
       - name: Run test suite
         env:
           REQUIRE_BROWSER: "1"
@@ -84,6 +96,7 @@ jobs:
           # Every spawn is slow under Git Bash; the 300 s default kills files
           # that finish in a fraction of that on Linux.
           TEST_FILE_TIMEOUT: "900"
+          TEST_JOBS: "8"
         run: bash tests/run.sh 2>&1 | tee windows-suite.log
       - name: Upload the full log
         if: always()
