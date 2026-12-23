@@ -1,4 +1,8 @@
-"""Run a committed project visual check and validate its local browser evidence."""
+"""Run a committed project visual check and validate its local browser evidence.
+
+A valid manifest proves capture only: the screenshots exist at both viewports and
+the run saw no broken interaction or console error. Whether the UI looks right is
+the reviewer's call, made by looking at the captures (see ui_publication.py)."""
 
 import argparse
 import json
@@ -44,8 +48,6 @@ def validate_manifest(output, manifest, changed_states):
             capture(output, evidence.get(viewport, ""), viewport)
         if evidence.get("interactions") is not True or evidence.get("console_errors") != []:
             raise ValueError(f"interaction or console failure: {state}")
-        if evidence.get("visual_disposition") != "pass":
-            raise ValueError(f"unresolved visual defect: {state}")
     return manifest
 
 

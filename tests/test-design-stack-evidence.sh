@@ -57,7 +57,7 @@ cli.chmod(0o755)
 os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ["PATH"]
 captures = project / "tasks/e2e-artifacts/run1"
 result = run_visual_check(project, "feature", ["home"], captures)
-assert result["states"]["home"]["visual_disposition"] == "pass"
+assert result["states"]["home"]["interactions"] is True
 (captures / "truncated.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 truncated = json.loads((captures / "manifest.json").read_text())
 truncated["states"]["home"]["desktop"] = "truncated.png"
@@ -67,7 +67,7 @@ except ValueError:
     pass
 else:
     raise AssertionError("truncated PNG header was accepted as a screenshot")
-for changed in ({"console_errors": ["boom"]}, {"interactions": False}, {"visual_disposition": "open"}):
+for changed in ({"console_errors": ["boom"]}, {"interactions": False}):
     bad = json.loads((captures / "manifest.json").read_text())
     bad["states"]["home"].update(changed)
     try:
@@ -75,7 +75,7 @@ for changed in ({"console_errors": ["boom"]}, {"interactions": False}, {"visual_
     except ValueError:
         pass
     else:
-        raise AssertionError("failed browser or visual check was accepted")
+        raise AssertionError("failed browser check was accepted")
 missing_console = json.loads((captures / "manifest.json").read_text())
 del missing_console["states"]["home"]["console_errors"]
 try:
@@ -151,24 +151,40 @@ for bad in ({"expired": True}, {"size_in_bytes": 0}, {"expires_at": "2026-10-02T
         raise AssertionError("invalid CI artifact was accepted")
 log = project / "tasks/e2e-log.md"
 try:
-    append_ui_entry(log, "feature", "a" * 40, "home", captures, "missing/link", "pass")
+    append_ui_entry(log, "feature", "a" * 40, "home", captures, "missing/link", "looks right")
 except ValueError as error:
     assert "PublicationUnavailable" in str(error)
 else:
     raise AssertionError("unreadable local review link was accepted")
 try:
-    append_ui_entry(log, "feature", "a" * 40, "home", captures, str(outside), "pass")
+    append_ui_entry(log, "feature", "a" * 40, "home", captures, str(outside), "looks right")
 except ValueError as error:
     assert "PublicationUnavailable" in str(error)
 else:
     raise AssertionError("review link outside project workspace was accepted")
 review_link = str(captures)
-append_ui_entry(log, "feature", "a" * 40, "home", captures, review_link, "pass")
-append_ui_entry(log, "feature", "a" * 40, "home", captures, review_link, "pass")
+# The fixture's manifest still declares visual_disposition: pass, as a capture
+# script that cannot see its own screenshots might. That proves capture only:
+# without the reviewer's own account of the captures there is no entry.
+for unreviewed in ("", "   ", None):
+    try:
+        append_ui_entry(log, "feature", "a" * 40, "home", captures, review_link, unreviewed)
+    except ValueError as error:
+        assert "VisualReviewMissing" in str(error)
+    else:
+        raise AssertionError("a self-declared manifest pass was recorded without a visual review")
+assert not log.exists()
+review = "desktop and mobile show the styled header, the button and no overflow, as the brief asks"
+append_ui_entry(log, "feature", "a" * 40, "home", captures, review_link, review)
+append_ui_entry(log, "feature", "a" * 40, "home", captures, review_link, review)
 assert log.read_text().count("## E2E Walkthrough") == 2
+assert f"Visual review: {review}" in log.read_text()
 assert "Screenshot:" in log.read_text() and "Mobile Screenshot:" in log.read_text()
 assert f"Review Link: {review_link}" in log.read_text()
 assert check_e2e(log, ["a" * 12], project) == 0
+unreviewed_log = project / "tasks/e2e-log-unreviewed.md"
+unreviewed_log.write_text(log.read_text().replace(f"Visual review: {review}\n", ""))
+assert check_e2e(unreviewed_log, ["a" * 12], project) == 1
 (captures / "mobile.png").unlink()
 assert check_e2e(log, ["a" * 12], project) == 1
 print("append-only visual log and 30-day CI artifact contract passed")
