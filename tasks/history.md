@@ -1629,3 +1629,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: a project manifest that still carries `visual_disposition` is accepted and the field ignored; `append_ui_entry`'s last argument is now the review text.
 - Not done: the review text is only checked for being non-empty, so a caller passing the old `"pass"` token still records it (gate finding, left as a known limit rather than a word blocklist).
 - Learnings captured: none.
+### [2026-12-23] — Name Motion as the default for UI motion (#512)
+- Key changes: `design-stack/templates/DESIGN.md` § Motion adds one line: the `motion` package when the project can take a dependency, platform APIs (`linear()`, Web Animations, View Transitions) when it cannot. New on-demand `.agents/references/motion.md` gives per-import gzip sizes measured on `motion` 15.0.3 (3.3 KB `motion/mini` to 59 KB React), where `linear()` springs stop (no release velocity), the platform fallback and the re-measure command. `/build`'s UI pre-flight in `design-stack-gates.md` points at it.
+- Not done: #512's five-scene rebuild criterion was dropped by the owner (recorded on the issue); the persona edit was dropped because `frontend-developer.md` no longer exists. Briefs with a non-spatial direction write their own motion rule, so they reach the default only through the `/build` pointer (gate SHOULD-FIX 1.3, a known limit).
+- Learnings captured: none.
