@@ -11,9 +11,9 @@ harness: universal
 
 Claiming work is complete without verification is dishonesty, not efficiency. Every claim of success must be backed by fresh, direct evidence obtained in the same message as the claim. Memory of a previous run is not evidence. Confidence is not evidence. Only output from a command you just ran is evidence.
 
-## The Iron Law
+## Evidence before claims
 
-No completion claim without fresh verification evidence: a claim resting on memory, an earlier run or
+Back every completion claim with fresh verification evidence: a claim resting on memory, an earlier run or
 a sub-agent's word is the commonest false "done", and the reader cannot tell it from a checked one.
 
 ---
@@ -347,7 +347,9 @@ verification and returns through the existing debug/build repair loop.
 - **Auth fails twice**: STOP, report to user — this is usually a session misconfiguration
 - **Dev server unreachable**: STOP, invoke `/start-qa`, then resume
 
-### Iron Laws
+### Walkthrough rules
+
+Each rule exists because the walkthrough is the only proof a user-facing criterion works in the real app:
 
 1. A real browser must load the real app — no jsdom, no headless emulation bypassing the network.
    A DOM-tier backend satisfies this: lightpanda loads over **libcurl** and makes real HTTP

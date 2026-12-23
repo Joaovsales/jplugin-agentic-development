@@ -25,9 +25,9 @@ Worked example: `specs/upsert-depends-on.md` and its render
 `specs/upsert-depends-on.plan.html` — the design for the `--depends-on` flag,
 produced by running this skill against its own shortcut.
 
-## The Iron Law
+## Planning ends at the build prompt
 
-Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt.
+The planning session files nothing and builds nothing, so the reviewer sees the whole plan before any of it lands; they start the build session with the build prompt.
 
 ## When to Use / When Not
 
