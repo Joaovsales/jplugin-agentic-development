@@ -211,7 +211,7 @@ effective chain. Interactive-only lanes ship as written.
 - **Calls**: `task-registry workflow` for issue references, `task-registry
   lanes` for the catalogue, and whatever skills the chosen lane's steps name
   (`/debug`, `/plan`, `/build`, `/quality-gate`, `/receive-review`,
-  `/wrap-up-session`, `/brainstorm`, `/system-design-planning`, `/how`, `/why`,
+  `/wrap-up-session`, `/grilling`, `/system-design-planning`, `/how`, `/why`,
   `/checkpoint`).
 - **Called by**: nobody. Interactive entry point only.
 - **Writes**: one lane block per invocation in `tasks/lanes/<branch-slug>.md`,

@@ -230,14 +230,14 @@ for tree in $TREES; do
     "Chain: $tree/build no longer invokes /slice"
 done
 
-# ── /brainstorm -> /grilling, /grill-me -> /grilling, /system-design-planning -> /grilling ───
+# ── /plan -> /grilling, /grill-me -> /grilling, /system-design-planning -> /grilling ───
 # The interview primitive is reached only through these three callers. Sever the
-# brainstorm handoff and Step 3 silently reverts to a question dump with no
+# plan handoff and Step 1 silently reverts to a question dump with no
 # recommendations; sever grill-me's and the user-typed front door does nothing;
 # sever system-design-planning's §2.5 and it stops interviewing altogether.
 for tree in $TREES; do
-  assert_file_matches "$tree/skills/brainstorm/SKILL.md" '^Invoke `/grilling`' \
-    "Chain: $tree/brainstorm invokes /grilling"
+  assert_file_matches "$tree/skills/plan/SKILL.md" '^Invoke `/grilling`' \
+    "Chain: $tree/plan invokes /grilling"
   assert_file_matches "$tree/skills/grill-me/SKILL.md" '^Invoke `/grilling`' \
     "Chain: $tree/grill-me invokes /grilling"
   assert_file_matches "$tree/skills/system-design-planning/SKILL.md" '^Invoke `/grilling' \

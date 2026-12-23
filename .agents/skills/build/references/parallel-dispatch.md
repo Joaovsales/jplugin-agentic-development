@@ -58,18 +58,10 @@ to read first and the work type: `backend` (API, database, auth, business logic,
 - The blocked exit, `<this skill>/references/harness-dispatch.md` § *Blocked exit*:
   `[BLOCKED] <reason> | tried: <…> | needs: <…>` — BLOCKED is an acceptable result; a deleted or weakened test is not
 
-## Role-based context injection
+## Context for the agent
 
-From `tasks/project-context.md`, if it exists:
-
-| Work type | Sections to include |
-|-------|---------------------|
-| `backend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant functional requirements |
-| `frontend` | `[ARCHITECTURE]` + `[PROTECTION]` + relevant requirements |
-| `debug` | Failing test + relevant code only |
-
-Do not pass the full project-context to every agent — extract only relevant sections. For bulk artifacts (logs, long
-command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
+Pass each agent only the context its slice needs: a `debug` agent gets the failing test and the relevant code. For
+bulk artifacts (logs, long command output), follow `AGENTS.md` § *Large-Artifact Handoff* — truncate-with-pointer, never inline.
 
 ## Sub-Agent Failure (hangs, silent stops, compaction conflicts)
 

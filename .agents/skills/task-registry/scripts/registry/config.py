@@ -67,6 +67,14 @@ RETIRED_PROVIDERS = {
 #: not be able to lower a safety floor for everyone who clones the repository.
 TRUSTED_CONFIG_ENV = "TASK_REGISTRY_TRUSTED_CONFIG"
 
+#: Routine names that used to be valid, for the same reason as
+#: RETIRED_PROVIDERS: the template shipped `build = ...` in `[routines.skills]`,
+#: so a project started from it still carries the line after `/sync`.
+RETIRED_ROUTINES = {
+    "build": "retired with its lane (#98, not planned) — delete the line; "
+             "/build still runs from the improve lane and from build prompts.",
+}
+
 
 #: GitHub label vocabulary this harness already ships, mapped read-only. The
 #: mapping is a *reading* of provider-facing vocabulary; it never renames or
@@ -88,14 +96,14 @@ DEFAULT_KIND_LABELS: Mapping[str, str] = {
 DEFAULT_PRIORITY_LABELS: Mapping[str, str] = {"now": "high", "next": "medium"}
 
 #: The routine vocabulary — which lanes are routines, which select on which
-#: labels, which are producers, which are deferred, and what each runs — is not
+#: labels, which are producers, and what each runs — is not
 #: written here. It is read from the lane catalogue (`lanes.py`, one markdown
 #: file per lane under `../../lanes/`) so that the scheduled router and `/go`
-#: read one definition. The five names below are still importable from this
+#: read one definition. The four names below are still importable from this
 #: module, resolved lazily by `__getattr__` at the bottom of the file:
 #:
-#:   CONTRACT_ROUTINES, PRODUCER_ROUTINES, DEFERRED_ROUTINES,
-#:   DEFAULT_SELECTORS, DEFAULT_ROUTINE_SKILLS
+#:   CONTRACT_ROUTINES, PRODUCER_ROUTINES, DEFAULT_SELECTORS,
+#:   DEFAULT_ROUTINE_SKILLS
 #:
 #: Lazy on purpose: importing this module must read no lane file, or `doctor` —
 #: the command a human runs because something is broken — dies on a broken lane
@@ -147,7 +155,6 @@ def _lanes():
 _LANE_VIEWS = {
     "CONTRACT_ROUTINES": lambda lanes: lanes.routines,
     "PRODUCER_ROUTINES": lambda lanes: lanes.producers,
-    "DEFERRED_ROUTINES": lambda lanes: lanes.deferred,
     "DEFAULT_SELECTORS": lambda lanes: lanes.selectors,
     "DEFAULT_ROUTINE_SKILLS": lambda lanes: lanes.chains,
 }
@@ -182,7 +189,6 @@ class Config:
     repository: str = ""
     project: str = ""
     index_path: str = "tasks/todo.md"
-    backlog_path: str = "tasks/backlog.md"
     local_detail_dir: str = "tasks/details"
     require_write_approval: bool = True
     allow_label_creation: bool = False
@@ -420,7 +426,6 @@ def load_config(
         repository=(tracker.get("repository") or "").strip(),
         project=(tracker.get("project") or "").strip(),
         index_path=(tracker.get("index") or "tasks/todo.md").strip(),
-        backlog_path=(tracker.get("backlog") or "tasks/backlog.md").strip(),
         local_detail_dir=(tracker.get("local_detail_dir") or "tasks/details").strip(),
         require_write_approval=require_approval,
         allow_label_creation=_as_bool(tracker.get("allow_label_creation"), False),
@@ -594,6 +599,12 @@ def _refuse_unknown_routines(config) -> None:
         ("[routines.skills]", config.routine_skills),
     ):
         unknown = sorted(set(declared) - set(lanes.routines))
+        retired = [name for name in unknown if name in RETIRED_ROUTINES]
+        if retired:
+            raise ConfigError(
+                f"routines: {section} declares the retired routine {retired[0]!r} — "
+                f"{RETIRED_ROUTINES[retired[0]]}"
+            )
         if unknown:
             raise ConfigError(
                 f"routines: {section} declares "

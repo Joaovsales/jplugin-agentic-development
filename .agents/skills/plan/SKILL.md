@@ -22,7 +22,7 @@ Sub-agent delegations follow `<this skill>/../../references/model-routing.md` §
   exploration and the managed `planner` role for planning. Resolve the
   `ceiling-planner-floor` role's floor against the parent tier before dispatch; inherit when the
   parent meets the floor. The provider mapping lives in `config/agent-policy.toml`.
-- The planning phase requires the strongest reasoning model for architecture decisions
+- The planning phase requires the strongest reasoning model for design decisions
 
 ## Steps
 
@@ -40,20 +40,16 @@ Before interviewing, load available project context:
      are about to spec. A closed-but-superseded PR often names the merged one.
    - Grep the tree for a skill, module, or script that already covers it. If one
      exists, the plan is an extension of it or a justification for not extending.
+   - Grep `tasks/solutions/` frontmatter for ADRs (`problem_type: architecture-decision`)
+     in the same module, and read only the matches; a decision that reverses an
+     ADR names its path (`tasks/solutions/architecture/<slug>.md`) in its Why.
 
    Only once this comes back empty do the outward rungs apply (`gh search repos`,
    `gh search code`, package registries).
 
-2. **Check for `tasks/project-context.md`** — if exists, read it for broader project context (architecture, protection list)
-3. **Check for `tasks/backlog.md`** — if exists and an argument was provided:
-   - Match the argument against backlog item names
-   - If match found: use the backlog item description as the starting point for the spec
-   - Mark the item as `[~]` (in progress) in `tasks/backlog.md`
-   - If no match: list available `[ ]` items and ask user to pick one
-4. **If no backlog exists**: proceed normally (interview from scratch)
-
-### 1. Interview the User, Carrying Settled Decisions Forward
-Ask clarifying questions to fully understand the feature:
+### 1. Interview Through `/grilling`, Carrying Settled Decisions Forward
+Invoke `/grilling` with the feature as the root of the design tree and these
+six questions as the seed frontier:
 - What is the desired behavior? What problem does it solve?
 - What are the inputs and outputs?
 - What are the edge cases and failure modes?
@@ -64,14 +60,16 @@ Ask clarifying questions to fully understand the feature:
 Before asking, look for a settled tree: a `specs/<feature-name>.md` that
 already carries a § Decisions table, or a `/grilling` run in this
 conversation whose frontier is already empty for this feature. `/grill-me`
-and `/brainstorm` are the user's optional precursors to `/plan` — a feature
-may go through either and never reach this skill. When a settled tree
-exists, print `DECISIONS CARRIED: <n> from <spec path | conversation>` and
-ask only the `open` rows plus whatever the six questions above still leave
+is the user's optional precursor to `/plan` — a feature may go through it and
+never reach this skill. When a settled tree exists, print
+`DECISIONS CARRIED: <n> from <spec path | conversation>` and seed the frontier
+with only the `open` rows plus whatever the six questions above still leave
 unanswered — settled rows are never re-asked. With neither source, interview
-as described above and fill § Decisions from the answers.
+from the six questions and fill § Decisions from the answers.
 
-If working from a backlog item, use its description and the PRD context to pre-fill known answers. Only ask about gaps.
+When the approach itself is still open, the first round lays out two or three
+approaches, each with its trade-offs, and recommends one; the user's pick
+becomes a § Decisions row.
 
 Wait for complete answers before proceeding.
 
@@ -86,8 +84,11 @@ re-ask them.
 ### 2. Write the Spec (MUST persist to disk)
 
 For a UI feature, read the project's `DESIGN.md` and carry its direction,
-references and visual rules into the spec. If an existing UI has no brief,
-stop with `SelectionRequired` before planning; non-UI work skips this step.
+references and visual rules into the spec. A new UI project with no
+`DESIGN.md` runs `/design-stack` shared setup, shows its full catalog, and
+records the owner's direction (`spatial` when they give none) with the brief
+writer as `new-ui`, even when scaffold files exist. If an existing UI has no
+brief, stop with `SelectionRequired` before planning; non-UI work skips this step.
 A new route/screen or substantial redesign is a major UI concept: write a
 reviewable `design/concepts/<feature>.html`, compute its SHA-256 from the saved
 bytes, and cite its path and digest in a § Decisions row before `/slice` prints
@@ -123,7 +124,7 @@ checkbox records an intention, and a spec records a fact.
 
 Spec template:
 
-```markdown
+````markdown
 ---
 implementation_paths:
   - src/feature/**
@@ -168,13 +169,19 @@ implementation_paths:
 
 ## Decisions
 
-| # | Question | Decision | Source | Why |
-|---|---|---|---|---|
-| 1 | [question] | [decision] | user | [reason] |
+| ID | Question | Decision | Why | Source | ADR |
+|---|---|---|---|---|---|
+| D1 | [question] | [decision] | [reason, and what would make it wrong] | user | yes |
 
 `Source` is `user` for an answer the user gave in the interview, `assumed`
-for one `/plan` picked without asking (state why in the row), and `open` for
-one nobody has decided yet.
+for one `/plan` picked without asking (Why says why), and `open` for one
+nobody has decided yet: an `open` row lists its options in the Decision cell
+as `A) … B) …` and names the recommended one. `ADR` is `yes` when the
+decision is hard to reverse, surprising without context, and the result of a
+real trade-off — all three; otherwise the cell is empty. A row that
+reverses an ADR names its path (`tasks/solutions/architecture/<slug>.md`)
+in Why. `/wrap-up-session`
+writes the `yes` rows to the ADR store once the build is done.
 
 ## Open questions
 [Optional]
@@ -189,9 +196,16 @@ one nobody has decided yet.
 - AC3: [Verifiable criterion 3]
 
 ## Implementation Paths
-- `src/feature/**` — [what this code does for the feature]
-- `tests/test_feature.py` — [what it verifies]
+
+```tree
+src/feature/
+  export.py         ~ [why it changes, when the name does not say]
+  split.py          + [what the new file is for]
+  legacy_export.py  -
+tests/
+  test_feature.py   + [what it verifies]
 ```
+````
 
 A vague requirement is rewritten as a measurable acceptance criterion before
 it enters § Acceptance Criteria, and the rewrite is shown to the user.
@@ -209,7 +223,14 @@ and write connected sentences, not slash-packed shorthand: "an export over
 § Build Order is not written here — `/slice` writes it in Step 3.
 
 `implementation_paths` is the matching contract; the `## Implementation Paths`
-section explains each path's role to a human. Paths are repository-relative
+section is one `tree` fence that maps the files the change touches. Each entry
+sits two spaces under its directory, and two spaces after the name comes its
+mark: `+` new, `~` changed, `-` deleted, `>` moved (the note names the
+destination); an entry with no mark is unchanged context. A note follows the
+mark only when the path does not already say why the file changes, and never
+restates an acceptance criterion. `/visual-plan` draws the fence as Before and
+After columns, and the marks tell the builder which files to create and which
+to delete. Paths are repository-relative
 POSIX paths or globs — never absolute, never `..`. Only `*` and `?` (neither
 crosses `/`) and `**` (which does) are accepted. Declare the complete current
 surface, including tests and configuration whose changes can alter or verify the
@@ -258,7 +279,7 @@ prints `not ready: <ids>` instead of a build prompt.
 - **Not ready is shown, not hidden.** When the re-run of Step 3 prints
   `not ready: <ids>`, Step 4 shows each open row with its options, and Step 6
   prints that line in place of the build prompt (§ 6, *Not ready*). The user settles an `RV` row
-  by naming its option letter, A or B, as the row's options cell lists them.
+  by naming its option letter, A or B, as the row's Decision cell lists them.
 - **A settled `RV` row is a change request.** When the user settles an
   `RV<run>-<n>` row on option A, make the edit that finding asks — read it from
   the record's report, `specs/<feature-name>.review.md` — and re-run Step 3.
@@ -298,36 +319,18 @@ the spec is now <current hash>: re-render the plan and review again` — and
 nothing is applied. On a match, apply every line:
 
 - `<ID>: answer — <text>` settles the question: move it into § Decisions as a
-  `settled` row when it decides something, otherwise delete it from
+  `user` row when it decides something, otherwise delete it from
   § Open questions.
 - `<ID>: pick <letter> — <note>` settles the open decision on that option,
-  lettered in the order its Options cell lists them; the note joins the
-  rationale.
+  lettered in the order its Decision cell lists them: rewrite the Decision
+  cell to the chosen option and change its Source from `open` to `user`; the
+  note joins Why.
 - `<ID>: questioned — <note>` becomes a spec edit that resolves the note, or
   an `open` decision row when it needs the user's call.
 - `<ID>: ok` changes nothing.
 
 Then re-run Step 3, so the Build Order, the plan block, the page and the
 prompt match the edited spec.
-
-### 5. Divergence Check
-
-If `tasks/project-context.md` exists, compare the new spec's decisions against it:
-
-- New dependencies or libraries not in the `[ARCHITECTURE]` section
-- Data model changes (new entities, changed relationships)
-- Contradictions with stated technical architecture
-- New non-functional requirements not in `[NON-FUNCTIONAL]`
-
-**If divergence detected**, prompt the user:
-> "This spec introduces [specific change, e.g., 'Redis for caching — not in current architecture']. Update the PRD and project context? (y/n)"
-
-If yes:
-1. Update only the affected sections in the source PRD (`specs/prd-*.md`)
-2. Regenerate `tasks/project-context.md` from the updated PRD
-3. Append the change to the PRD's Revision History table
-
-If no: note the divergence in the spec as a conscious decision and proceed.
 
 ### 6. Hand Over
 

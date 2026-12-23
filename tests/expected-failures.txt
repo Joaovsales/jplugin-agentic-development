@@ -195,10 +195,6 @@ tests/test-routine-selectors.sh msys* workflow: the label that won precedence is
 tests/test-routine-selectors.sh msys* workflow: a design-decision issue exits 0
 tests/test-routine-selectors.sh msys* workflow: #14 resolves to the plan routine
 tests/test-routine-selectors.sh msys* AC1: plan's chain is its own, not a shared default
-tests/test-routine-selectors.sh msys* AC2: a deferred routine is an ANSWER, not a failure — it exits 0
-tests/test-routine-selectors.sh msys* AC2: the deferred routine's chain is still printed
-tests/test-routine-selectors.sh msys* AC2: the output says build is deferred rather than presenting it as runnable
-tests/test-routine-selectors.sh msys* AC2: the deferral names the issue tracking it, so the reader can check the status
 tests/test-routine-selectors.sh msys* AC2: an untriaged issue is a real answer — 'nobody owns it' exits 0
 tests/test-routine-selectors.sh msys* AC2: the untriaged outcome says WHY no routine matched
 tests/test-routine-selectors.sh msys* AC2: the untriaged outcome names the labels that WOULD route it
@@ -1335,7 +1331,7 @@ tests/test-session-recap.sh msys-ci tool calls are counted by name, only at or a
 tests/test-session-recap.sh msys-ci a first skill of debug routes direct-skill to fix
 tests/test-session-recap.sh msys-ci plan is ambiguous between the lanes whose chain starts with /plan
 tests/test-session-recap.sh msys-ci build is ambiguous between the lanes whose chain holds /build
-tests/test-session-recap.sh msys-ci brainstorm is unrouted
+tests/test-session-recap.sh msys-ci diagram is unrouted
 tests/test-session-recap.sh msys-ci quality-gate is unrouted
 tests/test-session-recap.sh msys-ci no skill in the window routes none
 tests/test-session-recap.sh msys-ci a second deep for a session replaces the first

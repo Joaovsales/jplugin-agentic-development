@@ -59,7 +59,7 @@ printf '\n--- 1. Workflow-created specs are living contracts ------------------\
 # which is exactly the debt this feature retires. So the templates that CREATE
 # specs must emit the metadata, or every new spec is born legacy.
 for tree in "$CANON"; do
-  for skill in plan brainstorm; do
+  for skill in plan; do
     f="$tree/$skill/SKILL.md"
     assert_file_matches "$f" '^implementation_paths:' \
       "$skill ($tree): spec template declares implementation_paths frontmatter"

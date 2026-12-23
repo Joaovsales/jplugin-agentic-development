@@ -89,19 +89,19 @@ assert_prose_contains "$TDD" "**Returns** when every criterion has a test that f
   "AC5: for the criteria it is given, /tdd still returns only on a test that failed first"
 
 # --- AC6: no other statement of the workflow says every criterion is test-first
-STEP4="$(printf '%s' "$BLOCK" | grep -oE '4\. \*\*Build \(fresh session\)\*\*.*5\. \*\*Wrap up\*\*')"
-assert_not_contains "$STEP4" "Each task: failing test" "AC6: AGENTS.md step 4 drops 'Each task: failing test'"
-assert_contains "$STEP4" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
-  "AC6: AGENTS.md step 4 closes a slice on passing tests, test-first only where marked"
-assert_contains "$STEP4" "Every slice closes with the affected-test command, a surface check" \
-  "AC6: AGENTS.md step 4 closes a slice on its tests, not on the declared checks"
+STEP3="$(printf '%s' "$BLOCK" | grep -oE '3\. \*\*Build \(fresh session\)\*\*.*4\. \*\*Wrap up\*\*')"
+assert_not_contains "$STEP3" "Each task: failing test" "AC6: AGENTS.md step 3 drops 'Each task: failing test'"
+assert_contains "$STEP3" "Every acceptance criterion needs a passing test by slice close; only the ones \`/slice\` marks \`Test first\` are written test-first." \
+  "AC6: AGENTS.md step 3 closes a slice on passing tests, test-first only where marked"
+assert_contains "$STEP3" "Every slice closes with the affected-test command, a surface check" \
+  "AC6: AGENTS.md step 3 closes a slice on its tests, not on the declared checks"
 README="$(under_test README.md)"
 assert_file_not_matches "$README" 'No production code without a failing test first' \
   "AC6: README's Iron Laws list drops the universal TDD law"
 assert_file_not_matches "$README" '→ TDD \(sub-agents' "AC6: README's workflow diagram drops TDD from /build"
 assert_prose_contains "$README" "/build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate" \
   "AC6: README's workflow diagram closes a slice on passing tests and runs the declared checks before the gate"
-for f in .agents/skills/task-registry/lanes/improve.md .agents/skills/task-registry/lanes/build.md; do
+for f in .agents/skills/task-registry/lanes/improve.md; do
   assert_file_not_matches "$f" 'TDD against' "AC6: $f drops 'TDD against'"
   assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion" \
     "AC6: $f closes a slice on passing tests"

@@ -325,10 +325,7 @@ Then edit `AGENTS.md` to fill in your project's stack and test commands, and run
 Feature Request
     │
     ▼
-/brainstorm ──► explore options → multi-option proposals → design approval
-    │
-    ▼
-/plan ──► interviews you → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
+/plan ──► interviews you through /grilling (approaches when the design is open) → writes spec → /slice → § Build Order + plan block + visual plan → build prompt
     │
     ▼  (fresh session started with the build prompt)
 /build ──► pre-flight files the slices → ready set → each slice closes on passing tests (sub-agents for parallel slices) → handovers → declared lint/typecheck → quality-gate → spec validation
@@ -346,8 +343,7 @@ Feature Request
 
 ```mermaid
 flowchart TD
-    A[Feature Request] --> B["/brainstorm\nDivergent design exploration"]
-    B --> C["/plan\nSpec + task breakdown"]
+    A[Feature Request] --> C["/plan\nSpec + task breakdown"]
     C --> D["/build\nAutonomous slice-by-slice build"]
     D --> E["/security-scan\nOWASP audit"]
     E --> F["/wrap-up-session\nReceipt, test, push"]
@@ -381,9 +377,9 @@ flowchart TD
     style D5 fill:#FF9800,stroke:#333,color:#fff
 ```
 
-**Core workflow** (top row): brainstorm → plan → build → security-scan → wrap-up-session
+**Core workflow** (top row): plan → build → security-scan → wrap-up-session
 
-**Alternate entry**: `/system-design-planning` replaces brainstorm → plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
+**Alternate entry**: `/system-design-planning` replaces plan when the change crosses a component boundary, changes a persisted data model, or changes an external contract
 
 **Internal calls**: /build implements slices itself and delegates disjoint slices to parallel sub-agents, checks each slice against its acceptance criteria, fixes a failure itself or through a Builder-tier dispatch with the `debug` work type (a fix whose evidence stops changing gets one strategy reset, then a blocker: § *When the evidence stops changing*), /quality-gate after all tasks, and /verify-evidence before any completion claims.
 
@@ -405,7 +401,6 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | Skill | What It Does | Harness |
 |-------|-------------|---------|
 | `/auto-push` | Semi-autonomous pipeline. User describes an idea; agent runs /plan and PAUSES for explicit approval. After approval, /build and /wrap-up-session run autonomously through commit and push. |  |
-| `/brainstorm` | Explore a feature idea through divergent design thinking before committing to a spec. Use before /plan for non-trivial features requiring design decisions. |  |
 | `/build` | Execute the task plan in tasks/plans/<feature>.md autonomously, closing each slice on passing tests, building slices in this session and delegating only disjoint parallel slices or work that would crowd its context. Use in the session the build prompt starts. |  |
 | `/checkpoint` | Snapshot current session progress to tasks/checkpoint.md for handoff or pause. |  |
 | `/create-verification-skill` | Generate a project-local verification skill that drives the real app through its user surface. Use when a repository has no grounded way to prove UI, CLI, desktop, API, mobile, or library behavior. |  |
@@ -426,7 +421,6 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked by /wrap-up-session; self-gates on session count. |  |
 | `/perf` | Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
-| `/prd` | Interview the user about a greenfield project, produce a structured PRD, ordered backlog, and agent context file. Use as the entry point for new projects. |  |
 | `/quality-gate` | Post-build review gate: one fresh-context reviewer over six lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'. |  |
 | `/receive-review` | Process incoming code review feedback with technical rigor. Use when receiving review comments on PRs, from users, or from automated review tools. |  |
 | `/refresh` | Snapshot working state to disk and continue in a fresh context rebuilt from it. Use when the work continues but the context must be recycled ('this conversation is getting too long', 'you are losing track', 'start clean and keep going', 'context is full'), or when a /build fix has stalled and the reset wants a fresh context. /checkpoint saves and stops instead. |  |
@@ -440,7 +434,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/start-qa` | Discover project config, restart app, and launch browser for manual QA testing. |  |
 | `/sweep` | Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit. |  |
 | `/sync` | Write the jplugin managed block, CLAUDE.md pointer and plugin settings into a project, and remove its vendored copies of the harness files. |  |
-| `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
+| `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for a slice's Test first criteria and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
 | `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
@@ -557,5 +551,5 @@ Effect is cosmetic noise only. Nothing in this repo emits it, and no change here
 - [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code) — Memory system, hook lifecycle, continuous learning
 - [obra/superpowers](https://github.com/obra/superpowers) — Iron laws, verification patterns, brainstorming workflow, systematic debugging
 - [cursor/plugins — pstack](https://github.com/cursor/plugins/tree/8b41f6814e682e6c9614ab8537724a0dc72bdc3a/pstack) — Lauren Tan's MIT-licensed verification-skill creator, maintainer, feature-map pattern, and blinded eval playbook, plus the `how` / `why` codebase-explanation and design-rationale skills (all adapted from revision `8b41f6814e682e6c9614ab8537724a0dc72bdc3a`); see `THIRD_PARTY_NOTICES.md`
-- [mattpocock/skills](https://github.com/mattpocock/skills/tree/5bcbabacf49c8158152a05ce361e0b5b846dd888) — Matt Pocock's MIT-licensed `grilling` interview primitive, `grill-me` front door and domain-modeling discipline (adapted from revision `5bcbabacf49c8158152a05ce361e0b5b846dd888`; see `THIRD_PARTY_NOTICES.md`)
+- [mattpocock/skills](https://github.com/mattpocock/skills/tree/5bcbabacf49c8158152a05ce361e0b5b846dd888) — Matt Pocock's MIT-licensed `grilling` interview primitive, `grill-me` front door (adapted from revision `5bcbabacf49c8158152a05ce361e0b5b846dd888`; see `THIRD_PARTY_NOTICES.md`)
 - [tt-a1i/archify](https://github.com/tt-a1i/archify/tree/v3.2.0) — MIT-licensed diagram tool behind `/diagram`, installed in user scope at tag `v3.2.0` (commit `208acba8d412335185b2056fedf54b3405df43fb`), never vendored; see `THIRD_PARTY_NOTICES.md`

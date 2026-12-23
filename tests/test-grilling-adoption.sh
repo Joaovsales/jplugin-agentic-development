@@ -4,8 +4,8 @@
 # WHY THIS EXISTS
 #
 # The grilling primitive is adopted prose: a `/grilling` skill other skills
-# invoke, a `/grill-me` front door users type, and a rewritten /brainstorm
-# Step 3 that runs the interview in frontier rounds with a domain layer.
+# invoke and a `/grill-me` front door users type; /plan Step 1 and
+# /system-design-planning § 2.5 run the interview in frontier rounds.
 # Nothing executes any of it — the harness reads the SKILL.md and follows it —
 # so the only mechanical guard is that the load-bearing tokens stay written
 # down: the frontmatter flags that decide whether the Skill tool may fire a
@@ -24,8 +24,6 @@ cd "$REPO"
 SKILLS=".agents/skills"
 GRILLING="$SKILLS/grilling/SKILL.md"
 GRILL_ME="$SKILLS/grill-me/SKILL.md"
-BRAINSTORM="$SKILLS/brainstorm/SKILL.md"
-DOMAIN="$SKILLS/brainstorm/references/domain-modeling.md"
 WRITING="$SKILLS/writing-skills/SKILL.md"
 UPSTREAMS=".github/upstreams.json"
 NOTICES="THIRD_PARTY_NOTICES.md"
@@ -87,8 +85,8 @@ assert_prose_contains "$GRILL_ME" "no files" \
   "AC2: grill-me states that it writes no files"
 assert_prose_contains "$GRILL_ME" "no repository" \
   "AC2: grill-me states that it needs no repository"
-assert_file_contains "$GRILL_ME" "/brainstorm" \
-  "AC2: grill-me routes repository feature work to /brainstorm"
+assert_file_contains "$GRILL_ME" "/plan" \
+  "AC2: grill-me routes repository feature work to /plan"
 assert_file_not_matches "$GRILL_ME" "jplugin:" \
   "AC2: grill-me body hardcodes no harness namespace"
 
@@ -116,88 +114,8 @@ for skill in grilling grill-me; do
     "AC3: no copy of $skill under the retired .claude/skills/ root"
 done
 
-# ── AC 4: /brainstorm Step 3 runs the interview through /grilling ────────────
-step3="$(section_body "$BRAINSTORM" '### Step 3' '^### Step 4')"
-assert_contains "$step3" 'Invoke `/grilling`' \
-  "AC4: brainstorm Step 3 invokes /grilling"
-assert_contains "$step3" "references/domain-modeling.md" \
-  "AC4: brainstorm Step 3 names the domain layer reference"
-assert_file_matches "$BRAINSTORM" '[Mm]ultiple-choice' \
-  "AC4: brainstorm keeps the multiple-choice preference"
-assert_file_not_matches "$BRAINSTORM" '[Oo]ne question at a time' \
-  "AC4: brainstorm no longer lists one question at a time"
-assert_file_not_matches "$BRAINSTORM" 'Do NOT dump all questions at once' \
-  "AC4: brainstorm no longer forbids asking the whole frontier"
-# Step 1 reads the glossary so Step 3 can challenge terms against it.
-step1="$(section_body "$BRAINSTORM" '### Step 1' '^### Step 2')"
-assert_contains "$step1" "tasks/concepts.md" \
-  "AC4: brainstorm Step 1 reads tasks/concepts.md"
-# Key Principles name the three replacements.
-principles="$(section_body "$BRAINSTORM" '## Key Principles')"
-assert_contains "$principles" "Rounds, not drips" \
-  "AC4: Key Principles name rounds over drips"
-assert_contains "$principles" "Facts are the agent's job" \
-  "AC4: Key Principles name the facts-versus-decisions split"
-assert_contains "$principles" "Glossary is a glossary" \
-  "AC4: Key Principles name the glossary-only rule"
-# Untouched stages survive: heading plus one load-bearing body line each, so a
-# rewritten body fails even while its heading stands.
-assert_file_contains "$BRAINSTORM" "### Step 4 — Propose 2-3 Approaches" \
-  "AC4: Step 4 options table present"
-assert_file_contains "$BRAINSTORM" "**Complexity**: [Low/Medium/High]" \
-  "AC4: Step 4 options table keeps its complexity row"
-assert_file_contains "$BRAINSTORM" "### Step 4.5 — Pre-mortem Analysis" \
-  "AC4: Step 4.5 pre-mortem present"
-assert_file_contains "$BRAINSTORM" "It's 3 months from now and this approach failed. Why?" \
-  "AC4: Step 4.5 pre-mortem keeps its prompt"
-assert_file_contains "$BRAINSTORM" "### Step 6 — Write the Design Spec" \
-  "AC4: Step 6 living-contract spec present"
-assert_prose_contains "$BRAINSTORM" "Use the canonical terms settled in Step 3" \
-  "AC4: Step 6 gains only the canonical-vocabulary constraint"
-assert_file_contains "$BRAINSTORM" "DO NOT invoke /plan, /build, write any code" \
-  "AC4: the hard gate is preserved"
-assert_file_contains "$BRAINSTORM" "lightpanda fetch" \
-  "AC4: the lightpanda research paragraph is preserved"
-assert_file_not_matches "$BRAINSTORM" '/tdd' \
-  "AC4: brainstorm names no /tdd"
-
-# ── AC 5: the domain layer reference ─────────────────────────────────────────
-assert_file_contains "$DOMAIN" "tasks/concepts.md" \
-  "AC5: domain layer writes the glossary at tasks/concepts.md"
-assert_file_contains "$DOMAIN" '- **term** — definition.' \
-  "AC5: domain layer uses the /learn glossary entry format"
-assert_file_contains "$DOMAIN" "Capture New Concepts" \
-  "AC5: domain layer references the /learn seed rule rather than duplicating it"
-assert_file_matches "$SKILLS/learn/SKILL.md" '^### .*Capture New Concepts' \
-  "AC5: the cited /learn seed-rule heading exists"
-assert_prose_contains "$DOMAIN" "glossary and nothing else" \
-  "AC5: domain layer states the glossary-only rule"
-assert_file_contains "$DOMAIN" "Hard to reverse" \
-  "AC5: architecture-decision gate 1"
-assert_file_contains "$DOMAIN" "Surprising without context" \
-  "AC5: architecture-decision gate 2"
-assert_file_contains "$DOMAIN" "real trade-off" \
-  "AC5: architecture-decision gate 3"
-assert_file_contains "$DOMAIN" "tasks/solutions/architecture/" \
-  "AC5: architecture decisions land in the knowledge track directory"
-assert_file_contains "$DOMAIN" "problem_type: architecture-decision" \
-  "AC5: architecture decisions carry the store's problem_type"
-assert_file_contains "$DOMAIN" "applies_when" \
-  "AC5: architecture decisions carry the knowledge-track field"
-assert_file_contains "$DOMAIN" "Score Overlap Before Writing" \
-  "AC5: architecture decisions are overlap-scored per /learn"
-assert_prose_contains "$DOMAIN" "with the knowledge-track dimensions" \
-  "AC5: architecture decisions are overlap-scored on the knowledge-track set (#168)"
-assert_prose_contains "$DOMAIN" "the decision is both the claim and the rule" \
-  "AC5: the decision body maps onto the knowledge-track dimensions (#168)"
-assert_file_matches "$SKILLS/learn/SKILL.md" '^### .*Score Overlap Before Writing' \
-  "AC5: the cited /learn overlap heading exists"
-assert_file_contains "$DOMAIN" "file:line" \
-  "AC5: code cross-reference cites file:line"
-assert_file_matches "$DOMAIN" '[Ss]cenario' \
-  "AC5: relationships are stress-tested with concrete scenarios"
-assert_file_contains "$DOMAIN" "The offer is a frontier question" \
-  "AC5: an architecture decision is offered as a frontier question, never assumed"
+# ── AC 4–5 retired: the ideation skill and its domain layer were removed
+# (specs/adr-decisions.md); tests/test-adr-decisions.sh pins what replaced them.
 
 # ── AC 6: /writing-skills documents the true exception ──────────────────────
 assert_file_contains "$WRITING" "disable-model-invocation: false" \
@@ -219,8 +137,7 @@ assert_file_contains "$UPSTREAMS" '"url": "https://github.com/mattpocock/skills.
 assert_file_contains "$UPSTREAMS" "$BASELINE" \
   "AC7: registry pins the reviewed baseline"
 for path in "LICENSE" "skills/productivity/grilling/SKILL.md" \
-            "skills/productivity/grill-me/SKILL.md" \
-            "skills/engineering/domain-modeling/SKILL.md"; do
+            "skills/productivity/grill-me/SKILL.md"; do
   assert_file_contains "$UPSTREAMS" "\"$path\"" \
     "AC7: registry scopes $path"
 done
@@ -245,12 +162,11 @@ assert_eq "1" "$drift_rc" \
 assert_contains "$drift_out" "unavailable: mattpocock-skills" \
   "AC7: checker validated the mattpocock source and stopped at the network deadline"
 
-# ── AC 8: attribution links the four upstream files at the pinned revision ───
+# ── AC 8: attribution links the three upstream files at the pinned revision ───
 assert_file_matches "$NOTICES" '^## .*Matt Pocock' \
   "AC8: notices carry a Matt Pocock skills section"
 for path in "LICENSE" "skills/productivity/grilling/SKILL.md" \
-            "skills/productivity/grill-me/SKILL.md" \
-            "skills/engineering/domain-modeling/SKILL.md"; do
+            "skills/productivity/grill-me/SKILL.md"; do
   assert_file_contains "$NOTICES" "$UPSTREAM_BLOB/$path" \
     "AC8: notices link $path at the pinned revision"
 done

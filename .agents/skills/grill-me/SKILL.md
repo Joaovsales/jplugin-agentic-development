@@ -17,14 +17,14 @@ nothing else.
   task-index row. The settled tree lives in the conversation.
 - Needs no repository, and the subject does not have to be software.
 - When the subject is a feature in the current repository, say so and point the
-  user at `/brainstorm`, which runs the same interview and records what it
-  settles. Continue here only if they still want the stateless version.
+  user at `/plan`, which runs the same interview and records what it
+  settles in a spec. Continue here only if they still want the stateless version.
 
 ## Why the flag is `true`
 
 This is a user-only front door: the agent must never decide on its own to grill
-someone. `/grilling` itself stays model-invocable so that `/brainstorm` and other
-skills can call it. The rule and its harness check are in `/writing-skills`
+someone. `/grilling` itself stays model-invocable so that `/plan`,
+`/system-design-planning` and other skills can call it. The rule and its harness check are in `/writing-skills`
 § YAML Frontmatter.
 
 ## Provenance

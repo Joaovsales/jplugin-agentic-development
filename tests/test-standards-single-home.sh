@@ -111,11 +111,9 @@ done
 # Positive control for the sweep: the retired heading read [CONVENTIONS].
 assert_sweep_empty "AC5: no skill names the [CONVENTIONS] section" "$0" \
   -- grep -rlIF '[CONVENTIONS]' -- .agents
-for f in .agents/skills/plan/SKILL.md .agents/skills/build/SKILL.md; do
-  line="$(grep -F 'tasks/project-context.md' "$(under_test "$f")" | grep -F 'architecture' || true)"
-  assert_contains "$line" 'protection list' "AC5: $f still describes the project context"
-  assert_not_contains "$line" 'conventions' "AC5: $f no longer says the project context holds conventions"
-done
+# /prd and its project-context file are retired with it: no skill reads one.
+assert_sweep_empty "AC5: no skill reads tasks/project-context.md" "$0" \
+  -- grep -rlIF 'tasks/project-context.md' -- .agents
 
 # --- AC6: model routing out of /build -----------------------------------------
 BUILD="$(under_test .agents/skills/build/SKILL.md)"

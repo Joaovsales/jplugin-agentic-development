@@ -1638,5 +1638,20 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Learnings captured: none.
 ### [2026-12-23] — A trivial unpushed edit skips the gate too (#629 follow-up)
 - Key changes: a routing probe (Sonnet, old vs new AGENTS.md, 12 runs) found the contract change still routed to `/system-design-planning` in every run, `/plan` never firing on small tasks in either version, and the widened exemption sending a one-variable rename through `/quality-gate` and `/wrap-up-session`. AGENTS.md step 2 now lets a trivial unpushed edit (a rename, a typo) skip both, and § Quality Gate names the exception; the same paragraph was trimmed to fit the 16 KiB budget.
-- Not done: step 5 ("at session end run `/wrap-up-session`") names no exception; step 2 is the narrower rule (gate nit, no byte budget left).
+- After PR 652 freed AGENTS.md space: the trimmed words are back, and the Wrap up step and the task-complete line name the same exception.
+- Not done: nothing.
 - Learnings captured: none.
+### [2026-12-23] — Retire /prd, backlog.md and project-context.md; trim AGENTS.md
+- Key changes: `/prd` is gone, with every reader of the two files only it wrote: `/plan`'s backlog intake and Step 5 divergence check, `/system-design-planning`'s backlog and context reads, `/build`'s project-context load and Phase 5, `/yolo`'s backlog pick and rule, `/wrap-up-session`'s architecture-drift check, the finding model's `[NON-FUNCTIONAL]` source, parallel dispatch's role table (now § *Context for the agent*), and the registry's unused `backlog_path`. The new-UI `/design-stack` rule (`spatial` default) moved into `/plan` Step 2. Step numbers inside skills are kept (gaps at /plan 5, /build 5); AGENTS.md's workflow is now steps 1-4 and `improve.md` cites step 1.
+- AGENTS.md trims: Build step states what `/build` guarantees; suite declarations get a "Test commands" paragraph; Worker batches shortened; § Quality Gate folded into Review Gate Taxonomy; Code Graph dropped from Core Principles; Agents shortened.
+- Not done: `scripts/migrate-learning-store.py` still writes a legacy Project Context section to `tasks/project-context.md` (gate SHOULD-FIX 1.4, known limit).
+### [2026-12-23] — Implementation Paths as a before/after file map
+- Key changes: a spec's § Implementation Paths is one `tree` fence (`+` new, `~` changed, `-` deleted, `>` moved; unmarked entries are context). New `visual-plan/scripts/plan_tree.py` parses it strictly (refusals with spec lines) and renders a file-map figure with mark counts and Before | After columns; `parse_diagram` routes `tree`, the theme styles `.file-map`. `/plan`'s template (outer fence now four backticks so the tree nests), the architecture template, `specs/README.md`, `readable-visual-plans.md` and `living-spec-reconciliation.md` describe it; spec-reconcile settles a tree once the base branch carries its change.
+- Behavior change: older specs keep their bullet lists and still render. Frontmatter `implementation_paths` is unchanged.
+- Not done: a one-space mark glued to its note (`a.py +new`) still parses as an unmarked name (gate round 2 NITPICK, known limit).
+- Learnings captured: none.
+### [2026-12-23] — One Decisions table, ADRs at wrap-up, /brainstorm retired (#463)
+- Key changes: `/plan` and `/system-design-planning` write one § Decisions table (`| ID | Question | Decision | Why | Source | ADR |`), `/spec-review` writes RV rows in it and still fills old shapes; spec reconciliation gains § Write the ADRs, writing `ADR` = `yes` rows to `tasks/solutions/architecture/` with a `Source:` backlink; planners grep ADRs first. `/brainstorm` and its domain-modeling layer are deleted; `/plan` Step 1 runs `/grilling` with an approaches round; the `none` lane runs `/grilling`; `/learn` takes glossary terms from the session's spec.
+- Behavior change: `/grill-me` points feature work at `/plan`; the session-recap fixture's unrouted skill is `diagram`.
+- Not done: tests/test-gate-integrity.sh's clean-filter assertion fails in the cloud container (git 2.43) and on untouched master there; CI is the proof.
+- Learnings captured: tooling/git-2-43-reports-a-filtered-file-of-another-size-as-modified.md.

@@ -40,8 +40,8 @@ missing or empty. With all three fields it holds back this slice and those
 waiting on it, and lists the rest.
 
 The line reaches the user through the Phase 6 report, which opens with what is
-blocked and why. `/quality-gate` is not told about it: Phases 1.5 to 5 cover
-closed slices. The user unblocks the slice by deleting the line.
+blocked and why. `/quality-gate` is not told about it: Phases 1.5 to 4.5
+cover closed slices. The user unblocks the slice by deleting the line.
 
 The 20% is a judgment, not a measurement: a clean-up of a session-sized slice
 rarely rewrites a fifth of it.

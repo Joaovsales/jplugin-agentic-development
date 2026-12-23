@@ -94,6 +94,13 @@ the diff, the fact that an update occurred, or the behavior it supersedes. That
 history belongs in Git, and a spec carrying it becomes a changelog that rots on
 the next commit.
 
+The same holds for the `tree` fence in § Implementation Paths: once the base
+branch already carries the change its marks describe, settle it to the current
+surface. While the change is still this branch's own, the marks stay, so the PR
+shows Before and After. Drop each `-` entry, put each `>`
+entry at its destination, remove the `+` and `~` marks, and keep a note only
+where it still says what the file does.
+
 ## Migrate a legacy spec, but only when it changed
 
 When a candidate **without** metadata is `updated`:
@@ -109,6 +116,60 @@ format. Migration rides on behavioral change so the diff stays readable —
 reformatting a spec in the same commit that alters it would bury the part a
 reviewer needs to see.
 
+## Write the ADRs
+
+An *ADR* is a document in `tasks/solutions/architecture/` with
+`problem_type: architecture-decision`. A spec's § Decisions marks a row as one
+with `yes` in its `ADR` column, and this step is the only writer that turns a
+marked row into a document: decisions still move during a build, and now the
+spec states what was built.
+
+**Which rows.** Every row with `ADR` = `yes` and a `Source` other than `open`,
+in each spec marked `updated` and in the session's own spec (the plan's
+`> Spec:` line) when it is marked `updated` or `unchanged`. A table without an
+`ADR` column has no marked rows. A `deferred` spec writes no ADR here: its
+reconciliation task carries one more criterion (§ *Persist deferred work*).
+An ADR-marked row whose Source is `open` is written nowhere and is reported as
+`ADR pending: <spec> <ID>`.
+
+**Update before you add.** For each row:
+
+1. grep the store for its backlink, `grep -rlF 'specs/<feature>.md § Decisions <ID>.' tasks/solutions/architecture/`:
+   a match is that row's ADR, rewritten in place;
+2. a row whose Why names an ADR by its path (`tasks/solutions/architecture/<slug>.md`)
+   reverses it: rewrite that file in place to the new decision and add the
+   row's `Source:` line, never a second document;
+3. otherwise score overlap with `/learn` § *4. Score Overlap Before Writing* on the
+   knowledge track — the context is the situation, the decision is the claim
+   and the rule, the reason is the consequence. A near-duplicate is merged into
+   the existing ADR, with the row's `Source:` line added; anything else is a new
+   `tasks/solutions/architecture/<slug>.md`, its slug per the store's rules.
+
+A row whose ADR mark was removed leaves its existing ADR alone.
+
+**The document.** Frontmatter follows `tasks/solutions/README.md`:
+
+```yaml
+---
+title: <the row's decision as an imperative sentence>
+date: <the wrap-up date, YYYY-MM-DD>
+problem_type: architecture-decision
+module: <the skill or top-level directory the decision governs, spelled as existing ADRs spell it: task-registry, build>
+tags: [two, to, five, kebab-case, words]
+applies_when: <the row's Question restated as the situation in which to recall the decision>
+---
+```
+
+The body states the context, the decision and the reason, in that order, and
+ends with one line per spec row it records:
+
+```text
+Source: specs/<feature>.md § Decisions <ID>.
+```
+
+An ADR two specs settled carries two `Source:` lines. The ADRs join the spec
+edits in every Gate and Ship section that follows.
+
 ## Persist deferred work
 
 An uncertain behavioral effect is **documentation debt, not a wrap-up blocker**.
@@ -117,6 +178,7 @@ before continuing — workflow code never calls the tracker itself:
 
 ```bash
 # --plan: the plan file the build prompt named; omit it when the session built none.
+# The last --criterion only when the spec's § Decisions has an ADR-marked row.
 python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --derive-id spec-reconciliation --spec <spec-path> [--plan tasks/plans/<feature>.md] \
   --title 'Reconcile <spec> with current <area> behavior' \
@@ -128,7 +190,8 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   --evidence 'revision: <branch> @ <short-sha>' \
   --criterion 'Determine the current behavior' \
   --criterion 'Update <spec> and its implementation_paths to match' \
-  --criterion 'Add deterministic coverage where the gap came from a missing test'
+  --criterion 'Add deterministic coverage where the gap came from a missing test' \
+  --criterion 'Write the ADR-marked rows of <spec> to tasks/solutions/architecture/'
 ```
 
 **Use `--derive-id`, never a hand-typed ID.** The ID is
@@ -172,6 +235,8 @@ Candidates: specs/feature-a.md, specs/feature-b.md, specs/feature-c.md, specs/fe
 Updated:    specs/feature-a.md, specs/feature-b.md
 Unchanged:  specs/feature-d.md, specs/feature-e.md
 Deferred:   spec-reconciliation.specs-feature-c-md (tasks/details/spec-reconciliation.specs-feature-c-md.md)
+ADRs:       tasks/solutions/architecture/one-home-for-adrs.md (specs/feature-a.md D1)
+ADR pending: specs/feature-b.md D3
 ```
 
 Every category that has members is listed by path, `unchanged` included. Naming

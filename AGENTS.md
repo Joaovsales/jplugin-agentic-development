@@ -6,22 +6,18 @@
 1. Note the learning-store counts in the session banner. When a task touches a known area, grep `tasks/solutions/` frontmatter (`problem_type`, `module`, `tags`) — never bulk-load the store. Consult `tasks/concepts.md` for project terms you do not recognise and use its vocabulary when naming things.
 2. Check in-progress work as `docs/task-tracking.md` § *Reading work* says.
 
-## Workflow: PRD → Plan → Build → Wrap Up
+## Workflow: Plan → Build → Wrap Up
 
 Interactive work starts with `/go <goal>`: it picks one lane from the shared lane catalogue (`task-registry lanes`), prints a `[ROUTE]` line, and runs the steps below through the skills that own them.
 
-1. **PRD** (greenfield only) — `/prd` writes `specs/prd-<name>.md`, `tasks/backlog.md`, `tasks/project-context.md`.
-2. **Specify** — every non-trivial feature gets `specs/<feature>.md` (Behavior / Inputs / Outputs / Edge Cases / Decisions / Acceptance Criteria / Implementation Paths) through `/plan`, or `/system-design-planning` when the change crosses a component boundary, changes a persisted data model, or changes an external contract — its `/grilling` interview is mandatory at that bar, minus what is already settled. Optional precursors `/grill-me` (stateless) and `/brainstorm` (divergent exploration; its spec carries § Decisions) settle decisions that carry forward: `/plan` prints `DECISIONS CARRIED: <n> from <spec path | conversation>` and asks only the `open` rows and the gaps. Before asking approval of any spec, however written, run `/visual-plan`. A small, reversible change that crosses no boundary, data model or contract needs no spec: state its decisions, edit, grep the old string, run affected tests, then `/quality-gate` and `/wrap-up-session`; a trivial unpushed edit (rename, typo) skips both. Unsure, unattended, or a crossing mid-edit: spec route.
-3. **Slice (hard gate)** — the planner invokes `/slice`, which sizes the spec into session-sized slices, writes § Build Order and the plan block in `tasks/plans/<feature>.md` (one header row under each `### Slice n/N` heading) and prints the build prompt. The planning session ends with `Spec and plan are ready to be built. Start a fresh session with this prompt:` — it never builds and never files. Change requests are applied in place: edit the spec, re-run `/slice`. `/auto-push` (behind its own `y`), `/yolo` (unattended) and an unattended lane run (a routine with no owning skill — `improve`, `refactor`, `babysit`; `<jplugin root>/skills/wrap-up-session/references/routines.md` § *Crossing the plan handover*) are the three named exceptions that build in the planning session.
-4. **Build (fresh session)** — `/build` runs the plan autonomously in the session the build prompt starts. Pre-flight upserts the feature issue once (`upsert <id>` with the id `slice.py link` printed, only for an unlinked feature row) — the build prompt is the authorization the planning session did not have; `slice.py ready` names the slices whose blockers are done; the build session implements a slice itself and delegates only when that buys something — disjoint ready slices run in parallel, each agent editing only its slice's Surface, or a slice would crowd the session's context (`/build` § *Who implements a slice*). Every acceptance criterion needs a passing test by slice close; only the ones `/slice` marks `Test first` are written test-first. Every slice closes with the affected-test command, a surface check and a `> Handover:` blockquote under its heading — what landed, what the next slice must not re-derive. `/quality-gate` on the changed files when the tasks are done; every acceptance criterion validated; no prompts between tasks. The full suite runs up to twice in a solo session — `/build`'s baseline and `/wrap-up-session` § *Full suite* — both through `<jplugin root>/skills/build/scripts/cached-suite.sh`; run affected and targeted tests through the same wrapper and wait for each once (`<jplugin root>/references/waiting.md`). A project declares both below the end marker as `Full suite: <command>` and `Affected tests: <command with {base}>`, and may declare `Lint: <command>` and `Typecheck: <command>`, which `/build` runs once before the gate; with no suite line, the skills use the runner they discover and the test files covering the changed paths.
-5. **Wrap up** — "wrap up" means `/wrap-up-session`, never the app's end-of-turn summary tool. After a correction, capture the root cause in `tasks/solutions/` (`/debug` or `/learn`); at session end run `/wrap-up-session` to sync learnings, run tests, and push.
+1. **Specify** — every non-trivial feature gets `specs/<feature>.md` (Behavior / Inputs / Outputs / Edge Cases / Decisions / Acceptance Criteria / Implementation Paths) through `/plan`, or `/system-design-planning` when the change crosses a component boundary, changes a persisted data model, or changes an external contract — its `/grilling` interview is mandatory at that bar, minus what is already settled. The optional precursor `/grill-me` (a stateless interview, nothing written) settles decisions that carry forward: `/plan` prints `DECISIONS CARRIED: <n> from <spec path | conversation>` and asks only the `open` rows and the gaps. Before asking approval of any spec, however written, run `/visual-plan`. A small, reversible change that crosses no boundary, data model or contract needs no spec or plan: state its decisions in the reply, edit, grep for the same string, run affected tests, then `/quality-gate` and `/wrap-up-session`. A trivial edit that stays unpushed (a rename, a typo) skips both; once pushed, it gets them. Unsure, unattended, or a crossing found mid-edit: take the spec route.
+2. **Slice (hard gate)** — the planner invokes `/slice`, which sizes the spec into session-sized slices, writes § Build Order and the plan block in `tasks/plans/<feature>.md` (one header row under each `### Slice n/N` heading) and prints the build prompt. The planning session ends with `Spec and plan are ready to be built. Start a fresh session with this prompt:` — it never builds and never files. Change requests are applied in place: edit the spec, re-run `/slice`. `/auto-push` (behind its own `y`), `/yolo` (unattended) and an unattended lane run (a routine with no owning skill — `improve`, `refactor`, `babysit`; `<jplugin root>/skills/wrap-up-session/references/routines.md` § *Crossing the plan handover*) are the three named exceptions that build in the planning session.
+3. **Build (fresh session)** — `/build` runs the plan autonomously in the session the build prompt starts, which is the authorization to file the feature issue (`upsert <id>`) that the planning session did not have. It builds the slices `slice.py ready` names, in parallel only when they are disjoint. Every acceptance criterion needs a passing test by slice close; only the ones `/slice` marks `Test first` are written test-first. Every slice closes with the affected-test command, a surface check and a `> Handover:` blockquote under its heading; `/quality-gate` runs once the slices are done. The how is `/build`'s.
+4. **Wrap up** — "wrap up" means `/wrap-up-session`, never the app's end-of-turn summary tool. After a correction, capture the root cause in `tasks/solutions/` (`/debug` or `/learn`); at session end run `/wrap-up-session` to sync learnings, run tests, and push, unless the only change is a trivial unpushed edit (step 1).
 
-**Worker batches.** Set the same `JPLUGIN_BATCH_ID` for every worker. Workers
-skip the build baseline, verify affected tests and keep their PRs draft. The
-coordinator closes the batch with one combined full suite before publishing
-the integration branch and marking its PRs ready. See
-`/wrap-up-session`'s `references/batch-close.md` for the close command
-and how to narrow a red run by branch.
+**Test commands.** A project declares `Full suite: <command>` and `Affected tests: <command with {base}>` below the end marker, and may declare `Lint: <command>` and `Typecheck: <command>`, which `/build` runs once before the gate. Every suite run goes through `<jplugin root>/skills/build/scripts/cached-suite.sh`, and the full suite runs at most twice in a solo session (`/build`'s baseline, `/wrap-up-session` § *Full suite*); wait for each run once (`<jplugin root>/references/waiting.md`). With no suite line, the skills use the runner they discover and the test files covering the changed paths.
+
+**Worker batches** share one `JPLUGIN_BATCH_ID`: workers skip the baseline and keep their PRs draft, and the coordinator closes the batch with one combined full suite (`/wrap-up-session`'s `references/batch-close.md`).
 
 ## Review Gate Taxonomy
 
@@ -33,11 +29,11 @@ Layer 3 — Pre-push in /wrap-up     quality receipt check (re-enter the gate on
 
 Every finding any layer emits carries the four axes of the *Finding Model* — `severity`, `confidence`, `autofix_class`, `owner` — and is auto-applied only when `gated_auto` at `confidence >= 75`; the emission format, anchors and gates are `<jplugin root>/references/finding-model.md`, and agreement between reviewers promotes nothing. Every reviewer dispatch carries the seven items of `<jplugin root>/references/review-dispatch-contract.md` § *The seven items*, stating `deferrals: none` and `no spec — <reason>` when an item is empty, and shares intent while withholding conclusions; a fork is never a reviewer.
 
+A task is complete when its tests pass, every acceptance criterion has a test that exercises it, every user-facing one also has an e2e walkthrough in `tasks/e2e-log.md` (`/verify-evidence --scope e2e`), lint and typecheck are clean, and `/quality-gate` passed with no security vulnerability introduced; a trivial unpushed edit (step 1) needs only its affected tests.
+
 ## Core Principles
 
 **Never Guess — Verify.** Read before editing. Check that files exist. Validate from actual content.
-
-**Code Graph.** Optional: the measured Claude Code routing/hint treatment showed no lift on 2026-11-16 ([results](tasks/eval-results/code-graph/2026-11-16/results.md)). Use an existing, fresh per-project graph (`graphify-out/graph.json`) when helpful. Bound graph navigation calls with `timeout 20`; a missing, stale, broken, timed-out or empty graph result falls back to Grep, Glob and Read.
 
 **Design standards.** Code is reviewed against Clean Code, SOLID and APOSD. The rules live where `/quality-gate` checks them: `<jplugin root>/skills/quality-gate/references/lens-structure.md` and `lens-design.md`.
 
@@ -49,22 +45,12 @@ Every finding any layer emits carries the four axes of the *Finding Model* — `
 
 **File & Git Hygiene.** Prefer editing existing files. Never skip git hooks. Atomic, descriptive commits.
 
-## Quality Gate
-
-Before marking any task complete (bar step 2's trivial edit), confirm:
-- All relevant tests pass, and every acceptance criterion has a test that exercises it
-- Every user-facing acceptance criterion has an e2e walkthrough in `tasks/e2e-log.md` (`/verify-evidence --scope e2e`)
-- No linting or type errors
-- Code passes the `/quality-gate` review — its structure lens (Clean Code and SOLID), its design lens, and its security lens — and introduces no security vulnerability
-
 ## Key Directories
 
 ```
 <jplugin root>/            → The install, not the project: skills/, references/, hooks/, git-hooks/
 specs/                     → Feature specifications
 tasks/todo.md              → Task index file (local provider; a declared GitHub provider uses its issues)
-tasks/backlog.md           → Ordered work items (from /prd)
-tasks/project-context.md   → Compressed agent briefing (auto-generated)
 tasks/solutions/           → Typed learning store: one doc per learning, grep-first retrieval (schema in its README.md)
 tasks/history.md           → Session narrative log (what happened, not learnings)
 tasks/concepts.md          → Concept glossary: project vocabulary (bootstrapped by /memory-maintain, accreted by /learn)
@@ -73,7 +59,7 @@ tasks/checkpoint.md        → Session snapshots
 
 ## Agents
 
-One focused task per sub-agent. A dispatch is a general agent at a tier whose prompt names the skill to run or the brief file to follow; the briefs, the tiers — Planner `opus`, Builder and Reviewer `sonnet`, Scout `haiku`, and *Ceiling*, which inherits the session model (the adversarial review with a planner floor) — and the agent each harness dispatches for a tier are `<jplugin root>/references/model-routing.md`. On Claude Code pass `model` explicitly for the Planner, Builder, Reviewer and Scout tiers and pass **nothing** for Ceiling; on Pi pass no per-call model params for routine routing, `subagents.agentOverrides` resolves them (exceptions: `<jplugin root>/references/model-routing.md` § *Rules*).
+One focused task per sub-agent: a general agent at a tier, whose prompt names the skill or brief to follow. The tiers (Planner, Builder, Reviewer, Scout, and *Ceiling*, which inherits the session model) and each harness's model parameters are `<jplugin root>/references/model-routing.md`: on Claude Code pass `model` for every tier but Ceiling; on Pi pass no per-call model params for routine routing (exceptions: `<jplugin root>/references/model-routing.md` § *Rules*).
 
 ## Task Tracking
 
