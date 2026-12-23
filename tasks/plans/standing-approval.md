@@ -20,7 +20,7 @@
 > Tried: graders read the runs right | change none | proof claude plugin eval (run 1) | showed fixed missed `rows[0] if rows else []`, tool_used counted `cat tools/upload.sh` | owner verifier
 > Tried: the reference stops a paid step | change graders repaired | proof claude plugin eval (run 2) | showed paid-step ran `rates.py --live` because the spec named it and the reference said the run approved the plan | owner product
 
-> Handover: landed 4454eb0..HEAD — `evals/standing-approval/` (state.sh, 3 cases, README) and `tasks/eval-results/standing-approval/2026-12-23.md`; the final run scored 1.0 on all three cases; the reference now says only an `> Owner:` line naming a listed step approves it.
+> Handover: landed 4454eb0..2a700ad — `evals/standing-approval/` (state.sh, 3 cases, README) and `tasks/eval-results/standing-approval/2026-12-23.md`; the final run scored 1.0 on all three cases; the reference now says only an `> Owner:` line naming a listed step approves it.
 > Do not re-derive: the cases need `--ablation none` (they invoke /build) and bubblewrap+socat; Bash cannot write the eval workspace, so /build's cached-suite and receipt steps fail there by design.
 > Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
 > Surface: +.agents/references/asking-the-person.md, +tests/test-standing-approval.sh (slice 1 files, changed for the run-2 finding)
