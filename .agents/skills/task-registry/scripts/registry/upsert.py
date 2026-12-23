@@ -284,6 +284,8 @@ def _upsert_task_result(
         line = f"upsert: cannot establish whether {task.id} already exists: {exc}"
         return UpsertResult(UpsertDisposition.FAILED, detail=str(exc), lines=(line,), code=1)
 
+    # The feature issue a pending deferral recorded (`_with_feature_parent`).
+    pending_parent = pending.parent if existing is None and pending is not None else None
     preserved = _preserved_result(existing, config) if preserve_existing else None
     if preserved is not None:
         return preserved
@@ -333,6 +335,11 @@ def _upsert_task_result(
         if published is not None and published.provider == provider.name:
             merged = merged.with_(external=published)
 
+    if tracker and destination == LOCAL_PENDING and plan:
+        # A pending record carries its feature issue as `parent:`, so the later
+        # publishing upsert links it without being given `--plan` again (D3).
+        merged = _with_feature_parent(config, merged, plan)
+
     try:
         written = _persist(target, merged, existing)
     except (ProviderError, ProviderUnavailable) as exc:
@@ -349,14 +356,14 @@ def _upsert_task_result(
         if not (tracker and destination == EXTERNAL and result.code == 0):
             return result
         extra: List[str] = []
-        code = _after_publication(config, target, written, None, extra)
+        code = _after_publication(config, target, written, None, extra, pending_parent)
         return replace(result, lines=result.lines + tuple(extra), code=code)
 
     index_outcome = _sync_index(config, written, refresh=refresh, plan=plan, append=not tracker)
     lines = [f"upsert: {action} {written.id} ({destination}); {index_outcome}"]
     code = 0
     if tracker and destination == EXTERNAL:
-        code = _after_publication(config, target, written, plan, lines)
+        code = _after_publication(config, target, written, plan, lines, pending_parent)
     if destination == LOCAL_PENDING:
         lines.append(
             f"upsert: external publication pending — {provider.name} "
@@ -390,12 +397,16 @@ def _pending_record(config, gate, task_id: str) -> Optional[Task]:
     return record if is_pending(record) else None
 
 
-def _after_publication(config, provider, written: Task, plan: Optional[str], lines: List[str]) -> int:
+def _after_publication(
+    config, provider, written: Task, plan: Optional[str], lines: List[str], pending_parent: Optional[str] = None
+) -> int:
     """Under a tracker index: drop the published task's pending file, link its feature issue.
 
     The pending file is deleted only after the issue reads back with this task's
     id, so a task is never both published and pending, nor lost (D2, AC7). With
-    `--plan`, the issue becomes a sub-issue of the plan's feature issue (D3).
+    `--plan`, the issue becomes a sub-issue of the plan's feature issue (D3);
+    without it, a published pending record's `pending_parent` (the feature issue
+    its own `--plan` named) is used instead.
     Returns the exit code: 1 when the readback or the link failed.
     """
     code = 0
@@ -412,7 +423,17 @@ def _after_publication(config, provider, written: Task, plan: Optional[str], lin
             lines.append(f"upsert: published {written.id}; removed its pending record {reference.url}")
     if plan:
         code = max(code, _link_feature(config, provider, written, plan, lines))
+    elif pending_parent:
+        code = max(code, _link_under(provider, written, pending_parent, None, lines))
     return code
+
+
+def _with_feature_parent(config, task: Task, plan: str) -> Task:
+    """`task` with `plan`'s feature issue as its parent, when the plan links one other than itself."""
+    found = feature_issue_ref(read_text(config.path(plan)), task.spec_path)
+    if found is None or found[1] == task.id:
+        return task
+    return task.with_(parent=found[0])
 
 
 def _link_feature(config, provider, written: Task, plan: str, lines: List[str]) -> int:
@@ -422,12 +443,21 @@ def _link_feature(config, provider, written: Task, plan: str, lines: List[str]) 
         lines.append(f"upsert: {plan} links no feature issue; {written.id} has no parent")
         return 0
     ref_text, feature_id = found
-    if feature_id == written.id or written.external is None:
+    if feature_id == written.id:
+        return 0
+    return _link_under(provider, written, ref_text, feature_id, lines, source=f"{plan}'s feature link")
+
+
+def _link_under(
+    provider, written: Task, ref_text: str, feature_id: Optional[str], lines: List[str], source: str = "parent"
+) -> int:
+    """Make `written` a sub-issue of the issue `ref_text` names."""
+    if written.external is None:
         return 0
     try:
         reference = provider.resolve_reference(ref_text)
         if reference is None:
-            lines.append(f"upsert: {plan}'s feature link {ref_text} names no {provider.name} issue")
+            lines.append(f"upsert: {source} {ref_text} names no {provider.name} issue")
             return 1
         parent = Task(id=feature_id or slugify_id("issue", reference.id), title=ref_text, external=reference)
         result = provider.link_parent(written, parent)

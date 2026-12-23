@@ -534,6 +534,29 @@ assert_contains "$out" "linked feat.deferral under #42 (sub-issue)" "tracker (AC
 assert_file_contains "$T/gh.log" "api --method POST repos/fixture-owner/fixture-repo/issues/42/sub_issues" \
   "tracker (AC2): the link is a native sub-issue POST on the feature issue"
 
+# AC2: a deferral recorded while publication waits for approval keeps its feature
+# issue as `parent:`, and the later publishing upsert links it with no --plan.
+printf '## Plan: feat\n> Spec: specs/feat.md\n> Issue: #42\n\n### Slice 1/1 — only\n- [ ] only — the slice\n' \
+  > "$P/tasks/plans/feat.md"
+out="$(treg "$P" upsert feat.later --title "Deferred, approved later" --plan tasks/plans/feat.md --apply 2>&1)"
+assert_contains "$out" "external publication pending" "tracker (AC2): the deferral waits for approval"
+assert_file_contains "$P/tasks/details/feat.later.md" "parent: #42" "tracker (AC2): the pending deferral records its feature issue"
+: > "$P/gh.log"
+out="$(treg "$P" upsert feat.later --title "Deferred, approved later" --apply --approve 2>&1)"
+assert_contains "$out" "linked feat.later under #42 (sub-issue)" "tracker (AC2): publishing the pending deferral links it under the feature issue"
+assert_file_contains "$P/gh.log" "api --method POST repos/fixture-owner/fixture-repo/issues/42/sub_issues" \
+  "tracker (AC2): the late link is a native sub-issue POST"
+
+# D1: a --provider override changes the tracker a run writes to, never the index.
+O="$(registry_repo)"
+printf '# Tracking\n\n```ini\n[tracker]\nrepository = fixture-owner/fixture-repo\nrequire_write_approval = true\n```\n' > "$O/docs/task-tracking.md"
+install_gh_mock "$O"
+git_init_github_remote "$O"
+out="$(treg "$O" upsert override.task --title "Override run" --provider github --apply --approve 2>&1)"
+assert_contains "$out" "created override.task (external)" "tracker (D1): the override writes the issue"
+assert_not_contains "$out" "no index row" "tracker (D1): an override run still syncs the file index"
+assert_file_contains "$O/tasks/todo.md" "task-id: override.task" "tracker (D1): the override run's task gets its tasks/todo.md row"
+
 # AC2: the feature's own upsert still refreshes its feature row with the new link.
 printf '## Plan: solo\n> Spec: specs/solo.md\n- [ ] solo <!-- task-id: plan.solo -->\n\n### Slice 1/1 — only\n- [ ] only — the slice\n' \
   > "$T/tasks/plans/solo.md"

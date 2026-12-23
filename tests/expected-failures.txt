@@ -1771,3 +1771,6 @@ tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escala
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escalation path removes the published task's pending record
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): no escalated task is both published and pending
 tests/test-task-registry-regressions-github.sh msys-ci tracker (AC7): the escalated issue keeps the pending record's body
+tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): publishing the pending deferral links it under the feature issue
+tests/test-task-registry-regressions-github.sh msys-ci tracker (AC2): the late link is a native sub-issue POST
+tests/test-task-registry-regressions-github.sh msys-ci tracker (D1): the override writes the issue

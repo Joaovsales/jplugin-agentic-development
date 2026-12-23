@@ -67,6 +67,11 @@ implementation_paths:
 > pointer line to that section. AC4 and AC5 below are amended to match; R1 lapses. The rest of
 > this spec (D1-D3, D5, D7, `upsert`, `retire-index`) is unchanged. Where the text below still
 > names `list`, read § *Reading work*.
+>
+> **Two review gaps closed (2026-12-23).** A deferral recorded with `--plan` while publication
+> waits for approval stores its feature issue as `parent:` in its pending record, and the later
+> publishing `upsert` links it under that issue without `--plan`. A `--provider` override no
+> longer counts as a declared provider: only the configuration decides where the index lives (D1).
 
 ## Summary
 

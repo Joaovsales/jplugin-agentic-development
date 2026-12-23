@@ -45,7 +45,6 @@ from registry.config import (  # noqa: E402
     ConfigError,
     ConfigPointerError,
     TRACKER_INDEX,
-    Selection,
     index_owner,
     load_config,
     select_provider,
@@ -305,7 +304,9 @@ def _run(argv, redact) -> int:
         print(f"task-registry: {exc}", file=sys.stderr)
         return 2
 
-    owner = index_owner(Selection(provider_name, reason, bool(args.provider) or selection.explicit))
+    # The configuration alone decides where the index lives (D1): a `--provider`
+    # override changes which tracker this run writes to, never the index.
+    owner = index_owner(selection)
     registry = Registry(config, provider, selection_reason=reason, index_owner=owner)
     try:
         args.config_fault = config_fault
