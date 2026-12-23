@@ -101,28 +101,15 @@ assert_contains "$views" "babysit-chain: /receive-review -> /debug -> /plan -> /
   "AC1: babysit's two branches are two skill steps, so the chain is linear"
 assert_contains "$views" "none-chain: /grilling" "AC1: none routes to /grilling"
 
-# --- AC1: config.py resolves its four names from the catalogue, lazily --------
+# --- AC1: importing config reads no lane file ---------------------------------
 lazy="$("$PY" - <<'PY'
 import registry.config as config
 from registry import lanes
 print("after-import:", lanes.catalogue.cache_info().currsize)
-print("contract:", ",".join(config.CONTRACT_ROUTINES))
-print("producers:", ",".join(config.PRODUCER_ROUTINES))
-print("selectors:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_SELECTORS.items())))
-print("skills:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_ROUTINE_SKILLS.items())))
-print("after-access:", lanes.catalogue.cache_info().currsize)
 PY
 )"
 assert_contains "$lazy" "after-import: 0" \
   "AC1: importing registry.config reads no lane file"
-assert_contains "$lazy" "contract: architect,fix,improve,janitor,plan,simplify,workflow" \
-  "AC1: CONTRACT_ROUTINES is the catalogue's routines view, one order everywhere"
-assert_contains "$lazy" "producers: architect,janitor,workflow" "AC1: PRODUCER_ROUTINES from the catalogue"
-assert_contains "$lazy" "selectors: fix=bug,tech-debt;improve=enhancement,documentation;plan=design-decision;simplify=simplify" \
-  "AC1: DEFAULT_SELECTORS from the catalogue"
-assert_contains "$lazy" "skills: fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/quality-gate,/wrap-up-session" \
-  "AC1: DEFAULT_ROUTINE_SKILLS from the catalogue"
-assert_contains "$lazy" "after-access: 1" "AC1: the catalogue is read once, on first access"
 
 config_py="$SCRIPTS/registry/config.py"
 for literal in '"/debug"' '"/quality-gate"' '"janitor"' '"architect"' '"tidy"' '"workflow"' '("plan", "fix"'; do
@@ -310,23 +297,6 @@ assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
   "AC3: investigate never names /wrap-up-session"
 
 # ============================================================================
-# 4. AC6 — the template's [routines.skills] block equals the catalogue
-# ============================================================================
-printf '\n-- template pin --\n'
-template=".agents/skills/task-registry/templates/task-tracking.md"
-template_chains="$(awk '/^\[routines.skills\]/{f=1;next} f&&/^\[/{exit} f&&/^[a-z]+ *=/' "$template" \
-  | sed -E 's/ *= */=/; s/, */,/g' | sort | paste -sd';' -)"
-catalogue_chains="$("$PY" - <<'PY'
-from registry.lanes import catalogue
-print(";".join(f"{k}={','.join(v)}" for k, v in sorted(catalogue().chains.items())))
-PY
-)"
-assert_eq "$catalogue_chains" "$template_chains" \
-  "AC6: the template's [routines.skills] block equals catalogue().chains"
-assert_file_contains "$template" "lanes/" \
-  "AC6: the template names the lane catalogue as the source of its defaults"
-
-# ============================================================================
 # 5. AC4 — the `lanes` command
 # ============================================================================
 printf '\n-- lanes command --\n'
@@ -380,102 +350,23 @@ write_config() {
   rm "$conf.ini"
 }
 
-# --- override: the project replaced fix's chain --------------------------------
+# --- an obsolete [routines.skills] changes no chain (specs/routine-agnostic.md D13)
 p="$(new_project debug build quality-gate wrap-up-session security-scan plan)"
 write_config "$p" <<'EOF'
 
-[routines]
-kind_precedence = bug, tech-debt, design-decision, enhancement, documentation
-
-[routines.selectors]
-plan = design-decision
-fix = bug, tech-debt
-improve = enhancement, documentation
-
 [routines.skills]
-plan = /plan, /wrap-up-session
 fix = /debug, /security-scan, /build, /quality-gate, /wrap-up-session
-improve = /plan, /build, /quality-gate, /wrap-up-session
 EOF
 over="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: an overridden lane still prints"
-assert_contains "$over" "/security-scan" "AC4: the effective chain is the project's"
-assert_contains "$over" "note:" "AC4: a configured override prints the note line"
-assert_contains "$over" "[routines.skills]" "AC4: the note names the section that replaced the chain"
-over_table="$(reg lanes --repo "$p" 2>&1)"
-assert_contains "$over_table" "/debug -> /security-scan -> /build" \
-  "AC4: the table prints the effective chain too"
+assert_eq "0" "$code" "AC4: a lane prints on a project still carrying [routines.skills]"
+assert_not_contains "$over" "/security-scan" "AC4: the obsolete section changes no chain"
+assert_not_contains "$over" "note:" "AC4: no override note -- nothing overrides a chain"
 
-# --- a producer's chain is shipped: [routines.skills] may not name one ---------
-p="$(new_project sweep wrap-up-session)"
-write_config "$p" <<'EOF'
-
-[routines.skills]
-janitor = /sweep, /wrap-up-session
-EOF
-prod="$(reg lanes janitor --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: a [routines.skills] key naming a producer is refused"
-assert_contains "$prod" "producer" "AC4: the refusal says janitor is a producer"
-assert_contains "$prod" "[routines.skills]" "AC4: the refusal names the section"
-
-# --- missing skill: the chain names a skill absent from both roots -------------
-# The shipped skills are always on disk in the install, which the loader finds
-# from its own location, so only a project chain can name a missing one.
-p="$(new_project build quality-gate wrap-up-session)"
-write_config "$p" <<'EOF'
-
-[routines]
-kind_precedence = bug
-
-[routines.selectors]
-fix = bug
-
-[routines.skills]
-fix = /summon-the-kraken, /wrap-up-session
-EOF
-missing="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: a chain skill absent from disk exits 2"
-assert_contains "$missing" "/summon-the-kraken" "AC4: the refusal names the missing skill"
-assert_contains "$missing" "fix" "AC4: the refusal names the lane"
-listing="$(reg lanes --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: the table does not check disk — it is for matching, not running"
-
-# --- unreadable configuration: interactive lanes are never blocked -------------
-p="$(new_project debug build quality-gate wrap-up-session plan checkpoint)"
-write_config "$p" <<'EOF'
-
-[routines]
-kind_precedence = bug, design-decision, tech-debt, enhancement, documentation
-
-[routines.selectors]
-plan = design-decision, bug
-fix = bug, tech-debt
-improve = enhancement, documentation
-EOF
-broken_table="$(reg lanes --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: lanes prints on a configuration that cannot be read"
-assert_contains "$broken_table" "configuration could not be read" \
-  "AC4: routine rows say the configuration could not be read"
-assert_contains "$broken_table" "/debug -> /quality-gate" \
-  "AC4: routine rows fall back to the shipped chain"
-broken_inv="$(reg lanes investigate --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: lanes investigate exits 0 on a broken configuration"
-broken_fix="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: lanes fix exits 2 on a broken configuration"
-assert_contains "$broken_fix" "same label" "AC4: the refusal is the configuration's own error"
-wf="$(reg workflow '#1' --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4 control: workflow still exits 2 on the same configuration"
-
-# --- no provider: a github declaration with no repository blocks workflow, not lanes
+# --- no provider: a github declaration with no repository does not block lanes
 p="$(new_project debug build quality-gate wrap-up-session plan)"
 fixture_copy task-registry/task-tracking.md "$p/docs/task-tracking.md"
 sed -i '/^repository = /d;/^require_write_approval = /d' "$p/docs/task-tracking.md"
-nogh_wf="$(reg workflow '#1' --repo "$p" 2>&1)"; wf_code=$?
 nogh_lanes="$(reg lanes --repo "$p" 2>&1)"; lanes_code=$?
-assert_true "AC4 control: workflow needs the provider and fails without a repository" -- \
-  test "$wf_code" -ne 0
-assert_contains "$nogh_wf" "no repository configured" \
-  "AC4 control: workflow's failure is the provider's"
 assert_eq "0" "$lanes_code" "AC4: lanes selects no provider, so the same project prints its table"
 assert_not_contains "$nogh_lanes" "repository" "AC4: lanes never mentions the provider it did not build"
 

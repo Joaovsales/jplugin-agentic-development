@@ -4,12 +4,13 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/registry/providers/github.py
   - .agents/skills/task-registry/templates/task-tracking.md
-  - tests/test-routine-selectors.sh
   - tests/fixtures/task-registry/gh
   - docs/task-tracking.md
 ---
 
 # Spec: GitHub claim status
+
+> Superseded by specs/routine-agnostic.md: `claim`, the claim label and native status mirroring are gone. The text below is kept as history.
 
 ## Summary
 

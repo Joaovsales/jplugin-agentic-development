@@ -258,73 +258,6 @@ degraded_block="$(printf '%s\n' "$gh_degraded" | sed -n '/^  degraded:$/,/^  [a-
 assert_contains "$degraded_block" "reads degraded to local-only" \
   "Show: an answer assembled without the provider says so rather than reading as complete"
 
-label_only="$("$PY" - "$SCRIPTS" <<'PY'
-import pathlib, sys, tempfile
-sys.path.insert(0, sys.argv[1])
-from registry.config import Config
-from registry.model import ExternalRef, Task
-from registry.providers.base import ProviderError, WriteGate
-from registry.providers.github import GitHubProvider
-from registry.providers.local import LocalMarkdownProvider
-
-root = tempfile.mkdtemp()
-config = Config(root=root)
-local = LocalMarkdownProvider(config, WriteGate(apply=True))
-task = local.create_task(Task(id="held.one", title="Original", labels=("bug",), summary="Keep me"))
-path = pathlib.Path(root, "tasks/details/held.one.md")
-with path.open("a", encoding="utf-8") as handle:
-    handle.write("\n## Human notes\n\nbyte-for-byte marker\n")
-before = path.read_text(encoding="utf-8")
-local.add_labels(task, ("needs-investigation", "bug"))
-local.add_labels(local.get_task(task.external), ("Needs-Investigation",))
-after = path.read_text(encoding="utf-8")
-print("local-labels:", local.get_task(task.external).labels)
-print("local-preserved:", before.replace("- labels: bug", "- labels: bug, needs-investigation") == after)
-print("local-case-deduped:", local.get_task(task.external).labels == ("bug", "needs-investigation"))
-
-class RecordingGitHub(GitHubProvider):
-    def __init__(self):
-        super().__init__(Config(root=".", repository="o/r"), WriteGate(apply=True, require_approval=False))
-        self.commands = []
-    def _run(self, command, check=True, input=None):
-        self.commands.append((list(command), input))
-        if "/labels?" in command[2]:
-            return 0, '[{"name": "bug"}, {"name": "needs-investigation"}]'
-        return 0, "[]"
-
-github = RecordingGitHub()
-external = Task(id="held.two", title="Do not replace", labels=("bug",),
-                external=ExternalRef("github", "42", "https://github.com/o/r/issues/42"))
-github.add_labels(external, ("needs-investigation",))
-command, body = github.commands[-1]
-print("github-add:", command[2:5] == ["--method", "POST", "repos/o/r/issues/42/labels"]
-      and body == '{"labels": ["needs-investigation"]}')
-print("github-no-body:", command[5:] == ["--input", "-"] and "body" not in body and "title" not in body)
-case_labels = github._writable_labels(
-    external.with_(kind="bug", labels=("Bug", "Needs-Investigation"))
-)
-print("github-canonical-case:", case_labels == ("bug", "needs-investigation"))
-try:
-    github.add_labels(external, ("missing-label",))
-except ProviderError as exc:
-    print("github-missing:", "missing-label" in str(exc))
-PY
-)"
-assert_contains "$label_only" "local-labels: ('bug', 'needs-investigation')" \
-  "AC4: local additive labeling retains unrelated labels"
-assert_contains "$label_only" "local-preserved: True" \
-  "AC4: local additive labeling changes only the canonical labels header"
-assert_contains "$label_only" "local-case-deduped: True" \
-  "AC4: local label identity is case-insensitive and never duplicates the hold"
-assert_contains "$label_only" "github-add: True" \
-  "AC4: GitHub additive labeling targets only the requested label"
-assert_contains "$label_only" "github-no-body: True" \
-  "AC4: GitHub additive labeling sends no title or body replacement"
-assert_contains "$label_only" "github-canonical-case: True" \
-  "AC4: GitHub resolves case-insensitive labels to provider-canonical spelling"
-assert_contains "$label_only" "github-missing: True" \
-  "AC11: GitHub refuses an unknown hold label instead of silently dropping it"
-
 merged_labels="$("$PY" - "$SCRIPTS" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -356,13 +289,12 @@ if begin_case "14. Registry-area primitives"; then
 # run against a control line that carries the pattern, so an empty sweep cannot
 # be a pattern that stopped matching.
 AREA_NAMES=(test-task-registry-model test-task-registry-config test-task-registry-providers test-task-registry-cli test-task-registry-regressions test-task-registry-regressions-github test-task-registry-structure
-  test-routine-selectors test-routine-skills
   test-routines-contract test-lane-catalogue
   test-sweep-handoff test-sweep-routines test-task-closes
   test-closure test-go-lanes)
 area_files=()
 for area_test in "${AREA_NAMES[@]}"; do area_files+=("$REPO/tests/$area_test.sh"); done
-assert_eq "16" "${#area_files[@]}" "Primitives: the registry area is sixteen files"
+assert_eq "14" "${#area_files[@]}" "Primitives: the registry area is fourteen files"
 for area_file in "${area_files[@]}"; do
   assert_file_exists "$area_file" "Primitives: ${area_file##*/} exists"
 done

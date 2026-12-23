@@ -1,7 +1,7 @@
 ---
 routine: consumer
 selects: bug, tech-debt
-cues: broken, fails, wrong output, regression, error text pasted
+cues: bug, tech-debt, broken, fails, wrong output, regression, error text pasted
 ends: ready PR
 ---
 # Lane: fix

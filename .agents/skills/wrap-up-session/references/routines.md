@@ -247,8 +247,8 @@ ledger exists to prevent, reproduced in the document that prevents it.
 
 | # | Step | Gate |
 |---|---|---|
-| 1 | Read the candidate: `task-registry select --routine <name>`. It skips issues already carrying the claim label or any open linked PR, and reports how many open issues carry no kind label at all. It refuses non-zero if a selector label, the claim label, or the linked-PR capability is missing | — |
-| 2 | Claim it: `task-registry claim <issue> --routine <name> --apply --approve`. Idempotent for the same run; it refuses an issue another run's lease holds, and an issue belonging to another routine | — |
+| 1 | Read the issue the harness's trigger named with `task-registry show`; the front door routes on its labels | — |
+| 2 | Nothing to claim: one harness event starts one session | — |
 | 3 | Create the branch: `routine_branch.py format <name> <issue> <slug>` | — |
 | 4 | **The routine-specific work.** See each routine below | — |
 | 5 | `/wrap-up-session` — checks the quality receipt, tests, and the pull request | **non-skippable** |
@@ -342,8 +342,8 @@ Step 4 is the lane file `simplify.md` in `<this skill>/../task-registry/lanes/`:
 routine's step list, its chain is derived from them, and `task-registry lanes
 simplify` prints it. The rows are not restated here (specs/lane-catalogue.md).
 Unlike the other consumers, the scheduled entry `/make-it-simpler --weekly`
-**replaces spine steps 1–3**: it reviews the week's merges, takes the
-`simplify` issue `select` names as one more candidate instead of claiming it,
+**replaces spine steps 1–3**: it reviews the week's merges, takes the oldest open
+`simplify` issue (read per `docs/task-tracking.md` § *Reading work*) as one more candidate,
 and carries last week's still-open PR forward into the new one. A week where nothing clears
 `/make-it-simpler` § *The bar* exits 0 silently, with no branch.
 
@@ -361,9 +361,7 @@ The branch number is a **run stamp** (`YYYYMMDD`), not an issue. The formatter
 and parser treat it as any other positive integer; `/wrap-up-session` does not
 look it up. `CONTRACT_ROUTINES` in `routine_branch.py` carries every producer's name so the
 branch formats, and the registry reads them as `routine: producer` lanes from the
-lane catalogue, so `task-registry select` and `task-registry claim` refuse a
-producer with exit 2 — it files issues, it does not select them — and a
-`[routines.selectors]` key naming one is refused at load like any unknown routine.
+lane catalogue: it files issues, it does not pick them up.
 
 ### Producer spine
 

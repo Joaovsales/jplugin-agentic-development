@@ -24,7 +24,7 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass, field
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Mapping, Optional, Tuple
 
 CONFIG_DEFAULT_PATH = "docs/task-tracking.md"
 #: The install's skills tree, found from this file rather than the working
@@ -67,14 +67,6 @@ RETIRED_PROVIDERS = {
 #: not be able to lower a safety floor for everyone who clones the repository.
 TRUSTED_CONFIG_ENV = "TASK_REGISTRY_TRUSTED_CONFIG"
 
-#: Routine names that used to be valid, for the same reason as
-#: RETIRED_PROVIDERS: the template shipped `build = ...` in `[routines.skills]`,
-#: so a project started from it still carries the line after `/sync`.
-RETIRED_ROUTINES = {
-    "build": "retired with its lane (#98, not planned) — delete the line; "
-             "/build still runs from the improve lane and from build prompts.",
-}
-
 
 #: GitHub label vocabulary this harness already ships, mapped read-only. The
 #: mapping is a *reading* of provider-facing vocabulary; it never renames or
@@ -85,59 +77,26 @@ DEFAULT_KIND_LABELS: Mapping[str, str] = {
     "enhancement": "feature",
     "design-decision": "decision",
 }
-#: Deliberately NOT extended with the routine precedence labels. This map is
-#: bidirectional: the GitHub provider reverse-looks-up `kind -> first label` to
-#: decide what to stamp on a published issue (`_mapped_labels`). Adding
-#: `tech-debt: task` therefore labelled EVERY published task `tech-debt` -- which
-#: is the `fix` routine's own selector, so the registry would have been feeding
-#: issues to a routine by writing them. Routine selection never reads this map;
-#: it reads DEFAULT_SELECTORS and DEFAULT_KIND_PRECEDENCE below.
+#: Deliberately small. This map is bidirectional: the GitHub provider
+#: reverse-looks-up `kind -> first label` to decide what to stamp on a published
+#: issue (`_mapped_labels`), so `tech-debt: task` would label EVERY published
+#: task `tech-debt`.
 
 DEFAULT_PRIORITY_LABELS: Mapping[str, str] = {"now": "high", "next": "medium"}
-
-#: The routine vocabulary — which lanes are routines, which select on which
-#: labels, which are producers, and what each runs — is not
-#: written here. It is read from the lane catalogue (`lanes.py`, one markdown
-#: file per lane under `../../lanes/`) so that the scheduled router and `/go`
-#: read one definition. The four names below are still importable from this
-#: module, resolved lazily by `__getattr__` at the bottom of the file:
-#:
-#:   CONTRACT_ROUTINES, PRODUCER_ROUTINES, DEFAULT_SELECTORS,
-#:   DEFAULT_ROUTINE_SKILLS
-#:
-#: Lazy on purpose: importing this module must read no lane file, or `doctor` —
-#: the command a human runs because something is broken — dies on a broken lane
-#: before it can name it. `load_config` reads the catalogue and reports a fault
-#: the way it reports any other configuration fault.
-#:
-#: One label axis, disjoint sets: `now`/`next` are the PRIORITY axis and order
-#: candidates *within* a pool, so no lane selects on them. Selecting on both
-#: axes gave two routines a claim on one issue in a third of all cases.
-
-#: First match wins. This orders the LABEL keys of `[labels.kind]`, not canonical
-#: kinds: `tech-debt` and `documentation` both normalize to `task`, so a chain
-#: over kinds could not tell them apart and could not rank them.
-DEFAULT_KIND_PRECEDENCE: Tuple[str, ...] = (
-    "bug",
-    "design-decision",
-    "simplify",
-    "tech-debt",
-    "enhancement",
-    "documentation",
-)
 
 #: The step every chain must end on. `/wrap-up-session` is the review gate whose
 #: omission shipped #93 green, and `references/routines.md` marks it
 #: "non-skippable for every routine without exception".
 TERMINAL_ROUTINE_SKILL = "/wrap-up-session"
 
-#: Where a chain's skills are looked for: the install's tree, then the
+#: Where a lane chain's skills are looked for: the install's tree, then the
 #: project's own `.agents/skills` for a skill the project ships itself. An
 #: absolute root ignores the project root it is joined to.
 SKILL_ROOTS = (INSTALL_SKILLS, ".agents/skills")
 
-#: Written before a routine branches, and skipped when already present.
-DEFAULT_CLAIM_LABEL = "in-progress"
+#: Configuration sections the routine machinery read. They still load, and
+#: `doctor` names the ones a file carries (specs/routine-agnostic.md D13).
+OBSOLETE_SECTIONS = ("routines", "routines.selectors", "routines.skills")
 
 
 def _lanes():
@@ -149,23 +108,6 @@ def _lanes():
     return catalogue()
 
 
-#: The legacy names, each a view of the catalogue. `from registry.config import
-#: PRODUCER_ROUTINES` still works (PEP 562), and now reads the lane files.
-_LANE_VIEWS = {
-    "CONTRACT_ROUTINES": lambda lanes: lanes.routines,
-    "PRODUCER_ROUTINES": lambda lanes: lanes.producers,
-    "DEFAULT_SELECTORS": lambda lanes: lanes.selectors,
-    "DEFAULT_ROUTINE_SKILLS": lambda lanes: lanes.chains,
-}
-
-
-def __getattr__(name: str):
-    view = _LANE_VIEWS.get(name)
-    if view is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    return view(_lanes())
-
-
 class ConfigError(Exception):
     """The configuration exists but cannot be read as configuration."""
 
@@ -174,8 +116,7 @@ class ConfigPointerError(ConfigError):
     """A project-instruction pointer names a configuration file that cannot be used.
 
     Missing target or a target outside the project root. Kept distinct from a
-    malformed file because `doctor` reports it on the `configuration:` line —
-    there is no loaded file for a routines fault to belong to.
+    malformed file because `doctor` reports it on the `configuration:` line.
     """
 
 
@@ -193,34 +134,11 @@ class Config:
     allow_label_creation: bool = False
     offline_reads: str = "degrade"
     migration_policy: str = "manual"
-    #: Label a routine writes before it starts, and skips when it is already
-    #: present. Disjoint selectors stop two *different* routines claiming one
-    #: issue; only this stops two runs of the same routine overlapping.
-    claim_label: str = DEFAULT_CLAIM_LABEL
-    #: Opt-in projection of a successful GitHub claim to native issue status.
-    mirror_claim_status: bool = False
-    #: Optional project labels that keep issues out of every consumer routine.
-    exclude_labels: Sequence[str] = ()
-    #: Provider label names in first-match-wins order, and the routine each is
-    #: selected by. Read here rather than hardcoded in a skill: the halt that
-    #: motivated this design was a label that had never been created.
-    kind_precedence: Sequence[str] = DEFAULT_KIND_PRECEDENCE
-    routine_skills: Mapping[str, Sequence[str]] = field(
-        default_factory=lambda: dict(_lanes().chains)
-    )
-    #: Whether `[routines.skills]` was written by the project. The on-disk skill
-    #: check reads it: a project is answerable for the chain it declared, while a
-    #: shipped default names skills from this template and is pinned by
-    #: tests/test-routine-skills.sh instead. Without the distinction, a checkout
-    #: carrying the registry but not the rest of the harness could load no
-    #: configuration at all.
-    routine_skills_declared: bool = False
-    routine_selectors: Mapping[str, Sequence[str]] = field(
-        default_factory=lambda: dict(_lanes().selectors)
-    )
     #: The lane catalogue's refusal, recorded only by a non-strict load so that
     #: `doctor` can print it. A strict load raises it instead.
     catalogue_fault: str = ""
+    #: The `OBSOLETE_SECTIONS` the file carries, in file order. Loaded, never read.
+    obsolete_sections: Tuple[str, ...] = ()
     kind_labels: Mapping[str, str] = field(default_factory=lambda: dict(DEFAULT_KIND_LABELS))
     priority_labels: Mapping[str, str] = field(
         default_factory=lambda: dict(DEFAULT_PRIORITY_LABELS)
@@ -358,15 +276,13 @@ def load_config(
     `strict=False` is for `doctor` alone. It is the command a user runs BECAUSE
     configuration is broken, so refusing to load would make the diagnostic
     unreachable exactly when it is needed. Non-strict loading covers exactly two
-    faults — a broken pointer (defaults are returned) and routine validation
-    (skipped); the caller reports the fault it already caught. A target that
+    faults — a broken pointer (defaults are returned) and a broken lane
+    catalogue (recorded); the caller reports the fault it already caught. A target that
     exists but cannot be parsed still raises, strict or not. Every other command
     inherits the guarantees.
     """
     env = env if env is not None else os.environ
-    lanes, catalogue_fault = _catalogue_or_fault(strict)
-    shipped_chains = dict(lanes.chains) if lanes else {}
-    shipped_selectors = dict(lanes.selectors) if lanes else {}
+    catalogue_fault = _catalogue_fault(strict)
     try:
         config_path, pointer_file = find_config_source(root)
     except ConfigPointerError:
@@ -374,18 +290,12 @@ def load_config(
             raise
         config_path, pointer_file = None, None
     if config_path is None:
-        return Config(
-            root=root,
-            routine_skills=shipped_chains,
-            routine_selectors=shipped_selectors,
-            catalogue_fault=catalogue_fault,
-        )
+        return Config(root=root, catalogue_fault=catalogue_fault)
 
     with open(config_path, "r", encoding="utf-8-sig") as handle:
         parser = _parse_ini(handle.read(), os.path.relpath(config_path, root))
 
     tracker = parser["tracker"] if parser.has_section("tracker") else {}
-    routines = parser["routines"] if parser.has_section("routines") else {}
     provider = (tracker.get("provider") or "").strip().lower() or None
     if provider is not None and provider not in PROVIDERS:
         retired = RETIRED_PROVIDERS.get(provider)
@@ -416,8 +326,7 @@ def load_config(
     trusted = _as_bool(env.get(TRUSTED_CONFIG_ENV), False)
     require_approval = configured_approval or not trusted
 
-    declared_skills = _routine_skills(parser)
-    config = Config(
+    return Config(
         root=root,
         provider=provider,
         repository=(tracker.get("repository") or "").strip(),
@@ -428,14 +337,8 @@ def load_config(
         allow_label_creation=_as_bool(tracker.get("allow_label_creation"), False),
         offline_reads=(tracker.get("offline_reads") or "degrade").strip().lower(),
         migration_policy=(tracker.get("migration_policy") or "manual").strip(),
-        claim_label=_claim_label(routines.get("claim_label")),
-        mirror_claim_status=_as_bool(routines.get("mirror_claim_status"), False),
-        exclude_labels=_label_list(parser.get("routines", "exclude_labels", raw=True, fallback=None)),
-        kind_precedence=_label_list(routines.get("kind_precedence")) or DEFAULT_KIND_PRECEDENCE,
-        routine_skills=declared_skills if declared_skills is not None else shipped_chains,
-        routine_skills_declared=declared_skills is not None,
-        routine_selectors=_selectors(parser, shipped_selectors),
         catalogue_fault=catalogue_fault,
+        obsolete_sections=tuple(name for name in parser.sections() if name in OBSOLETE_SECTIONS),
         kind_labels=section("labels.kind", DEFAULT_KIND_LABELS),
         priority_labels=section("labels.priority", DEFAULT_PRIORITY_LABELS),
         status_sources=section("status", {}),
@@ -443,287 +346,17 @@ def load_config(
         pointer_file=pointer_file,
         approval_relaxation_ignored=not configured_approval and not trusted,
     )
-    # Validated here rather than in the one command that reports selectors: a
-    # contested label makes selection depend on dict insertion order, and a gate
-    # that only fires when a human types `selectors` does not protect the
-    # unattended runs that are the whole point. Every command inherits it.
-    if strict:
-        validate_selectors(config)
-    return config
 
 
-def _claim_label(value: Optional[str]) -> str:
-    """The configured claim label, never empty.
-
-    `" "` is truthy, so stripping AFTER an `or` fallback yielded `""` -- and an
-    empty claim label silently disables the only thing that stops two runs of one
-    routine overlapping. Strip first, then fall back, so the guard cannot be
-    turned off by whitespace nobody can see in a diff.
-    """
-    return (value or "").strip() or DEFAULT_CLAIM_LABEL
-
-
-def _label_list(value: Optional[str]) -> Tuple[str, ...]:
-    """A comma- or newline-separated label list, in the order it was written."""
-    return tuple(item.strip() for item in re.split(r"[,\n]", value or "") if item.strip())
-
-
-def _catalogue_or_fault(strict: bool):
-    """(catalogue, "") or, non-strictly, (None, the refusal) so `doctor` can print it."""
+def _catalogue_fault(strict: bool) -> str:
+    """The lane catalogue's refusal, or empty when it reads; raised instead when strict."""
     try:
-        return _lanes(), ""
+        _lanes()
     except ConfigError as exc:
         if strict:
             raise
-        return None, str(exc)
-
-
-def _selectors(
-    parser: configparser.ConfigParser, shipped: Mapping[str, Tuple[str, ...]]
-) -> Dict[str, Tuple[str, ...]]:
-    """Routine -> the provider labels it selects.
-
-    Declared entries REPLACE the shipped map rather than layering over it, unlike
-    `[labels.kind]`. A project renaming its vocabulary would otherwise keep the
-    English defaults as a shadow selector set, and `fix` would claim both `bug`
-    and `defeito` — two routines' worth of issues under one name, with the
-    duplicate invisible in the configuration file.
-    """
-    if not parser.has_section("routines.selectors"):
-        return dict(shipped)
-    declared = {
-        routine.strip(): _label_list(labels)
-        for routine, labels in parser.items("routines.selectors")
-    }
-    return {routine: labels for routine, labels in declared.items() if labels}
-
-
-
-def _routine_skills(parser: configparser.ConfigParser) -> Optional[Dict[str, Tuple[str, ...]]]:
-    """Routine -> the ordered skills it runs, or None when the project declared none.
-
-    Replaces wholesale like `[routines.selectors]`, not per key like
-    `[labels.kind]`: a project that reorders one chain and inherits three others
-    cannot see, in its own configuration file, which chains it actually chose.
-    That is safe only because `_refuse_selector_without_chain` refuses a routine
-    left with a selector and no chain, so the two rules ship together.
-
-    None is a third state, distinct from an empty section: "the project said
-    nothing" is what licenses the shipped defaults, and "the project declared
-    chains" is what makes it answerable for their skills existing on disk.
-    """
-    if not parser.has_section("routines.skills"):
-        return None
-    # Empty chains are KEPT. `plan =` is a project saying "plan runs nothing",
-    # which `_refuse_unterminated_chains` refuses by name; dropping the key made
-    # it indistinguishable from a routine never mentioned, and left that
-    # validator's "is empty" branch unreachable.
-    return {
-        routine.strip(): _skill_chain(steps)
-        for routine, steps in parser.items("routines.skills")
-    }
-
-
-def _skill_chain(value: Optional[str]) -> Tuple[str, ...]:
-    """A comma- or newline-separated skill chain, each step normalized to `/name`.
-
-    Both spellings reach here from real configuration files, and normalizing on
-    read means the terminal-step check compares one form instead of guessing.
-    """
-    return tuple("/" + step.lstrip("/") for step in _label_list(value))
-
-
-def validate_selectors(config) -> None:
-    """Refuse a configuration that cannot describe a total, unambiguous selection.
-
-    Three failures, each silent if unchecked and each fatal to the one property
-    that makes routines cheap: exactly one routine claims any given issue.
-    """
-    ranked = list(config.kind_precedence)
-    claimed_by = _routines_by_label(config)
-    _refuse_unknown_routines(config)
-    _refuse_duplicate_ranks(ranked)
-    _refuse_contested_labels(claimed_by)
-    _refuse_divergent_label_sets(ranked, claimed_by)
-    _refuse_selector_without_chain(config)
-    _refuse_unterminated_chains(config)
-    _refuse_absent_chain_skills(config)
-
-
-def _refuse_unknown_routines(config) -> None:
-    """A routine nobody can branch for is a configuration error, not a feature.
-
-    `format_routine_branch` refuses a name outside the contract, so a project that
-    invents one gets a clean load, a working `select`, and a crash at spine step 3
-    -- after the claim label is already written. Refusing here moves that failure
-    to load time, where it names the mistake instead of aborting a live run.
-    """
-    lanes = _lanes()
-    _refuse_producer_keys(config, lanes)
-    for section, declared in (
-        ("[routines.selectors]", config.routine_selectors),
-        ("[routines.skills]", config.routine_skills),
-    ):
-        unknown = sorted(set(declared) - set(lanes.routines))
-        retired = [name for name in unknown if name in RETIRED_ROUTINES]
-        if retired:
-            raise ConfigError(
-                f"routines: {section} declares the retired routine {retired[0]!r} — "
-                f"{RETIRED_ROUTINES[retired[0]]}"
-            )
-        if unknown:
-            raise ConfigError(
-                f"routines: {section} declares "
-                f"{', '.join(repr(name) for name in unknown)}, which the routine contract "
-                f"does not define. Known routines: {', '.join(lanes.routines)}. Adding "
-                "one is a new lane file in the shipped catalogue, not a configuration key."
-            )
-
-
-def _refuse_producer_keys(config, lanes) -> None:
-    """A producer files issues; it neither selects them nor takes a project chain.
-
-    Its chain is shipped with the lane catalogue and read through `lane(name)`,
-    which is why `LaneCatalogue.chains` — the domain `[routines.skills]` may
-    replace — holds consumers only. Refusing the key here is what makes that
-    docstring true rather than hopeful.
-    """
-    for section, declared, verb in (
-        ("[routines.selectors]", config.routine_selectors, "it files issues, it does not select them"),
-        ("[routines.skills]", config.routine_skills, "its chain is shipped, not project-configurable"),
-    ):
-        producers = sorted(set(declared) & set(lanes.producers))
-        if producers:
-            raise ConfigError(
-                f"routines: {section} declares "
-                f"{', '.join(repr(name) for name in producers)}, which is a producer "
-                f"routine — {verb}. Remove the key."
-            )
-
-
-def _routines_by_label(config) -> Dict[str, List[str]]:
-    """Inverts the selector map, keeping every claimant so contests stay visible."""
-    claimed_by: Dict[str, List[str]] = {}
-    for routine, labels in config.routine_selectors.items():
-        for label in labels:
-            claimed_by.setdefault(label, []).append(routine)
-    return claimed_by
-
-
-def _refuse_duplicate_ranks(ranked: Sequence[str]) -> None:
-    """A label ranked twice has two precedences, and the lower one is unreachable."""
-    duplicates = sorted({label for label in ranked if ranked.count(label) > 1})
-    if duplicates:
-        raise ConfigError(
-            f"routines: kind_precedence ranks these labels more than once — {', '.join(duplicates)}"
-        )
-
-
-def _refuse_contested_labels(claimed_by: Mapping[str, List[str]]) -> None:
-    """Two routines on one label makes selection depend on dict ordering."""
-    contested = sorted(label for label, routines in claimed_by.items() if len(routines) > 1)
-    if not contested:
-        return
-    detail = "; ".join(
-        f"{label} -> {', '.join(sorted(claimed_by[label]))}" for label in contested
-    )
-    raise ConfigError(f"routines: more than one routine selects the same label — {detail}")
-
-
-def _refuse_selector_without_chain(config) -> None:
-    """A routine that selects issues but runs nothing is a silently dead routine.
-
-    This is the rule that makes wholesale replacement of `[routines.skills]` safe.
-    A project overriding one chain supplies all of them, and the one it forgets
-    would otherwise keep selecting and claiming issues -- writing the claim label
-    onto an issue no chain will ever act on.
-    """
-    orphaned = sorted(set(config.routine_selectors) - set(config.routine_skills))
-    if not orphaned:
-        return
-    raise ConfigError(
-        "routines: these routines select issues but have no skill chain — "
-        f"{', '.join(orphaned)}. [routines.skills] replaces the shipped map "
-        "wholesale rather than merging per key, so a project that declares it "
-        "must declare a chain for every routine it selects with."
-    )
-
-
-def _refuse_unterminated_chains(config) -> None:
-    """Every chain ends at the review gate, or the routine can ship unreviewed.
-
-    `references/routines.md` marks step 5 non-skippable for every routine without
-    exception. Checking only for PRESENCE would accept a chain that runs the gate
-    and then three more steps after it, which is the same omission wearing a
-    different shape.
-    """
-    unterminated = sorted(
-        routine
-        for routine, chain in config.routine_skills.items()
-        if not chain or chain[-1] != TERMINAL_ROUTINE_SKILL
-    )
-    if not unterminated:
-        return
-    detail = "; ".join(
-        f"{routine} ends at {config.routine_skills[routine][-1]}"
-        if config.routine_skills[routine]
-        else f"{routine} is empty"
-        for routine in unterminated
-    )
-    raise ConfigError(
-        f"routines: every skill chain must end at {TERMINAL_ROUTINE_SKILL} — {detail}. "
-        "It is the review gate, and a chain that runs it anywhere but last can "
-        "still ship work after it."
-    )
-
-
-def _refuse_absent_chain_skills(config) -> None:
-    """A declared chain naming a skill nobody installed fails at step 4, mid-run.
-
-    By then the claim label is written and the branch exists, so the routine has
-    already taken the issue out of every other routine's reach before discovering
-    it cannot do the work. Refusing at load moves that to the one moment where
-    the answer is a configuration edit rather than a cleanup.
-
-    Only *declared* chains are checked. A shipped default names skills from this
-    template, where tests/test-routine-skills.sh pins their presence; checking it
-    here instead would refuse every command in a checkout that installed the
-    registry without the rest of the harness.
-    """
-    if not config.routine_skills_declared:
-        return
-    # A step refused for its SHAPE is reported separately. Both end the load, but
-    # "not installed" sends a reader to check their install for a step that would
-    # be refused on any machine, however many skills they add.
-    malformed = sorted(
-        {
-            f"{routine}: {skill!r}"
-            for routine, chain in config.routine_skills.items()
-            for skill in chain
-            if not _skill_name(skill)
-        }
-    )
-    if malformed:
-        raise ConfigError(
-            "routines: [routines.skills] names chain steps that are not skill "
-            f"names — {'; '.join(malformed)}. A step is a directory name such as "
-            "`/build`; a path separator or a `..` segment is refused whether or "
-            "not it resolves."
-        )
-    missing = sorted(
-        {
-            f"{routine}: {skill!r}"
-            for routine, chain in config.routine_skills.items()
-            for skill in chain
-            if not skill_on_disk(config.root, skill)
-        }
-    )
-    if not missing:
-        return
-    raise ConfigError(
-        "routines: [routines.skills] names skills that are not installed — "
-        f"{'; '.join(missing)}. Looked in {' and '.join(SKILL_ROOTS)}."
-    )
+        return str(exc)
+    return ""
 
 
 def skill_on_disk(root: str, skill: str) -> bool:
@@ -762,30 +395,6 @@ def _skill_name(skill: str) -> str:
     if not all(ord(character) < 128 for character in name):
         return ""
     return name
-
-
-def _refuse_divergent_label_sets(
-    ranked: Sequence[str], claimed_by: Mapping[str, List[str]]
-) -> None:
-    """The chain's domain and the selector union must be the same set.
-
-    When they drift apart, issues fall into the gap: a label nobody ranks can
-    never win precedence, and a label nobody selects ranks ahead of labels that
-    would have matched.
-    """
-    unranked = sorted(set(claimed_by) - set(ranked))
-    unselected = sorted(set(ranked) - set(claimed_by))
-    if not (unranked or unselected):
-        return
-    parts = []
-    if unranked:
-        parts.append(f"selected but not ranked: {', '.join(unranked)}")
-    if unselected:
-        parts.append(f"ranked but selected by no routine: {', '.join(unselected)}")
-    raise ConfigError(
-        "routines: kind_precedence and [routines.selectors] describe different "
-        f"label sets — {'; '.join(parts)}"
-    )
 
 
 def _run(command, cwd: str, timeout: int = 15) -> Tuple[int, str]:

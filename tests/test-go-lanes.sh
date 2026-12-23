@@ -54,10 +54,27 @@ for tree in $TREES; do
     "GoLanes: $f names the lane block heading"
   assert_prose_contains "$f" "Never checkbox rows" \
     "GoLanes: $f forbids checkbox rows in the lane block"
-  # Both registry commands: the deterministic router for an issue reference, the
-  # catalogue for everything else. The registry wins wherever its fact exists.
-  assert_file_contains "$f" "task-registry.py workflow" \
-    "GoLanes: $f consults the registry for an issue reference"
+  # An issue reference is read with `show` and routed on its labels, then its
+  # text (specs/routine-agnostic.md AC9); the catalogue serves everything else.
+  assert_file_contains "$f" "task-registry.py show '#N'" \
+    "GoLanes: $f reads an issue reference with task-registry show (AC9)"
+  assert_prose_contains "$f" "its \`labels:\` against each lane's \`cues:\` **first**, then its title and body" \
+    "GoLanes: $f matches an issue's labels before its title and body (AC9)"
+  assert_prose_contains "$f" "a \`bug\`-labelled issue titled \"Add a retry\" is \`fix\`" \
+    "GoLanes: $f states the label-beats-text example (AC9)"
+  assert_prose_contains "$f" "Name the matching labels in \`reason:\`" \
+    "GoLanes: $f names the labels in reason: (AC9)"
+  assert_prose_contains "$f" "Unattended: stop non-zero" \
+    "GoLanes: $f stops an unattended run on a closed or unknown issue (AC9)"
+  assert_file_not_matches "$f" 'task-registry workflow' \
+    "GoLanes: $f names no task-registry workflow (AC9)"
+  assert_file_not_matches "$f" 'task-registry\.py workflow' \
+    "GoLanes: $f runs no task-registry workflow (AC9)"
+  assert_file_not_matches "$f" '\[routines\.skills\]' \
+    "GoLanes: $f names no [routines.skills] (AC9)"
+  assert_prose_contains "$f" "uses \`/go #N\` as the prompt and
+says in it that nobody is watching" \
+    "GoLanes: $f says an issue trigger's prompt is /go #N saying nobody is watching (AC6)"
   assert_file_contains "$f" "task-registry.py lanes" \
     "GoLanes: $f reads the lane catalogue through the registry"
   assert_file_contains "$f" "task-registry.py lanes <lane>" \
@@ -163,6 +180,18 @@ lane_wording_sweep "no skill or spec describes /quality-gate as structural, anti
 lane_wording_sweep "the lane tables carry no /debug, /build chain" '/debug`, `/build' specs/lane-catalogue.md specs/go-front-door.md
 assert_file_not_matches specs/workflow-routing.md '^fix *= */debug, */build' \
   "GoLanes: the [routines.skills] example has no fix = /debug, /build line"
+
+# --- AC9: an issue's labels are lane cues ------------------------------------
+# The old selector labels moved into the lanes' cues (D12), so a `bug` label
+# picks `fix` even when the title ("Add a retry") reads like `improve`.
+REG=".agents/skills/task-registry/scripts/task-registry.py"
+for pair in fix:bug fix:tech-debt improve:enhancement improve:documentation plan:design-decision; do
+  lane="${pair%%:*}" label="${pair#*:}"
+  assert_true "GoLanes: the $lane lane's cues carry the $label label (AC9)" -- \
+    bash -c "\"$TEST_PYTHON\" '$REG' lanes '$lane' | grep -E '^  cues:' | grep -qw -- '$label'"
+done
+assert_true "GoLanes: the improve lane's cues carry 'add', so the label is what routes 'Add a retry' to fix (AC9)" -- \
+  bash -c "\"$TEST_PYTHON\" '$REG' lanes improve | grep -E '^  cues:' | grep -qw add"
 
 # --- AC3: no routine host invokes /go ------------------------------------------
 # The routine contract chooses the lane from the label; there is no prompt to

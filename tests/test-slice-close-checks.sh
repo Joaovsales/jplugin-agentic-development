@@ -106,21 +106,15 @@ for f in .agents/skills/task-registry/lanes/improve.md; do
   assert_prose_contains "$f" "each slice closes on a passing test per acceptance criterion" \
     "AC6: $f closes a slice on passing tests"
 done
-IMPROVE_PROMPT=.agents/skills/task-registry/routine-prompts/improve.md
-assert_file_not_matches "$IMPROVE_PROMPT" 'runs through `/tdd`' "AC6: the improve routine prompt drops 'runs through /tdd'"
-assert_prose_contains "$IMPROVE_PROMPT" "slices \`/build\` closes on a passing test per criterion." \
-  "AC6: the improve routine prompt closes a slice on passing tests"
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   assert_file_not_matches "$f" '\bTDD\b' "AC6: $f no longer names TDD as a build phase"
   assert_prose_contains "$f" "slices close on passing tests," \
     "AC6: $f closes a slice on passing tests"
   assert_prose_contains "$f" "declared checks" "AC6: $f still runs the declared checks"
 done
-# Decision 7: the fix lane and the fix routine prompt keep their failing test first.
+# Decision 7: the fix lane keeps its failing test first.
 assert_prose_contains .agents/skills/task-registry/lanes/fix.md "so no fix ships without a failing test" \
   "AC6: the fix lane keeps its failing test first"
-assert_file_contains .agents/skills/task-registry/routine-prompts/fix.md "/tdd" \
-  "AC6: the fix routine prompt still runs the fix through /tdd"
 
 # --- AC7: the self-review runs here, before Slice Close, and can stop the slice
 SELF_REVIEW="$(under_test .agents/skills/build/references/self-review-and-diffstat.md)"

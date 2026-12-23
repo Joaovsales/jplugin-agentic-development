@@ -177,51 +177,37 @@ local_detail_dir = tasks/details
 
 ---
 
-## Unattended routines
+## Unattended runs
 
-Set `exclude_labels = parked, deferred` under `[routines]` in your task-tracking
-configuration to keep issues carrying any listed label out of consumer routines.
-Use commas or indented continuation lines to separate labels. Matching is
-case-insensitive. `select` skips these issues, and `workflow` and `claim` exit 1
-with the matching label. Missing or blank configuration means an empty list.
-Labels in this list are optional matches and can be configured before they exist
-in the tracker. The separate investigation hold still applies.
+A run nobody watches (a scheduled `/sweep` filing what it found) cannot answer
+a prompt, so what a human would answer has to be settled in configuration
+first. The harness decides when and how such a run starts; this file only
+decides what it may write. The checklist:
 
-The routines in `<this skill>/../wrap-up-session/references/routines.md` run with nobody
-watching, so everything a human would answer at a prompt has to be settled in
-configuration first. `task-registry doctor` checks the provider, its
-reachability, and the label policy at a routine's first step and fails loudly
-before a branch exists; the routine checks the rest itself. The checklist:
-
-- **Both write switches**, for a producer (`janitor`, `architect`) to publish the
-  issues it files: `require_write_approval = false` in this file **and**
-  `TASK_REGISTRY_TRUSTED_CONFIG=1` exported in the routine's environment. The
+- **Both write switches**, to publish the issues a run files:
+  `require_write_approval = false` in this file **and**
+  `TASK_REGISTRY_TRUSTED_CONFIG=1` exported in the run's environment. The
   file alone is ignored (see *Troubleshooting* below), because a repository must
   not be able to switch off a safety gate for everyone who clones it. With either
-  missing, a sweep still runs and files local records marked *publication
-  pending*; its PR body names the switch to flip.
-- **An authenticated `gh`** in the routine's environment — the GitHub provider is
+  missing, the run still files local records marked *publication pending*.
+- **An authenticated `gh`** in the run's environment — the GitHub provider is
   `gh`-only, and `gh api user` must succeed with a token that reads and
   writes issues.
-- **Mapped labels pre-existing** in the tracker: every `[labels]` value and every
-  `[routines.selectors]` value, plus the priority labels `now` and `next` that
-  a sweep files with, the `in-progress` claim label, and the configured
-  `needs-investigation` escalation label. A label the tracker
-  lacks is reported and the issue is written without it, unless
+- **Mapped labels pre-existing** in the tracker: every `[labels]` value, plus
+  the priority labels `now` and `next` that a sweep files with. A label the
+  tracker lacks is reported and the issue is written without it, unless
   `allow_label_creation = true`.
-- **`janitor` only: an app that launches** in the routine's environment, because
-  the sweep drives every mapped feature live through the project's `verify-<app>`
-  skill. Missing prerequisites become coverage gaps in the session record, not
-  findings.
 - **`doctor` run once by hand** in the target environment before scheduling,
   so the first unattended run is not the first time the configuration is read.
 
-Deploy selector and claim exclusions before enabling escalation writers. Create
-the configured escalation label as a separate, explicitly authorized tracker
-operation, then run `task-registry selectors` to verify the vocabulary. Ordinary
-sync never creates this policy label. During rollback, disable writers first and
-keep the exclusions in place until humans have cleared every retained hold; do
-not remove labels, comments, or related task records automatically.
+**Obsolete sections.** `[routines]`, `[routines.selectors]` and
+`[routines.skills]` configured issue selection and claiming, which Jplugin no
+longer does (specs/routine-agnostic.md). A file that still carries them loads;
+nothing reads them, and `doctor` prints one line naming those present:
+
+```text
+obsolete:       [routines] — no longer read; delete them
+```
 
 ---
 

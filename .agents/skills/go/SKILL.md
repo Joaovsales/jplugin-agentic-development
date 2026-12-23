@@ -21,12 +21,14 @@ construction. For an ownerless lane the plan handover is honoured as
 `<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover* says.
 
 A **lane** is one markdown file in the task-registry skill's `lanes/` directory
-(specs/lane-catalogue.md). The same file is the routine the scheduler runs on a
-labelled issue and the route this skill picks from a goal: its frontmatter
-carries the cues `/go` matches and the selector labels the registry matches,
-and its numbered steps are what both record. The scheduled router is
-deterministic and wins wherever its fact exists; `/go` fills in only where there
-is no label to read, and no routine host ever invokes it.
+(specs/lane-catalogue.md): its frontmatter carries the cues `/go` matches, an
+issue's labels among them, and its numbered steps are what `/go` records.
+
+**From an issue trigger.** A harness that starts a session on an issue event
+(Claude Code's GitHub issue trigger, for one) uses `/go #N` as the prompt and
+says in it that nobody is watching. That is the whole integration: the harness
+decides when and how the run starts, and `/go #N` routes it like any other
+goal.
 
 ## The Iron Law
 
@@ -35,8 +37,8 @@ Nothing happens before the [ROUTE] line, and /go itself never asks the human a q
 The line makes a misroute visible in the transcript the moment it happens, not
 after the work. Questions belong to the chain skills, which already own them.
 
-Matching is how the line is computed, not an action the law forbids: the two
-registry commands in step 1 each read one fact and change nothing. Everything
+Matching is how the line is computed, not an action the law forbids: the
+registry commands in step 1 each read and change nothing. Everything
 else — reading the code, writing the lane block, invoking a skill — waits for
 the line. A refusal (exit 2 from either command) is printed in place of the
 line: the request was not routed, so there is no route to print.
@@ -46,31 +48,32 @@ line: the request was not routed, so there is no route to print.
 ### 1. Match
 
 **Issue reference first.** If the goal carries `#N` or a tracker URL the
-registry understands, ask the deterministic router before reading the lanes:
+registry understands, read the issue:
 
 ```bash
-python3 <this skill>/../task-registry/scripts/task-registry.py workflow '#N'
+python3 <this skill>/../task-registry/scripts/task-registry.py show '#N'
 ```
 
 | Result | Route |
 |---|---|
-| exit 0, `routine:` names a routine | `lane=<routine>`, `chain=` the registry's chain — its skills, in its order, comma-separated as the `[ROUTE]` format requires. That routine is a lane in the catalogue; proceed into its first skill with `<ref>` = the issue reference. |
-| exit 0, `routine:  none` (no kind label) | Untriaged. Match the rest of the goal text against the lanes; quote the registry's `routine:` line in `reason:`. |
-| exit 1 | Unknown reference, closed issue, or the tracker did not answer. Say so, match the rest of the goal text, quote the reference in `reason:`. |
-| exit 2 | Misconfigured tracker. Refuse the whole request: print the registry's message verbatim and name the configuration file (`task-registry doctor` reports which one resolved). A misconfigured tracker is never routed around. |
+| exit 0, an open `status:` (`open`, `in_progress`, `blocked`) | Match the issue against the lanes below: its `labels:` against each lane's `cues:` **first**, then its title and body. A label match wins over the text, so a `bug`-labelled issue titled "Add a retry" is `fix`. Name the matching labels in `reason:`; `<ref>` is the issue reference. |
+| exit 0, a terminal `status:` (`done`, `cancelled`) | The issue is closed. Unattended: stop non-zero, naming the issue. Attended: say so and route on the goal text alone. |
+| exit 1 | Unknown reference, or the tracker did not answer. Unattended: stop non-zero, naming the reference. Attended: say so, route on the goal text alone, and quote the reference in `reason:`. |
+| exit 2 | Misconfigured tracker. Refuse the request, attended or not: print the registry's message verbatim and name the configuration file (`task-registry doctor` reports which one resolved). A misconfigured tracker is never routed around. |
 
-**Otherwise read the lane catalogue** and pick exactly one lane:
+A run is unattended when its prompt says nobody is watching or its caller
+declares it.
+
+**Then read the lane catalogue** and pick exactly one lane:
 
 ```bash
 python3 <this skill>/../task-registry/scripts/task-registry.py lanes
 ```
 
-It prints one block per lane: the lane's kind, its `cues:` — the goal phrases
-that pick it — its effective chain, and what it ends with. Match the goal
-against the `cues:` lines. A lane with no `cues:` line (`build`, the producers)
-is never picked from a goal; it is reached only through a registry answer.
-`lanes` reads no tracker, so a configuration fault never blocks a question
-about how the code works; it exits 2 only when a broken shipped lane file makes
+It prints one block per lane: its `cues:` — the goal phrases and issue labels
+that pick it — its chain, and what it ends with. Match the goal (or the issue)
+against the `cues:` lines. `lanes` reads no tracker, so a configuration fault
+never blocks a question about how the code works; it exits 2 only when a broken shipped lane file makes
 the catalogue itself unreadable, and that too is printed verbatim and never
 routed around.
 
@@ -100,12 +103,8 @@ python3 <this skill>/../task-registry/scripts/task-registry.py lanes <lane>
 ```
 
 It exits 2, naming the skill, when a chain step is not installed under
-`.agents/skills/` — the one canonical tree, and the same root the registry
-resolves configured chains against. That refusal is printed in place of the route: a missing
-step is found before work starts, not at the step. When the project's
-`[routines.skills]` replaced the shipped chain, the output carries a `note:`
-line and the steps shown are the shipped playbook; the effective chain is the
-one to print.
+`.agents/skills/` — the one canonical tree. That refusal is printed in place of
+the route: a missing step is found before work starts, not at the step.
 
 **Emit the route**, on its own line, before any other action:
 
@@ -113,9 +112,8 @@ one to print.
 [ROUTE] lane=<lane> | chain=<skill, skill, ...> | reason: <one sentence>
 ```
 
-`chain` is the effective chain the `lanes` output printed — the skill steps'
-names, in order. For a registry-routed issue it is the registry's chain
-verbatim; the two never disagree, because both read the same lane.
+`chain` is the chain the `lanes` output printed — the skill steps' names, in
+order.
 
 ### 2. Record
 
@@ -124,8 +122,8 @@ branch slug is the current branch lowercased, every run of characters outside
 `[a-z0-9]` one `-`, as `specs/per-session-task-files.md` § Inputs defines it):
 the heading, one key line, then the
 playbook's numbered steps copied verbatim from the `lanes <lane>` output, with
-`<ref>` replaced by the goal (or the issue reference, when the registry routed
-it):
+`<ref>` replaced by the goal (or the issue reference, when the goal carried
+one):
 
 ```markdown
 ## Lane: investigate — why does the cache entry survive logout
@@ -185,35 +183,32 @@ reply precedes the build prompt, which stays the session's last message.
 
 The lanes live in the task-registry skill, not here, because the registry is
 what both routers already call and it validates every lane at load: the
-filename is the name, a routine lane's chain must end at `/wrap-up-session`,
-every frontmatter key is one of five, and no step may be a checkbox row. The
+filename is the name, every frontmatter key is one the registry knows, and no
+step may be a checkbox row. The
 chain is derived from the steps — a step that opens with a backticked skill is
 a skill step, unless it ends ` — optional` — so there is no second statement of
 it to drift. `tests/test-lane-catalogue.sh` pins the shipped catalogue; this
-skill's own test, `tests/test-go-lanes.sh`, pins that this file consults both
-registry commands and carries no lane table of its own.
-
-Lanes are project-configurable exactly as far as routines are: a project's
-`[routines.skills]` replaces a consumer lane's chain, and `lanes` prints that
-effective chain. Interactive-only lanes ship as written.
+skill's own test, `tests/test-go-lanes.sh`, pins that this file consults the
+registry and carries no lane table of its own. Lanes ship as written; no
+project configuration changes a chain.
 
 ## When NOT to use
 
-- **From a routine host.** `/sweep`, `/yolo`, `/auto-push`, and the scheduled
-  routines choose their lane from a label or a fixed pipeline. There
-  is no prompt to match, and `tests/test-go-lanes.sh` pins that none of them
-  names `/go`.
+- **From a skill with a fixed pipeline.** `/sweep`, `/yolo`, `/auto-push` and
+  `/make-it-simpler --weekly` run their own steps; there is no goal to match,
+  and `tests/test-go-lanes.sh` pins that none of them names `/go`.
 - **When the skill is already obvious.** Typing `/plan` or `/debug` directly is
   unchanged. `/go` is an entry point, not a wrapper the other skills depend on.
 
 ## Integration
 
-- **Calls**: `task-registry workflow` for issue references, `task-registry
+- **Calls**: `task-registry show` for issue references, `task-registry
   lanes` for the catalogue, and whatever skills the chosen lane's steps name
   (`/debug`, `/plan`, `/build`, `/quality-gate`, `/receive-review`,
   `/wrap-up-session`, `/grilling`, `/system-design-planning`, `/how`, `/why`,
   `/checkpoint`).
-- **Called by**: nobody. Interactive entry point only.
+- **Called by**: nobody. A person types it, or a harness's issue trigger uses
+  `/go #N` as its prompt.
 - **Writes**: one lane block per invocation in `tasks/lanes/<branch-slug>.md`,
   one file per branch so two branches never conflict, under every provider. Its
   key line is read by `run_ledger.py record --lane-from`. Reads nothing back from it.

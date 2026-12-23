@@ -1,7 +1,7 @@
 ---
 routine: consumer
 selects: enhancement, documentation
-cues: add, change, support, new behaviour
+cues: enhancement, documentation, add, change, support, new behaviour
 ends: ready PR
 ---
 # Lane: improve

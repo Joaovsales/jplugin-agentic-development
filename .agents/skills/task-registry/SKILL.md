@@ -1,7 +1,7 @@
 ---
 name: task-registry
-description: Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or selecting and claiming the next issue for a routine.
-argument-hint: "[list|retire-index|show <task-reference>|doctor|selectors|select|claim|workflow <task-reference>|lanes [<lane>]|upsert <task-id>|closes <pull-request>]"
+description: Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or listing the lanes /go routes to.
+argument-hint: "[retire-index|show <task-reference>|doctor|lanes [<lane>]|upsert <task-id>|closes <pull-request>]"
 disable-model-invocation: false
 harness: universal
 ---
@@ -70,21 +70,10 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | `retire-index` | `tasks/todo.md` + the issues its rows link | `--apply`: pending records, deletes the file | no |
 | `show` | one task | no | no |
 | `upsert` | one task | `--apply` only | `--apply` (+ approval) |
-| `selectors` | config + provider labels | no | no |
-| `select` | provider | no | no |
-| `claim` | one task | no | `--apply` (+ approval) |
-| `workflow` | one task | no | no |
-| `lanes` | the lane catalogue (+ config, non-strict) | no | no |
+| `lanes` | the lane catalogue | no | no |
 | `closes` | one merged PR + the issues it links | no | close each still-open one (`--apply` + approval) |
 
 Exit codes: `0` success · `1` failure or partial failure · `2` usage error.
-
-`workflow` splits the second code differently, because its caller is a scheduler
-rather than a person: `2` is reserved for a fault a human must edit a file to
-clear — a usage error, a contradictory `[routines]` block, or a selector label
-the tracker does not have. Everything else that yields no routine to start —
-an unknown reference, a closed issue, a tracker that did not answer — exits `1`.
-A nightly wrapper pages on `2` and does not on `1`.
 
 ### Reading open work
 
@@ -123,42 +112,6 @@ could not close — a refused write, a failed `gh` call, a dry run — is named 
 exits `1`, as does a PR that is not merged or that links an issue in another
 repository. The workflow token needs `issues: write`.
 
-`select` catches a merge nobody ran `closes` after: an open issue whose closing
-PR merged is never a candidate, and each one gets a line naming the repair —
-
-```
-stranded:      #155 — #189 merged and left it open; close it with `task-registry closes '#189' --apply --approve`
-```
-
-An issue a human reopened after its PR merged is not stranded and stays
-selectable.
-
-A declared blocker that is not done keeps an issue out too. Each
-`depends-on:` entry, and on GitHub each open native blocked-by link, must
-resolve to a closed task, and one that resolves to nothing is never read as
-done. An open parent (a `parent:` line or a native sub-issue parent) blocks
-nothing, since an epic stays open while its children are worked. An issue with no `depends-on:` whose
-prose names a dependency that is not closed — open, or one the tracker cannot
-resolve (`Parent: #83`, `Depends on #83`, `Blocked by #83`, outside code spans)
-— is held until someone records it as metadata:
-
-```
-blocked:       #93 by #83 — not done yet
-unparsed:      #91 names #83 as a dependency in prose, with no `depends-on:` metadata — record it as `depends-on: #83` or drop the line
-```
-
-### `workflow` — which routine owns one issue
-
-```bash
-python3 <this skill>/scripts/task-registry.py workflow '#42'
-```
-
-Answers the question `select` answers in bulk, for one issue a human names:
-which routine's selector matches it, which skill chain that routine runs, and
-whether anything makes it unrunnable right now. `select_routine` collapses five
-distinct situations into a bare `None`; this command gives each its own sentence,
-so "nobody owns it" and "somebody already claimed it" stop looking alike.
-
 ### `lanes` — every lane, or one lane's playbook
 
 ```bash
@@ -166,28 +119,13 @@ python3 <this skill>/scripts/task-registry.py lanes
 python3 <this skill>/scripts/task-registry.py lanes fix
 ```
 
-A **lane** is one markdown file under `lanes/` — the routine the scheduler runs
-on a labelled issue and the route `/go` picks from a goal are the same
-definition (specs/lane-catalogue.md). The registry derives every routine
-attribute from those files: which lanes are routines, what each selects on,
-which are producers, and what each runs. `workflow` answers with a
-lane's chain; `lanes` prints the whole catalogue so `/go` can match a goal
-against each lane's `cues:` and copy its steps into `tasks/todo.md`.
-The prompt an operator pastes into the scheduler for each routine lives beside
-them, one file per routine under `routine-prompts/` (its `README.md` maps
-routine, tier and cadence).
-
-The chain printed is the **effective** one — the project's `[routines.skills]`
-entry for a consumer lane, the shipped chain otherwise — so `lanes` and
-`workflow` never disagree. `lanes <name>` also checks that every chain skill is
-installed under `.agents/skills/` and exits `2` naming the
-missing one, so a lane is refused before a step is recorded, not at the step.
-
-`lanes` reads no tracker: it selects no provider and loads the configuration
-non-strictly. A configuration that cannot be read still prints the table (routine
-rows carry the shipped chain and the error), `lanes investigate` still exits `0`,
-and only `lanes <routine lane>` exits `2` — the one case where the chain a project
-may have replaced is about to run.
+A **lane** is one markdown file under `lanes/`: the route `/go` picks for a goal
+or an issue (specs/lane-catalogue.md). `lanes` prints the whole catalogue so
+`/go` can match a goal, or an issue's labels, title and body, against each
+lane's `cues:` and copy its steps into the task record. `lanes <name>` also
+checks that every chain skill is installed under `.agents/skills/` and exits `2`
+naming the missing one, so a lane is refused before a step is recorded, not at
+the step. `lanes` reads no tracker and no configuration.
 
 ### `upsert` — record one task, addressed by its ID
 

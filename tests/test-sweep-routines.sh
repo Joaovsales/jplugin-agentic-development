@@ -201,8 +201,9 @@ done
 # ============================================================================
 # AC8 — seven routine prompts, each short and project-agnostic
 # ============================================================================
-declare -A PROMPT_SKILL=([janitor]="/sweep" [architect]="/sweep" [fix]="/debug" [improve]="/plan" [plan]="/plan" [simplify]="/make-it-simpler")
-for name in janitor architect fix improve plan simplify; do
+declare -A PROMPT_SKILL=([janitor]="/sweep" [architect]="/sweep" [simplify]="/make-it-simpler")
+for name in janitor architect simplify; do
+  # fix, improve and plan have no prompt: an issue trigger runs /go #N (specs/routine-agnostic.md).
   p="$PROMPTS/$name.md"
   assert_file_exists "$p" \
     "AC8: routine prompt $name.md exists"
@@ -218,9 +219,7 @@ for name in janitor architect fix improve plan simplify; do
 done
 readme="$PROMPTS/README.md"
 assert_prose_contains "$readme" "Planner" "AC8: the README states the producer tier"
-assert_prose_contains "$readme" "Builder" "AC8: the README states the consumer tier"
 assert_prose_contains "$readme" "weekly" "AC8: the README suggests a producer cadence"
-assert_prose_contains "$readme" "daily" "AC8: the README suggests a consumer cadence"
 assert_prose_contains "$readme" "require_write_approval = false" \
   "AC8: the README checklist names the first write switch"
 assert_prose_contains "$readme" "TASK_REGISTRY_TRUSTED_CONFIG=1" \
@@ -232,6 +231,30 @@ assert_file_contains "$readme" "verify-<app>" \
   "AC8: the README checklist covers janitor's app launch prerequisite"
 assert_file_matches "$readme" '^\| `simplify` \| consumer \| `simplify.md` \| `/make-it-simpler --weekly` \|' \
   "AC8: the README table routes simplify to its prompt and skill"
+
+for name in fix improve plan; do
+  assert_file_absent "$PROMPTS/$name.md" "routine-agnostic AC1: no $name routine prompt -- nothing selects issues"
+done
+
+# specs/routine-agnostic.md AC8: weekly simplify reads its issue the way
+# docs/task-tracking.md § Reading work says and finds last week's PR by title.
+mis=.agents/skills/make-it-simpler/SKILL.md
+assert_file_not_matches "$mis" 'task-registry select' "routine-agnostic AC8: /make-it-simpler names no task-registry select"
+assert_file_not_matches "$mis" 'routine_branch\.py' "routine-agnostic AC8: /make-it-simpler names no routine_branch.py"
+assert_prose_contains "$mis" "§ *Reading work* says, for the project's own repository, with \`labels=simplify&sort=created&direction=asc\`" \
+  "routine-agnostic AC8: the simplify issue is read per § Reading work, oldest first"
+assert_prose_contains "$mis" "Under the local provider there is no issue candidate" \
+  "routine-agnostic AC8: the local provider has no issue candidate"
+assert_prose_contains "$mis" "Work on the branch the run started on" \
+  "routine-agnostic AC8: the run works on the branch it started on"
+assert_prose_contains "$mis" "whose title starts with \`refactor(simplify): week of\`" \
+  "routine-agnostic AC8: the earlier PR is found by its title prefix"
+assert_prose_contains "$mis" "does not already name in a \`Closes #N\` line" \
+  "routine-agnostic AC8: an issue the earlier PR already closes is skipped"
+assert_prose_contains "$mis" "carry its \`Closes #N\` lines into this PR's body, and once this PR is open close it" \
+  "routine-agnostic AC8: the earlier PR's commits and Closes lines carry forward and it is closed"
+assert_prose_contains "$mis" "A scheduled task's prompt is \`/make-it-simpler --weekly\`, and it should say that nobody is watching" \
+  "routine-agnostic AC6: the scheduled prompt is the skill call, saying nobody is watching"
 
 # specs/weekly-simplify.md AC1, AC3: the weekly routine carries no ranking
 # script or reference pages, and the tidy routine left no prompt or lane.
@@ -273,12 +296,12 @@ assert_file_matches README.md '^\| `/sweep' \
   "AC9: README.md's skills table lists /sweep"
 
 # ============================================================================
-# AC10 — configuration.md has the unattended-routines checklist
+# AC10 — configuration.md has the unattended-runs checklist
 # ============================================================================
 CONF=".agents/skills/task-registry/references/configuration.md"
-assert_file_matches "$CONF" '^## Unattended routines' \
-  "AC10: configuration.md has an Unattended routines section"
-unattended="$(awk '/^## Unattended routines/{f=1;next} f&&/^## /{exit} f' "$CONF")"
+assert_file_matches "$CONF" '^## Unattended runs' \
+  "AC10: configuration.md has an Unattended runs section"
+unattended="$(awk '/^## Unattended runs/{f=1;next} f&&/^## /{exit} f' "$CONF")"
 assert_contains "$unattended" "require_write_approval = false" \
   "AC10: the section names the first write switch"
 assert_contains "$unattended" "TASK_REGISTRY_TRUSTED_CONFIG=1" \

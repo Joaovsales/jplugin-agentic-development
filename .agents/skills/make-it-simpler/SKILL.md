@@ -1,6 +1,6 @@
 ---
 name: make-it-simpler
-description: "Review a body of work for missed simplifications and apply them: code worth sharing, dead code, leftovers from earlier attempts, shortcuts taken, slow tests, always-loaded bulk. --weekly is the scheduled simplify routine. Use for 'make it simpler', 'simplify this', 'clean this up', 'dead code', 'dedupe', 'trim'. Not for behavior changes."
+description: "Review a body of work for missed simplifications and apply them: code worth sharing, dead code, leftovers from earlier attempts, shortcuts taken, slow tests, always-loaded bulk. --weekly is the weekly scheduled run. Use for 'make it simpler', 'simplify this', 'clean this up', 'dead code', 'dedupe', 'trim'. Not for behavior changes."
 argument-hint: "[#N | <path> | <a>..<b> | <focus text>] [--weekly]"
 disable-model-invocation: false
 harness: universal
@@ -77,18 +77,18 @@ cut; there is no spec and no plan, because the PR is the proposal.
 
 ## Weekly
 
-The scheduled entry: `<this skill>/../task-registry/routine-prompts/simplify.md`.
+A scheduled task's prompt is `/make-it-simpler --weekly`, and it should say that nobody is watching. The harness decides when the run starts and how it runs; this section is what it does.
 
-1. **Body of work.** Everything merged to the default branch in the last 7 days (`git log --since='7 days ago' --first-parent`), then one pass over the tree's largest costs: the slowest test files, the largest scripts, the always-loaded text. A week that merged nothing reviews the whole tree instead, starting with the areas no earlier weekly PR touched (`git log --first-parent --grep='^refactor(simplify): week of ' --name-only --format=` lists the ones that were; on a shallow clone, `git fetch --unshallow` first). The oldest open `simplify` issue, which `task-registry select --routine simplify` names, is a candidate too; fixed, it gets `Closes #N`.
-2. **One PR at a time.** Create `routine_branch.py format simplify <YYYYMMDD> sweep` from the default branch. When an earlier `routine/simplify/` PR is still open, cherry-pick its commits onto the new branch first, then close it with a comment naming the new PR once that PR is open. One PR stays open, holding every week's unmerged work, and the new branch carries only simplify commits, never a merge of the week's other work.
-3. **Run** steps 1–5 above. Nothing clears the bar → exit 0 with no branch and no PR.
+1. **Body of work.** Everything merged to the default branch in the last 7 days (`git log --since='7 days ago' --first-parent`), then one pass over the tree's largest costs: the slowest test files, the largest scripts, the always-loaded text. A week that merged nothing reviews the whole tree instead, starting with the areas no earlier weekly PR touched (`git log --first-parent --grep='^refactor(simplify): week of ' --name-only --format=` lists the ones that were; on a shallow clone, `git fetch --unshallow` first). The oldest open `simplify` issue is a candidate too: read open issues the way `docs/task-tracking.md` § *Reading work* says, for the project's own repository, with `labels=simplify&sort=created&direction=asc` added to the URL, and take the first one that the earlier PR (step 2) does not already name in a `Closes #N` line. Under the local provider there is no issue candidate. Fixed, it gets `Closes #N`.
+2. **One PR at a time.** Work on the branch the run started on. Find an earlier open PR whose title starts with `refactor(simplify): week of` (`gh api "repos/$R/pulls?state=open&per_page=100" --jq '.[] | select(.title | startswith("refactor(simplify): week of")) | "\(.number) \(.head.ref)"'`). When there is one, cherry-pick its commits onto this branch first, carry its `Closes #N` lines into this PR's body, and once this PR is open close it with a comment naming the new PR. One PR stays open, holding every week's unmerged work, and it carries only simplify commits, never a merge of the week's other work.
+3. **Run** steps 1–5 above. Nothing clears the bar → exit 0 with no commit and no PR. Otherwise `/wrap-up-session` opens the PR: hand it the title `refactor(simplify): week of <YYYY-MM-DD>`, the `Closes #N` lines, and a ready (not draft) PR.
 
-It files no issues and writes no spec and no plan. It reaches the tracker only
-through `/task-registry`. There is no operator: never ask, and stop non-zero
+It files no issues and writes no spec and no plan. It reads the tracker as
+§ *Reading work* says and writes to it only through `/task-registry`. There is no operator: never ask, and stop non-zero
 with one line naming the cause when the suite is red before any edit.
 
 ## Integration
 
-- **Called by**: the `simplify` routine (weekly), the `simplify` lane (`/go`, or an issue labelled `simplify`), the operator.
-- **Calls**: `/task-registry` (with `--weekly`), `/quality-gate`, `/wrap-up-session`.
+- **Called by**: a weekly scheduled task (`--weekly`), the `simplify` lane (`/go`, or an issue labelled `simplify`), the operator.
+- **Calls**: `/quality-gate`, `/wrap-up-session`.
 - **Pairs with**: `/tidy` — the machine-local hygiene checks, run by hand; `/sweep --routine architect` — design debt, filed rather than fixed.

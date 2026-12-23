@@ -56,8 +56,6 @@ design-decision = decision
 ; the GitHub provider reverse-looks-up kind -> first matching label to decide
 ; what to stamp on an issue it publishes, and `task` is the default kind. A
 ; `tech-debt = task` entry therefore labels every published task `tech-debt`.
-; The routine precedence chain does not need these entries -- selection reads
-; [routines.selectors] below, never this map.
 ; `question` is ambiguous between decision and research, so it maps only if you
 ; say which one you mean:
 ; question = research
@@ -67,84 +65,6 @@ design-decision = decision
 [labels.priority]
 now = high
 next = medium
-
-; ---------------------------------------------------------------------------
-; Scheduled routines. A routine selects issues by ONE label axis, runs a named
-; step list, and ends at a pull request a human reviews. See
-; <this skill>/../wrap-up-session/references/routines.md for the full contract.
-[routines]
-; Written before a routine creates its branch; an issue already carrying it is
-; skipped as in-flight. Disjoint selectors stop two DIFFERENT routines claiming
-; one issue — only the claim stops two runs of the SAME routine overlapping. On
-; GitHub the claim is also a 12-hour lease comment, so a dead run's claim lapses.
-claim_label = in-progress
-; Optional GitHub issue-status mirror for claims. Absent or false leaves native
-; issue status untouched; set true only when this repository opts in.
-; mirror_claim_status = true
-
-; Human investigation hold. Every consumer excludes issues carrying this label,
-; even when the claim label is absent. Humans remove it only after re-triage.
-escalation_label = needs-investigation
-
-; Optional case-insensitive exclusion labels, separated by commas or indented
-; continuation lines. A match skips selection and prevents routing and claiming.
-; The default list is empty.
-; exclude_labels = parked, deferred
-
-; First match wins, so an issue with two kind labels resolves deterministically.
-; These are provider LABEL names (the left-hand keys of [labels.kind] above),
-; not canonical kinds. Every label ranked here must be selected by exactly one
-; routine below, and every label a routine selects must be ranked here — the two
-; sets are checked against each other and a mismatch is refused.
-; Upgrading from a release without `simplify`: a project that declares
-; kind_precedence, [routines.selectors] or [routines.skills] adds `simplify`
-; here ahead of `tech-debt`, `simplify = simplify` to the selectors and the
-; simplify chain to the skills — load_config refuses the mismatch until then.
-kind_precedence = bug, design-decision, simplify, tech-debt, enhancement, documentation
-
-; Routine -> the labels it selects. Declared entries REPLACE this default rather
-; than layering over it, so renaming your vocabulary does not leave the English
-; defaults behind as a shadow selector set.
-;
-; `now`/`next` are deliberately absent: priority orders candidates WITHIN a
-; routine's pool and never selects a routine. Selecting on both axes gave two
-; routines a claim on the same issue in a third of all cases.
-[routines.selectors]
-plan = design-decision
-fix = bug, tech-debt
-improve = enhancement, documentation
-simplify = simplify
-
-; Routine -> the ordered skills it runs, once selection has told it WHICH issue.
-; Like [routines.selectors] and unlike [labels.kind], declared entries REPLACE
-; the shipped map wholesale rather than merging per key: a project that reorders
-; one chain and silently inherits three others cannot see, in its own file, which
-; chains it actually chose. So if you declare this section, declare a chain for
-; every routine you select with — a routine left with a selector and no chain is
-; refused, naming it.
-;
-; Three rules, all checked at load rather than at step 4 with the claim label
-; already written:
-;   * every skill named must exist in .agents/skills/
-;   * every chain must END at /wrap-up-session — it is the review gate, and a
-;     chain that runs it anywhere but last can still ship work after it
-;   * the routine names are the lane catalogue's consumer lanes; inventing one
-;     is a new lane file with `routine:` set, not a configuration key
-;
-; Defaults shown, transcribed from the lane catalogue — one file per lane under
-; <this skill>/../task-registry/lanes/, the same files `/go` matches and records
-; from; `task-registry lanes` prints them. tests/test-lane-catalogue.sh pins
-; this block equal to the catalogue. `plan` omits /build and /quality-gate on
-; purpose: it produces a spec and no implementation, so requiring them would
-; write a `skip:` row on every single run.
-[routines.skills]
-plan = /plan, /wrap-up-session
-fix = /debug, /quality-gate, /wrap-up-session
-improve = /plan, /build, /quality-gate, /wrap-up-session
-; Upgrading from a release whose simplify chain ran /plan and /build: a
-; project that declared that chain replaces it with this line, or the lane
-; keeps planning and building after a review that writes no spec.
-simplify = /make-it-simpler, /quality-gate, /wrap-up-session
 
 ; ---------------------------------------------------------------------------
 ; Where `in_progress` and `blocked` come from. They are NEVER inferred from

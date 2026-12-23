@@ -1,6 +1,6 @@
 ---
 name: verify-task-registry
-description: Verify this repository's task-registry CLI through isolated local task creation, reading, and routine selection with retained PTY evidence.
+description: Verify this repository's task-registry CLI through isolated local task creation and reading with retained PTY evidence.
 disable-model-invocation: false
 harness: claude
 ---
@@ -17,7 +17,7 @@ or seed service is needed; Python 3.8+ and util-linux `script -e` are required.
 
 Secondary surfaces: GitHub issues, installer commands, and agent-invoked workflows.
 This local-provider recipe cannot prove GitHub authorization/concurrency, skill
-triggering, a complete routine ending in a PR, or installation. Report criteria
+triggering, a complete unattended run ending in a PR, or installation. Report criteria
 requiring those surfaces as BLOCKED until separately driven with their required
 context. There is no browser surface; VISUAL criteria are BLOCKED with this driver.
 Unit tests and mocked trackers are supplemental evidence, never substitutes.
@@ -95,8 +95,7 @@ A mismatch is BLOCKED; do not drive a different or shared repository to get a pa
 ## Drive and preserve evidence
 
 Execute [record and update](features/record-task.md) for the minimum walkthrough;
-then use [read detail](features/read-task.md) and
-[routine selection](features/routines.md) as the criteria require. Each feature
+then use [read detail](features/read-task.md) as the criteria require. Each feature
 lists entry points separately; record unrun entry points as NOT RUN.
 
 PTY logs combine stdout/stderr; the companion exit file is authoritative. Capture

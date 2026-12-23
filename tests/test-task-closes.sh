@@ -5,9 +5,7 @@
 # keywords (tasks/solutions/bugs/bot-merged-pr-leaves-linked-issue-open.md), so
 # the automation that merged runs this command afterwards: every issue the PR
 # links and left open is closed through the registry's gated close, or named
-# with a non-zero exit. `select` is the backstop for a merge nobody ran it
-# after: an open issue whose closing PR merged is never a candidate, and each
-# one is named with the `closes` line that repairs it.
+# with a non-zero exit.
 #
 # Every case runs the real CLI in-process with `GitHubProvider._run` answered
 # from a canned scenario. That is the seam every gh call crosses, so the argv
@@ -29,10 +27,6 @@ fixture_copy task-registry/task-tracking.md "$F/docs/task-tracking.md"
 # or a verbatim `body`; `issues` maps an issue number to OPEN or
 # CLOSED; `fail` lists issue numbers whose close gh rejects; `unreadable` lists
 # issue numbers gh cannot read (transferred or deleted since the merge).
-# For `select`: `backlog` lists the open issues as [number, labels, linked PR
-# numbers, state_reason]; `pr_states` maps a linked PR number to the state its
-# timeline event carries (a PR missing from it has no readable state);
-# `timeline_fail` makes the timeline read fail.
 cat > "$F/stub/closes_stub.py" <<'EOF'
 import importlib.util
 import json
@@ -42,38 +36,13 @@ import sys
 from registry.providers.base import ProviderError
 from registry.providers.github import GitHubProvider
 
-LABELS = ("needs-investigation", "bug", "enhancement", "design-decision", "simplify",
-          "tech-debt", "documentation", "now", "next", "in-progress")
 HERE = "fixture-owner/fixture-repo"
-
-
-def timeline(issue, entries, pr_states):
-    """Cross-referenced events the way the REST timeline lists them.
-
-    An entry is a PR number in this repository or a [repository, number] pair;
-    the PR's state, merge time, repository and body ride on `source.issue`. A
-    PR absent from `pr_states` carries no state at all.
-    """
-    events = []
-    for entry in entries:
-        repo, number = entry if isinstance(entry, list) else (HERE, entry)
-        state = pr_states.get(str(number))
-        source = {
-            "number": number, "body": f"Closes #{issue}",
-            "repository_url": f"https://api.github.com/repos/{repo}",
-            "pull_request": {"merged_at": "2026-10-02T00:00:00Z" if state == "MERGED" else None},
-        }
-        if state is not None:
-            source["state"] = "open" if state == "OPEN" else "closed"
-        events.append({"event": "cross-referenced", "source": {"type": "issue", "issue": source}})
-    return events
 
 
 def run_cli(cli, scenario, argv):
     calls = []
     prs, issues = scenario.get("prs", {}), scenario.get("issues", {})
     failing, unreadable = set(scenario.get("fail", ())), set(scenario.get("unreadable", ()))
-    backlog, pr_states = scenario.get("backlog", []), scenario.get("pr_states", {})
 
     def answer(command, code, output, check):
         if check and code != 0:
@@ -91,7 +60,6 @@ def run_cli(cli, scenario, argv):
             path = next((arg for arg in command[2:] if not arg.startswith("-") and arg != method), "")
         pull_read = re.fullmatch(rf"repos/{HERE}/pulls/(\d+)", path)
         issue_read = re.fullmatch(rf"repos/{HERE}/issues/(\d+)", path)
-        timeline_read = re.fullmatch(rf"repos/{HERE}/issues/(\d+)/timeline\?.*", path)
         if pull_read:
             number = pull_read.group(1)
             if number not in prs:
@@ -123,28 +91,6 @@ def run_cli(cli, scenario, argv):
                 "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z",
                 "assignees": [],
             }), check)
-        if timeline_read:
-            if scenario.get("timeline_fail"):
-                return answer(command, 1, "HTTP 502: Bad Gateway", check)
-            events = [timeline(issue, links, pr_states) for issue, _, links, _ in backlog
-                      if str(issue) == timeline_read.group(1)]
-            return answer(command, 0, json.dumps(events[0] if events else []), check)
-        if path.startswith(f"repos/{HERE}/labels?"):
-            return answer(command, 0, json.dumps([{"name": name} for name in LABELS]), check)
-        if path.startswith(f"repos/{HERE}/issues?"):
-            # `--include` prints the status line and headers before the body; this
-            # fixture's one page is the whole listing, so it carries no Link header.
-            headers = "HTTP/2.0 200 OK\r\n\r\n" if "--include" in command else ""
-            return answer(command, 0, headers + json.dumps([
-                {
-                    "number": issue, "title": f"Issue {issue}", "body": "", "state": "open",
-                    "state_reason": reason.lower() or None, "labels": [{"name": name} for name in labels],
-                    "html_url": f"https://github.com/{HERE}/issues/{issue}",
-                    "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z",
-                    "assignees": [],
-                }
-                for issue, labels, links, reason in backlog
-            ]), check)
         raise AssertionError("unexpected gh call: " + " ".join(command))
 
     GitHubProvider._run = fake_run
@@ -252,7 +198,7 @@ assert_contains "$out" "call: gh api --method PATCH repos/$HERE/issues/91 --inpu
 assert_not_contains "$out" "call: gh api --method PATCH repos/$HERE/issues/92" "command: an issue already closed is left alone"
 assert_contains "$out" "closes: closed #91" "command: each closed issue gets one line"
 assert_not_contains "$out" "timeline" \
-  "command: closes reads no linked PR state -- a lookup only select needs must not fail the repair"
+  "command: closes reads no issue timeline -- the repair needs only the PR body"
 
 out="$(closes '{"prs":{"140":{"state":"MERGED","closes":[["'$HERE'",92]]}},"issues":{"92":"CLOSED"}}' '#140' --apply --approve)"
 assert_contains "$out" "exit=0" "command: a merge that closed everything exits 0"
@@ -287,51 +233,6 @@ assert_contains "$out" "exit=2" "command: no pull request reference is a usage e
 assert_contains "$out" "requires the merged pull request" "command: the usage error says what is missing"
 assert_not_contains "$out" "call: gh" "command: a usage error reaches no tracker"
 
-# --- select: an issue a merge left open is never a candidate -----------------
-# #155's closing PR merged without closing it (stranded); #120's is still open
-# (in flight); #130's was closed unmerged; #140 was reopened after its PR
-# merged; #160's PR state cannot be read; #10 has no link at all.
-BACKLOG='"backlog":[[155,["bug","now"],[189],""],[120,["bug","now"],[144],""],[130,["bug","next"],[131],""],[140,["bug","next"],[141],"REOPENED"],[160,["bug","next"],[161],""],[10,["bug","next"],[],""],[180,["enhancement","now"],[181],""]]'
-STATES='"pr_states":{"189":"MERGED","144":"OPEN","131":"CLOSED","141":"MERGED"}'
-out="$(registry "{$BACKLOG,$STATES}" select --routine fix)"
-assert_contains "$out" "exit=0" "select: a stranded issue does not fail the routine's pick"
-assert_contains "$out" "stranded:      #155" "select: an open issue whose closing PR merged is named as stranded"
-assert_contains "$out" "task-registry closes '#189' --apply --approve" \
-  "select: the stranded line carries the closes command that repairs it"
-assert_not_contains "$out" "candidate:     155 —" "select: a stranded issue is never the candidate"
-assert_not_contains "$out" "candidate:     120 —" "select: an issue whose closing PR is open stays in flight"
-assert_not_contains "$out" "stranded:      #140" "select: an issue reopened after its PR merged is not stranded"
-assert_not_contains "$out" "stranded:      #120" "select: an open closing PR is in flight, not stranded"
-assert_contains "$out" "remaining:     2 other candidate(s)" \
-  "select: the pool is #130 (PR closed unmerged), #140 (reopened) and #10 -- #160's unreadable PR counts as in flight"
-assert_contains "$out" "call: gh api repos/$HERE/issues/155/timeline?per_page=100&page=1" \
-  "select: a candidate's linked PRs are read from its REST timeline, paged"
-assert_not_contains "$out" "issues/180/timeline" \
-  "select: the timeline is read after the kind filter -- another routine's issue costs nothing"
-assert_contains "$out" "checked:       6 candidate(s) for linked pull requests" \
-  "select: the routine's own pool is what was checked"
-
-out="$(registry '{"backlog":[[155,["bug","now"],[189],""]],"pr_states":{"189":"MERGED"}}' select --routine fix)"
-assert_contains "$out" "exit=0" "select: a pool holding only a stranded issue exits 0"
-assert_contains "$out" "candidate:     none" "select: a pool holding only a stranded issue has no candidate"
-assert_contains "$out" "stranded:      #155" "select: a stranded issue is named even when nothing is claimable"
-
-out="$(registry '{"backlog":[[170,["bug","next"],[["other-owner/other-repo",171]],""]],"pr_states":{"171":"MERGED"}}' select --routine fix)"
-assert_not_contains "$out" "stranded:" \
-  "select: a merged PR in another repository is not stranded -- closes cannot reach it"
-assert_contains "$out" "candidate:     170 —" \
-  "select: an issue whose only closing PR merged elsewhere is not in flight"
-
-out="$(registry '{"backlog":[[10,["bug","next"],[],""]]}' select --routine fix)"
-assert_contains "$out" "candidate:     10 —" "select: an unlinked issue is still a candidate"
-assert_contains "$out" "call: gh api repos/$HERE/issues/10/timeline" \
-  "select: every candidate's timeline is read -- an unlinked issue proves itself clean"
-
-out="$(registry "{$BACKLOG,\"timeline_fail\":true}" select --routine fix)"
-assert_contains "$out" "exit=1" "select: a failed timeline read exits 1"
-assert_contains "$out" "timeline" "select: the failed timeline read is named"
-assert_not_contains "$out" "candidate:" "select: no candidate is offered when linked PR state is unknown"
-
 # --- the skill documents the command ----------------------------------------
 SKILL_MD="${SCRIPTS%/scripts}/SKILL.md"
 assert_file_contains "$SKILL_MD" "closes <pull-request>" \
@@ -340,7 +241,5 @@ assert_file_contains "$SKILL_MD" '| `closes` |' \
   "skill: the command table has a closes row"
 assert_file_contains "$SKILL_MD" '### `closes`' \
   "skill: closes has its own section"
-assert_file_contains "$SKILL_MD" "stranded:" \
-  "skill: select's stranded line is documented"
 
 finish

@@ -102,9 +102,9 @@ assert_file_matches "$CANON" '^### The shared spine' \
   "Contract: the steps every routine shares are stated once, in a spine section"
 
 spine="$(awk '/^### The shared spine/{f=1;next} f&&/^### /{exit} f' "$CANON")"
-assert_contains "$spine" "task-registry select --routine" \
-  "Contract: step 1 names a command that exists, not a capability"
-assert_contains "$spine" "claim label" "Contract: step 2 writes the claim"
+assert_contains "$spine" "task-registry show" \
+  "Contract: step 1 reads the issue with a command that exists"
+assert_not_contains "$spine" "task-registry claim" "Contract: no step claims the issue (specs/routine-agnostic.md D4)"
 assert_contains "$spine" "routine_branch.py format" \
   "Contract: step 3 creates the branch through the shared formatter"
 assert_contains "$spine" "/wrap-up-session" "Contract: the spine reaches /wrap-up-session"
@@ -158,12 +158,8 @@ assert_contains "$crossing" "handed over: build prompt" \
   "AC1: interactive lane lines carry the handed-over marker"
 assert_contains "$crossing" "/build\` § *Who implements a slice* delegates for" \
   "AC1: the crossing section cites /build for the fresh-context dispatch"
-assert_file_contains ".agents/skills/task-registry/routine-prompts/improve.md" \
-  "Crossing the plan handover" \
-  "AC2: the improve routine prompt cites the crossing section"
-assert_file_not_matches ".agents/skills/task-registry/routine-prompts/improve.md" \
-  "confirm the plan yourself" \
-  "AC2: the improve routine prompt no longer says to confirm the plan yourself"
+assert_file_absent ".agents/skills/task-registry/routine-prompts/improve.md" \
+  "AC2: no improve routine prompt -- an issue trigger runs /go #N (specs/routine-agnostic.md)"
 
 # --- producers: the second spine ---------------------------------------------
 for routine in janitor architect workflow; do

@@ -16,6 +16,8 @@
 ### Slice 2/4 — Remove issue selection and claiming
 - [ ] Remove issue selection and claiming — `select`, `selectors`, `claim`, `workflow`, `routines.py`, `lease.py`, the provider claim methods and `[routines]` configuration are gone; `/go #N` matches cues; weekly simplify reads `simplify` issues through § *Reading work*
 
+> Dispatched: attempt 1 · gate base 4f0144aa25bb02ed4655ac0b5d24e56b24029bf9 · 2026-12-23T20:14Z · returned 2026-12-23T20:22Z
+
 ### Slice 3/4 — No routine branches or prompts
 - [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
 

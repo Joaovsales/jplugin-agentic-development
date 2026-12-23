@@ -139,24 +139,6 @@ except ProviderError as exc:
     print("foreign=" + str(exc))
 clean = provider._to_task({"number": 1, "title": "clean", "state": "open", "html_url": ""})
 
-
-def pull(state):
-    return {"event": "cross-referenced", "source": {"type": "issue", "issue": {
-        "number": 9, "state": state, "body": "", "pull_request": {"merged_at": None},
-        "repository_url": "https://api.github.com/repos/owner/repo"}}}
-
-
-def linked(events):
-    provider._json = lambda command, input=None: events
-    task = provider._to_task({"number": 2, "title": "linked", "state": "open",
-                              "html_url": "https://github.com/owner/repo/issues/2"})
-    return (provider.linked_pr_state(task) or {}).get("unresolved_linked_pr", "unknown")
-
-
-print("clean-pr=" + linked([]))
-print("open-pr=" + linked([pull("open")]))
-print("unread-pr=" + linked([pull(None)]))
-print("plain-read=" + clean.extra.get("unresolved_linked_pr", "unset"))
 print("identity=" + clean.extra.get("registry_identity", "stable"))
 EOF
 )"
@@ -164,14 +146,6 @@ assert_contains "$github_reference_out" "own=42" \
   "GitHub: canonical URLs for the configured repository resolve"
 assert_contains "$github_reference_out" "foreign=github: issue URL belongs to other/repo, not owner/repo" \
   "GitHub: a foreign repository URL is refused instead of retargeted"
-assert_contains "$github_reference_out" "clean-pr=false" \
-  "GitHub: an empty timeline explicitly attests no unresolved PR"
-assert_contains "$github_reference_out" "open-pr=true" \
-  "GitHub: an open cross-referencing PR is reported as unresolved"
-assert_contains "$github_reference_out" "unread-pr=true" \
-  "GitHub: a cross-referencing PR whose state is missing counts as unresolved"
-assert_contains "$github_reference_out" "plain-read=unset" \
-  "GitHub: a plain read carries no linked-PR state -- only select's read looks it up"
 assert_contains "$github_reference_out" "identity=provisional-title-slug" \
   "GitHub: an unmanaged issue exposes its provisional identity"
 fi

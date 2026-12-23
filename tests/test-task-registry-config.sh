@@ -135,11 +135,9 @@ EOF
 )"
 assert_contains "$noconf_out" "source=None" "Config: an absent configuration is not an error"
 assert_contains "$noconf_out" "provider=None" "Config: no provider is asserted without configuration"
-# Unchanged by the routine work, deliberately. Routine selection reads
-# [routines.selectors], never this map, and this map is bidirectional: the GitHub
-# provider reverse-looks-up kind -> label to decide what to stamp on a published
-# issue. Adding `tech-debt = task` here labelled every published task `tech-debt`
-# (specs/category-routines.md AC12, and the guard in test-routine-selectors.sh).
+# This map is bidirectional: the GitHub provider reverse-looks-up kind -> label
+# to decide what to stamp on a published issue. Adding `tech-debt = task` here
+# labelled every published task `tech-debt` (specs/category-routines.md AC12).
 assert_contains "$noconf_out" "bug->bug,design-decision->decision,enhancement->feature" \
   "Config: the shipped default mapping matches the repository's existing label vocabulary"
 assert_contains "$noconf_out" "question-default=None" \
@@ -149,7 +147,7 @@ assert_contains "$noconf_out" "question-default=None" \
 F_BADCONF="$(registry_project)"
 write_index "$F_BADCONF"
 printf '# Tracking\n\nno fenced block here\n' > "$F_BADCONF/docs/task-tracking.md"
-badconf_out="$(reg selectors --repo "$F_BADCONF" 2>&1)"
+badconf_out="$(reg show cfg.probe --repo "$F_BADCONF" 2>&1)"
 badconf_code=$?
 assert_eq "1" "$badconf_code" "Config: a configuration file with no ini block exits non-zero"
 assert_contains "$badconf_out" "no \`\`\`ini configuration block found" \
@@ -158,7 +156,7 @@ assert_contains "$badconf_out" "no \`\`\`ini configuration block found" \
 F_UNKPROV="$(registry_project)"
 write_index "$F_UNKPROV"
 printf '# T\n\n```ini\n[tracker]\nprovider = trello\n```\n' > "$F_UNKPROV/docs/task-tracking.md"
-unkprov_out="$(reg selectors --repo "$F_UNKPROV" 2>&1)"
+unkprov_out="$(reg show cfg.probe --repo "$F_UNKPROV" 2>&1)"
 unkprov_code=$?
 assert_eq "1" "$unkprov_code" "Config: an unknown provider exits non-zero"
 assert_contains "$unkprov_out" "unknown provider 'trello'" "Config: the failure names the bad provider"
@@ -229,10 +227,10 @@ assert_contains "$ptrmiss_doctor" "Every command except this one refuses to run 
 assert_contains "$ptrmiss_doctor" "provider:" \
   "Pointer states: the rest of the diagnosis still renders"
 assert_not_contains "$ptrmiss_doctor" "MISCONFIGURED" \
-  "Pointer states: the fault sits on the configuration line, not the routines line"
+  "Pointer states: the fault sits on the configuration line alone"
 assert_false "Pointer states: a broken declaration is distinguishable from no declaration" -- \
   test "$noptr_out" = "$ptrmiss_doctor"
-ptrmiss_rec="$(reg selectors --repo "$F_PTRMISS" 2>&1)"
+ptrmiss_rec="$(reg show cfg.probe --repo "$F_PTRMISS" 2>&1)"
 ptrmiss_rec_code=$?
 assert_eq "1" "$ptrmiss_rec_code" \
   "Pointer states: every command except doctor refuses to run on a broken pointer"
@@ -250,7 +248,7 @@ mkdir -p "$F_PTRPREC/.claude"
 printf '# T\n\n```ini\n[tracker]\nprovider = local\n```\n' > "$F_PTRPREC/docs/tracking.md"
 printf 'Task tracking instructions: docs/missing.md\n' > "$F_PTRPREC/.claude/project.md"
 printf 'Task tracking instructions: docs/tracking.md\n' > "$F_PTRPREC/CLAUDE.md"
-ptrprec_out="$(reg selectors --repo "$F_PTRPREC" 2>&1)"
+ptrprec_out="$(reg show cfg.probe --repo "$F_PTRPREC" 2>&1)"
 ptrprec_code=$?
 assert_eq "1" "$ptrprec_code" \
   "Pointer states: a broken project-owned pointer is not rescued by a later valid one"
@@ -389,47 +387,59 @@ assert_contains "$sel_gh_unauth" "provider:       local" \
 assert_contains "$sel_gh_unauth" "gh is unavailable or unauthenticated" \
   "Selection: the unauthenticated fallback names the cause"
 
-# #124 — a provider selected from the remote must also READ and WRITE through
-# it. `doctor` learned the repository via `gh repo view`; `select`, `claim` and
-# `workflow` reached `_repo()` without that step and refused on the same
-# checkout `doctor` had just called reachable.
-#
-# No configuration file means the DEFAULT claim and escalation labels, so the
-# fixture vocabulary must carry them or the (correct) upstream label check halts
-# before the repository resolution under test is ever exercised.
-add_labels "$F_SEL_GH" in-progress needs-investigation
+# #124 — a provider selected from the remote must also READ through it.
+# `doctor` learned the repository from the remote; `show` must reach `_repo()`
+# the same way and not refuse on the checkout `doctor` just called reachable.
 : > "$F_SEL_GH/gh.log"
-sel_gh_select="$(
+sel_gh_show="$(
   PATH="$F_SEL_GH/bin:$PATH" GH_MOCK_DIR="$F_SEL_GH/ghdata" GH_MOCK_LOG="$F_SEL_GH/gh.log" \
-    reg select --routine fix --repo "$F_SEL_GH" 2>&1
+    reg show '#42' --repo "$F_SEL_GH" 2>&1
 )"
-sel_gh_select_code=$?
-assert_eq "0" "$sel_gh_select_code" \
-  "Selection (#124): select on a remote-resolved github provider exits 0 without a repository line"
-assert_not_contains "$sel_gh_select" "no repository configured" \
-  "Selection (#124): select does not refuse on the repository doctor already resolved"
-# `select` prints the upstream verdict only when it fails, so a passing check is
-# proved from the mock's call log: the label listing named the discovered repo.
-assert_contains "$(cat "$F_SEL_GH/gh.log")" "api repos/fixture-owner/fixture-repo/labels?per_page=100&page=1" \
-  "Selection (#124): the upstream label check ran against the discovered repository"
-assert_contains "$sel_gh_select" "candidate:" \
-  "Selection (#124): select reached the candidate pool"
+assert_not_contains "$sel_gh_show" "no repository configured" \
+  "Selection (#124): show does not refuse on the repository doctor already resolved"
+assert_contains "$(cat "$F_SEL_GH/gh.log")" "repos/fixture-owner/fixture-repo/issues" \
+  "Selection (#124): show read the issue from the discovered repository"
 sel_gh_repo_views="$(grep -c '^repo view' "$F_SEL_GH/gh.log")"
 assert_eq "0" "$sel_gh_repo_views" \
   "Selection (#124, AC1): the repository is parsed from the remote -- gh repo view is GraphQL and never runs"
-
-sel_gh_workflow="$(
-  PATH="$F_SEL_GH/bin:$PATH" GH_MOCK_DIR="$F_SEL_GH/ghdata" GH_MOCK_LOG="$F_SEL_GH/gh.log" \
-    reg workflow '#42' --repo "$F_SEL_GH" 2>&1
-)"
-sel_gh_workflow_code=$?
-assert_eq "0" "$sel_gh_workflow_code" \
-  "Selection (#124): workflow on a remote-resolved github provider exits 0"
-assert_not_contains "$sel_gh_workflow" "no repository configured" \
-  "Selection (#124): workflow does not refuse on the repository doctor already resolved"
 else
   skip "Selection: Python runs the host's gh, not the mock (#129) — the github selection rows did not run"
 fi
+fi
+end_case
+
+# --- 5. Obsolete [routines] sections (specs/routine-agnostic.md AC2) ----------
+#
+# Issue selection and claiming are gone, so nothing reads the [routines]
+# sections. A project that still carries them keeps working: the file loads,
+# and doctor names exactly the sections present, in file order, on one line.
+if begin_case "5. Obsolete routines sections"; then
+F_OBS="$(registry_project)"
+write_index "$F_OBS"
+printf '# T\n\n```ini\n[tracker]\nprovider = local\n\n[routines]\nclaim_label = in-progress\nkind_precedence = bug\n\n[routines.selectors]\nfix = bug\n\n[routines.skills]\nfix = debug\n```\n' \
+  > "$F_OBS/docs/task-tracking.md"
+obs_out="$(reg doctor --repo "$F_OBS" 2>&1)"
+assert_eq "0" "$?" "Obsolete: a configuration carrying all three sections loads and doctor exits 0"
+assert_eq "1" "$(printf '%s\n' "$obs_out" | grep -c '^obsolete:')" "Obsolete: doctor prints one obsolete: line"
+assert_contains "$obs_out" "obsolete:       [routines], [routines.selectors], [routines.skills] — no longer read; delete them" \
+  "Obsolete: the line names exactly the sections present"
+assert_not_contains "$obs_out" "routines:" "Obsolete: doctor has no routines: line"
+assert_contains "$(reg show cfg.probe --repo "$F_OBS" 2>&1)" "no task with reference 'cfg.probe'" \
+  "Obsolete: other commands still load the file and reach the lookup"
+
+F_OBS1="$(registry_project)"
+write_index "$F_OBS1"
+printf '# T\n\n```ini\n[tracker]\nprovider = local\n\n[routines]\nclaim_label = in-progress\n```\n' \
+  > "$F_OBS1/docs/task-tracking.md"
+obs1_out="$(reg doctor --repo "$F_OBS1" 2>&1)"
+assert_contains "$obs1_out" "obsolete:       [routines] — no longer read; delete them" \
+  "Obsolete: a file with only [routines] names only it"
+
+for doc in docs/task-tracking.md .agents/skills/task-registry/templates/task-tracking.md \
+           .agents/skills/task-registry/references/configuration.md; do
+  assert_eq "" "$(grep -nE '^\[routines|^(claim_label|kind_precedence|mirror_claim_status|exclude_labels)[[:space:]]*=' "$_LIB_REPO/$doc" || true)" \
+    "Obsolete: $doc carries no [routines] section or key"
+done
 fi
 end_case
 

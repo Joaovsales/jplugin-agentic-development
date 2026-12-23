@@ -3,8 +3,7 @@
 One file per routine in `<jplugin root>/skills/wrap-up-session/references/routines.md`. Each is the **entire** prompt an
 unattended routine runs — copy it into the scheduler verbatim. The prompt names
 the routine and the one skill that carries its logic; it is project-agnostic.
-Producer skills run inline. A consumer's `/debug` and `/build` dispatch
-sub-agents where the harness offers them and run inline where it does not.
+Producer skills run inline.
 
 ## Which prompt, which tier, how often
 
@@ -13,18 +12,14 @@ sub-agents where the harness offers them and run inline where it does not.
 | `janitor` | producer | `janitor.md` | `/sweep --routine janitor` | Planner | weekly |
 | `architect` | producer | `architect.md` | `/sweep --routine architect` | Planner | weekly |
 | `workflow` | producer | `workflow.md` | `/sweep --routine workflow` | Planner | weekly, after a manual run |
-| `fix` | consumer | `fix.md` | `/debug #N` | Builder | daily |
-| `improve` | consumer | `improve.md` | `/plan` from `task-registry show <N>`, then `/build` | Builder | daily |
-| `plan` | consumer | `plan.md` | `/plan` from `task-registry show <N>` | Planner | daily |
 | `simplify` | consumer | `simplify.md` | `/make-it-simpler --weekly` | Planner | weekly |
 
 Producers run on the **Planner** tier because verification and design review are
-judgement; consumers `fix` and `improve` run on the **Builder** tier because the
-issue body already carries the reproduction and the proposed fix. `simplify`
+judgement. `simplify`
 reviews a week of merges rather than one issue, so it runs on **Planner**: what
 to share, delete or leave is the same judgement a producer makes. Cadence is the
-operator's — weekly for producers so consumers have a week of daily runs to drain
-what they filed.
+operator's. An issue is picked up by the harness's own issue trigger, not by a prompt
+here.
 
 ## Environment checklist
 
@@ -41,9 +36,7 @@ Configure once per project:
 - **An authenticated `gh`** — the GitHub provider is `gh`-only. `gh api user`
   must succeed in the routine's environment, with a token that can read and
   write issues.
-- **Mapped labels pre-existing** — every label in `[labels]` and every routine
-  selector (`bug`, `tech-debt`, `enhancement`, `documentation`,
-  `design-decision`, `simplify`, `now`, `next`, `in-progress`) must
+- **Mapped labels pre-existing** — every label in `[labels]` must
   exist in the tracker unless `allow_label_creation = true`. A missing label is
   reported, and the issue is written without it.
 - **`janitor` only: an app that launches here.** The routine drives every mapped
@@ -62,5 +55,5 @@ Configure once per project:
 - **`task-registry doctor` green** in that environment, once, by hand, before
   scheduling anything.
 
-The same checklist is the *Unattended routines* section of
+The same checklist is the *Unattended runs* section of
 `<jplugin root>/skills/task-registry/references/configuration.md`.

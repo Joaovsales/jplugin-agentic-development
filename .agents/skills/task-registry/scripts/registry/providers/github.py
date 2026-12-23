@@ -24,8 +24,7 @@ import json
 import re
 import subprocess
 import urllib.parse
-from datetime import datetime, timezone
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..config import GH_AUTH_PROBE, github_remote
 from ..model import (
@@ -40,7 +39,6 @@ from ..model import (
     task_from_metadata,
     upsert_metadata_block,
 )
-from ..lease import LEASE, UNRECORDED, Lease, lease_marker, parse_marker, parse_time
 from ..redaction import redactor_for
 from .base import (
     Capabilities,
@@ -54,18 +52,6 @@ from .base import (
     preserve_labels,
 )
 
-#: An issue's timeline is read this far for its cross-referencing pull
-#: requests. Past it the linked-PR state is unknown and `select` refuses: a
-#: timeline this long is pathological, and guessing re-picks work under review.
-TIMELINE_LIMIT = 300
-#: An issue's comments since the lease window opened are read this far. Past
-#: it the holder is unknown, and `claim` and `select` refuse rather than guess.
-LEASE_COMMENT_LIMIT = 300
-#: Who may hold a lease: an account with write-level standing on the
-#: repository. Anyone can comment on a public issue, and a stranger's marker
-#: must not hold one. GitHub reports this on every comment, so no identity
-#: lookup is needed, which a workflow's GITHUB_TOKEN could not make anyway.
-LEASE_AUTHORS = ("OWNER", "MEMBER", "COLLABORATOR")
 #: GitHub's closing keywords, and the one reference each binds to (#123):
 #: `Closes #1, #2` closes only #1. A reference is `#N`, `owner/repo#N` or an
 #: issue URL; an optional colon may follow the keyword. Code spans are skipped.
@@ -94,7 +80,6 @@ API_ISSUE_URL_RE = re.compile(r"^https://api\.github\.com/repos/([\w.-]+/[\w.-]+
 #: Same reasoning for the label vocabulary. It backs a pass/fail gate now, so a
 #: silently truncated read would report existing labels as missing.
 LABEL_LIST_LIMIT = 1000
-GITHUB_API_VERSION = "2026-03-10"
 #: GitHub issue references are numbers. Enforced before a reference reaches argv,
 #: so a crafted index row cannot smuggle a second flag into a `gh` invocation.
 REF_RE = re.compile(r"^[0-9]+$")
@@ -159,55 +144,6 @@ class GitHubProvider(TrackerProvider):
     # -------------------------------------------------------------------- reads
     def list_tasks(self) -> List[Task]:
         return [self._to_task(issue) for issue in self._list_issues()]
-
-    def linked_pr_state(self, task: Task) -> Optional[Dict[str, str]]:
-        """The task's cross-referencing pull requests, read off its REST timeline.
-
-        Only `cross-referenced` events whose source is a pull request count; an
-        issue that mentions the task counts for nothing. Any open pull request,
-        here or elsewhere, leaves the task in flight -- a PR that merely
-        mentions it over-excludes, which is the chosen side of the error. With
-        none open, the first pull request of this repository that merged with
-        a closing keyword naming the task strands it (#146), unless a human has
-        reopened the task since. A pull request whose state is missing counts
-        as open; a timeline past TIMELINE_LIMIT answers None.
-        """
-        if task.external is None:
-            return {}
-        number = self._number(task.external)
-        events, complete = self._paged(f"issues/{number}/timeline", TIMELINE_LIMIT)
-        if not complete:
-            return None
-        pulls = [
-            event["source"]["issue"]
-            for event in events
-            if event.get("event") == "cross-referenced"
-            and "pull_request" in ((event.get("source") or {}).get("issue") or {})
-        ]
-        if any((pull.get("state") or "").lower() != "closed" for pull in pulls):
-            return {"unresolved_linked_pr": "true"}
-        state = {"unresolved_linked_pr": "false"}
-        if task.extra.get("state_reason") == "reopened":
-            return state
-        for pull in pulls:
-            if (pull.get("pull_request") or {}).get("merged_at") and self._closes_here(pull, number):
-                state["merged_linked_pr"] = f"#{pull.get('number')}"
-                break
-        return state
-
-    def _closes_here(self, pull: Dict, number: str) -> bool:
-        """Is this a pull request of THIS repository whose body closes issue `number`?
-
-        `closes` cannot reach a merge in another repository, so one there never
-        strands an issue here -- it only ever excludes while open.
-        """
-        repository = (pull.get("repository_url") or "").rsplit("/repos/", 1)[-1].lower()
-        if repository != self._repo().lower():
-            return False
-        return any(
-            repo in ("", repository) and issue == number
-            for repo, issue in closing_references_in(pull.get("body") or "")
-        )
 
     def _list_issues(self) -> List[Dict]:
         """Every issue in the repository; pull requests dropped, anything partial refused.
@@ -390,12 +326,8 @@ class GitHubProvider(TrackerProvider):
     def update_task(self, task: Task) -> Task:
         return self._update_task(task)
 
-    def claim_task(self, task: Task, validate_labels: Callable[[Sequence[str]], None]) -> Task:
-        return self._update_task(task, validate_labels=validate_labels)
-
     def _update_task(
-        self, task: Task, *, validate_labels: Optional[Callable[[Sequence[str]], None]] = None,
-        parent: Optional[str] = None,
+        self, task: Task, *, parent: Optional[str] = None,
     ) -> Task:
         if task.external is None:
             raise ProviderError(f"github: cannot update {task.id} — it has no issue reference")
@@ -403,8 +335,6 @@ class GitHubProvider(TrackerProvider):
         number = self._number(task.external)
         current = self._json(["gh", "api", self._path("issues", number)])
         existing_labels = [label["name"] for label in current.get("labels", [])]
-        if validate_labels is not None:
-            validate_labels(existing_labels)
         body = current.get("body") or ""
         written = _written_links(task, body)
         if parent is not None:
@@ -429,218 +359,6 @@ class GitHubProvider(TrackerProvider):
                 f"{', '.join(additions)} failed — {_unprefixed(exc)}"
             ) from exc
         return task
-
-    def add_labels(self, task: Task, labels: Sequence[str]) -> None:
-        if task.external is None:
-            raise ProviderError(f"github: cannot label {task.id} — it has no issue reference")
-        requested = tuple(label.strip() for label in labels)
-        if not requested or any(not label for label in requested):
-            raise ProviderError("github: additive labels must be nonblank")
-        self.gate.authorize(f"add labels to issue #{task.external.id}", self.name)
-        known = {label.casefold(): label for label in self.known_labels() or ()}
-        missing = [label for label in requested if label.casefold() not in known]
-        if missing:
-            raise ProviderError("github: cannot add unknown label(s): " + ", ".join(missing))
-        present = {label.casefold() for label in task.labels}
-        additions = list(add_unique_labels(
-            (), (known[label.casefold()] for label in requested if label.casefold() not in present)
-        ))
-        if not additions:
-            return
-        self._add_issue_labels(self._number(task.external), additions)
-
-    claim_leases_supported = True
-    #: The REST issue listing lagged an issue filed seconds earlier (#561).
-    listing_settle_seconds = 3
-
-    def claim_leases(self, task: Task, claim_label: str) -> List[Lease]:
-        """The leases on an issue: its lease comments, else when the label went on.
-
-        Only comments from the last lease window are read (`since`), and only
-        those by a LEASE_AUTHORS account count.
-        An issue with the claim label and no lease comment carries an unrecorded
-        claim, which starts at the label's latest `labeled` timeline event; one
-        whose event is not on the timeline holds nothing.
-        """
-        if task.external is None:
-            raise ProviderError(f"github: cannot read leases for {task.id} — no issue reference")
-        number = self._number(task.external)
-        host = self._comment_host(task)
-        since = (datetime.now(timezone.utc) - LEASE).strftime("%Y-%m-%dT%H:%M:%SZ")
-        comments, complete = self._paged(
-            f"issues/{number}/comments", LEASE_COMMENT_LIMIT, f"since={since}",
-            hostname=host, reject_blank=True,
-        )
-        if not complete:
-            raise ProviderError(
-                f"github: issue #{number} has more than {LEASE_COMMENT_LIMIT} comments, "
-                "so its claim leases cannot all be read"
-            )
-        leases = []
-        for comment in comments:
-            claimant = parse_marker(comment.get("body") if isinstance(comment.get("body"), str) else "")
-            at = parse_time(comment.get("created_at"))
-            if claimant and at and comment.get("author_association") in LEASE_AUTHORS:
-                order = comment.get("id") if isinstance(comment.get("id"), int) else 0
-                leases.append(Lease(claimant, at, order))
-        if leases or not has_label(task.labels, claim_label):
-            return leases
-        events, complete = self._paged(f"issues/{number}/timeline", TIMELINE_LIMIT)
-        if not complete:
-            raise ProviderError(
-                f"github: issue #{number}'s timeline is past {TIMELINE_LIMIT} events, "
-                "so when its claim label went on cannot be read"
-            )
-        applied = [
-            parse_time(event.get("created_at"))
-            for event in events
-            if event.get("event") == "labeled"
-            and ((event.get("label") or {}).get("name") or "").casefold() == claim_label.casefold()
-        ]
-        applied = [at for at in applied if at]
-        return [Lease(UNRECORDED, max(applied))] if applied else []
-
-    def write_claim_lease(self, task: Task, claimant: str) -> None:
-        if task.external is None:
-            raise ProviderError(f"github: cannot claim {task.id} — it has no issue reference")
-        number = self._number(task.external)
-        self.gate.authorize(f"record a claim lease on issue #{number}", self.name)
-        hours = int(LEASE.total_seconds() // 3600)
-        self._write("POST", self._path("issues", number, "comments"), hostname=self._comment_host(task), payload={"body": (
-            f"{lease_marker(claimant)}\n"
-            f"Claimed by routine run `{claimant}`. Routines skip this issue for {hours} hours "
-            "after this comment, and for as long as a pull request for it is open."
-        )})
-
-    @staticmethod
-    def _comment_host(task: Task) -> Optional[str]:
-        """github.com for an issue there, bound explicitly as run attribution binds it; else gh's own host."""
-        url = task.external.url if task.external and isinstance(task.external.url, str) else ""
-        try:
-            netloc = urllib.parse.urlsplit(url).netloc.casefold()
-        except ValueError:
-            return None
-        return "github.com" if netloc == "github.com" else None
-
-    def claim_issue_is_closed(self, task: Task) -> bool:
-        """Interpret the GitHub adapter's validated native issue state."""
-        return task.extra.get("github_issue_state") == "closed"
-
-    def sync_claim_status(self, task: Task) -> Tuple[str, bool]:
-        """Return status outcome and whether the fresh issue read found it closed."""
-        if task.external is None:
-            raise ProviderError(f"github: cannot update status for {task.id} — no issue reference")
-        number = self._number(task.external)
-        version_header = f"X-GitHub-Api-Version: {GITHUB_API_VERSION}"
-        current = self._json([
-            "gh", "api", "--header", version_header, self._path("issues", number)
-        ])
-        if not isinstance(current, dict):
-            raise ProviderError("github: malformed issue response during native status read")
-        state = current.get("state")
-        if not isinstance(state, str) or state.casefold() not in {"open", "closed"}:
-            raise ProviderError("github: malformed issue state during native status read")
-        state = state.casefold()
-        if state != "open":
-            return "native status skipped (issue is not open)", state == "closed"
-
-        status = _native_status_name(
-            current, "github: malformed native issue status response"
-        )
-        if status.casefold() == "in progress":
-            result = "status already In progress"
-        elif not status or status.casefold() in {"backlog", "todo"}:
-            self.gate.authorize(f"set In progress status on issue #{number}", self.name)
-            # GitHub documents conditional headers for safe reads, not PATCH. This
-            # fresh state/status read narrows but cannot eliminate a concurrent
-            # transition before the write.
-            response = self._write(
-                "PATCH", self._path("issues", number), {"status": "In progress"},
-                headers=(version_header,),
-            )
-            if not isinstance(response, dict):
-                raise ProviderError("github: malformed native status update response")
-            confirmed = _native_status_name(
-                response, "github: malformed native status update response"
-            )
-            if not confirmed:
-                result = "status skipped (GitHub issue statuses unavailable for this repository)"
-            elif confirmed.casefold() == "in progress":
-                result = "status set to In progress"
-            else:
-                result = f"status left at {confirmed} after concurrent or unsupported update"
-        else:
-            result = f"status preserved ({status})"
-
-        return result, False
-
-    def add_claim_attribution(self, task: Task, run_url: str) -> str:
-        """Add one authenticated, run-scoped Actions link without reading issue status."""
-        if task.external is None:
-            return "attribution skipped (issue reference unavailable)"
-        try:
-            number = self._number(task.external)
-        except ProviderError as exc:
-            return f"attribution skipped (issue reference could not be verified: {_unprefixed(exc)})"
-        if not isinstance(task.external.url, str):
-            return "attribution skipped (provider host or repository could not be verified)"
-        try:
-            target = urllib.parse.urlsplit(task.external.url)
-            run = urllib.parse.urlsplit(run_url)
-        except ValueError:
-            return "attribution skipped (provider host or repository could not be verified)"
-        expected_issue_path = f"/{self._repo()}/issues/{number}".casefold()
-        expected_run_path = f"/{self._repo()}/actions/runs/".casefold()
-        if (target.scheme != "https" or target.netloc.casefold() != "github.com"
-                or target.path.rstrip("/").casefold() != expected_issue_path
-                or run.scheme != "https" or run.netloc.casefold() != "github.com"
-                or run.query or run.fragment
-                or not re.fullmatch(re.escape(expected_run_path) + r"[0-9]+", run.path.casefold())):
-            return "attribution skipped (provider host or repository could not be verified)"
-        hostname = "github.com"
-        try:
-            comments, complete = self._paged(
-                f"issues/{number}/comments", 300, hostname=hostname, reject_blank=True
-            )
-        except ProviderError as exc:
-            return f"attribution skipped (comment history unavailable: {_unprefixed(exc)})"
-        if not complete:
-            return "attribution skipped (comment history exceeds safe lookup limit)"
-        if not all(isinstance(entry.get("body"), str) for entry in comments):
-            return "attribution skipped (comment body could not be verified)"
-        run_id = run.path.rsplit("/", 1)[-1]
-        marker = f"<!-- task-registry:claim run={run_id} -->"
-        run_url_line = f"Claimed via GitHub Actions: {run_url}"
-        expected_body = f"{marker}\n{run_url_line}"
-        matching_comments = [
-            entry for entry in comments
-            if marker in entry["body"].splitlines()
-            and run_url_line in entry["body"].splitlines()
-        ]
-        try:
-            identity = self._json(["gh", "api", "--hostname", hostname, "user"])
-        except ProviderError as exc:
-            return f"attribution skipped (authenticated author unavailable: {_unprefixed(exc)})"
-        login = identity.get("login") if isinstance(identity, dict) else None
-        if not isinstance(login, str) or not login:
-            return "attribution skipped (authenticated author unavailable)"
-        for entry in matching_comments:
-            author = entry.get("user")
-            if not isinstance(author, dict):
-                return "attribution skipped (comment authorship could not be verified)"
-            author_login = author.get("login")
-            if not isinstance(author_login, str) or not author_login:
-                return "attribution skipped (comment authorship could not be verified)"
-            if author_login.casefold() == login.casefold():
-                return "run comment already present from authenticated user"
-        try:
-            self.gate.authorize(f"comment on issue #{number} for claim", self.name)
-            self._write("POST", self._path("issues", number, "comments"), {
-                "body": expected_body
-            }, hostname=hostname)
-        except ProviderError as exc:
-            return f"attribution failed ({_unprefixed(exc)})"
-        return "comment added"
 
     def close_task(self, task: Task, resolution: str = "done") -> Task:
         if task.external is None:
@@ -707,9 +425,6 @@ class GitHubProvider(TrackerProvider):
         number = str(issue.get("number", ""))
         ref = ExternalRef("github", number, issue.get("html_url", ""))
         self._note_block_state(number, issue.get("body") or "")
-        extra: Dict[str, str] = {"github_issue_state": state}
-        if issue.get("state_reason"):
-            extra["state_reason"] = issue["state_reason"]
         task = task_from_metadata(
             title=issue.get("title", "") or f"issue #{number}",
             body=issue.get("body", "") or "",
@@ -722,7 +437,6 @@ class GitHubProvider(TrackerProvider):
             area=self._area_for(labels),
             created_at=issue.get("created_at"),
             updated_at=issue.get("updated_at"),
-            extra=extra,
         )
         return self._with_native_links(task, issue, number)
 
@@ -908,7 +622,7 @@ class GitHubProvider(TrackerProvider):
         return tuple(implied)
 
     def known_labels(self) -> Optional[Sequence[str]]:
-        """GitHub can enumerate its vocabulary, so the selector check is real here.
+        """The repository's label vocabulary, which decides which labels a write may add.
 
         GitHub always has a label vocabulary, so this never returns None. A listing
         that FAILS raises instead: "gh could not answer" and "this tracker has no
@@ -924,20 +638,15 @@ class GitHubProvider(TrackerProvider):
             raise
         if not complete:
             # Reaching the cap exactly is indistinguishable from "there were more",
-            # and a partial vocabulary makes the selector check report labels as
-            # missing that exist -- a loud halt on a label the operator can see.
+            # and a partial vocabulary would drop labels that exist from a write.
             raise ProviderError(
                 f"github: label listing hit its {LABEL_LIST_LIMIT}-label cap, so the "
-                "vocabulary is partial and the selector check would be wrong"
+                "vocabulary is partial"
             )
         if any(not isinstance(entry.get("name"), str) for entry in payload):
             raise ProviderError("github: label listing contained a malformed label entry")
         self._known_labels = tuple(entry["name"] for entry in payload)
         return self._known_labels
-
-    def linked_pr_exclusion_available(self) -> Optional[bool]:
-        """True: GitHub has pull requests, and `linked_pr_state` reads each candidate's."""
-        return True
 
     # ------------------------------------------------------------- gh plumbing
     def _number(self, ref: ExternalRef) -> str:
@@ -963,10 +672,7 @@ class GitHubProvider(TrackerProvider):
         """A REST path under this repository: `repos/<owner>/<name>/<parts...>`."""
         return "/".join(["repos", self._repo(), *parts])
 
-    def _paged(
-        self, route: str, cap: int, *params: str, hostname: Optional[str] = None,
-        reject_blank: bool = False,
-    ) -> Tuple[List[Dict], bool]:
+    def _paged(self, route: str, cap: int, *params: str) -> Tuple[List[Dict], bool]:
         """A REST list read `PAGE_SIZE` at a time, and whether it was complete.
 
         Paging stops at the first short page or at `cap` entries. Reaching the
@@ -976,11 +682,7 @@ class GitHubProvider(TrackerProvider):
         entries: List[Dict] = []
         for page in range(1, cap // PAGE_SIZE + 1):
             query = "&".join([*params, f"per_page={PAGE_SIZE}", f"page={page}"])
-            command = ["gh", "api"]
-            if hostname:
-                command.extend(("--hostname", hostname))
-            command.append(self._path(f"{route}?{query}"))
-            batch = self._json(command, reject_blank=True) if reject_blank else self._json(command)
+            batch = self._json(["gh", "api", self._path(f"{route}?{query}")])
             if not isinstance(batch, list):
                 raise ProviderError(f"github: {route} page {page} did not return a JSON array")
             if any(not isinstance(entry, dict) for entry in batch):
@@ -990,18 +692,11 @@ class GitHubProvider(TrackerProvider):
                 return entries, True
         return entries, False
 
-    def _write(
-        self, method: str, path: str, payload: Dict, headers: Sequence[str] = (),
-        hostname: Optional[str] = None,
-    ):
+    def _write(self, method: str, path: str, payload: Dict):
         """One REST write. The JSON payload travels on stdin through `--input -`,
         never as `-f` fields: argv is capped near 32K on Windows and issue
         bodies reach 64K, and `labels` is a list."""
         command = ["gh", "api", "--method", method, path, "--input", "-"]
-        if hostname:
-            command.extend(("--hostname", hostname))
-        for header in headers:
-            command.extend(("--header", header))
         return self._json(command, input=json.dumps(payload))
 
     def _add_issue_labels(self, number: str, labels: Sequence[str]) -> None:
@@ -1013,9 +708,9 @@ class GitHubProvider(TrackerProvider):
 
         Provider selection already chose GitHub because the checkout has a remote,
         so a missing `repository =` line is the ordinary case, not a fault. The
-        lookup lives here rather than in `discover()` alone so that `select`,
-        `claim` and `workflow` — which never run `discover()` — resolve the same
-        repository `doctor` reports reachable (#124).
+        lookup lives here rather than in `discover()` alone so that `show` and
+        `closes`, which never run `discover()`, resolve the same repository
+        `doctor` reports reachable (#124).
         """
         if self.repository:
             return self.repository
@@ -1054,11 +749,9 @@ class GitHubProvider(TrackerProvider):
             )
         return completed.returncode, output
 
-    def _json(self, command: Sequence[str], input: Optional[str] = None, reject_blank: bool = False):
+    def _json(self, command: Sequence[str], input: Optional[str] = None):
         _, output = self._run(command, input=input)
         payload = output[output.find("[") :] if output.lstrip().startswith("[") else output
-        if reject_blank and not payload.strip():
-            raise ProviderError("github: gh returned blank JSON output")
         try:
             return json.loads(payload.strip() or "[]")
         except json.JSONDecodeError as exc:
@@ -1066,19 +759,6 @@ class GitHubProvider(TrackerProvider):
                 f"github: could not parse gh JSON output — {exc}; got: "
                 f"{self.redact(output.strip()[:200])}"
             ) from exc
-
-
-def _native_status_name(issue: Dict, error: str) -> str:
-    """Decode an optional native status, rejecting malformed present values."""
-    status = issue.get("status")
-    if status is None:
-        return ""
-    if not isinstance(status, dict):
-        raise ProviderError(error)
-    name = status.get("name")
-    if not isinstance(name, str) or not name.strip():
-        raise ProviderError(error)
-    return name.strip()
 
 
 _LINK_ELEMENT = r'<[^>]*>(?:\s*;\s*[\w*-]+(?:\s*=\s*(?:"[^"]*"|[^\s,;"]+))?)*'
