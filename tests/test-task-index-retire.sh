@@ -11,7 +11,7 @@ PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
 R="$(fixture_repo)"
 mkdir -p "$R/docs" "$R/tasks/details" "$R/bin" "$R/ghdata"
 printf '# Tracking\n\n```ini\n[tracker]\nprovider = github\nrepository = fixture-owner/fixture-repo\n```\n' > "$R/docs/task-tracking.md"
-cp "$REPO/tests/fixtures/task-registry/gh" "$R/bin/gh" && chmod +x "$R/bin/gh"
+gh_mock "$R/bin/gh"
 cp "$REPO/tests/fixtures/task-registry/labels.json" "$REPO/tests/fixtures/task-registry/issues.json" "$R/ghdata/"
 git -C "$R" remote add origin https://github.com/fixture-owner/fixture-repo.git
 printf 'bin/\nghdata/\ngh.log\n' > "$R/.gitignore"

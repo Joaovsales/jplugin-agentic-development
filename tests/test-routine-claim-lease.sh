@@ -30,8 +30,7 @@ lease_project() {
   d="$(fixture_dir)"
   mkdir -p "$d/tasks" "$d/docs" "$d/bin" "$d/ghdata"
   fixture_copy task-registry/todo-placeholder.md "$d/tasks/todo.md"
-  fixture_copy task-registry/gh "$d/bin/gh"
-  chmod +x "$d/bin/gh"
+  gh_mock "$d/bin/gh"
   fixture_copy task-registry/next-number "$d/ghdata/next-number"
   { printf '# Task tracking\n\n```ini\n'; cat "$REPO/tests/fixtures/task-registry/task-tracking.ini"; printf '```\n'; } \
     > "$d/docs/task-tracking.md"

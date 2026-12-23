@@ -301,7 +301,7 @@ fields="$("$PY" -c 'import json,sys; r=json.load(open(sys.argv[1]))
 print(r["schema"], r["branch"], len(r["candidates"]["1"]))
 for e in r["candidates"]["1"]:
     print(e["candidate"], e["rank"], e["selected"], e["eligible"], e["agent_result"], e["verification_result"],
-          e["slice_result"], e["label"], e["checks_passed"], e["diff_lines"], e["outside_surface"], "|", e["reason"])' "$F")"
+          e["slice_result"], e["label"], e["checks_passed"], e["diff_lines"], e["outside_surface"], "|", e["reason"])' "$F" | tr -d '\r')"
 assert_eq "run-ledger/1 feat/c 3
 c2 1 True True True True True SUCCEEDED 2 2 1 | selected: ahead of c1 on diff_lines (2 vs 3)
 c1 2 False True True True True SUCCEEDED 2 3 0 | behind c2 on diff_lines (3 vs 2)
@@ -317,7 +317,7 @@ assert_exit 0 "stats reads a record that carries candidates"
 lib() {  # lib <python body> — run_ledger imported, Path, `L` the ledger dir
   "$PY" -c "import sys; sys.path.insert(0, sys.argv[1]); import run_ledger as rl
 from pathlib import Path; L = Path(sys.argv[2])
-$1" "$SCRIPTS_DIR" "$BOX/l1" 2>&1
+$1" "$SCRIPTS_DIR" "$BOX/l1" 2>&1 | tr -d '\r'   # Windows Python ends its lines with CR LF
 }
 held="$(lib 'rl.LOCK_TIMEOUT = 0.2
 with rl.run_lock(L / "held.json"):

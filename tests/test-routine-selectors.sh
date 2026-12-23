@@ -35,8 +35,7 @@ gh_project() {
   d="$(fixture_dir)"
   mkdir -p "$d/tasks" "$d/docs" "$d/bin" "$d/ghdata"
   fixture_copy task-registry/todo-placeholder.md "$d/tasks/todo.md"
-  fixture_copy task-registry/gh "$d/bin/gh"
-  chmod +x "$d/bin/gh"
+  gh_mock "$d/bin/gh"
   fixture_copy task-registry/issues-empty.json "$d/ghdata/issues.json"
   fixture_copy task-registry/next-number "$d/ghdata/next-number"
   printf '%s' "$d"
@@ -1325,7 +1324,7 @@ assert_eq "2" "$(attribution_count "$F_URL")" \
   "claim: a marker-only same-author comment is retained beside the generated attribution"
 assert_file_contains "$F_URL/ghdata/comments-42.json" 'https://github.com/fixture-owner/fixture-repo/actions/runs/12345' \
   "claim: comment uses the supplied matching Actions URL"
-comment_body="$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json")"
+comment_body="$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json" | tr -d '\r')"
 expected_comment_body=$'<!-- task-registry:claim run=12345 -->\nClaimed via GitHub Actions: https://github.com/fixture-owner/fixture-repo/actions/runs/12345'
 assert_eq "$expected_comment_body" "$comment_body" \
   "claim: comment contains only the generated run marker, fixed text, and validated run URL"
@@ -1351,7 +1350,7 @@ assert_eq "1" "$another_run_code" "claim: a different Actions run is refused whi
 assert_contains "$another_run" "run-12345 has held it since" "claim: the refusal names the run that holds the lease"
 assert_eq "2" "$(attribution_count "$F_URL")" \
   "claim: a refused run adds no attribution of its own"
-assert_contains "$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json")" \
+assert_contains "$("$PY" -c 'import json,sys; print(next(c["body"] for c in json.load(open(sys.argv[1])) if "Claimed via GitHub Actions" in c["body"]))' "$F_URL/ghdata/comments-42.json" | tr -d '\r')" \
   "Triage note: continue tracking this run." \
   "claim: edited same-author attribution remains intact after serial retry dedupe"
 

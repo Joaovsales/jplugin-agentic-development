@@ -41,7 +41,7 @@ scan() {
 import os, re, sys
 
 root = sys.argv[1]
-R = os.path.join(root, ".agents")
+R = os.path.normpath(os.path.join(root, ".agents"))  # commonpath compares the normalised form
 PROJECT = re.compile(r"(?<![\w./>-])\.agents/(?:skills|references|hooks|git-hooks)/[\w.\-/*{}<>]*[\w\-/*}]")
 PLACE = re.compile(r"<(this skill|jplugin root)>(/[\w.\-/*{}<>]*[\w\-/*}>])?")
 
@@ -51,7 +51,7 @@ def files():
         for d, _, names in os.walk(os.path.join(root, base)):
             for n in sorted(names):
                 if n.endswith(".md"):
-                    yield os.path.relpath(os.path.join(d, n), root)
+                    yield os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/")
     if os.path.isfile(os.path.join(root, "AGENTS.md")):
         yield "AGENTS.md"
 

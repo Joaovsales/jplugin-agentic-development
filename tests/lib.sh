@@ -359,6 +359,61 @@ fixture_copy() {
   cp -r "$src" "$2" || _abort "fixture_copy: cannot copy tests/fixtures/$1 to $2"
 }
 
+# exe_shim <script> — Windows starts a program from Python through
+# CreateProcess, which runs <name>.exe and never an extensionless script, so a
+# mock first on PATH is invisible to the code under test and the real tool
+# answers instead. Under Git Bash this writes <script>.exe beside the script: a
+# pip console-script launcher that runs it under this bash. Elsewhere a no-op.
+exe_shim() {
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) return 0 ;; esac
+  local work
+  work="$(fixture_dir)" || exit 143
+  "$TEST_PYTHON" - "$(cygpath -w "$(command -v bash)")" "$(cygpath -w "$1")" "$(cygpath -w "$work")" <<'PY' \
+    || _abort "exe_shim: cannot write a launcher for $1"
+import os, shutil, sys
+from pip._vendor.distlib.scripts import ScriptMaker
+bash, script, work = sys.argv[1:]
+name = os.path.basename(script)
+src, out = os.path.join(work, "src"), os.path.join(work, "out")
+os.makedirs(src)
+os.makedirs(out)
+with open(os.path.join(src, name), "w") as handle:
+    # noglob: the MSYS runtime would otherwise glob the arguments it is handed.
+    handle.write("#!python\nimport os, subprocess, sys\n"
+                 "env = dict(os.environ, MSYS=(os.environ.get('MSYS', '') + ' noglob').strip())\n"
+                 f"sys.exit(subprocess.call([{bash!r}, {script!r}] + sys.argv[1:], env=env))\n")
+maker = ScriptMaker(src, out)
+maker.executable = sys.executable
+maker.variants = {""}
+made = [p for p in maker.make(name) if p.endswith(".exe")]
+if len(made) != 1:
+    sys.exit(f"exe_shim: ScriptMaker wrote {made}")
+shutil.move(made[0], script + ".exe")
+PY
+}
+
+# native_path <path> — <path> as native Python reads it: C:/... under Git Bash,
+# unchanged elsewhere. MSYS converts a path argument for a native program, but
+# not one written into a file the program reads.
+native_path() {
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) cygpath -m "$1" ;; *) printf '%s\n' "$1" ;; esac
+}
+
+# arg_path <path> — <path> as a native program receives it in its argv, and so
+# prints it back: Git Bash rewrites a path argument to C:\\... form; elsewhere
+# unchanged.
+arg_path() {
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) cygpath -w "$1" ;; *) printf '%s\n' "$1" ;; esac
+}
+
+# gh_mock <dest> — the GitHub CLI mock (tests/fixtures/task-registry/gh),
+# executable at <dest>, reachable from Python on Windows too (exe_shim).
+gh_mock() {
+  fixture_copy task-registry/gh "$1"
+  chmod +x "$1"
+  exe_shim "$1"
+}
+
 # under_test <repo-relative path> — the artefact this file covers. Prints the
 # absolute path; the literal argument is what tests/affected.sh prefix-matches,
 # so one mention serves selection and the test. A path that does not exist
