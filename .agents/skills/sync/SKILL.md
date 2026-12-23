@@ -393,12 +393,11 @@ enabling an id that no longer resolves.
 
 ### Step 6 — Post-Sync
 
-1. Run `git diff --stat` to confirm what was updated
-2. Ask the user if they want to commit the sync:
-   - Suggested message: `chore: sync workflow updates from jplugin-agentic-development`
-3. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
+Steps 6.4 to 6.7 still delete and migrate files, so the commit comes last, in
+Step 6.8. Report these here:
 
-4. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
+1. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
+2. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
 
 ### Step 6.4 — Vendored Copy Removal
 
@@ -623,6 +622,22 @@ For a dedicated template caller, show the active line and ask before deleting
 in the sync commit. Preserve customized workflows and their project-owned jobs.
 If a caller stays, ask before updating only its stale reusable workflow reference to
 `Joaovsales/jplugin-agentic-development/.github/workflows/sync-template.yml@master`.
+
+### Step 6.8 — Commit the Sync
+
+Every step that changes the project has run by now: Step 5's writes, Step 6.4's
+deletions and any `.claude/sync-keep.candidate` it wrote, Step 6.6's migration
+and Step 6.7's approved deletion. One commit covers them all, so a
+`git checkout .` cannot bring the retired copies back and the next `/sync` does
+not report the same retire list again.
+
+1. Run `git status --short` and `git diff --stat` to confirm what changed,
+   deletions included
+2. Ask the user if they want to commit the sync, staging deletions with the rest
+   (`git add -A` over the synced paths):
+   - Suggested message: `chore: sync workflow updates from jplugin-agentic-development`
+   - A `.claude/sync-keep.candidate` goes in the same commit rather than being
+     left untracked beside it
 
 ### Step 7 — Optional: Re-wire graphify
 

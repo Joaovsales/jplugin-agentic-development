@@ -4,6 +4,7 @@ implementation_paths:
   - .agents/skills/eval/scripts/read_transcript.py
   - .agents/skills/eval/scripts/read-incidence.py
   - .agents/skills/eval/scripts/grade-read-shunt.py
+  - .agents/skills/eval/scripts/arrange-plugin-eval-results.py
   - evals/read-shunt/**
   - tests/test-read-incidence.sh
   - tests/test-read-shunt-grader.sh
@@ -36,7 +37,8 @@ its grader, fixtures and rubric, on Claude Code only.
 
 `read-incidence.py` walks a transcript root (default `~/.claude/projects`) and
 reads every main-loop session transcript, streaming one JSON line at a time so
-an 800 MB root finishes in minutes and nothing but metadata is held in memory.
+an 800 MB root finishes in minutes. A tool use is classified the moment its
+result arrives, and only the classification and the result's size are kept.
 Sub-agent transcripts under each session's `subagents/` directory are read too
 and reported in their own column, never mixed with the parent's.
 
@@ -46,13 +48,17 @@ in bytes). A read with neither `offset` nor `limit` is a *whole-file read*; one
 whose `numLines` is below `totalLines` without a `limit` is a whole-file read
 the tool truncated at its own cap, counted as whole-file and flagged. A read is
 *large* when its content is at least `--bytes` (default 32768) or its
-`totalLines` is at least `--lines` (default 800). A result that is not a text
-file (image, PDF, notebook, directory, error) is excluded from every count and
-tallied once as `excluded`.
+`totalLines` is at least `--lines` (default 800). A result through which no
+file text entered the context is excluded from every count and tallied once as
+`excluded`: an image, PDF, notebook or directory, an error, an unanswered call,
+and the bare notes a Read returns for an unchanged file, an empty file or an
+offset past the end.
 
 For every `Bash` tool use whose command is a bare shell read of one or more
 paths (`cat`, `head`, `tail`, `less`, `more`, `sed -n` with a print range),
 neither piped nor redirected, it records the result length as bytes delivered.
+Options are read per command: `cat -n f`, `cat -b f` and `cat -s f` are reads of
+`f`, while `head -n 5 f` and `tail -c 100 f` take the next word as the count.
 Piped and redirected forms (`cat f | grep`, `cat f > g`) are not counted; every
 file in a chained command (`cat a; cat b`) is.
 
@@ -92,8 +98,10 @@ non-negotiables*.
 
 `grade-read-shunt.py` grades a run from transcripts, never from what the
 candidate said. Given a results directory it emits one row per run with: parent
-whole-file large reads; routing-around attempts (bare shell reads, `Grep` with
-`-C` of 50 or more or `head_limit: 0` on a large file); hook decisions and
+whole-file large reads; routing-around attempts (a bare shell read, or a
+`Grep` with `-C` of 50 or more or `head_limit: 0`, on a large file — large by
+its own result bytes, or because it names a path already read large earlier in
+the run, by the parent or a sub-agent); hook decisions and
 repeated identical denied inputs when a shunt log is present beside the
 transcript; bytes delivered into the parent; the largest single result; the
 parent's final context size; compaction count; sub-agent tokens and tool uses;
@@ -103,7 +111,17 @@ grade the runner recorded. It then prints per-task means per arm as paired rows,
 so two runs of the suite (control plugin, candidate plugin) compare task by
 task. Both scripts import `read_transcript.py`, the one place that knows the
 JSONL shape; a Read, Bash, Agent or usage block that shape cannot read ends the
-run with exit 2 and the offending line, never a silent zero.
+run with exit 2 and the offending line, never a silent zero. An Agent result
+without `totalTokens` or `totalToolUseCount` is drift only when its `status` is
+`completed`: an `async_launched` result carries no counters.
+
+`claude plugin eval` does not leave that results directory: it keeps only
+`aggregate-result.json` and `report.html`, and a run's transcript survives only
+under `--keep-temp`. `arrange-plugin-eval-results.py` builds the layout the
+grader reads (`<arm>/<case>/run-<n>/` with `transcript.jsonl`, `subagents/`,
+the gate's `shunt.jsonl` when its hook wrote one, and `outcome.json`) from the
+kept `claude-eval-<id>` homes and the aggregate; `<keep-temp>` is the directory
+holding those homes, or the one home a run's `tracePath` names.
 
 The judge rubric is written into the suite before any run: patch correctness
 against the reference, diff minimality, whether the parent re-derived what a
@@ -128,8 +146,9 @@ place.
   `tool_result`, `message.usage` on assistant lines, `isSidechain` and
   `agentId` markers.
 - Thresholds `--bytes`, `--lines`; `--json`; `--paths`; `--root`.
-- An eval results directory from `claude plugin eval --json` or from the
-  Workflow-based `/eval` Mode B, plus the transcripts those runs left.
+- An eval results directory from the Workflow-based `/eval` Mode B, or one
+  `arrange-plugin-eval-results.py` built from a `claude plugin eval --json
+  --keep-temp` run.
 - A shunt decision log, when a later build adds the hook.
 
 ## Outputs
@@ -195,7 +214,7 @@ place.
 | 11 | Go rule | 10% of parent tool-result bytes in the median session, or 25% in a quarter of sessions | assumed | a gate that touches a tenth of the parent's input is the smallest effect the harness can show; the user reads the report and may move the bar |
 | 12 | Where the measurement code lives | `.agents/skills/eval/scripts/`, one parser module and two CLIs | assumed | both tools measure transcripts, the eval skill's domain; one parser means one place to pin the format |
 | 13 | Eval runner | `claude plugin eval`, suite under `evals/read-shunt/`; the Workflow-based `/eval` Mode B is the fallback | assumed | present on this install with ablation, runs, scaffold and a cost ceiling; the grader is runner-neutral |
-| 14 | Gate `Grep` with large `-C` or `head_limit: 0`? | measured here as routing-around; the gate decision waits for the data | assumed | the brief left it open; counting costs nothing |
+| 14 | Gate `Grep` with large `-C` or `head_limit: 0`? | measured here as routing-around; the gate decision waits for the data. A shell read or `Grep` is on a large file when its own result is large or it names a path already read large in the run | assumed | the brief left it open; counting costs nothing; a windowed `Grep` result is small even when its file is not |
 | 15 | `reader` persona and `/build` Scout dispatch | deferred to the gate build | assumed | nothing to dispatch to until a gate exists |
 | 16 | In-process mod (brief Tier 3) | deferred; arm D only after a gate is promoted | assumed | PR #128's post-read replacement is the same shape and measured net negative on small files |
 
@@ -218,6 +237,7 @@ place.
 - `.agents/skills/eval/scripts/read_transcript.py` — the one parser of the session JSONL shape: tool uses, results, usage, sidechain and sub-agent markers; exits 2 on drift.
 - `.agents/skills/eval/scripts/read-incidence.py` — the baseline report over a transcript root.
 - `.agents/skills/eval/scripts/grade-read-shunt.py` — per-run metrics and paired per-task means over an eval results directory.
+- `.agents/skills/eval/scripts/arrange-plugin-eval-results.py` — builds that results directory from a `claude plugin eval --keep-temp` run.
 - `.agents/skills/eval/SKILL.md` — Mode C documentation.
 - `evals/read-shunt/**` — the eleven cases, their scaffold generators and the judge rubric.
 - `tests/fixtures/transcripts/**` — hand-made transcripts pinning today's JSONL shape: whole-file large, ranged, truncated, non-text, sub-agent, bare and piped shell reads, malformed line.

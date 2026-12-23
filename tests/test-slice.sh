@@ -624,6 +624,31 @@ assert_contains "$INTERSECT_JSON" '"different-extensions": false' \
 assert_contains "$INTERSECT_JSON" '"match-star-stays-in-segment": false' \
   "globs: match_path's * stops at /"
 
+printf '\n--- globs: runs of wildcards match in bounded time (no catastrophic backtracking) ---\n'
+
+REDOS_JSON="$("$PY" - "$GLOBS_ROOT" <<'PYEOF'
+import sys, json, time
+sys.path.insert(0, sys.argv[1])
+from registry.globs import match_path
+
+path = "a/" * 35 + "x"
+cases = {"doublestar-x18": "**" * 18 + "y", "doublestar-q-x9": "**?" * 9 + "y", "star-q-x12": "*?" * 12 + "y"}
+results = {}
+for name, pattern in cases.items():
+    start = time.monotonic()
+    matched = match_path(pattern, path)
+    results[name] = {"matched": matched, "fast": time.monotonic() - start < 1.0}
+results["doublestar-run-still-matches"] = match_path("**" * 18 + "x", path)
+print(json.dumps(results))
+PYEOF
+)"
+for name in doublestar-x18 doublestar-q-x9 star-q-x12; do
+  assert_contains "$REDOS_JSON" "\"$name\": {\"matched\": false, \"fast\": true}" \
+    "globs: pattern $name fails to match a 70-char path in under a second"
+done
+assert_contains "$REDOS_JSON" '"doublestar-run-still-matches": true' \
+  "globs: a run of ** still matches what one ** matches"
+
 printf '\n--- globs: a framework dynamic route segment is a literal directory name ---\n'
 # File-based routers name directories `[id]`, `[...slug]` and `[[...slug]]`.
 # Those are real paths a surface must be able to declare, so a whole segment of

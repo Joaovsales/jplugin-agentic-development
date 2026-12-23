@@ -1639,6 +1639,13 @@ tests/test-quality-receipt.sh msys-ci recording: the task's evidence names the r
 tests/test-quality-receipt.sh msys-ci recording: recording the same receipt again creates no duplicate (AC3)
 tests/test-quality-receipt.sh msys-ci recording: a finding with a quote and shell syntax records
 tests/test-quality-receipt.sh msys-ci recording: finding text is kept verbatim
+tests/test-quality-receipt.sh msys-ci recording: an unreachable tracker still records the finding locally
+tests/test-quality-receipt.sh msys-ci recording: the PR body line says the publication is pending
+tests/test-quality-receipt.sh msys-ci recording: the summary line counts the pending publication
+tests/test-quality-receipt.sh msys-ci recording: a failed upsert makes the run exit 1
+tests/test-quality-receipt.sh msys-ci recording: the PR body line says the finding was not recorded
+tests/test-quality-receipt.sh msys-ci recording: the registry's refusal is passed on
+tests/test-quality-receipt.sh msys-ci recording: the summary line counts the failure
 
 # tests/test-resume-evals.sh: CI run after the master merge, cause not yet diagnosed — #129
 tests/test-resume-evals.sh msys-ci gates.py reads a kept result
