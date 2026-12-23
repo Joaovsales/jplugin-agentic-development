@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -169,7 +170,7 @@ def close_batch(base: str, integration: str, numbers: list[str], command: list[s
         run_git("merge", "--no-ff", "--no-edit", pull.head)
 
     tested = git("rev-parse", "HEAD")
-    result = subprocess.run(["bash", str(CACHED_SUITE), "--", *command]).returncode
+    result = subprocess.run([shutil.which("bash") or "bash", str(CACHED_SUITE), "--", *command]).returncode
     if result:
         return result if result > 0 else 128 - result
     if git("rev-parse", "HEAD") != tested or git("status", "--porcelain"):

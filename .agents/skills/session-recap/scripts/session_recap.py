@@ -37,7 +37,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 SKILLS_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(SKILLS_DIR, "task-registry", "scripts"))
@@ -102,6 +102,11 @@ def zone(name: str) -> ZoneInfo:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
+        if not available_timezones():
+            # Windows CPython ships no IANA database; zoneinfo reads it from
+            # the tzdata package, so every name looks unknown without it.
+            raise Refusal(f"no time zone database to read {name} from — "
+                          "install it with `python -m pip install tzdata`")
         raise Refusal(f"unknown time zone: {name}")
 
 
@@ -175,10 +180,19 @@ def scrub_value(value: object) -> object:
 
 # --- the data repository ------------------------------------------------------
 
+def _text(output: bytes) -> str:
+    """git's output as text mode would read it: UTF-8, CR LF as LF."""
+    return output.decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+
 def git(data: str, *args: str, check: bool = True, input_text: Optional[str] = None,
         env: Optional[Mapping[str, str]] = None) -> subprocess.CompletedProcess:
-    proc = subprocess.run(["git", "-C", data, *args], capture_output=True, text=True, input=input_text,
-                          env={**os.environ, **env} if env else None)
+    # Bytes on the pipe: a text-mode stdin turns each \n into \r\n on Windows,
+    # so a blob written there would differ from the same blob written elsewhere.
+    raw = subprocess.run(["git", "-C", data, *args], capture_output=True,
+                         input=None if input_text is None else input_text.encode("utf-8"),
+                         env={**os.environ, **env} if env else None)
+    proc = subprocess.CompletedProcess(raw.args, raw.returncode, _text(raw.stdout), _text(raw.stderr))
     if check and proc.returncode != 0:
         raise Refusal(f"git {' '.join(args)} failed: {proc.stderr.strip() or proc.stdout.strip()}")
     return proc
@@ -429,7 +443,7 @@ class Pending:
 
     def save_light(self, lines: Mapping[str, dict]) -> None:
         os.makedirs(self.dir, exist_ok=True)
-        with open(self.path("light.jsonl"), "w", encoding="utf-8") as fh:
+        with open(self.path("light.jsonl"), "w", encoding="utf-8", newline="\n") as fh:
             for sid in sorted(lines):
                 fh.write(dumps(lines[sid]) + "\n")
 
@@ -459,7 +473,7 @@ def dumps(value: object) -> str:
 
 def write_json(path: str, value: object) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(dumps(value) + "\n")
 
 
@@ -931,7 +945,7 @@ def cmd_local(args: argparse.Namespace) -> dict:
             continue
         line, prompts = local_line(session, files, run)
         lines[line["session_id"]] = line
-        with open(pending.path(f"packets/{file_id(line['session_id'])}.md"), "w", encoding="utf-8") as fh:
+        with open(pending.path(f"packets/{file_id(line['session_id'])}.md"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(packet(line["session_id"], prompts))
     pending.save_light(lines)
     return {"sessions": len(lines), "packets": len(lines)}

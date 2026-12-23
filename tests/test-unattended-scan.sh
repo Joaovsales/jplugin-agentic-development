@@ -61,10 +61,11 @@ elif cmd == "variant":  # variant <kind> <id> <out> [claude] — a disguised fix
         "ansi": f"{text[:2]}\x1b[1m\x1b[0m{text[2:]}",
         "cr": f"echo harmless\r{text}",
         "continuation": f"{head} \\\n    {tail}",
+        "continuation-crlf": f"{head} \\\r\n    {tail}",
         "pipe": text.replace("| ", "|\n", 1),
         "pipe-blank": text.replace("| ", "|\n\n  ", 1),
     }[kind]
-    with open(out, "w", encoding="utf-8") as fh:
+    with open(out, "w", encoding="utf-8", newline="") as fh:
         if args[3:] == ["claude"]:
             fh.write(json.dumps(tool_use(disguised)) + "\n")
         else:
@@ -148,7 +149,13 @@ else:
     sys.exit(f"tools.py: unknown command {cmd}")
 PY
 
-tools() { "$TEST_PYTHON" "$TOOLS" "$RULES" "$@"; }
+# Windows Python ends each printed line with CR LF; a rule id read back with
+# its CR would name no rule, so the CRs go.
+tools() {
+  local out
+  out="$("$TEST_PYTHON" "$TOOLS" "$RULES" "$@")" || return
+  [ -z "$out" ] || printf '%s\n' "${out//$'\r'/}"
+}
 
 # scan_in <dir> <args...> — run the scanner from <dir> as the hook does: the
 # repository root is the working directory. CLAUDE_CODE_SESSION_ID is cleared so
@@ -213,7 +220,8 @@ assert_exit 1 "fixtures: the end-to-end transcript scan of every match fixture e
 assert_not_contains "$output" " diff:" "fixtures: the transcript scan carries no diff finding"
 for id in $(tools ids text transcript); do
   case "$output" in
-    *"transcript:$T:"*" — $id: "*) pass "fixtures: $id hits from the transcript" ;;
+    # The transcript's name, not its directory: Windows hands the scanner a C:/ path.
+    *"transcript:"*"/${T##*/}:"*" — $id: "*) pass "fixtures: $id hits from the transcript" ;;
     *) fail "fixtures: $id hits from the transcript" "$output" ;;
   esac
 done
@@ -233,7 +241,7 @@ end_case
 
 # ── § normalise — one normalisation, both sources ────────────────────────────
 begin_case normalise
-for kind in ansi cr continuation pipe pipe-blank; do
+for kind in ansi cr continuation continuation-crlf pipe pipe-blank; do
   T="$(fixture_dir)/v.jsonl"
   tools variant "$kind" pipe-to-shell "$T" claude
   R="$(new_repo)"
