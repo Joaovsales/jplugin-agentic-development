@@ -55,7 +55,9 @@ their own words. The examples that follow the rule:
    call" or a spend cap.
 
 A step the list does not name is judged by the rule, not by its absence from
-the list.
+the list. A listed step stays the person's even when the plan or the spec names it:
+only an `> Owner:` line naming the step approves it, never the plan, the spec or
+a broad grant.
 
 Everything else in a run the person started is a correction the run makes
 without asking: rerunning a test or suite, fixing the product, repairing a
