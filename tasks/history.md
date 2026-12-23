@@ -1611,3 +1611,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Slices built 2, 3, 1, 4: slices 1 and 4 waited for the standing-approval build (PR 635).
 - Not done: `/debug`'s `/perf` intake row says "the Phase 1 reproduction" without the spec's "run verbatim" (gate nit, word budget). `fix.md` step 1 still says the prelude "stops before any edit until a candidate is confirmed", and `specs/standing-approval.md` still mentions the Top-3 block.
 - Learnings captured: 1 (`tasks/solutions/tooling/grep-exclude-also-skips-files-named-on-the-command-line.md`).
+### [2026-12-23] — Follow-ups to #161: one word-count helper, AC8's measure, the fix lane's stale wait
+- Key changes: `tests/word-count.sh` holds `count_words` (GNU `wc -w` in the C locale, counted in Python), sourced from the repo root by `test-lean-build-skill.sh`, `test-standing-approval.sh` and `test-doc-conventions.sh`. `specs/debug-owns-bug-fixes.md` AC8 and its size bound name that measure. `lanes/fix.md` step 1 no longer says `/debug`'s prelude stops before any edit until a candidate is confirmed.
+- Not done: nothing.
+- Learnings captured: none.
