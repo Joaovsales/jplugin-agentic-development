@@ -2244,8 +2244,10 @@ write_labels "$F_BUILD" bug design-decision enhancement documentation tech-debt 
 wf_build_out="$(run_workflow "$F_BUILD" 20)"; wf_build_code=$?
 assert_eq "2" "$wf_build_code" \
   "workflow: a configured selector for the retired build routine is a configuration error"
-assert_contains "$wf_build_out" "'build'" \
-  "workflow: the refusal names the retired build key"
+assert_contains "$wf_build_out" "retired routine 'build'" \
+  "workflow: the refusal names build as retired, not unknown"
+assert_contains "$wf_build_out" "delete the line" \
+  "workflow: the refusal tells the operator the fix"
 
 # -- outcome 3: no kind label ------------------------------------------------
 wf_untriaged_out="$(run_workflow "$F_SEL" 15)"; wf_untriaged_code=$?

@@ -67,6 +67,14 @@ RETIRED_PROVIDERS = {
 #: not be able to lower a safety floor for everyone who clones the repository.
 TRUSTED_CONFIG_ENV = "TASK_REGISTRY_TRUSTED_CONFIG"
 
+#: Routine names that used to be valid, for the same reason as
+#: RETIRED_PROVIDERS: the template shipped `build = ...` in `[routines.skills]`,
+#: so a project started from it still carries the line after `/sync`.
+RETIRED_ROUTINES = {
+    "build": "retired with its lane (#98, not planned) — delete the line; "
+             "/build still runs from the improve lane and from build prompts.",
+}
+
 
 #: GitHub label vocabulary this harness already ships, mapped read-only. The
 #: mapping is a *reading* of provider-facing vocabulary; it never renames or
@@ -593,6 +601,12 @@ def _refuse_unknown_routines(config) -> None:
         ("[routines.skills]", config.routine_skills),
     ):
         unknown = sorted(set(declared) - set(lanes.routines))
+        retired = [name for name in unknown if name in RETIRED_ROUTINES]
+        if retired:
+            raise ConfigError(
+                f"routines: {section} declares the retired routine {retired[0]!r} — "
+                f"{RETIRED_ROUTINES[retired[0]]}"
+            )
         if unknown:
             raise ConfigError(
                 f"routines: {section} declares "
