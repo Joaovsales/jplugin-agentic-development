@@ -148,7 +148,7 @@ checked against them:
 | Build order | left empty here — `/slice` fills it in Step 3.5; its Delivers text is where "contract exposed" lives, since its table has no separate column for it | can each slice ship alone, and is the riskiest unknown first? |
 | Decisions | hard-to-reverse choices with `ID` and `Status` (`settled` / `open`), recommended option, what makes each option wrong | what is expensive to change later? |
 | Open questions | `ID`, the question, the slices it `Blocks` (or `none`), who it is needed from | what must be answered before which slice? |
-| Acceptance Criteria, Implementation Paths | the `/plan` living-contract format, present tense, plain bullets, `implementation_paths` frontmatter | — |
+| Acceptance Criteria, Implementation Paths | the `/plan` living-contract format: present-tense criteria as plain bullets, the paths as one marked `tree` fence, `implementation_paths` frontmatter | which files appear, change or go? |
 
 Rules that make the spec reviewable rather than readable:
 

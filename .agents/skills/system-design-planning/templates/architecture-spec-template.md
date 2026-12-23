@@ -201,5 +201,10 @@ end
 
 ## Implementation Paths
 
-- `<src/module/**>` — <what this code does for the feature>
-- `<tests/test_module.py>` — <what it verifies>
+```tree
+src/<module>/
+  <file>.py          ~ <why it changes, when the name does not say>
+  <new_file>.py      + <what the new file is for>
+tests/
+  test_<module>.py   + <what it verifies>
+```

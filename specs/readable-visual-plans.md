@@ -54,6 +54,7 @@ semantic tables and a collapsible body.
 | `## Data models` / `###` subsections | Schema blocks with semantic tables | collapsed |
 | `## Build Order` | Slice dependency DAG (SVG) + slice cards: goal, surface, blocked-by, ACs, verify, size | DAG open, cards collapsed |
 | fenced `flow` / `sequence` blocks, anywhere | Inline SVG diagram with caption and `<title>`/`<desc>`; DSL source in a collapsed "diagram source" disclosure | open |
+| fenced `tree` blocks (§ Implementation Paths) | File-map figure: mark counts, Before and After columns; tree source in a collapsed disclosure | open |
 | fenced `text` blocks that look like ASCII diagrams | Monospace inside a collapsed "text diagram" disclosure | collapsed |
 | build prompt (from § Build Order) | Build-prompt panel, linked from the first screen, with **Copy build prompt** | open |
 | References / links | Reference list | collapsed |
@@ -135,7 +136,7 @@ user-scope design-stack install nor a project `DESIGN.md`.
 - A malformed known section — a Decisions row with a missing cell, a Risks value outside
   H/M/L, an Open questions `Blocks` naming a slice the Build Order lacks, a Build Order
   cycle — fails the render with `file:line` and the reason; nothing is written.
-- An unsupported line inside a `flow` or `sequence` fence fails with its line number; the
+- An unsupported line inside a `flow`, `sequence` or `tree` fence fails with its line number; the
   renderer never falls back to an empty or partial diagram.
 - A spec with no § Build Order renders without the DAG, the slice cards and the
   build-prompt panel, and says the spec has not been sliced.

@@ -94,6 +94,13 @@ the diff, the fact that an update occurred, or the behavior it supersedes. That
 history belongs in Git, and a spec carrying it becomes a changelog that rots on
 the next commit.
 
+The same holds for the `tree` fence in § Implementation Paths: once the base
+branch already carries the change its marks describe, settle it to the current
+surface. While the change is still this branch's own, the marks stay, so the PR
+shows Before and After. Drop each `-` entry, put each `>`
+entry at its destination, remove the `+` and `~` marks, and keep a note only
+where it still says what the file does.
+
 ## Migrate a legacy spec, but only when it changed
 
 When a candidate **without** metadata is `updated`:
