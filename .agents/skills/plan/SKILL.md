@@ -55,8 +55,9 @@ Before interviewing, load available project context:
    - If no match: list available `[ ]` items and ask user to pick one
 4. **If no backlog exists**: proceed normally (interview from scratch)
 
-### 1. Interview the User, Carrying Settled Decisions Forward
-Ask clarifying questions to fully understand the feature:
+### 1. Interview Through `/grilling`, Carrying Settled Decisions Forward
+Invoke `/grilling` with the feature as the root of the design tree and these
+six questions as the seed frontier:
 - What is the desired behavior? What problem does it solve?
 - What are the inputs and outputs?
 - What are the edge cases and failure modes?
@@ -67,12 +68,16 @@ Ask clarifying questions to fully understand the feature:
 Before asking, look for a settled tree: a `specs/<feature-name>.md` that
 already carries a § Decisions table, or a `/grilling` run in this
 conversation whose frontier is already empty for this feature. `/grill-me`
-and `/brainstorm` are the user's optional precursors to `/plan` — a feature
-may go through either and never reach this skill. When a settled tree
-exists, print `DECISIONS CARRIED: <n> from <spec path | conversation>` and
-ask only the `open` rows plus whatever the six questions above still leave
+is the user's optional precursor to `/plan` — a feature may go through it and
+never reach this skill. When a settled tree exists, print
+`DECISIONS CARRIED: <n> from <spec path | conversation>` and seed the frontier
+with only the `open` rows plus whatever the six questions above still leave
 unanswered — settled rows are never re-asked. With neither source, interview
-as described above and fill § Decisions from the answers.
+from the six questions and fill § Decisions from the answers.
+
+When the approach itself is still open, the first round lays out two or three
+approaches, each with its trade-offs, and recommends one; the user's pick
+becomes a § Decisions row.
 
 If working from a backlog item, use its description and the PRD context to pre-fill known answers. Only ask about gaps.
 

@@ -4,7 +4,8 @@
 # WHY THIS EXISTS
 #
 # Both planning skills write one § Decisions table, its ADR-marked rows reach
-# tasks/solutions/architecture/ at wrap-up, and /brainstorm is gone. All of it
+# tasks/solutions/architecture/ at wrap-up, and the retired ideation skill is
+# gone. All of it
 # is prose a harness follows, so the guard is the load-bearing tokens: the
 # table header, the column vocabulary, the wrap-up ADR step's parts, and the
 # parser reading the new shape beside the old ones.
@@ -103,5 +104,35 @@ assert_prose_contains tasks/solutions/README.md "spec reconciliation, which writ
 for f in "$SDP" "$PLAN"; do
   assert_prose_contains "$f" 'ADRs (`problem_type: architecture-decision`)' "AC8: $f greps the store for ADRs"
 done
+
+# ── AC5: the retired ideation skill and every live pointer are gone ──────────
+RETIRED="brain""storm"
+assert_file_absent "$SKILLS/$RETIRED" "AC5: the skill directory is deleted"
+live="$(git grep -lwi "$RETIRED" -- . \
+  ':(exclude)specs/' ':(exclude)tasks/history.md' ':(exclude)tasks/e2e-log.md' \
+  ':(exclude)tasks/plans/' ':(exclude)tasks/solutions/' ':(exclude)tasks/eval-results/' \
+  ':(exclude)docs/audits/' 2>/dev/null)"
+untracked="$(git ls-files --others --exclude-standard | grep -v -E '^(specs|tasks|docs/audits)/' | xargs -r grep -lwi "$RETIRED" 2>/dev/null)"
+assert_eq "" "$live$untracked" "AC5: no live file outside the history records names it"
+assert_file_contains "$SKILLS/task-registry/lanes/none.md" '1. `/grilling <ref>`' "AC5: the none lane runs /grilling"
+assert_file_contains "$SKILLS/grill-me/SKILL.md" '`/plan`' "AC5: /grill-me points feature work at /plan"
+for f in .github/upstreams.json THIRD_PARTY_NOTICES.md README.md; do
+  assert_false "AC5: $f drops the domain-modeling credit" -- grep -qi 'domain-modeling' "$f"
+done
+
+# ── AC6: one word for the document ───────────────────────────────────────────
+assert_eq "" "$(grep -rliE 'architecture decision|decision record' "$SKILLS" 2>/dev/null)" \
+  "AC6: no skill file says architecture decision or decision record"
+assert_file_matches tasks/concepts.md '^- \*\*ADR\*\* — ' "AC6: the glossary defines ADR"
+
+# ── AC7: glossary terms come from the spec, not the interview ────────────────
+assert_prose_contains "$SKILLS/learn/SKILL.md" "Read the session's spec too" "AC7: /learn takes new terms from the session's spec"
+assert_prose_contains "$SKILLS/grill-me/SKILL.md" "no glossary entry" "AC7: /grill-me still writes no glossary entry"
+
+# ── AC10: /plan Step 1 interviews through /grilling with an approaches round ─
+STEP1="$(section_body "$PLAN" '### 1. ' '^### ')"
+assert_contains "$STEP1" 'Invoke `/grilling`' "AC10: /plan Step 1 invokes /grilling"
+assert_contains "$STEP1" 'lays out two or three approaches, each with its trade-offs, and recommends one' \
+  "AC10: an open approach gets the approaches round"
 
 finish

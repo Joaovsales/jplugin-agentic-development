@@ -1,6 +1,6 @@
 ---
 name: system-design-planning
-description: "Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /brainstorm + /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract."
+description: "Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract."
 argument-hint: "[#issue | task-id | feature idea or problem statement]"
 disable-model-invocation: false
 harness: universal
@@ -321,7 +321,7 @@ implementation surface moves.
 
 ## Integration
 
-- **Replaces**: `/brainstorm` → `/plan` for changes that meet the *When to Use*
+- **Replaces**: `/plan` for changes that meet the *When to Use*
   bar. Not a replacement for `/debug` (bugs) or `/prd` (greenfield projects).
 - **Calls**: `task-registry show` (intake, Step 1); `/grilling` (§2.5);
   `/slice` (Step 3.5, which owns sizing, the plan block and filing);

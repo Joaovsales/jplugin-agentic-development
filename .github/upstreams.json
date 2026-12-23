@@ -44,8 +44,7 @@
       "paths": [
         "LICENSE",
         "skills/productivity/grilling/SKILL.md",
-        "skills/productivity/grill-me/SKILL.md",
-        "skills/engineering/domain-modeling/SKILL.md"
+        "skills/productivity/grill-me/SKILL.md"
       ],
       "source_notice": "THIRD_PARTY_NOTICES.md"
     },
