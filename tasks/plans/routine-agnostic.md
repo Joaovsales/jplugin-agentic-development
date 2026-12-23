@@ -25,9 +25,16 @@
 > [AMBIGUITY] D14 says specs/workflow-routing.md is edited to describe the tree after the change, but it is a 450-line design history of the removed router | options: A) add an opening note stating today's tree and keep the history B) rewrite the whole spec | picked: A | reason: the history is the evidence for later decisions, and the note is what a reader needs first
 
 ### Slice 3/4 — No routine branches or prompts
-- [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
+- [x] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
 
 > Dispatched: attempt 1 · gate base 99a5cb8ae50b1b855738ce8010c31de94455fc0f · 2026-12-23T20:40Z · returned 2026-12-23T20:42Z
+
+> Handover: landed be4306e — routine_branch.py, tests/test-routine-branch.sh and task-registry/routine-prompts/ are gone; lanes.py accepts only `cues` and `ends` (both required) and refuses `routine`/`selects` by name, the catalogue has no routine/producer/selector/chain views; janitor/architect/workflow carry D7's cues and the one step `/sweep --routine <lens>`; /sweep gained § *On a schedule* (what each lens needs), a doctor step that stops on today's open PR, and § 7 *Wrap up* running /wrap-up-session itself; wrap-up gained § *Draft and linkage* (caller-owned title, linkage, draft) and lost its Routine: report line; the pre-push hook scans only on UNATTENDED_SCAN=1
+> Do not re-derive: wrap-up's references/routines.md was scrubbed of every branch-name and prompt-file mention but still exists, as do its select/claim sections and the `references/routines.md` citations in /go, the lanes, yolo, auto-push, build, sync, tidy and AGENTS.md — slice 4 deletes it, writes references/unattended.md and moves § *Crossing the plan handover* into /go; wrap-up SKILL.md is at its 300-line budget
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: README.md (generated skills table), tasks/plans/routine-agnostic.md
+> [AMBIGUITY] AC4 bars any `.agents` file naming a `routine/` branch while slice 4 owns deleting references/routines.md | options: A) scrub the branch and prompt mentions from routines.md now B) pull the whole routines.md retirement into slice 3 | picked: A | reason: slice 3 stays inside its Surface and green; slice 4 still owns the split
+> [AMBIGUITY] D14 says lane-catalogue.md and weekly-simplify.md describe the tree after the change | options: A) an opening "tree today" note plus fixed paths and ACs B) rewrite the specs | picked: A | reason: the same reading as workflow-routing.md in slice 2
 
 ### Slice 4/4 — Retire routines.md
 - [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
