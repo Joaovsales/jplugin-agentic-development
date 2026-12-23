@@ -7,5 +7,9 @@ kind: task
 spec: specs/standards-single-home.md
 <!-- task-registry:end -->
 
-- status: open
-- updated: 2026-12-21
+- status: done
+- updated: 2026-12-23
+
+## Closed 2026-12-23
+
+Its slice header in the plan file is `[x]`; this record still said open.
