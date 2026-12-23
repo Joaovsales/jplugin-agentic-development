@@ -2288,6 +2288,11 @@ assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a re
 # skill or reference states a tool-call budget number, the compression-layer
 # rules are conditional with no 400-line Read rule, and the managed block names
 # no coverage percentage.
+# #671: the /writing-skills template teaches goal, reason and done, so new
+# skills stop copying the Iron Law and Red Flags shape.
+for dead in "Iron Law" "iron law" "## Red Flags" "## Key Principles"; do
+  assert_file_not_contains .agents/skills/writing-skills/SKILL.md "$dead" "scaffolding: /writing-skills teaches no '$dead' section"
+done
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   for dead in "## The Iron Law" "Common Rationalizations" "## Red Flags"; do
     assert_file_not_matches "$f" "$dead" "scaffolding: $f drops '$dead'"
