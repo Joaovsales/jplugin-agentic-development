@@ -55,7 +55,7 @@ keeps every line of the spec.
 
 ## Edge Cases
 
-- A mark outside `+ ~ - >`, a mark on a directory, a move with no destination,
+- A mark outside `+ ~ - >`, a mark with only one space before it, a mark on a directory, a move with no destination,
   an odd indent, an entry indented past its directory, or an entry under a file
   is refused with its spec line, like a malformed `flow` line; the page is not
   written.
@@ -81,7 +81,7 @@ keeps every line of the spec.
 - AC1: A `tree` fence renders as a file-map figure whose Before column omits `+` entries and whose After column omits `-` entries and directories left empty by them.
 - AC2: A `>` entry stays at its old position and shows `to <destination>` in the After column, and an unmarked entry appears in both columns.
 - AC3: The figure head counts each mark, a `caption:` line becomes its caption, and each mark is also given as text for screen readers.
-- AC4: An unknown mark, a mark on a directory, a move with no destination, an entry under a file, an odd indent, or an entry indented past its directory exits 1 with `<spec>:<line>: <reason>` and writes no page.
+- AC4: An unknown mark, a mark with one space before it, a mark on a directory, a move with no destination, an entry under a file, an odd indent, or an entry indented past its directory exits 1 with `<spec>:<line>: <reason>` and writes no page.
 - AC6: Before strikes a deleted file through, and a spec whose § Implementation Paths is still a bullet list renders it as a list.
 - AC7: Wrap-up's spec reconciliation settles a landed tree to the current surface: no `-` entries, moved entries at their destination, no marks.
 - AC5: `/plan`'s spec template, the architecture spec template and `specs/README.md` describe § Implementation Paths as the marked tree, and the architecture template still renders.

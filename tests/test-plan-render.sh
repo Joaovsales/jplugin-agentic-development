@@ -289,6 +289,7 @@ tree_refused() {  # <name> <tree body> <reason-needle>
 tree_refused dir-mark 'src/  ~' "takes no mark"
 tree_refused move-no-dest 'a.py  >' "must name its destination"
 tree_refused under-file "$(printf 'a.py  ~\n  b.py  +')" "which is a file"
+tree_refused one-space-mark "$(printf 'src/\n  split.py + the part writer')" "needs two spaces before it"
 tree_refused odd-indent "$(printf 'src/\n   b.py  +')" "two spaces per level"
 printf '# Spec: Bullets\n\n## Implementation Paths\n\n- `src/a.py` — the old bullet form\n' > "$TMP/tree/bullets.md"
 run in_dir "$TMP/tree" "$TEST_PYTHON" "$RENDER" bullets.md -o "$TMP/tree/bullets.html"

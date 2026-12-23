@@ -20,6 +20,7 @@ from plan_md import SpecError, esc, inline
 
 MARKS = {"+": "new", "~": "changed", "-": "deleted", ">": "moved"}
 GLYPH = {"new": "+", "changed": "~", "deleted": "−", "moved": "→", "": ""}
+_ONE_SPACE_MARK = re.compile(r"\s[+~>-](\s|$)")
 _ENTRY = re.compile(r"^(?P<name>\S(?:.*?\S)?)(?:\s{2,}(?P<mark>\S+)(?:\s+(?P<note>.*\S))?)?\s*$")
 
 
@@ -44,6 +45,8 @@ def _entry(raw: str, line: int, depth: int) -> Entry:
     if not m:
         raise SpecError(line, "tree line must be `<name>  <mark> <note>`, got %r" % raw.strip())
     name, mark, note = m.group("name"), m.group("mark"), m.group("note") or ""
+    if _ONE_SPACE_MARK.search(name):
+        raise SpecError(line, "tree mark needs two spaces before it: %r" % raw.strip())
     if mark is not None and mark not in MARKS:
         raise SpecError(line, "tree mark must be one of + ~ - >, got %r" % mark)
     is_dir = name.endswith("/")
