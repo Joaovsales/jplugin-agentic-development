@@ -14,7 +14,7 @@ An unsupported line fails with its spec line number, like the other fences.
 
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List
 
 from plan_md import SpecError, esc, inline
 
@@ -136,7 +136,3 @@ def render_tree(tree: FileTree, fig_id: str, source: str) -> str:
         '<details class="diagram-source"><summary>Tree source</summary><pre><code>%s</code></pre></details></figure>'
         % (fig_id, esc(caption), chips, "".join(cols), esc(source))
     )
-
-
-def is_tree(diagram: Optional[object]) -> bool:
-    return isinstance(diagram, FileTree)

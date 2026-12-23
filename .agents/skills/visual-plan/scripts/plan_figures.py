@@ -45,7 +45,7 @@ def diagram_hook(plan: Plan) -> Callable[[Block], Optional[str]]:
     def hook(block: Block) -> Optional[str]:
         if block.kind == "code" and block.line in plan.diagrams:
             diagram = plan.diagrams[block.line]
-            if plan_tree.is_tree(diagram):
+            if isinstance(diagram, plan_tree.FileTree):
                 return plan_tree.render_tree(diagram, "file-map-%d" % block.line, block.text)
             return dsl_figure(block, diagram)
         return None
