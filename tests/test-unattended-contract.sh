@@ -64,6 +64,16 @@ assert_file_matches "$SWEEP" '^## Steps' "AC5: /sweep holds its own steps"
 assert_file_contains "$SWEEP" "task-registry.py doctor" "AC5: /sweep's first step is doctor"
 assert_file_matches "$SWEEP" '^### 7\. Wrap up' "AC5: /sweep's last step is its wrap-up"
 
+# --- no run commits on the default branch (D15: the harness names the branch) --
+assert_prose_contains "$SWEEP" "When \`git branch --show-current\` is the branch part of \`<base-branch>\`" \
+  "D15: /sweep stops on the default branch instead of committing there"
+assert_prose_contains .agents/skills/make-it-simpler/SKILL.md "when that is the default branch, stop non-zero naming it" \
+  "D15: weekly simplify stops on the default branch"
+assert_prose_contains "$GO" "it hands \`/wrap-up-session\` the PR's linkage: \`Closes #N\`, or \`--draft\` and \`Refs #N\` on the \`plan\` lane" \
+  "D19: /go hands wrap-up the linkage for the issue it was given"
+assert_prose_contains "$SWEEP" "an open PR whose title starts with \`chore(sweep): <routine> <YYYY-MM-DD>\`" \
+  "AC7: /sweep's same-day guard matches a clean run's suffixed title too"
+
 # --- /go holds the crossing (specs/lane-plan-handover.md AC1) -----------------
 assert_file_matches "$GO" '^### Crossing the plan handover' \
   "AC5: /go holds § Crossing the plan handover"

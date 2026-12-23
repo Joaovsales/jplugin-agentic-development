@@ -74,13 +74,18 @@ destination every finding will take (§ *File*). Then, before any work:
 
 - **Clean tree** — `git status --porcelain` empty. A dirty tree makes the
   recorded sha a lie; STOP and say what is dirty.
+- **Not the default branch** — the harness, or the operator by hand, names the
+  run's branch. When `git branch --show-current` is the branch part of
+  `<base-branch>` (resolved as `/wrap-up-session` § *No-change exit* does), STOP
+  non-zero naming it: a record committed there would reach it without review.
 - **Record `HEAD`** — the short sha is stamped into every `discovered:` evidence
   line and the session record.
 - `janitor` only — exactly one project-local `verify-<app>` skill must exist. None
   → exit non-zero naming `/create-verification-skill` (human-run: it needs a live
   proof), commit nothing and open no PR.
-- **Today's PR** — an open PR titled `chore(sweep): <routine> <YYYY-MM-DD>` with
-  today's date (read open PRs the way the tracker doc's § *Reading work* reads
+- **Today's PR** — an open PR whose title starts with
+  `chore(sweep): <routine> <YYYY-MM-DD>` with today's date (a clean run's carries
+  `— clean` after it) (read open PRs the way the tracker doc's § *Reading work* reads
   issues, at `pulls?state=open`) means this lens already ran today: stop non-zero
   naming it, so a second run cannot open a duplicate.
 - Keep the **step ledger** in the host's own checklist (TodoWrite on Claude Code,

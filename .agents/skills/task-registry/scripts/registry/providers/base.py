@@ -147,10 +147,6 @@ class TrackerProvider(abc.ABC):
         self.gate = gate or WriteGate()
         #: Degradations encountered this run. Surfaced by the CLI, never swallowed.
         self.limitations: List[str] = []
-        #: True when a read came back at its page limit, so more tasks may exist.
-        #: A write that assumed it had seen every task would create duplicates of
-        #: the ones past the cut, so callers must refuse to publish while set.
-        self.result_truncated = False
 
     def _note(self, detail: str) -> None:
         if detail not in self.limitations:

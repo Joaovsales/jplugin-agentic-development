@@ -63,7 +63,7 @@ assert_file_matches "$CONTRACT" '^## Step ledger' \
   "AC9: the contract has a Step ledger section the skill can cite"
 assert_prose_contains "$CONTRACT" "keeps its row" \
   "AC9: the contract states a step that could not run keeps its row"
-assert_prose_contains "$CONTRACT" 'that list into the PR body, always' \
+assert_prose_contains "$CONTRACT" 'one row per mandatory step, and nowhere else' \
   "AC9: the contract names the PR body as the step list's home"
 # specs/wrap-up-check-in-recap.md AC2: wrap-up writes no session file any more.
 for f in "$CONTRACT" ".agents/skills/wrap-up-session/SKILL.md"; do

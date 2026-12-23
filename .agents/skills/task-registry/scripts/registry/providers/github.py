@@ -173,7 +173,6 @@ class GitHubProvider(TrackerProvider):
             if target in seen:
                 raise ProviderError("github: the issue listing's next link repeated a page")
             seen.add(target)
-        self.result_truncated = True
         raise ProviderError(
             f"github: issue list was still returning pages at the {LIST_LIMIT}-entry "
             "runaway guard, so this run cannot have seen every issue"

@@ -148,7 +148,7 @@ write_index "$F_BADCONF"
 printf '# Tracking\n\nno fenced block here\n' > "$F_BADCONF/docs/task-tracking.md"
 badconf_out="$(reg show cfg.probe --repo "$F_BADCONF" 2>&1)"
 badconf_code=$?
-assert_eq "1" "$badconf_code" "Config: a configuration file with no ini block exits non-zero"
+assert_eq "2" "$badconf_code" "Config: a configuration file with no ini block exits 2 (specs/routine-agnostic.md AC9)"
 assert_contains "$badconf_out" "no \`\`\`ini configuration block found" \
   "Config: the failure names what is missing"
 
@@ -157,7 +157,7 @@ write_index "$F_UNKPROV"
 printf '# T\n\n```ini\n[tracker]\nprovider = trello\n```\n' > "$F_UNKPROV/docs/task-tracking.md"
 unkprov_out="$(reg show cfg.probe --repo "$F_UNKPROV" 2>&1)"
 unkprov_code=$?
-assert_eq "1" "$unkprov_code" "Config: an unknown provider exits non-zero"
+assert_eq "2" "$unkprov_code" "Config: an unknown provider exits 2"
 assert_contains "$unkprov_out" "unknown provider 'trello'" "Config: the failure names the bad provider"
 
 # A retired provider is the likeliest real encounter with Cut 1: a downstream
@@ -170,10 +170,9 @@ write_index "$F_RETPROV"
 printf '# T\n\n```ini\n[tracker]\nprovider = jira\n```\n' > "$F_RETPROV/docs/task-tracking.md"
 retprov_out="$(reg doctor --repo "$F_RETPROV" 2>&1)"
 retprov_code=$?
-# Exit 1, not 2: a config fault raised out of `load_config` reaches the CLI's
-# unexpected-failure handler rather than the configuration branch. That is
-# pre-existing behaviour for every malformed config (the `trello` case above
-# exits 1 too), so it is pinned as-is rather than changed inside a deletion.
+# `doctor` exits 1 on a config fault: it reports the fault on its configuration
+# line and still prints the rest. Every other command exits 2 (the cases above),
+# so `/go` refuses a misconfigured tracker instead of routing around it.
 assert_eq "1" "$retprov_code" "Config: a config declaring a retired provider exits non-zero"
 assert_contains "$retprov_out" "retired provider 'jira'" \
   "Config: a retired provider is called retired, not unknown — it was valid one sync ago"
@@ -231,7 +230,7 @@ assert_false "Pointer states: a broken declaration is distinguishable from no de
   test "$noptr_out" = "$ptrmiss_doctor"
 ptrmiss_rec="$(reg show cfg.probe --repo "$F_PTRMISS" 2>&1)"
 ptrmiss_rec_code=$?
-assert_eq "1" "$ptrmiss_rec_code" \
+assert_eq "2" "$ptrmiss_rec_code" \
   "Pointer states: every command except doctor refuses to run on a broken pointer"
 assert_contains "$ptrmiss_rec" "task-registry: AGENTS.md declares" \
   "Pointer states: the refusal carries the same fault text"
@@ -249,7 +248,7 @@ printf 'Task tracking instructions: docs/missing.md\n' > "$F_PTRPREC/.claude/pro
 printf 'Task tracking instructions: docs/tracking.md\n' > "$F_PTRPREC/CLAUDE.md"
 ptrprec_out="$(reg show cfg.probe --repo "$F_PTRPREC" 2>&1)"
 ptrprec_code=$?
-assert_eq "1" "$ptrprec_code" \
+assert_eq "2" "$ptrprec_code" \
   "Pointer states: a broken project-owned pointer is not rescued by a later valid one"
 assert_contains "$ptrprec_out" ".claude/project.md declares" \
   "Pointer states: the refusal names the project-owned file, not the template one"

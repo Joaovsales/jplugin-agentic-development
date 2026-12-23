@@ -9,7 +9,7 @@
 Dry-run is the default for every command. `--apply` is the only way anything is
 written, and external writes additionally honour `require_write_approval`.
 
-Exit codes: 0 success · 1 failure or partial failure · 2 usage error.
+Exit codes: 0 success · 1 failure or partial failure · 2 usage error or unusable configuration.
 
 Stdlib only, Python 3.8+. No SDK for either tracker.
 """
@@ -207,8 +207,10 @@ def _run(argv, redact) -> int:
         config = load_config(root)
     except ConfigError as exc:
         if args.command != "doctor":
+            # Exit 2, not 1: a broken configuration is the operator's to fix,
+            # and `/go` refuses on it rather than routing around an "unknown task".
             print(f"task-registry: {exc}", file=sys.stderr)
-            return 1
+            return 2
         config_fault = exc
         config = load_config(root, strict=False)
     redact.adopt(redactor_for(config))

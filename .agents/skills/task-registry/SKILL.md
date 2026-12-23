@@ -73,7 +73,7 @@ python3 <this skill>/scripts/task-registry.py closes '#141' --apply --approve
 | `lanes` | the lane catalogue | no | no |
 | `closes` | one merged PR + the issues it links | no | close each still-open one (`--apply` + approval) |
 
-Exit codes: `0` success · `1` failure or partial failure · `2` usage error.
+Exit codes: `0` success · `1` failure or partial failure · `2` usage error or unusable configuration.
 
 ### Reading open work
 

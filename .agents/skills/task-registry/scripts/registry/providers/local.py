@@ -13,7 +13,7 @@ import datetime
 import os
 import re
 import tempfile
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Tuple
 
 from ..model import (
     BLOCK_STATE_NOTES,

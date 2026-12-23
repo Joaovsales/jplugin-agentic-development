@@ -27,8 +27,7 @@ stop*, the front door's § *Crossing the plan handover*, and § *Unattended scan
 ## Step ledger
 
 `/sweep` and `/make-it-simpler --weekly` write their executed step list into
-the PR body, one row per mandatory step: that list into the PR body, always,
-and nowhere else. A step that could not run **keeps its
+the PR body, one row per mandatory step, and nowhere else. A step that could not run **keeps its
 row**, carrying `skip: <reason>` — retained, never deleted.
 
 Silent omission is the one thing that is never allowed. Pipeline #93 shipped

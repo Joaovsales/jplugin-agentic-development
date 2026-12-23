@@ -170,7 +170,9 @@ the build prompt, per § *Crossing the plan handover*: append
 instead of running it, and the fresh session started with the prompt runs
 them. Resuming interrupted work
 needs nothing from `/go`: the session banner already opens on the first
-unfinished row the chain skills wrote.
+unfinished row the chain skills wrote. When `/go` was given `#N`, it hands
+`/wrap-up-session` the PR's linkage: `Closes #N`, or `--draft` and `Refs #N`
+on the `plan` lane (`/wrap-up-session` § *Draft and linkage*).
 
 ### Crossing the plan handover
 
