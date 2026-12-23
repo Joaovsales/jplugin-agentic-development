@@ -212,14 +212,22 @@ changed_states, output)` contract. The script launches the real app, drives
 every changed route/state through Playwright CLI, checks interactions and
 console errors, captures desktop and mobile PNGs after reaching each state,
 and writes `manifest.json` in `JPLUGIN_UI_OUTPUT`. The manifest's `states`
-map gives each state `desktop`, `mobile`, `interactions: true`,
-`console_errors: []`, and `visual_disposition: pass`. The validator checks
-all changed states and complete PNG captures at desktop (≥768 px) and mobile
-(240–600 px) widths. Keep the local run output for review.
-Missing CLI/Chromium, app launch failure, broken interaction, console error,
-missing viewport or unresolved visual defect blocks UI completion; report the
-exact command or state. A browser fixture that only writes PNG headers is
-test evidence for the validator, never a production walkthrough.
+map gives each state `desktop`, `mobile`, `interactions: true` and
+`console_errors: []`. The validator checks all changed states and complete
+PNG captures at desktop (≥768 px) and mobile (240–600 px) widths. Keep the
+local run output for review.
+Missing CLI/Chromium, app launch failure, broken interaction, console error
+or missing viewport blocks UI completion; report the exact command or state.
+A browser fixture that only writes PNG headers is test evidence for the
+validator, never a production walkthrough.
+
+A valid manifest proves the captures exist, never that the UI looks right:
+the script that took them cannot judge them. Open both PNGs of every changed
+state yourself and compare them with the project's design brief and the
+state's acceptance criteria. A defect you see is a failed verification and
+goes back to the repair loop; a state you judge right is recorded with what
+you saw (§ *UI evidence publication*). The same holds for the CI run and its
+artifact: they are capture and publication evidence, not visual approval.
 
 For each user-facing AC:
 
@@ -280,9 +288,11 @@ The log is **append-only**. Never overwrite prior walkthroughs — they form the
 ### UI evidence publication
 
 For a UI change, keep each local retry as a new run ID and append its
-desktop/mobile paths, interaction result, console result, visual defect
-disposition and review link with `scripts/ui_publication.py`'s
-`append_ui_entry`; never replace prior E2E entries. A local-only project
+desktop/mobile paths, interaction result, console result, your visual
+review of the captures and review link with `scripts/ui_publication.py`'s
+`append_ui_entry`; never replace prior E2E entries. The review is one line
+in your own words on what both captures show against the brief and the
+criteria; `e2e_evidence.py check` refuses a UI entry without one. A local-only project
 uses a readable retained workspace path as its review link and verifies the
 capture files still exist. A GitHub PR requires a committed
 `tests/visual/<feature>.sh` and the one-time generated

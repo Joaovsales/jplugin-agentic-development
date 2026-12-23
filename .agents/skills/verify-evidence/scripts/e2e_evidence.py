@@ -109,6 +109,8 @@ def problem(criterion: Criterion, root: Path) -> Optional[str]:
             return "UI VISUAL PASS with no desktop screenshot on disk"
         if not criterion.value("Review Link"):
             return "UI VISUAL PASS with no review link"
+        if not criterion.value("Visual review"):
+            return "UI VISUAL PASS with no visual review of its captures"
         return None
     if criterion.sha is None:
         return "walkthrough heading has no short-sha"
