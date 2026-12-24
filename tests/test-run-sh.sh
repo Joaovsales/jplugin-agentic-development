@@ -198,10 +198,18 @@ assert_file_not_matches "$WIN" 'shell: bash \{0\}' "ci: tests-windows.yml keeps 
 assert_file_contains "$WIN" 'if: always()' "ci: tests-windows.yml uploads the log on a red run too"
 assert_file_contains "$WIN" 'path: windows-suite.log' "ci: tests-windows.yml uploads the suite log"
 assert_file_contains "$WIN" 'retention-days: 30' "ci: tests-windows.yml keeps the log 30 days"
-# The docs-only skip is AGENTS.md's `Docs only:` line, on both triggers.
-read -ra DOCS_ONLY <<<"$(sed -n 's/^Docs only: //p' "$REPO/AGENTS.md")"
-WANT_IGNORE="paths-ignore: [$(printf '"%s", ' "${DOCS_ONLY[@]}")"; WANT_IGNORE="${WANT_IGNORE%, }]"
-assert_eq "2" "$(grep -cxF "    $WANT_IGNORE" "$WIN")" "ci: tests-windows.yml skips AGENTS.md's Docs only paths on pull requests and pushes"
+# The docs-only skip is AGENTS.md's `Docs only:` line, on both triggers:
+# the workflow ignores exactly the paths that line declares, and none while it
+# declares none (#684).
+DOCS_ONLY_LINE="$(sed -n 's/^Docs only: //p' "$REPO/AGENTS.md")"
+if [ -n "$DOCS_ONLY_LINE" ]; then
+  read -ra DOCS_ONLY <<<"$DOCS_ONLY_LINE"
+  WANT_IGNORE="paths-ignore: [$(printf '"%s", ' "${DOCS_ONLY[@]}")"; WANT_IGNORE="${WANT_IGNORE%, }]"
+  assert_eq "2" "$(grep -cxF "    $WANT_IGNORE" "$WIN")" "ci: tests-windows.yml skips AGENTS.md's Docs only paths on pull requests and pushes"
+else
+  assert_eq "0" "$(grep -cE '^[[:space:]]*paths-ignore:' "$WIN" || true)" \
+    "ci: tests-windows.yml ignores no path while AGENTS.md declares no Docs only line"
+fi
 assert_file_contains "$WIN" 'TEST_IN_DOCKER: "0"' "ci: tests-windows.yml runs natively, never in a Linux container"
 assert_file_contains "$WIN" 'cancel-in-progress: true' "ci: tests-windows.yml cancels superseded runs"
 assert_file_not_matches "$WIN" "continue-on-error" "ci: tests-windows.yml never hides a red run"
