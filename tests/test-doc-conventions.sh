@@ -2408,8 +2408,8 @@ assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from an
   "debug status: an inherited verified document stays verified and is reported"
 assert_file_contains .agents/skills/wrap-up-session/SKILL.md '- Bugs: [N opened, N closed, N still verified — <paths> / no changes]' \
   "debug status: the report names bugs still verified"
-assert_contains "$WRAP_COMMIT" 'A batch worker ran only affected tests, so it leaves the document `verified`' \
-  "debug status: a batch worker never marks a bug fixed on affected tests alone"
+assert_contains "$WRAP_COMMIT" 'A run whose pre-push suite was the `affected` route — a batch worker, or a solo session the `Isolated areas:` declaration scoped — ran no full suite: it leaves the document `verified`' \
+  "debug status: neither a batch worker nor a solo affected route marks a bug fixed on affected tests alone"
 BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
 assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
   "debug status: batch-close tells the worker to leave a verified bug verified"
