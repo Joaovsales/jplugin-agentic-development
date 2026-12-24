@@ -116,8 +116,8 @@ for f in .agents/skills/system-design-planning/SKILL.md; do
   # The gate: nothing is filed or built in this session; the reviewer approves
   # by starting the build session with the printed prompt instead.
   assert_contains "$flat_sdp" \
-    "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
-    "system-design-planning: $f carries the approval iron law"
+    "The planning session files nothing and builds nothing, so the reviewer sees the whole plan before any of it lands; they start the build session with the build prompt." \
+    "system-design-planning: $f says planning ends at the build prompt"
   assert_file_contains "$f" "filed in the planning session" \
     "system-design-planning: $f's Red Flag names filing in the planning session"
   # The path is printed before the gate asks, so the reviewer opens the file
@@ -461,7 +461,7 @@ done
 # The template seed must SHIP pending (downstream sweep not yet run); the repo
 # copy dogfooded the sweep, so its marker may read either legal state — but only
 # a legal state. A loose prefix match here would stay green while the marker
-# rots into a spelling the light pass's exact grep no longer recognizes.
+# rots into a spelling /memory-maintain's exact grep no longer recognizes.
 for f in tasks/concepts.md project-template/tasks/concepts.md; do
   assert_file_exists "$f" "M4: $f exists"
   assert_eq "1" "$(grep -cE '^> Sweep: (pending|done [0-9]{4}-[0-9]{2}-[0-9]{2})$' "$f" 2>/dev/null || true)" \
@@ -485,8 +485,7 @@ for f in .agents/skills/learn/SKILL.md; do
     "M4: $f bootstraps an absent glossary with the sweep marker"
 done
 # /memory-maintain owns both glossary lifecycles: the one-time bootstrap sweep
-# (keyed on the pending marker, fires from the LIGHT pass so a fresh install
-# does not wait 5 sessions) and steady-state pruning in the heavy pass.
+# (keyed on the pending marker) and steady-state pruning.
 for f in .agents/skills/memory-maintain/SKILL.md; do
   assert_file_contains "$f" "tasks/concepts.md" \
     "M4: $f maintains the glossary"
@@ -499,9 +498,9 @@ for f in .agents/skills/memory-maintain/SKILL.md; do
   assert_file_contains "$f" "Sweep: done" \
     "M4: $f flips the marker after the sweep"
   # Pins the fix for the one regression this feature actually shipped with: the
-  # light pass's empty-store no-op swallowing Phase 0 on a fresh install. The
-  # exemption clause is the smallest falsifiable unit that fails if it returns.
-  assert_file_contains "$f" "runs regardless" \
+  # empty-store no-op swallowing Phase 0 on a fresh install. The exemption
+  # clause is the smallest falsifiable unit that fails if it returns.
+  assert_file_contains "$f" "empty store with no pending glossary marker" \
     "M4: $f exempts the glossary marker check from the empty-store no-op"
 done
 # Registration: the glossary is a listed register in the managed block and the seed.
@@ -732,8 +731,8 @@ for tree in .agents; do
     "PlanReuse($tree): pre-flight opens with the inward check"
   assert_prose_contains "$P" 'HEAD..@{upstream}' \
     "PlanReuse($tree): stale-clone check is named as a command"
-  assert_prose_contains "$P" 'gh pr list --state merged' \
-    "PlanReuse($tree): recently merged PRs are consulted"
+  assert_file_not_matches "$P" 'gh pr list --state merged|STOP and|verify with `ls specs/`|\*\*Forbidden' \
+    "PlanReuse($tree): no merged-PR ritual or guard prose (#671)"
   assert_prose_contains "$P" 'before any outward search' \
     "PlanReuse($tree): inward-before-outward ordering is stated"
 done
@@ -1081,7 +1080,7 @@ for token in "§ Decisions" "DECISIONS CARRIED" "frontier is empty" \
              "Spec and plan are ready to be built" \
              "[constraints|system-design|contracts|data-models|build-order]" \
              "### 9. Hand off" "references/build-prompt.md" \
-             "Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt." \
+             "The planning session files nothing and builds nothing, so the reviewer sees the whole plan before any of it lands; they start the build session with the build prompt." \
              "filed in the planning session"; do
   assert_file_contains "$SDP_SKILL" "$token" "design-planning: SKILL.md contains '$token'"
 done
@@ -1840,16 +1839,16 @@ for body in "$CLEAN_QG" "$AGENTS_CORE"; do
 done
 
 # --- shortcuts: the ledger, on demand -----------------------------------------
-# specs/review-load-and-failure-cases.md AC7. /wrap-up-session § Shortcut ledger
-# stays the one home of the command and format; /tidy cites it rather than
-# restating the grep, so the two cannot drift. The pattern now matches C-block
-# and HTML comment markers too; tests/test-instruction-budget.sh holds wrap-up
-# to its 300 lines.
-WRAP_SKILL=.agents/skills/wrap-up-session/SKILL.md
-ledger="$(grep -F 'TODO\(shortcut\):' "$WRAP_SKILL")"
+# specs/review-load-and-failure-cases.md AC7. The ledger runs on demand from
+# /tidy's shortcuts check, its one home; wrap-up no longer prints it (#671).
+TIDY_SKILL=.claude/skills/tidy/SKILL.md
+shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
+assert_file_not_contains .agents/skills/wrap-up-session/SKILL.md 'Shortcut ledger' \
+  "shortcuts: wrap-up prints no ledger"
+ledger="$(grep -F 'grep -rnE' "$TIDY_SKILL" | grep -F 'TODO\(shortcut\):')"
 assert_contains "$ledger" "(#|//|--|/\\*|<!--) ?TODO\\(shortcut\\):" \
   "shortcuts: the ledger pattern matches #, //, --, /* and <!-- prefixes"
-# The samples run through the pattern the skill actually prints. They are built
+# The samples run through the pattern the check actually runs. They are built
 # from a variable so this file never becomes a ledger row itself.
 pattern="$(printf '%s' "$ledger" | sed -n "s/.*grep -rnE '\([^']*\)'.*/\1/p")"
 tag='TODO(shortcut):'
@@ -1859,16 +1858,12 @@ for marker in "# $tag x" "// $tag x" "/* $tag x */" "<!-- $tag x -->"; do
 done
 assert_eq "0" "$(printf 'a `%s` marker in prose\n' "$tag" | grep -cE "$pattern" || true)" \
   "shortcuts: a marker mentioned in prose is not a ledger row"
-TIDY_SKILL=.claude/skills/tidy/SKILL.md
-shortcuts_row="$(grep '^| `shortcuts` |' "$TIDY_SKILL")"
-assert_contains "$shortcuts_row" '`/wrap-up-session` § *Shortcut ledger*' \
-  "shortcuts: /tidy's shortcuts check cites the ledger's one home"
+assert_eq "4" "$(printf '%s' "$shortcuts_row" | awk -F'|' '{print NF-1}')" \
+  "shortcuts: the table row keeps its three cells (the pattern lives in the notes)"
 assert_contains "$shortcuts_row" '`no-trigger`' \
   "shortcuts: /tidy's shortcuts check reports no-trigger markers"
 assert_contains "$shortcuts_row" 'Tier 1' \
   "shortcuts: a no-trigger marker is Tier 1"
-assert_not_contains "$shortcuts_row" 'grep -rnE' \
-  "shortcuts: /tidy cites the ledger command instead of restating it"
 
 # --- no wrap-up reviewer: wrap-up dispatches no reviewer of its own ----------
 # specs/quality-receipt-closure.md AC7. Before #188, wrap-up ran 4 dispatched
@@ -2309,7 +2304,7 @@ assert_prose_contains .agents/skills/build/references/resume.md '`Dispatched` li
   "stall: Dispatched lines are not attempts"
 DEBUG_STALL="$(section_body .agents/skills/debug/SKILL.md "### When the evidence stops changing" '^##' | tr -s '[:space:]' ' ')"
 for needle in "\`/build\` § *When the evidence stops changing* applies here as written" \
-  "Write each \`> Tried:\` line into the bug document's investigation narrative" \
+  "Dead ends worth keeping go into the bug document's narrative once the fix lands" \
   "Ask the user instead of resetting when the evidence points at the design"; do
   assert_contains "$DEBUG_STALL" "$needle" "stall: /debug § When the evidence stops changing says '$needle'"
 done
@@ -2326,6 +2321,11 @@ assert_prose_contains .agents/skills/wrap-up-session/SKILL.md "Write it for a re
 # skill or reference states a tool-call budget number, the compression-layer
 # rules are conditional with no 400-line Read rule, and the managed block names
 # no coverage percentage.
+# #671: the /writing-skills template teaches goal, reason and done, so new
+# skills stop copying the Iron Law and Red Flags shape.
+for dead in "Iron Law" "iron law" "## Red Flags" "## Key Principles"; do
+  assert_file_not_contains .agents/skills/writing-skills/SKILL.md "$dead" "scaffolding: /writing-skills teaches no '$dead' section"
+done
 for f in .agents/skills/yolo/SKILL.md .agents/skills/auto-push/SKILL.md; do
   for dead in "## The Iron Law" "Common Rationalizations" "## Red Flags"; do
     assert_file_not_matches "$f" "$dead" "scaffolding: $f drops '$dead'"
@@ -2396,60 +2396,15 @@ assert_prose_contains .agents/skills/debug/SKILL.md "the full suite as not run h
   "debug: the report does not fill a full-suite line Phase 3 never ran"
 assert_prose_contains PI_SETUP.md "falls through to \`defaultModel\`, the Scout tier" \
   "pi: the overrides note says why every tier builtin needs its own override"
-assert_prose_contains .agents/skills/debug/SKILL.md "verified — YYYY-MM-DD (full suite pending)" \
-  "debug: Phase 4 records a bug as verified, not fixed, before the full suite"
-
-WRAP_COMMIT="$(section_body .agents/skills/wrap-up-session/SKILL.md "### Commit and push" '^###? ')"
-assert_contains "$WRAP_COMMIT" 'In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists)' \
-  "debug status: /wrap-up-session marks fixed only a bug document this branch changed, including the uncommitted one /debug just wrote"
-assert_contains "$WRAP_COMMIT" 'whose `**Regression test**:` the green full suite just ran' \
-  "debug status: /wrap-up-session marks a verified bug fixed only after its regression test ran green in the full suite"
-assert_contains "$WRAP_COMMIT" 'any other `verified` document, inherited from another branch, stays `verified` and is named on the report'"'"'s `Bugs:` line' \
-  "debug status: an inherited verified document stays verified and is reported"
-assert_file_contains .agents/skills/wrap-up-session/SKILL.md '- Bugs: [N opened, N closed, N still verified — <paths> / no changes]' \
-  "debug status: the report names bugs still verified"
-assert_contains "$WRAP_COMMIT" 'A run whose pre-push suite was the `affected` route — a batch worker, or a solo session the `Isolated areas:` declaration scoped — ran no full suite: it leaves the document `verified`' \
-  "debug status: neither a batch worker nor a solo affected route marks a bug fixed on affected tests alone"
-BATCH_WORKER="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "## Worker wrap-up" '^## ')"
-assert_contains "$BATCH_WORKER" 'the coordinator marks it `fixed` once the batch merges' \
-  "debug status: batch-close tells the worker to leave a verified bug verified"
-BATCH_MARK="$(section_body .agents/skills/wrap-up-session/references/batch-close.md "### Marking the batch's bugs fixed" '^##' | tr -s '[:space:]' ' ')"
-assert_contains "$BATCH_MARK" 'Once every PR in the batch has merged into the target branch' \
-  "debug status: the coordinator marks the batch's verified bugs fixed only after the batch merges"
-assert_contains "$BATCH_MARK" 'never edits the integration branch, which stays the tree it tested' \
-  "debug status: the marking never edits the tested integration branch"
-assert_contains "$BATCH_MARK" 'git diff --name-only <base> <tested commit> -- tasks/solutions/' \
-  "debug status: the coordinator names the bug documents from the batch diff"
-assert_contains "$BATCH_MARK" 'Leave any other `verified` document alone' \
-  "debug status: a verified document the batch did not test stays verified"
-assert_contains "$BATCH_MARK" 'read it as it is on the fetched target commit. Require the same status and `**Regression test**:` name as on the tested commit.' \
-  "batch close: the merged target must still carry the batch bug's status and regression"
-assert_contains "$BATCH_MARK" 'Run that test on the fetched target even when the trees match.' \
-  "batch close: equal trees still require a targeted test run"
-assert_contains "$BATCH_MARK" 'the named test exists on the fetched target and the runner shows that specific test ran and passed there. Leave any other as it is and name it in the report' \
-  "batch close: a dropped test, a red test or a changed status keeps the document as it is"
-assert_contains "$BATCH_MARK" 'git rev-parse origin/<target>^{tree}` differs from `git rev-parse <tested commit>^{tree}' \
-  "debug status: the coordinator checks the merged tree against the tested tree"
-assert_contains "$BATCH_MARK" 'run the project'"'"'s `Full suite:` command through `cached-suite.sh` on the fetched target, and mark nothing until it is green' \
-  "debug status: a merged tree that differs from the tested one reruns the full suite first"
-assert_contains "$BATCH_MARK" 'On a new branch off the same fetched target commit, change each document step 2 cleared to `fixed — [YYYY-MM-DD]` and nothing else, then run `/wrap-up-session`' \
-  "debug status: the coordinator marks the bugs on a new branch of its own through wrap-up"
-assert_contains "$BATCH_MARK" '§ *Record-only closure*, whose target merge-base check runs before the push and the pull request' \
-  "debug status: the marking takes the record-only closure and its target-base check"
-assert_prose_contains .agents/skills/debug/SKILL.md '`/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite' \
-  "debug status: /debug points at the section that marks the bug fixed"
-assert_prose_contains .agents/skills/debug/SKILL.md 'a batch'"'"'s coordinator does it once the batch merges' \
-  "debug status: /debug names the batch coordinator's later marking"
-assert_prose_contains .agents/skills/debug/SKILL.md '`<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch'"'"'s bugs fixed*' \
-  "debug status: /debug's pointer to the coordinator step is an install path"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md 'or for a batch by its coordinator once the batch merges' \
-  "debug status: the template's Field Notes name the batch coordinator"
-assert_prose_contains .agents/skills/wrap-up-session/SKILL.md 'a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker' \
-  "debug status: Bookkeeping leaves a verified bug verified"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md '**Status**: open | verified — YYYY-MM-DD (full suite pending) | fixed — YYYY-MM-DD' \
-  "debug status: the bug template's status line names verified"
-assert_file_contains .agents/skills/debug/templates/bug-report-template.md '`verified — 2026-03-19 (full suite pending)` |' \
-  "debug status: the template's Field Notes example is verified, not fixed"
+# #671: a bug document is written once at fix time, only with a reusable
+# lesson; the merged regression test is the proof, so no status lifecycle.
+assert_prose_contains .agents/skills/debug/SKILL.md "only when the bug teaches something the next session could trip over again" \
+  "debug: Phase 4 writes a bug document only for a reusable lesson"
+for f in .agents/skills/debug/SKILL.md .agents/skills/debug/templates/bug-report-template.md \
+  .agents/skills/wrap-up-session/SKILL.md .agents/skills/wrap-up-session/references/batch-close.md; do
+  assert_file_not_matches "$f" 'full suite pending|\*\*Status\*\*|fixed — \[|Marking the batch' \
+    "debug: $f carries no bug-document status lifecycle"
+done
 
 # A lean /debug (specs/debug-owns-bug-fixes.md AC8, AC9): outcomes and reasons
 # instead of fixed templates, every behaviour kept, at most 1,500 words.
@@ -2466,12 +2421,12 @@ assert_contains "$DEBUG_PRELUDE" 'state the reproduction, the cause you picked w
 assert_contains "$DEBUG_PRELUDE" 're-run the prelude with the new information' \
   "lean debug: a redirect re-runs the prelude"
 assert_contains "$(section_body .agents/skills/debug/SKILL.md "## Phase 4 — Record & Learn" '^## ' | tr -s '[:space:]' ' ')" \
-  'Several root causes are fixed one at a time, each with its own bug document' \
+  'Several root causes are fixed one at a time, each with its own verification' \
   "lean debug: Phase 4 fixes several root causes one at a time"
 DEBUG_P5="$(section_body .agents/skills/debug/SKILL.md "## Phase 5 — Report" '^## ' | tr -s '[:space:]' ' ')"
 for item in 'the root cause, with its `file:line`' 'the fix and the files changed' \
   'the reproduction test and the affected tests, with their results' 'the full suite as not run here' \
-  "the bug document's path" 'the lesson, captured or skipped' 'the next steps: `/quality-gate`, then `/wrap-up-session`'; do
+  'the bug or pattern document'"'"'s path, added or updated, or `none` with the reason' 'the next steps: `/quality-gate`, then `/wrap-up-session`'; do
   assert_contains "$DEBUG_P5" "$item" "lean debug: the report contains '$item'"
 done
 assert_not_contains "$DEBUG_P5" '═' "lean debug: the report is a list, not a boxed template"
@@ -2493,8 +2448,8 @@ assert_prose_contains .agents/skills/debug/SKILL.md "**candidate one** in the Ph
   "prove-it: the issue proposal ranks first and both candidates wait for the red test"
 assert_not_contains "$DEBUG_PRE" "apply the known fix first" \
   "prove-it: Pre-Flight no longer applies a known fix before the red test"
-assert_prose_contains .agents/skills/debug/SKILL.md 'The status is `verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green' \
-  "prove-it: the verified status carries the named regression test"
+assert_prose_contains .agents/skills/debug/SKILL.md '`**Regression test**:` line names the test Phase 2 ran red and then green' \
+  "prove-it: the bug document names the regression test Phase 2 ran red then green"
 DEBUG_P2="$(section_body .agents/skills/debug/SKILL.md "## Phase 2 — Fix" '^## ' | tr -s '[:space:]' ' ')"
 for needle in "**A failing regression test comes before any edit to source** (\`/tdd\` § *Prove-It — for bugs*), on both paths." \
   "In the session, run the bug through \`/tdd\`" \

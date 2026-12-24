@@ -14,9 +14,9 @@ Generate a project-local `verify-<app>` skill for the next agent to use cold. It
 must launch the real app, diagnose the instance, drive user behavior, preserve
 evidence, and clean up only resources created by its own run.
 
-## The Iron Law
+## Run it once before calling it done
 
-No generated skill is complete until its own instructions pass once end to end: an instruction never
+A generated skill is complete once its own instructions pass end to end: an instruction never
 run is a guess the next user discovers.
 
 ## 1. Interview the repository

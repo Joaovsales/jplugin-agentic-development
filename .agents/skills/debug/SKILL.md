@@ -99,7 +99,7 @@ When the bug cannot be reproduced, ask for more context. Unattended on a `routin
 paths. In the session, run the bug through `/tdd`: write the test that exhibits it, run it, and
 read the failure (it must be the reported symptom), then fix the root cause and run the test green. A delegated fix (Builder tier, `debug` work type, the same
 brief plus the root cause and reproduction) spells out the same order: the failing test and its red output first, the fix after; its report shows
-both runs. Name the test on the bug document's `**Regression test**:` line. For a `/perf`
+both runs. Name the test on the bug document's `**Regression test**:` line when there is one. For a `/perf`
 baseline, a test that fails at the baseline is the failing proof when one can exhibit the
 slowness; otherwise the baseline measurement is, and the `**Regression test**:` line names the
 baseline command and its file under `tasks/perf/`. When no automated
@@ -125,8 +125,8 @@ test passes. A legacy block's `TDD` rows run the same way
 
 ### When the evidence stops changing
 
-`/build` § *When the evidence stops changing* applies here as written. Write each `> Tried:` line into the bug document's investigation
-narrative, where its dead ends already belong. Ask the user instead of resetting when the
+`/build` § *When the evidence stops changing* applies here as written. Dead ends worth keeping
+go into the bug document's narrative once the fix lands. Ask the user instead of resetting when the
 evidence points at the design (each fix exposes new coupling or symptoms elsewhere): that is
 the user's architecture question, not a harder bug.
 
@@ -147,20 +147,19 @@ reproduction was confirmed is not a regression: it goes to
 
 ## Phase 4 — Record & Learn
 
-Several root causes are fixed one at a time, each with its own bug document and
-verification.
+Several root causes are fixed one at a time, each with its own verification and,
+when it carries a lesson, its own bug document.
 
-**The bug document** (`tasks/solutions/bugs/<slug>.md`, created with the
-directory when absent) follows the
-[bug document template](templates/bug-report-template.md): frontmatter carries
-the fields; status and the regression-test name go in the body. The status is
-`verified — YYYY-MM-DD (full suite pending)`, with the `**Regression test**:` line naming the test Phase 2 ran red and then green: `/wrap-up-session` § *Commit and push* makes it `fixed` after its full suite (a
-batch's coordinator does it once the batch merges, `<this skill>/../wrap-up-session/references/batch-close.md` § *Marking the batch's bugs fixed*). A
-document found in Pre-Flight is updated in place, never given a sibling.
-
-**The lesson**: a reusable pattern beyond the fix gets a knowledge-track document
+**The bug document** is written once, at fix time, and only when the bug
+teaches something the next session could trip over again; the merged regression
+test proves the fix. It
+lives at `tasks/solutions/bugs/<slug>.md` (directory created when absent),
+follows the [bug document template](templates/bug-report-template.md), and its
+`**Regression test**:` line names the test Phase 2 ran red and then green. A
+document found in Pre-Flight is updated in place, never given a sibling. A
+pattern that reaches beyond this bug gets a knowledge-track document instead
 (`problem_type: pattern`, with `applies_when`, per `/learn`), cross-linked from
-the bug document; a trivial bug gets none.
+the bug document when there is one.
 
 ## Phase 5 — Report
 
@@ -170,6 +169,5 @@ The report contains:
 - the fix and the files changed;
 - the reproduction test and the affected tests, with their results;
 - the full suite as not run here (`/wrap-up-session` runs it);
-- the bug document's path, added or updated;
-- the lesson, captured or skipped;
+- the bug or pattern document's path, added or updated, or `none` with the reason;
 - the next steps: `/quality-gate`, then `/wrap-up-session`.

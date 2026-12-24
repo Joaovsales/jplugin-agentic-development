@@ -38,7 +38,7 @@ commit or push — then run § *Terminal PR assertion* and STOP.
 
 Run `/learn` (typed documents under `tasks/solutions/`, the session entry in
 `tasks/history.md`); "No patterns captured" and errors are logged, never
-blocking. Then run `/memory-maintain` (it self-gates).
+blocking.
 
 ### Task register
 
@@ -55,19 +55,6 @@ blocking. Then run `/memory-maintain` (it self-gates).
 - What the session completed and left pending goes in the PR body and the report, not a
   session file: the run record (§ *The Pull Request*) and the PR's receipt line are what show
   that wrap-up ran.
-
-### Bug documents
-
-A bug found this session gets a `tasks/solutions/bugs/` document (status `open`,
-per `/debug`'s template); a `verified` bug becomes `fixed` in § *Commit and push*, never earlier, and never in a batch worker.
-
-### Shortcut ledger
-
-List every `TODO(shortcut):` marker (`AGENTS.md` § *Code Economy*) —
-`grep -rnE '(#|//|--|/\*|<!--) ?TODO\(shortcut\):' . --exclude-dir={.git,node_modules,dist,build,vendor}`
-— one line each, `<file>:<line> — <limit>. upgrade: <trigger>.`, tagging one with
-no upgrade path `no-trigger`, then `<N> shortcuts, <M> without a trigger.` No
-markers: print nothing. It never blocks the commit.
 
 ## Reconcile
 
@@ -192,7 +179,7 @@ rule's one reset: report, do not push, and end through § *Terminal PR assertion
 
 The `commit-push` action; hooks stay enabled for every commit the loop makes.
 
-1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A run whose pre-push suite was the `affected` route — a batch worker, or a solo session the `Isolated areas:` declaration scoped — ran no full suite: it leaves the document `verified` and names it on the `Bugs:` line, and a batch worker's coordinator closes it (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
+1. Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
 2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
@@ -271,24 +258,24 @@ legitimate no-PR exits into a non-zero exit:
 ### Report
 
 Write it for a reader who did not watch the session: a failed, skipped or partial line is stated first and in
-full words, with its reason; no shorthand coined during the run.
+full words, with its reason; no shorthand coined during the run. Leave out a line that does not apply to this
+session (no routine, no deployment targets, an interactive run) rather than fill it.
 
 ```
 Session wrapped up.
 - Learnings: [N patterns / none]
 - Tasks: [X completed, Y pending]
-- Bugs: [N opened, N closed, N still verified — <paths> / no changes]
 - Quality receipt: [<verdict> · <fp8> · policy <v> — reused / <verdict> · <fp8> · policy <v> — re-entered at <full|delta> scope]
 - Review debt: [the `review-debt:` line `review_debt.py` printed]
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]
-- Routine: [<name> #N — S steps, K skipped / none — not a routine branch]
+- Routine: [<name> #N — S steps, K skipped]
 - Pushed: [yes / no — reason]
 - PR: [#N opened / #N description re-synced — what changed / #N already accurate / #N linkage repaired — <refs> / none]
-- Deployments: [results / not applicable — <reason> / SKIPPED / NONE]
+- Deployments: [results / SKIPPED — <reason>]
 - Closure: [complete / partial — <state, reason> / partial — closure engine failed]
-- Unattended PR assertion: [PASS / FAILED — no PR, reason / N/A — interactive]
+- Unattended PR assertion: [PASS / FAILED — no PR, reason]
 ```
 
 `Closure:` quotes `closure.py`'s terminal line — `state=`, `reason=`, and `draft=`

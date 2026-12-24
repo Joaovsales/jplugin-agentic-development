@@ -46,8 +46,8 @@ to read first and the work type: `backend` (API, database, auth, business logic,
 - The relevant spec section from `specs/`
 - Paths to related source files
 - The slice's `Test first` cell from § Build Order (`—` or absent: none marked) and the instruction: "Every acceptance criterion needs a test that passes when you return; you choose whether the test or the code comes first. Run the criteria the slice's `Test first` cell lists through `/tdd`: failing test first, then minimal implementation, then refactor"
-- The slice's Surface from § Build Order, with the rule: edit only inside
-  it; a file you must touch outside it is reported as
+- The slice's Surface from § Build Order, with the rule for a parallel slice: edit
+  only inside it. Any slice reports a file it touches outside it as
   `[SURFACE] +<path> | reason: <one sentence>` and the work continues
 - The `> Handover:` blockquote (every `>` line) of each slice this one is blocked by, verbatim
 - For frontend implementation: the context in

@@ -19,10 +19,10 @@ The skill has two concerns:
 
 Visual polish without information design produces pretty noise. Information design without polish produces a wall of text. This skill does both.
 
-## The Iron Law
+## Story first
 
-An HTML presentation ships only with (a) a clear narrative spine and (b) a defensible information
-hierarchy. Aesthetics serve the story, not the other way around.
+An HTML presentation ships with (a) a clear narrative spine and (b) a defensible information
+hierarchy. Aesthetics serve the story: a reader remembers the message, not the styling.
 
 If you cannot state the single takeaway of the document in one sentence, ask the caller for the message before generating anything. In an unattended run nobody will answer: pick the most likely takeaway from the input, proceed, and emit an `[AMBIGUITY]` line (`AGENTS.md` § *Ambiguity Protocol*).
 
@@ -125,7 +125,7 @@ All keys except `title` and `sections` are optional.
 ## Constraints
 
 - Five sections at most: long documents get skimmed.
-- Extract the takeaway yourself; when you cannot, ask for it, or in an unattended run pick one and emit an `[AMBIGUITY]` line (*The Iron Law*).
+- Extract the takeaway yourself; when you cannot, ask for it, or in an unattended run pick one and emit an `[AMBIGUITY]` line (*Story first*).
 - Default to a report. Slides work only with one idea per screen.
 - Self-contained: system fonts and inline CSS, no remote fonts or CDN libraries.
 - Every code block carries a one-line caption.

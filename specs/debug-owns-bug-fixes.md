@@ -27,6 +27,8 @@ implementation_paths:
 
 # Spec: /debug owns bug fixes, /build runs plans
 
+> Superseded in part by #671: a bug document is written once at fix time, only for a reusable lesson; it carries no verified/fixed status.
+
 > Origin: #161
 > Review: run 2 · 5 findings — 5 applied, 0 declined, 0 open · spec 6f5d78d1ca30 · debug-owns-bug-fixes.review.md
 

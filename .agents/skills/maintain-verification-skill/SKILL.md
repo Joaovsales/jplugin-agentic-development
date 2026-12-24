@@ -14,7 +14,7 @@ Keep a project-local `verify-<app>` skill and its feature map aligned with the
 real user experience. `--scope changed` is a cheap session reconciliation; the
 default is a comprehensive source-and-live audit.
 
-## The Iron Law
+## Coverage means checked
 
 Claim coverage only for a feature or entry point that was actually checked: the map is later trusted
 in place of a re-check, so a claimed but unchecked entry hides exactly the gap it was meant to show.

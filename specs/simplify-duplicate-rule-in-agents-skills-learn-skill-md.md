@@ -7,6 +7,8 @@ implementation_paths:
 
 # Spec: simplify — duplicate-rule in .agents/skills/learn/SKILL.md
 
+> Superseded in part by #671: the home is now `/learn` § *3. Update Before You Add*, and the READMEs cite it.
+
 > Origin: #387 (`/make-it-simpler --unattended`, the `simplify` routine, 2026-11-13) · Signal: `duplicate-rule` · Class: minor · Review status: **built** 2026-11-13
 
 ## Behavior

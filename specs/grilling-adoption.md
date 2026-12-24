@@ -14,6 +14,8 @@ implementation_paths:
 
 # Spec: Grilling Adoption
 
+> Superseded in part by #671: /learn's overlap scoring is now § *3. Update Before You Add*.
+
 Adopts Matt Pocock's `grilling` interview primitive and `domain-modeling`
 discipline from [mattpocock/skills](https://github.com/mattpocock/skills) into
 this workflow. `/brainstorm` runs the interview and writes vocabulary and

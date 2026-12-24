@@ -25,9 +25,9 @@ Worked example: `specs/upsert-depends-on.md` and its render
 `specs/upsert-depends-on.plan.html` — the design for the `--depends-on` flag,
 produced by running this skill against its own shortcut.
 
-## The Iron Law
+## Planning ends at the build prompt
 
-Nothing is filed and nothing is built in the planning session. The reviewer starts the build session with the build prompt.
+The planning session files nothing and builds nothing, so the reviewer sees the whole plan before any of it lands; they start the build session with the build prompt.
 
 ## When to Use / When Not
 
@@ -43,12 +43,7 @@ produce no file.
 
 ## Model Routing
 
-Runs in the main context at the session model. Recon (Step 2) delegates to the
-scout tier — `haiku` on Claude Code, `scout` on Pi. Step 5 dispatches no
-reviewer of its own: `/spec-review` dispatches its reviewer and states its tier and
-planner floor. See `<this skill>/../../references/model-routing.md`.
-On Codex, dispatch the managed `explorer` role for read-only recon. The provider
-mapping lives in `config/agent-policy.toml`.
+Runs in the main context at the session model. Recon (Step 2) delegates to the scout tier; `/spec-review` dispatches its own reviewer. `<this skill>/../../references/model-routing.md` § *Agents* names each harness's agent per tier.
 
 ## The Process
 

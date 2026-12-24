@@ -32,6 +32,8 @@ implementation_paths:
 
 # Spec: Lean build skill
 
+> Superseded in part by #671: rule 3 now holds only parallel-dispatched slices to their Surface; in-session slices follow AGENTS.md § *Changing Code* and report out-of-surface files.
+
 > Origin: #471 (progressively disclose build policy without losing applicable safeguards) · § *Issue #471* maps its criteria
 > Review: run 2 · 20 findings — 20 applied, 0 declined, 0 open · spec 01698a85e6af · lean-build-skill.review.md
 

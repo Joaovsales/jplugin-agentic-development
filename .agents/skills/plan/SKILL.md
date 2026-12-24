@@ -12,17 +12,7 @@ Enter plan mode to define a spec and task breakdown **before any code is written
 
 ## Model Routing
 
-Sub-agent delegations follow `<this skill>/../../references/model-routing.md` § *Tiers* (planner tier for planning/architecture, scout tier for exploration).
-- **Claude Code** — dispatch `general-purpose` and pass `model` explicitly per tier,
-  except for Ceiling-tier reviews, which take no `model` so they inherit the session
-  model. The adversarial review carries a **planner floor**: pass the planner alias if
-  the session model is below planner tier.
-- **Pi** — no per-call model params for routine routing (exceptions: `<this skill>/../../references/model-routing.md` § *Rules*); routing resolves from `subagents.agentOverrides` (requires the `pi-subagents` extension). Use `scout` for codebase exploration.
-- **Codex** — use the managed `explorer` role for read-only codebase
-  exploration and the managed `planner` role for planning. Resolve the
-  `ceiling-planner-floor` role's floor against the parent tier before dispatch; inherit when the
-  parent meets the floor. The provider mapping lives in `config/agent-policy.toml`.
-- The planning phase requires the strongest reasoning model for design decisions
+Sub-agent dispatches follow `<this skill>/../../references/model-routing.md` § *Tiers*, and its § *Agents* names each harness's agent per tier: the scout tier explores, the planner tier plans, and the adversarial review runs at ceiling with its planner floor.
 
 ## Steps
 
@@ -33,11 +23,8 @@ Before interviewing, load available project context:
 1. **Check this repository first — before any outward search.** Your own merged
    work is the highest-priority prior art, and the one category `gh search code`
    and package registries structurally cannot find.
-   - `git rev-list --count HEAD..@{upstream}` — if non-zero, **STOP and pull**. A
-     stale clone makes every subsequent read an incomplete picture, and a spec
-     written against it can re-specify a capability that already shipped.
-   - `gh pr list --state merged --limit 20` — scan titles for the capability you
-     are about to spec. A closed-but-superseded PR often names the merged one.
+   - Pull first when `git rev-list --count HEAD..@{upstream}` is non-zero: a spec
+     written against a stale clone can re-specify a capability that already shipped.
    - Grep the tree for a skill, module, or script that already covers it. If one
      exists, the plan is an extension of it or a justification for not extending.
    - Grep `tasks/solutions/` frontmatter for ADRs (`problem_type: architecture-decision`)
@@ -98,23 +85,10 @@ the bytes before emitting the prompt so a stale digest cannot be approved.
 An owner-started prompt is required for a major UI build; an unattended run
 waits. A localized UI change follows the approved brief without a new concept.
 
-This step is not complete until both conditions hold:
-
-1. The file `specs/<feature-name>.md` exists on disk (verify with `ls specs/`)
-2. You have printed its **absolute path** in your message output
-
-**Forbidden:**
-- Presenting the spec inline as a code block without writing the file
-- Claiming the spec is "drafted" without a path to point to
-- Asking the user "should I save this?" — always save, then confirm location
-
-**Required output format at end of Step 2:**
-
-```
-✓ Spec written: /absolute/path/to/specs/<feature-name>.md
-```
-
-If you cannot write the file (permission error, directory missing), STOP and report the error — do not fall back to inline presentation.
+Write the spec to `specs/<feature-name>.md` without asking, and print
+`✓ Spec written: /absolute/path/to/specs/<feature-name>.md`: every later step and
+the user read the file, so an inline draft is not a spec. A write that fails is
+reported as the error it is.
 
 A spec is a **living contract**: it states what the code does now, not what it
 was once going to do. Write every section in the present tense, and declare the
@@ -231,8 +205,7 @@ mark only when the path does not already say why the file changes, and never
 restates an acceptance criterion. `/visual-plan` draws the fence as Before and
 After columns, and the marks tell the builder which files to create and which
 to delete. Paths are repository-relative
-POSIX paths or globs — never absolute, never `..`. Only `*` and `?` (neither
-crosses `/`) and `**` (which does) are accepted. Declare the complete current
+paths or globs (`slice.py validate` refuses any other shape). Declare the complete current
 surface, including tests and configuration whose changes can alter or verify the
 behavior, not merely the files this session touched.
 

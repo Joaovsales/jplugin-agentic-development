@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Author new skills with proper structure, iron laws, and reference docs. Use when creating or improving skills for the workflow.
+description: Author or improve a Jplugin skill around its goal, the reasons behind its rules and what done looks like. Use when creating or improving skills for the workflow.
 argument-hint: "[skill name or purpose]"
 harness: universal
 ---
@@ -9,11 +9,13 @@ harness: universal
 
 ## Overview
 
-Skills are the building blocks of the workflow. A well-written skill makes the agent consistently follow a process. A poorly-written skill gets ignored or misapplied.
+A skill tells a capable agent what to achieve, why, and how to tell it is done. The agent picks
+the steps; the skill supplies what it could not infer: the goal, the reasons behind each rule,
+the repository facts that change a decision, and the few sequences that must run exactly.
 
 ## Skill File Structure
 
-Every skill lives in `.agents/skills/<skill-name>/SKILL.md` — the one canonical tree. Pi and Codex read it from `~/.agents/skills/`; Claude Code loads the same tree through the `jplugin` plugin manifest (`.claude-plugin/plugin.json`), so a new skill needs no second copy. A skill that only makes sense on one harness declares it in frontmatter (`harness: claude`) instead of living in a harness-specific directory:
+Every skill lives in `.agents/skills/<skill-name>/SKILL.md` — the one canonical tree. Pi and Codex read it from `~/.agents/skills/`; Claude Code loads the same tree through the `jplugin` plugin manifest (`.claude-plugin/plugin.json`), so a new skill needs no second copy. Frontmatter declares `harness: universal`, or `harness: claude` for a skill that only makes sense on one harness, instead of living in a harness-specific directory. Inside the body, `<this skill>` is the skill's loaded directory and `<jplugin root>` two levels up: name a helper by `<this skill>` and its path inside the skill, because the install path differs per harness.
 
 ```
 .agents/skills/
@@ -53,43 +55,35 @@ disable-model-invocation: false     # false unless the skill is a user-only fron
 
 ### Markdown Body
 
-Follow this structure for consistency:
+Write the body around three things, in this order:
 
 ```markdown
 # /skill-name — Short Title
 
-## Overview
-One paragraph: what it does, why it matters.
+What the skill achieves and for whom, in one paragraph.
 
-## The Iron Law (if applicable)
-One rule that has no exception, as a plain sentence followed by its reason. Use sparingly.
+## <The work, in as many sections as it needs>
+The outcome, the constraints, and the reason for each constraint. Give exact numbered commands
+only where one sequence is the only safe one — git and PR steps, receipts, tracker writes,
+anything destructive; for judgment work, say what done looks like and let the agent choose.
 
-## The Process
-The outcome, the constraints and how to verify the result. Give exact numbered commands only where
-one sequence is the only safe one — git and PR steps, receipts, tracker writes, anything destructive;
-for judgment work, state what done looks like and let the agent choose the steps.
-
-## Red Flags (if applicable)
-Bulleted list of observable signs the outcome is not being met
-
-## Integration
-- Called by: [which skills invoke this one]
-- Pairs with: [complementary skills]
-
-## Key Principles
-3-5 bullet points capturing the spirit of the skill
+## Done
+How the agent (and a reviewer) can tell the work is finished: the output, the file, the
+command whose result proves it.
 ```
 
-## When to Use Iron Laws
+Add an `## Integration` section only when another skill calls this one or pairs with it.
 
-Add an iron law when skipping the step causes real downstream damage and the rule has no valid
-exception. Write it in sentence case with its reason — "No production code without a failing test
-first: a test written after the code checks what the code does, not what the criterion asks." Capitals
-and absolute wording make current models over-apply a rule to cases it was never meant for; the reason
-lets the agent judge the edge. If everything is an iron law, nothing is.
+**Give the reason with the rule.** "Run the affected tests before closing a slice: the full suite
+runs once at wrap-up" lets the agent judge an edge case; a bare "MUST run tests" gets over-applied.
 
-Excuse-and-rebuttal tables are not needed: current models follow a stated rule and its reason without
-one. Add a single sentence for a shortcut you have actually seen taken, saying why it fails.
+**Prefer positive instructions.** Say what to do ("write the spec to `specs/<feature>.md`") rather
+than what not to do; a list of prohibitions names the wrong action and leaves the right one implied.
+Capitals and absolute wording make current models over-apply a rule to cases it was never meant for.
+
+**A rule with no valid exception** — a dry run before a tracker write, blinding in an eval — is
+written as one plain sentence with its reason. Keep these rare; most rules have an exception the
+reason already explains.
 
 ## When to Add Reference Documents
 
@@ -101,19 +95,16 @@ Add companion files when:
 
 Keep reference docs focused on ONE technique each.
 
-## Quality Checklist
+## Done
 
-Before finalizing a skill:
+A skill is ready when:
 
-- [ ] Name matches directory name (kebab-case)
-- [ ] Description clearly states WHEN to use the skill
-- [ ] Process states the outcome and how to verify it; exact commands only for fragile operations
-- [ ] No vague instructions ("consider", "think about", "maybe")
-- [ ] Iron laws used only for truly non-negotiable rules, each with its reason
-- [ ] Integration section documents skill relationships
-- [ ] No placeholder text ("TBD", "add later")
-- [ ] Tested by reading through as if you had no context — could you follow it?
-- [ ] A new or grown skill names the eval case showing it beats the plain model (`/eval` Mode D), or a dated plan to measure it
+- its name matches its directory (kebab-case) and its description says when to use it;
+- its body states the goal, each rule's reason, and what done looks like;
+- exact commands appear only for fragile operations;
+- every line passes the admission rules below;
+- you ran it once as an agent with no other context and it reached the done state;
+- a new or grown skill names the eval case showing it beats the plain model (`/eval` Mode D), or a dated plan to measure it.
 
 ## Naming Conventions
 
@@ -179,8 +170,8 @@ behaviour will pass while the skill is broken.
 | Mistake | Fix |
 |---------|-----|
 | Vague process steps | Make each step a concrete action with clear output |
-| Too many iron laws | Reserve for truly non-negotiable rules (max 1 per skill) |
-| Missing integration section | Always document which skills call or pair with this one |
+| A rule with no reason | Add the reason, or delete the rule |
+| A list of prohibitions | Say what to do instead |
 | Monolithic SKILL.md | Move a technique only some paths need into a reference doc |
 | No "When NOT to use" section | Add off-ramps so the skill scales to actual complexity |
 | Prose that fails the admission rules | Delete it — see *Prose Admission Rules* above |

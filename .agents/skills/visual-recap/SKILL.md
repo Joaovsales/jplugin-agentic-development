@@ -9,9 +9,9 @@ disable-model-invocation: false
 
 Turn a branch's `git diff` into a polished, self-contained HTML review document — rendered locally, no external service, no MCP. Companion to `/visual-plan` (before implementation); this one runs after.
 
-## The Iron Law
+## Structured blocks come from the diff
 
-Every structured block is true by construction.
+Every structured block is true by construction, because a reviewer trusts a structured field more than prose and cannot tell an invented one from a real one.
 
 `file-tree`, `data-model`, and `api-endpoint` blocks are derived **mechanically** from actual `git diff` lines — never inferred, never invented. If a field or route isn't visible in the diff, it does not go in a structured block. The narrative is the *only* place interpretation is allowed. If you catch yourself paraphrasing a diff hunk into a structured field instead of quoting it, stop and quote it.
 

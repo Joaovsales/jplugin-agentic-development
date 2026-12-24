@@ -429,7 +429,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/learn` | Extract durable learnings from the current session and persist them as typed documents in tasks/solutions/. |  |
 | `/maintain-verification-skill` | Reconcile a project verification skill after changed user behavior or run a full source-and-live feature audit. Use after user-facing changes or when auditing a verify-app feature map. |  |
 | `/make-it-simpler` | Review a body of work for missed simplifications and apply them: code worth sharing, dead code, leftovers from earlier attempts, shortcuts taken, slow tests, always-loaded bulk. --weekly is the scheduled simplify routine. Use for 'make it simpler', 'simplify this', 'clean this up', 'dead code', 'dedupe', 'trim'. Not for behavior changes. |  |
-| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Invoked by /wrap-up-session; self-gates on session count. |  |
+| `/memory-maintain` | Sweep the typed learning store (tasks/solutions/) — resolve needs_review documents, merge duplicates, prune stale or contradicted entries and cautions whose reason no longer holds. Run on demand, when the store feels noisy or the banner shows needs_review documents or a pending glossary sweep. |  |
 | `/perf` | Measure performance with numbers that survive noise: audit an app's critical paths into a ranked report, or baseline one slow path before a fix and prove the after. Use from the perf lane or for 'how fast is this', 'performance audit', 'this is slow', 'latency'. |  |
 | `/plan` | Interview user, write a feature spec, slice it into session-sized build steps, and end with a build prompt for a fresh session. Use for any non-trivial feature before coding. |  |
 | `/quality-gate` | Post-build review gate: one fresh-context reviewer over six lenses, then the affected tests and a quality receipt bound to the diff. Use when a build's tasks are done, before wrap-up or commit: 'review what I just built', 'I finished the tasks, check the code', 'thorough review before I commit', 'run the quality gate'. |  |
@@ -454,7 +454,7 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/visual-recap` | Turn a completed branch's git diff into a self-contained HTML visual recap — narrative, file-tree, and annotated key changes. Use after implementation to produce a richer review artifact than a plain diff. |  |
 | `/why` | Use for 'why does X work this way', 'why we picked Y', design rationale, regressions, postmortems, or data-backed thresholds. Returns a cited read on decisions and tradeoffs. Use how for runtime behavior. |  |
 | `/wrap-up-session` | Close the session — learnings, spec reconciliation, the quality-receipt check, the full suite, then a clean commit, push and pull request. Use at the end of any coding session. |  |
-| `/writing-skills` | Author new skills with proper structure, iron laws, and reference docs. Use when creating or improving skills for the workflow. |  |
+| `/writing-skills` | Author or improve a Jplugin skill around its goal, the reasons behind its rules and what done looks like. Use when creating or improving skills for the workflow. |  |
 | `/yolo` | Fully autonomous loop. User describes an idea; the agent runs /plan, /build, and /wrap-up-session in a Ralph-style loop until the backlog is empty or a circuit breaker trips. No user prompts between phases. |  |
 <!-- skills-table:end -->
 
@@ -468,7 +468,7 @@ This workflow is built on patterns that prevent common AI agent failure modes:
 
 **Iron Laws** — Non-negotiable rules that the agent cannot rationalize away:
 - Debug: "No fixes without root cause investigation first"
-- Verify: "No completion claims without fresh verification evidence"
+- Verify: "Back every completion claim with fresh verification evidence"
 
 **Evidence at the slice boundary** — A slice closes when every acceptance criterion has a passing test; the declared `Lint:` / `Typecheck:` checks run once before the quality gate. Writing the test first is a per-criterion choice `/slice` marks, not a rule for all code; `/debug` still reproduces a bug with a failing test before the fix.
 
