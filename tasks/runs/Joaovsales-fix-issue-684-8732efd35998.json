@@ -1,0 +1,19 @@
+{
+  "base_sha": "8732efd35998a15d6795273abb233444bcc2d90f",
+  "branch": "Joaovsales/fix-issue-684",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 685,
+  "recorded_at": "2026-12-24T19:15:31Z",
+  "run_id": "Joaovsales-fix-issue-684-8732efd35998",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "01a2a964-2e97-7490-8777-9f9c8cc56ddd"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

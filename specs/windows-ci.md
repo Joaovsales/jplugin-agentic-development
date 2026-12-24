@@ -3,6 +3,7 @@ implementation_paths:
   - .github/workflows/tests-windows.yml
   - tests/expected-failures.txt
   - tests/test-run-sh.sh
+  - tests/test-docs-only-line.sh
 ---
 
 # Spec: Windows CI
@@ -13,8 +14,10 @@ Issue: #130. Failures it records are diagnosed under #129; Windows suite speed i
 
 A second workflow, `tests-windows`, runs `bash tests/run.sh` on the standard
 `windows-latest` runner under Git Bash with a native Python from
-`actions/setup-python`, on every pull request and every push to `master`
-except docs-only changes. Linux CI (`tests.yml`) is unchanged. Known Windows
+`actions/setup-python`, on every pull request and every push to `master`.
+No path is ignored since #684: this repository declares no `Docs only:` line,
+so the workflow carries no `paths-ignore` and a docs-only change runs here.
+Linux CI (`tests.yml`) is unchanged. Known Windows
 failures are rows of `tests/expected-failures.txt`, so the job is red only on
 a failure the list does not name, or on a listed failure that now passes.
 
@@ -49,9 +52,12 @@ a failure the list does not name, or on a listed failure that now passes.
 
 ## Decisions
 
-- D1: Its own workflow rather than a job in `tests.yml`, so `paths-ignore`
-  skips docs-only changes for Windows alone. The ignore list is AGENTS.md's
-  `Docs only:` line.
+- D1: Its own workflow rather than a job in `tests.yml`, so a `paths-ignore`
+  list can skip docs-only changes for Windows alone. The ignore list is
+  AGENTS.md's `Docs only:` line, and `tests/test-run-sh.sh` keeps the two
+  equal: either both name the same globs or neither names any. This
+  repository declares none (#684), so nothing is skipped here; a project that
+  declares a line gets the skip for exactly those globs.
 - D2: Standard hosted runners are free on public repositories, so the job adds
   no Actions cost here; larger runners would be billed and are not used.
 - D3: Not a required check until it is green on the baseline; making it
@@ -61,8 +67,9 @@ a failure the list does not name, or on a listed failure that now passes.
 
 ## Acceptance Criteria
 
-- AC1: PRs and `master` pushes run the suite on Linux and Windows; docs-only
-  changes skip Windows.
+- AC1: PRs and `master` pushes run the suite on Linux and Windows; the paths
+  Windows ignores are exactly the globs AGENTS.md's `Docs only:` line declares,
+  and none while it declares none (#684).
 - AC2: Windows runs under Git Bash with a native Python; the tool versions and
   the full log are retained.
 - AC3: No `continue-on-error`, no skipped test file; the Windows job is green
@@ -74,3 +81,5 @@ a failure the list does not name, or on a listed failure that now passes.
 - `.github/workflows/tests-windows.yml` — the Windows job.
 - `tests/expected-failures.txt` — the Windows CI rows: `msys*`, `msys` and `msys-ci`.
 - `tests/test-run-sh.sh` — assertions on the workflow's contract.
+- `tests/test-docs-only-line.sh` — the guard that no path a test reads is routed
+  docs-only (#684), pinned against this repository's own `Docs only:` line.
