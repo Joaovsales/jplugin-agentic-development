@@ -73,7 +73,10 @@ assert_contains "$rendered" '"model": "openrouter/deepseek/deepseek-v4-pro"' \
 # The order is the page's order, so `render`'s output can be pasted verbatim.
 for first_second in 'reviewer.*oracle.*delegate' 'worker.*scout.*context-builder' \
                      'researcher.*advisor'; do
-  if printf '%s' "$rendered" | tr -d ' \n' | grep -qE "\"($first_second)\":\{"; then
+  # `tr -d ' \n\r'`: the native Python on Windows ends every line with CRLF, and a
+  # stray CR between `"worker":{` and `"disabled":true` breaks an exact match. Every
+  # squashed comparison in this file strips CR for that reason.
+  if printf '%s' "$rendered" | tr -d ' \n\r' | grep -qE "\"($first_second)\":\{"; then
     pass "default: agents render in the order PI_SETUP.md prints ($first_second)"
   else
     fail "default: agents render in the order PI_SETUP.md prints ($first_second)"
@@ -187,7 +190,7 @@ assert_exit 0 "render with a locally disabled agent: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/disable-worker.toml" \
      --defaults "$MODELS_CONFIG"
 assert_contains "$output" '"worker": {' "merge: the locally disabled agent is rendered"
-if printf '%s' "$output" | tr -d ' \n' | grep -q '"worker":{"disabled":true}'; then
+if printf '%s' "$output" | tr -d ' \n\r' | grep -q '"worker":{"disabled":true}'; then
   pass "merge: disabling an agent drops the model the plugin gave it"
 else
   fail "merge: disabling an agent drops the model the plugin gave it"
