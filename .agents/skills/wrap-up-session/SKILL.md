@@ -167,7 +167,9 @@ reports `approve: declined`, and the HOLD ends through § *Terminal PR assertion
 
 Select the pre-push check with `python3 <this skill>/scripts/batch.py mode wrap-up --base <base-branch>`.
 For `docs-only`, run no suite; the PR body's `## Closure` section reports its stderr `suite skipped:` line (`references/closure-actions.md` § *Docs-only skip*).
-For `affected`, follow `<this skill>/references/batch-close.md` § *Worker wrap-up*.
+For `affected`, a worker under `JPLUGIN_BATCH_ID` follows `<this skill>/references/batch-close.md` § *Worker wrap-up*; a solo session
+runs the declared `Affected tests: <command with {base}>` command through `cached-suite.sh` (`references/closure-actions.md` § *Isolated-area route*),
+its `## Closure` section stating that the full suite was skipped, which `Isolated areas:` declaration chose the route and what ran.
 For `full`, run lint/typecheck, unit, integration and e2e through
 `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>`.
 Use the `Full suite:` line below the `AGENTS.md` end marker verbatim, or the
@@ -189,7 +191,7 @@ rule's one reset: report, do not push, and end through § *Terminal PR assertion
 
 The `commit-push` action; hooks stay enabled for every commit the loop makes.
 
-1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A batch worker ran only affected tests, so it leaves the document `verified` for the coordinator (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
+1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A run whose pre-push suite was the `affected` route — a batch worker, or a solo session the `Isolated areas:` declaration scoped — ran no full suite: it leaves the document `verified` and names it on the `Bugs:` line, and a batch worker's coordinator closes it (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
 2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).

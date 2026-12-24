@@ -355,3 +355,40 @@ for itself, and a branch that edits it runs the suite. The skip never asks
 both paths. Mixed scope prints the usual `full` or `affected`, and so does a
 scope it cannot verify (a base that does not resolve, a glob it cannot read),
 after a `docs-only not checked:` line on stderr.
+
+## Isolated-area route
+
+A project holding several independent apps opts in with one line below the
+`AGENTS.md` end marker, such as `Isolated areas: apps/web/** apps/api/**`:
+space-separated globs, one area each, where a leading exclamation mark is
+refused rather than read as an exception. `batch.py mode wrap-up
+--base <base-branch>` prints `affected` for a solo session when every path
+changed since the merge base, committed or not, sits inside ONE of those areas
+and the only other changed paths are docs the `Docs only:` globs accept or
+records under `tasks/`. Both lines are read from the merge base's own
+`AGENTS.md`, so a branch cannot widen a declaration or weaken its own
+`Affected tests:` command: a branch that edits either runs the suite. A rename
+counts at both paths.
+
+The declaration selects the route only. `/wrap-up-session` § *Full suite* then
+runs the project's `Affected tests: <command with {base}>` command through
+`cached-suite.sh`, and its `## Closure` section states that the full suite was
+skipped, which declaration chose the route and what ran. The command is the
+evidence; a red one stops the push as any other suite does. A solo session's
+`affected` route is not the worker handover: with no `JPLUGIN_BATCH_ID` there is
+no draft PR and no coordinator, and the push is the usual `git push -u origin
+<branch>`.
+
+Everything else prints `full`, after a `batch: full selected:` line on stderr
+naming the reason: a path outside the areas, a change spanning two, a
+declaration carrying no glob or one the branch edited, a project with no
+`Affected tests:` command, an empty `Affected tests:` line, nothing changed
+since the base. A scope the route cannot
+read — a glob it cannot interpret or a diff it cannot walk — falls back the same
+way after a `batch: isolated areas not checked:` line instead. A project that
+declares no `Isolated areas:` line prints neither line and behaves as it did
+before; a scope the docs-only rule cannot read is reported once, by its own
+`docs-only not checked:` line, and the isolated route is not asked. The build baseline is unchanged: `mode baseline` takes no
+`--base` and runs the full suite, because the baseline runs before the session
+has changed anything, and this declaration places a diff. A build session therefore still pays one full suite there;
+§ *Full suite* pre-push is the run the declaration spares.

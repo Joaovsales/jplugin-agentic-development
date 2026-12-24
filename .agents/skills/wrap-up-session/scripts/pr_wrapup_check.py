@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from batch import SpecPathError, base_docs_only, docs_only_match  # noqa: E402
+from batch import SpecPathError, base_docs_only, record_or_docs  # noqa: E402
 from gh_pr import GhError, git  # noqa: E402
 
 RECORD = re.compile(r"tasks/runs/[^/]+\.json")
@@ -70,7 +70,7 @@ def check(base: str, head: str, branch: str, body: str) -> tuple[list[str], str 
     merge_base = git("merge-base", base, head)
     changed = changed_paths(merge_base, head)
     declared = base_docs_only(merge_base) or []
-    if all(path.startswith("tasks/") or docs_only_match(declared, path) for path in changed):
+    if all(record_or_docs(declared, path) for path in changed):
         return [], "docs or records only"
 
     missing = []

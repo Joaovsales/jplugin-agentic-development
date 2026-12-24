@@ -22,6 +22,8 @@ from registry.globs import SpecPathError, match_path, validate_pattern  # noqa: 
 
 END_MARKER = "<!-- jplugin-agentic-development:end -->"
 DOCS_ONLY_LINE = re.compile(r"^Docs only:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+ISOLATED_LINE = re.compile(r"^Isolated areas:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+AFFECTED_LINE = re.compile(r"^Affected tests:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 
 
 class BatchError(Exception):
@@ -184,20 +186,53 @@ def close_batch(base: str, integration: str, numbers: list[str], command: list[s
     return 0
 
 
-def docs_only_patterns(agents_md: str) -> list[str] | None:
-    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared.
-
-    A glob this program cannot interpret raises SpecPathError: it would match
-    nothing, and the skip would stay off without a word.
-    """
+def project_block(agents_md: str) -> str:
+    """The project's own half of AGENTS.md: everything below the managed block."""
     _, marker, project = agents_md.partition(END_MARKER)
-    found = DOCS_ONLY_LINE.findall(project if marker else agents_md)
+    return project if marker else agents_md
+
+
+def declared_globs(agents_md: str, line: re.Pattern, name: str, negatable: bool) -> list[str] | None:
+    """The globs of one `Name:` declaration line below the AGENTS.md end marker.
+
+    None when the line is undeclared. A glob this program cannot interpret
+    raises SpecPathError: it would match nothing, and the declaration would
+    quietly do nothing. `negatable` accepts a leading `!` as a docs-only
+    exception; everywhere else `validate_pattern` refuses one.
+    """
+    found = line.findall(project_block(agents_md))
     if not found:
         return None
     globs = found[-1].split()
     for glob in globs:
-        validate_pattern(glob.removeprefix("!"), "AGENTS.md `Docs only:`")
+        validate_pattern(glob.removeprefix("!") if negatable else glob, f"AGENTS.md `{name}:`")
     return globs
+
+
+def docs_only_patterns(agents_md: str) -> list[str] | None:
+    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared."""
+    return declared_globs(agents_md, DOCS_ONLY_LINE, "Docs only", negatable=True)
+
+
+def isolated_areas(agents_md: str) -> list[str] | None:
+    """The `Isolated areas:` globs below the AGENTS.md end marker, or None when undeclared.
+
+    Each glob is one area. A `!` exception is refused: a declared area stands
+    alone, so an uninterpretable glob is a SpecPathError rather than a hole.
+    """
+    return declared_globs(agents_md, ISOLATED_LINE, "Isolated areas", negatable=False)
+
+
+def affected_command(agents_md: str) -> str | None:
+    """The `Affected tests:` command below the end marker, or None when undeclared.
+
+    An empty `Affected tests:` line declares no command: telling a session to run
+    it would skip the full suite and run nothing at all.
+    """
+    found = AFFECTED_LINE.findall(project_block(agents_md))
+    if not found:
+        return None
+    return found[-1].strip() or None
 
 
 def docs_only_match(declared: list[str], changed: str) -> bool:
@@ -207,43 +242,126 @@ def docs_only_match(declared: list[str], changed: str) -> bool:
     return any(match_path(p, changed) for p in include) and not any(match_path(p, changed) for p in exclude)
 
 
-def base_docs_only(merge_base: str) -> list[str] | None:
-    """The `Docs only:` globs declared in the merge base's own AGENTS.md, or None.
+def record_or_docs(declared_docs: list[str], changed: str) -> bool:
+    """Whether one path is a relative `tasks/` record, or a doc the globs accept.
 
-    Read from the base, so a branch cannot widen the declaration for itself.
-    A malformed glob raises SpecPathError.
+    The one rule the wrap-up route and the PR check share: both answer "may this
+    path change without changing what the project runs".
     """
-    try:
-        return docs_only_patterns(git("show", f"{merge_base}:AGENTS.md"))
-    except GhError:
-        return None
+    return changed.startswith("tasks/") or docs_only_match(declared_docs, changed)
 
 
-def docs_only_skip(base: str) -> str | None:
-    """Why the suite can be skipped, or None when it must run (#525).
+def base_agents_md(merge_base: str) -> str:
+    """The merge base's own AGENTS.md, where every declaration is read from.
 
-    Every path changed since the merge base, committed or not, must match a
-    `Docs only:` glob declared in the merge base's own AGENTS.md, and no
-    `!`-prefixed exception. A branch that changes the declaration runs the suite.
+    Read from the base, so a branch cannot widen a declaration for itself.
     """
-    merge_base = git("merge-base", base, "HEAD")
-    declared = base_docs_only(merge_base)
-    if not declared:
-        return None
+    return git("show", f"{merge_base}:AGENTS.md")
+
+
+def worktree_agents_md() -> str | None:
+    """The working tree's AGENTS.md, or None when it is not there."""
     current = Path(git("rev-parse", "--show-toplevel")) / "AGENTS.md"
-    if not current.is_file() or docs_only_patterns(current.read_text(encoding="utf-8")) != declared:
-        return None
-    changed = sorted(set(
+    return current.read_text(encoding="utf-8") if current.is_file() else None
+
+
+def changed_since(merge_base: str) -> list[str]:
+    """Every path changed since the merge base, committed or not."""
+    return sorted(set(
         # --no-renames: a moved file counts at both paths, so code moved under docs/ is not docs.
         git("-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", merge_base).splitlines()
         + git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard").splitlines()
     ) - {""})
-    if not changed or not all(docs_only_match(declared, f) for f in changed):
-        return None
+
+
+def scope_summary(merge_base: str, changed: int) -> str:
+    """`all N changed path(s) in <base>..<head>` plus a dirty-tree note, for a reason line."""
     head = git("rev-parse", "--short", "HEAD")
     dirty = " plus uncommitted changes" if git("status", "--porcelain") else ""
-    return (f"suite skipped: all {len(changed)} changed path(s) in {merge_base[:7]}..{head}{dirty} "
+    return f"all {changed} changed path(s) in {merge_base[:7]}..{head}{dirty}"
+
+
+def base_docs_only(merge_base: str) -> list[str] | None:
+    """The `Docs only:` globs declared in the merge base's own AGENTS.md, or None.
+
+    A malformed glob raises SpecPathError.
+    """
+    try:
+        return docs_only_patterns(base_agents_md(merge_base))
+    except GhError:
+        return None
+
+
+def docs_only_skip(merge_base: str) -> str | None:
+    """Why the suite can be skipped, or None when it must run (#525).
+
+    Every path changed since `merge_base`, committed or not, must match a
+    `Docs only:` glob declared in the merge base's own AGENTS.md, and no
+    `!`-prefixed exception. A branch that changes the declaration runs the suite.
+    """
+    declared = base_docs_only(merge_base)
+    if not declared:
+        return None
+    current = worktree_agents_md()
+    if current is None or docs_only_patterns(current) != declared:
+        return None
+    changed = changed_since(merge_base)
+    if not changed or not all(docs_only_match(declared, f) for f in changed):
+        return None
+    return (f"suite skipped: {scope_summary(merge_base, len(changed))} "
             f"match `Docs only: {' '.join(declared)}` in {merge_base[:7]}:AGENTS.md")
+
+
+def isolated_route(merge_base: str) -> tuple[str, str] | None:
+    """The solo wrap-up route the `Isolated areas:` declaration selects, and why.
+
+    `affected` when every path changed since `merge_base` sits inside one
+    declared area, or is a `tasks/` record or a doc the `Docs only:` globs
+    accept; `full` for everything else — a change outside the areas, one
+    spanning two of them, an empty or edited declaration, a project with no
+    `Affected tests:` command. None when the base declares no area at all: the
+    fast route is off and there is nothing worth saying.
+    """
+    try:
+        base_md = base_agents_md(merge_base)
+    except GhError:
+        return None  # no AGENTS.md at the base: nothing was declared
+    areas = isolated_areas(base_md)
+    if areas is None:
+        return None
+    if not areas:
+        return "full", "the `Isolated areas:` line declares no area"  # inert, and said out loud
+    current = worktree_agents_md()
+    if current is None:
+        return "full", "the working tree has no AGENTS.md"
+    if isolated_areas(current) != areas:
+        return "full", "the change edits the `Isolated areas:` declaration in AGENTS.md"
+    # The command is this route's only evidence, so the branch may not weaken it either.
+    command = affected_command(base_md)
+    if not command:
+        return "full", "AGENTS.md declares no `Affected tests:` command to run"
+    if affected_command(current) != command:
+        return "full", "the change edits the `Affected tests:` command in AGENTS.md"
+    changed = changed_since(merge_base)
+    if not changed:
+        return "full", f"no path changed in {merge_base[:7]}..HEAD"
+    docs = docs_only_patterns(base_md) or []
+    code = [f for f in changed if not record_or_docs(docs, f)]
+    if not code:
+        return "full", "every changed path is a doc or task record, which the `Docs only:` rule governs"
+    covered: dict[str, None] = {}  # an ordered set: the areas this change touches
+    for path in code:
+        hits = [area for area in areas if match_path(area, path)]
+        if not hits:
+            return "full", f"{path} is outside the declared isolated areas"
+        if len(hits) > 1:
+            return "full", f"{path} matches more than one declared isolated area ({' '.join(hits)})"
+        covered[hits[0]] = None
+    if len(covered) > 1:
+        return "full", f"changes span {len(covered)} isolated areas ({' '.join(covered)})"
+    area = next(iter(covered))
+    return "affected", (f"{scope_summary(merge_base, len(changed))} "
+                        f"sit inside `Isolated areas: {area}` in {merge_base[:7]}:AGENTS.md")
 
 
 def main(argv: list[str]) -> int:
@@ -251,7 +369,7 @@ def main(argv: list[str]) -> int:
     modes = parser.add_subparsers(dest="action", required=True)
     mode = modes.add_parser("mode", help="print the suite policy for a worker or solo session")
     mode.add_argument("phase", choices=("baseline", "wrap-up"))
-    mode.add_argument("--base", help="wrap-up only: print docs-only when every change since this ref is declared docs")
+    mode.add_argument("--base", help="wrap-up only: the ref the scope is read from, for the docs-only skip and the isolated-area route")
     worker = modes.add_parser("worker-push", help="ensure any open worker PR is draft, then push")
     close = modes.add_parser("close", help="check the combined worker branches before publication")
     close.add_argument("--check-only", action="store_true")
@@ -269,15 +387,30 @@ def main(argv: list[str]) -> int:
             mode.error("--base applies to wrap-up only")
         if args.base:
             # Scope that cannot be verified is not docs-only: say why, then use the usual policy.
+            merge_base = None
             try:
-                reason = docs_only_skip(args.base)
+                merge_base = git("merge-base", args.base, "HEAD")
+                reason = docs_only_skip(merge_base)
             except (GhError, OSError, SpecPathError) as exc:
                 print(f"batch: docs-only not checked: {exc}", file=sys.stderr)
-                reason = None
+                reason = merge_base = None  # one report for an unreadable scope
             if reason:
                 print(f"batch: {reason}", file=sys.stderr)
                 print("docs-only")
                 return 0
+            # A worker batch keeps its affected route whatever the declaration says.
+            if merge_base and not os.environ.get("JPLUGIN_BATCH_ID"):
+                try:
+                    chosen = isolated_route(merge_base)
+                except (GhError, OSError, SpecPathError) as exc:
+                    print(f"batch: isolated areas not checked: {exc}", file=sys.stderr)
+                    chosen = None
+                if chosen:
+                    route, why = chosen
+                    print(f"batch: {route} selected: {why}", file=sys.stderr)
+                    if route == "affected":
+                        print("affected")
+                        return 0
         selected = {"baseline": "skip", "wrap-up": "affected"}
         print(selected[args.phase] if os.environ.get("JPLUGIN_BATCH_ID") else "full")
         return 0
