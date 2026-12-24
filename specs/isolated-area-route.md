@@ -17,14 +17,19 @@ isolated, in one line below its `AGENTS.md` end marker:
 Isolated areas: apps/web/** apps/api/**
 ```
 
-Space-separated globs, one area each, with no `!` exception. In a solo session,
-`batch.py mode wrap-up --base <base-branch>` then selects the existing
-`affected` route instead of `full` when every path changed since the merge base,
-committed or not, sits inside ONE declared area and the only other changed paths
-are records under `tasks/` or docs the `Docs only:` globs accept. `/wrap-up-session`
-§ *Full suite* runs the project's declared `Affected tests: <command with
-{base}>` command through `cached-suite.sh`, and its `## Closure` section states
-that the full suite was skipped, by which declaration, and what ran.
+Space-separated globs, one area each, with no `!` exception; `apps/**` is ONE
+area covering every app, so naming the apps separately is what keeps them apart.
+A glob with no literal top-level directory scopes nothing and is refused. In a
+solo session, `batch.py mode wrap-up --base <base-branch>` then selects the
+existing `affected` route instead of `full` when every path changed since the
+merge base, committed or not, sits inside ONE declared area and the only other
+changed paths are docs the merge base's `Docs only:` globs accept — a `tasks/`
+record rides along only where that line covers it. `/wrap-up-session` § *Full
+suite* runs the project's declared `Affected tests: <command with {base}>`
+command and any declared `Lint:` and `Typecheck:` commands through
+`cached-suite.sh`, and its `## Closure` section states that the full suite was
+skipped, by which declaration, and what ran. A run that selects no test file
+falls back to the full suite rather than reporting green.
 
 The route is chosen by declaration and scope only; no new config file, no new
 command, no new suite. A project that declares nothing behaves exactly as
@@ -32,22 +37,38 @@ before, and hears nothing on stderr.
 
 ## Inputs and outputs
 
-Both lines — `Isolated areas:` and the `Affected tests:` command that produces
-this route's evidence — are read from `<merge-base>:AGENTS.md`, as the docs-only
-rule reads its own line, so a branch can neither widen a declaration nor weaken
-its own command. `mode wrap-up --base` prints one route: `docs-only` (unchanged,
-and it wins over this one), `affected`, or `full`. On `affected` or on a fallback
-to `full` it prints one `batch: <route> selected: <why>` line on stderr naming
-the declaration, the area globs or the path that decided it.
+Only the *active* text of the project's own block counts: a declaration inside a
+code fence, an HTML comment or the managed block is documentation, not an
+opt-in. Both declarations — `Isolated areas:` and the `Affected tests:` command
+that produces this route's evidence — are read from `<merge-base>:AGENTS.md` and
+compared with the working tree, and exactly one active line of each is required.
+The route drops to `full` when a branch edits either one, inserts a second, or
+changes a path the command itself names; a script the command reaches only
+through another script is beyond that check.
+
+The scope is `changed_since`: the union of the diffs for the working tree, the
+index and `HEAD` against the merge base, plus the untracked files, read from the
+repository root with renames counted at both paths and submodules included. A
+change committed or staged and then reverted on disk therefore still counts, and
+a run from a subdirectory sees the same paths as a run from the root. The
+docs-only rule shares that scope, so it is stricter than it was: a `Docs only:`
+declaration inside a fence or a comment no longer counts, and neither does a
+reverted-on-disk code change.
+
+`mode wrap-up --base` prints one route: `docs-only` (unchanged, and it wins over
+this one), `affected`, or `full`. On `affected` or on a fallback to `full` it
+prints one `batch: <route> selected: <why>` line on stderr naming the
+declaration, the area globs, the command or the path that decided it.
 
 The fail-closed routes print `full`, with the reason on stderr: a changed path
 outside the declared areas, changes spanning two areas, a path matching more
-than one area glob, a rename out of an area (a rename counts at both paths), an
-`Isolated areas:` line carrying no glob, a branch that edits either declaration,
-a project with no `Affected tests:` command or an empty `Affected tests:` line,
-nothing changed since the base, a glob this program cannot interpret, and a
-scope it cannot read (an unresolvable base, an unreadable AGENTS.md or diff —
-reported once, by the docs-only line).
+than one area glob, a rename out of an area, a declaration carrying no glob or
+appearing twice, a glob with no literal top-level directory, a branch that edits
+either declaration, a change to a path the affected command names, a project
+with no `Affected tests:` command or an empty `Affected tests:` line, nothing
+changed since the base, a glob this program cannot interpret, and a scope it
+cannot read (an unresolvable base, an unreadable AGENTS.md or diff — reported
+once, by the docs-only line).
 
 A worker batch (`JPLUGIN_BATCH_ID`) keeps its route and its silence: batch
 `wrap-up` keeps `affected`, batch `baseline` keeps `skip`, and no reason line is
@@ -56,12 +77,11 @@ coordinator, the usual `git push -u origin <branch>`.
 
 ## Edge cases
 
-- A `tasks/` record or a doc the `Docs only:` globs accept may accompany the
-  area: `docs/guide.md` and `tasks/history.md` beside `apps/web/x.py` keep the
-  affected route. With no code path at all, the docs-only rule is the one that
-  decides, and anything it does not accept gives `full`.
-- Untracked files count, committed ones count: the scope is the docs-only
-  rule's scope, taken once.
+- A doc the base's `Docs only:` globs accept may accompany the area. A `tasks/`
+  record accompanies it only where that line covers it, so a project with code
+  under `tasks/` cannot slip past by writing there. With no code path at all,
+  the docs-only rule is the one that decides, and anything it does not accept
+  gives `full`.
 - A solo session on this route ran no full suite, so it leaves a `verified` bug
   document `verified` and names it on the `Bugs:` line, exactly as a batch
   worker does; the merged regression test is the proof.
@@ -75,34 +95,46 @@ coordinator, the usual `git push -u origin <branch>`.
 | # | Decision | Status | Rationale |
 |---|---|---|---|
 | 1 | One `Isolated areas:` line below the end marker, one glob per area | settled | Reuses the `Docs only:` parsing shape and `registry.globs`; no new config file |
-| 2 | Both lines read from the merge base, and a branch that edits either runs the suite | settled | A branch must not widen its own scope or weaken the command that is its only evidence |
+| 2 | Both declarations read from the merge base, compared with the working tree, one active line each | settled | A branch must not widen its own scope, hide a declaration in a comment, or swap the command that is its only evidence |
 | 3 | Fail closed to `full`, with the reason on stderr | settled | A wrong `affected` selection hides failures it cannot see; `full` is today's behaviour |
 | 4 | Solo only: a batch member's route is unchanged | settled | The batch route ends in `worker-push` and a coordinator handover, which a solo run must not inherit |
 | 5 | The baseline stays `full` | settled | There is no diff to place at baseline time; scoping it would need a base ref the mode refuses |
+| 6 | The affected route also runs the declared `Lint:` and `Typecheck:` | settled | Without `/build` nothing else would run them, and a solo wrap-up on this route is the one suite that runs |
+| 7 | The rule is stated as "the declarations and the command line may not change" | settled | A script the command reaches indirectly is out of reach without guessing; the docs say so rather than claiming more |
 
 ## Acceptance Criteria
 
 - A change wholly inside one declared area selects `affected` in a solo
-  wrap-up, and `docs`/`tasks` records beside it keep that route.
-- Every other scope selects `full` and prints the reason: outside the areas,
-  two areas, a path matching two area globs, a rename out, an untracked code
-  file, no `Affected tests:` command, an empty one, an empty `Isolated areas:`
-  line, nothing changed, an uninterpretable glob, a base that does not resolve,
-  a branch that edits either declaration.
-- A project with no `Isolated areas:` line prints no route reason at all.
+  wrap-up, and docs the base's `Docs only:` globs accept beside it keep that
+  route; a `tasks/` record keeps it only when that line covers it.
+- Every other scope selects `full` and prints the reason: outside the areas, two
+  areas, a path matching two area globs, a rename out or into an area, an
+  untracked code file, a change made from a subdirectory, a change committed or
+  staged and then reverted on disk, no `Affected tests:` command, an empty one,
+  an empty or duplicated `Isolated areas:` line, a glob with no literal
+  top-level directory, a change to a path the command names, nothing changed, an
+  uninterpretable glob, a base that does not resolve, a branch that edits either
+  declaration, and a deleted `AGENTS.md`.
+- A project with no `Isolated areas:` line prints no route reason at all, and
+  neither does one whose only `Isolated areas:` line sits inside a code fence, an
+  HTML comment or the managed block: that is not a declaration, so the route is
+  simply off and the full suite runs.
 - A batch worker keeps `affected` across two areas with no reason line, and the
   solo build baseline keeps `full`.
-- A declared docs-only change still skips the suite entirely.
-- `/wrap-up-session` § *Full suite* names the declaration, the solo command and
-  the `## Closure` statement, and keeps the batch handover to its own route.
-- The route's reasons are pinned by tests: the edited declaration, an ambiguous
-  area glob, an empty change set and an empty `Affected tests:` line each select
-  `full` with their own line on stderr.
+- A declared docs-only change still skips the suite entirely, and the docs-only
+  rule reads the same union scope and active text.
+- `/wrap-up-session` § *Full suite* names the declaration, the solo command,
+  `Lint:` and `Typecheck:`, the empty-selection fallback and the `## Closure`
+  statement, and keeps the batch handover to its own route.
+- The route's reasons are pinned by tests: each fail-closed case above has its
+  own assertion and its own stderr line, and a case that removes the opt-in has
+  its assertion and an empty stderr.
 
 ## Implementation Paths
 
-- `.agents/skills/wrap-up-session/scripts/batch.py` — `isolated_areas`,
-  `isolated_route`, `changed_since`, `record_or_docs` and the `mode wrap-up
+- `.agents/skills/wrap-up-session/scripts/batch.py` — `active_text`,
+  `declared_globs`, `isolated_area_lines`, `affected_commands`, `changed_since`,
+  `command_paths`, `record_or_docs`, `isolated_route` and the `mode wrap-up
   --base` selection
 - `.agents/skills/wrap-up-session/scripts/pr_wrapup_check.py` — the PR check
   reads the docs-or-record rule through `record_or_docs`

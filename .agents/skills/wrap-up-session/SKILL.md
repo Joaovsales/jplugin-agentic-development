@@ -168,8 +168,9 @@ reports `approve: declined`, and the HOLD ends through § *Terminal PR assertion
 Select the pre-push check with `python3 <this skill>/scripts/batch.py mode wrap-up --base <base-branch>`.
 For `docs-only`, run no suite; the PR body's `## Closure` section reports its stderr `suite skipped:` line (`references/closure-actions.md` § *Docs-only skip*).
 For `affected`, a worker under `JPLUGIN_BATCH_ID` follows `<this skill>/references/batch-close.md` § *Worker wrap-up*; a solo session
-runs the declared `Affected tests: <command with {base}>` command through `cached-suite.sh` (`references/closure-actions.md` § *Isolated-area route*),
-its `## Closure` section stating that the full suite was skipped, which `Isolated areas:` declaration chose the route and what ran.
+runs the declared `Affected tests: <command with {base}>` command and any declared `Lint:` and `Typecheck:` commands through `cached-suite.sh`,
+and its `## Closure` section states that the full suite was skipped, which `Isolated areas:` declaration chose the route and what ran. A run that
+selects no test file falls back to the full suite rather than reporting green (`references/closure-actions.md` § *Isolated-area route*).
 For `full`, run lint/typecheck, unit, integration and e2e through
 `<this skill>/../build/scripts/cached-suite.sh -- <full-suite command>`.
 Use the `Full suite:` line below the `AGENTS.md` end marker verbatim, or the

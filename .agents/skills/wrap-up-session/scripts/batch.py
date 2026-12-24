@@ -192,47 +192,83 @@ def project_block(agents_md: str) -> str:
     return project if marker else agents_md
 
 
-def declared_globs(agents_md: str, line: re.Pattern, name: str, negatable: bool) -> list[str] | None:
-    """The globs of one `Name:` declaration line below the AGENTS.md end marker.
+def active_text(agents_md: str) -> str:
+    """The project block as a reader sees it: no fenced code, no HTML comments.
 
-    None when the line is undeclared. A glob this program cannot interpret
-    raises SpecPathError: it would match nothing, and the declaration would
-    quietly do nothing. `negatable` accepts a leading `!` as a docs-only
-    exception; everywhere else `validate_pattern` refuses one.
+    A declaration shown as an example in a fence, or left inside a comment, is
+    not a declaration. Reading one turns a project's documentation into a grant.
     """
-    found = line.findall(project_block(agents_md))
+    kept, fence, comment = [], "", False
+    for line in project_block(agents_md).splitlines():
+        marker = re.match(r"^[ \t]*(`{3,}|~{3,})", line)
+        if marker and not comment:
+            run = marker.group(1)
+            if not fence:
+                fence = run
+                continue
+            if run[0] == fence[0] and len(run) >= len(fence):
+                fence = ""
+                continue
+        if fence:
+            continue
+        text = ""
+        while line:
+            if comment:
+                end = line.find("-->")
+                line, comment = ("", True) if end < 0 else (line[end + 3:], False)
+                continue
+            start = line.find("<!--")
+            if start < 0:
+                text, line = text + line, ""
+            else:
+                text, line, comment = text + line[:start], line[start + 4:], True
+        kept.append(text)
+    return "\n".join(kept)
+
+
+def declared_globs(agents_md: str, line: re.Pattern, name: str, negatable: bool,
+                   every: bool) -> list[list[str]] | None:
+    """Every active `Name:` declaration line in the project block, each as its globs.
+
+    None when the line is undeclared. A glob this program cannot interpret raises
+    SpecPathError: it would match nothing, and the declaration would quietly do
+    nothing. `negatable` accepts a leading `!` as a docs-only exception;
+    everywhere else `validate_pattern` refuses one. `every` is for a caller that
+    reads the count of lines — it validates each of them; a caller that honours
+    only the last line validates only that one, so a superseded stale line keeps
+    its old behaviour.
+    """
+    found = line.findall(active_text(agents_md))
     if not found:
         return None
-    globs = found[-1].split()
-    for glob in globs:
-        validate_pattern(glob.removeprefix("!") if negatable else glob, f"AGENTS.md `{name}:`")
-    return globs
+    declared = [entry.split() for entry in found]
+    for globs in (declared if every else declared[-1:]):
+        for glob in globs:
+            validate_pattern(glob.removeprefix("!") if negatable else glob, f"AGENTS.md `{name}:`")
+    return declared
 
 
 def docs_only_patterns(agents_md: str) -> list[str] | None:
-    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared."""
-    return declared_globs(agents_md, DOCS_ONLY_LINE, "Docs only", negatable=True)
+    """The `Docs only:` globs below the AGENTS.md end marker, or None when undeclared.
 
-
-def isolated_areas(agents_md: str) -> list[str] | None:
-    """The `Isolated areas:` globs below the AGENTS.md end marker, or None when undeclared.
-
-    Each glob is one area. A `!` exception is refused: a declared area stands
-    alone, so an uninterpretable glob is a SpecPathError rather than a hole.
+    The last active line wins, as it always has for this declaration.
     """
-    return declared_globs(agents_md, ISOLATED_LINE, "Isolated areas", negatable=False)
+    found = declared_globs(agents_md, DOCS_ONLY_LINE, "Docs only", negatable=True, every=False)
+    return found[-1] if found else None
 
 
-def affected_command(agents_md: str) -> str | None:
-    """The `Affected tests:` command below the end marker, or None when undeclared.
+def isolated_area_lines(agents_md: str) -> list[list[str]] | None:
+    """Every active `Isolated areas:` line, each as the area globs it declares.
 
-    An empty `Affected tests:` line declares no command: telling a session to run
-    it would skip the full suite and run nothing at all.
+    A `!` exception is refused: a declared area stands alone, so an
+    uninterpretable glob is a SpecPathError rather than a hole.
     """
-    found = AFFECTED_LINE.findall(project_block(agents_md))
-    if not found:
-        return None
-    return found[-1].strip() or None
+    return declared_globs(agents_md, ISOLATED_LINE, "Isolated areas", negatable=False, every=True)
+
+
+def affected_commands(agents_md: str) -> list[str]:
+    """Every active `Affected tests:` command line in the project block."""
+    return [entry.strip() for entry in AFFECTED_LINE.findall(active_text(agents_md))]
 
 
 def docs_only_match(declared: list[str], changed: str) -> bool:
@@ -245,8 +281,9 @@ def docs_only_match(declared: list[str], changed: str) -> bool:
 def record_or_docs(declared_docs: list[str], changed: str) -> bool:
     """Whether one path is a relative `tasks/` record, or a doc the globs accept.
 
-    The one rule the wrap-up route and the PR check share: both answer "may this
-    path change without changing what the project runs".
+    The PR check's rule for a PR that needs no wrap-up. The isolated-area route
+    does not use it: it admits a `tasks/` record only through the base's
+    `Docs only:` globs, so nothing a project has not declared can ride along.
     """
     return changed.startswith("tasks/") or docs_only_match(declared_docs, changed)
 
@@ -266,12 +303,37 @@ def worktree_agents_md() -> str | None:
 
 
 def changed_since(merge_base: str) -> list[str]:
-    """Every path changed since the merge base, committed or not."""
-    return sorted(set(
-        # --no-renames: a moved file counts at both paths, so code moved under docs/ is not docs.
-        git("-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", merge_base).splitlines()
-        + git("-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard").splitlines()
-    ) - {""})
+    """Every path changed since the merge base: committed, staged, unstaged or untracked.
+
+    The union of the three diffs is the scope that will be pushed: the working
+    tree alone misses a change committed or staged and then reverted on disk.
+    `--no-relative` and a root-anchored `ls-files` keep it whole when the
+    selector runs from a subdirectory. `--no-renames` makes a moved file count
+    at both paths, so code moved under docs/ is not docs.
+    """
+    root = git("rev-parse", "--show-toplevel")
+    diff = ("-c", "core.quotePath=false", "-C", root, "diff", "--no-renames", "--no-relative",
+            "--ignore-submodules=none", "--name-only")
+    listed = [
+        git(*diff, merge_base),              # the working tree
+        git(*diff, "--cached", merge_base),  # the index
+        git(*diff, merge_base, "HEAD"),      # what HEAD carries that the base does not
+        git("-c", "core.quotePath=false", "-C", root, "ls-files", "--others", "--exclude-standard"),
+    ]
+    return sorted({line for out in listed for line in out.splitlines()} - {""})
+
+
+def command_paths(command: str, changed: list[str]) -> list[str]:
+    """Changed paths the `Affected tests:` command itself names.
+
+    Editing a script the command runs changes the evidence it gives, so a change
+    to a path named in the command sends the run to the full suite. A script that
+    command only reaches through another script is beyond this check, and the
+    docs say so.
+    """
+    named = {token.strip("'\"") for token in command.split()}
+    return sorted(p for p in changed
+                  if any(p == token or ("/" in token and p.startswith(token + "/")) for token in named))
 
 
 def scope_summary(merge_base: str, changed: int) -> str:
@@ -316,37 +378,53 @@ def isolated_route(merge_base: str) -> tuple[str, str] | None:
     """The solo wrap-up route the `Isolated areas:` declaration selects, and why.
 
     `affected` when every path changed since `merge_base` sits inside one
-    declared area, or is a `tasks/` record or a doc the `Docs only:` globs
-    accept; `full` for everything else — a change outside the areas, one
-    spanning two of them, an empty or edited declaration, a project with no
-    `Affected tests:` command. None when the base declares no area at all: the
-    fast route is off and there is nothing worth saying.
+    declared area, or is a doc the `Docs only:` globs accept; `full` for
+    everything else — a change outside the areas, one spanning two of them, an
+    ambiguous, empty or edited declaration, a project with no `Affected tests:`
+    command. None when the base declares no active area line at all: the fast
+    route is off and there is nothing worth saying.
     """
     try:
         base_md = base_agents_md(merge_base)
     except GhError:
         return None  # no AGENTS.md at the base: nothing was declared
-    areas = isolated_areas(base_md)
-    if areas is None:
+    declared = isolated_area_lines(base_md)
+    if not declared:
         return None
+    if len(declared) > 1:
+        return "full", f"AGENTS.md has {len(declared)} active `Isolated areas:` lines — one is required"
+    areas = declared[0]
     if not areas:
         return "full", "the `Isolated areas:` line declares no area"  # inert, and said out loud
+    for area in areas:
+        if any(char in area.split("/")[0] for char in "*?") or not area.split("/")[0]:
+            return "full", f"`Isolated areas:` glob {area} names no literal top-level directory"
     current = worktree_agents_md()
     if current is None:
         return "full", "the working tree has no AGENTS.md"
-    if isolated_areas(current) != areas:
+    if isolated_area_lines(current) != declared:
         return "full", "the change edits the `Isolated areas:` declaration in AGENTS.md"
     # The command is this route's only evidence, so the branch may not weaken it either.
-    command = affected_command(base_md)
-    if not command:
+    commands = affected_commands(base_md)
+    if not commands:
         return "full", "AGENTS.md declares no `Affected tests:` command to run"
-    if affected_command(current) != command:
+    if len(commands) > 1:
+        return "full", f"AGENTS.md has {len(commands)} active `Affected tests:` lines — one is required"
+    command = commands[0]
+    if not command:
+        return "full", "the `Affected tests:` line declares no command"  # inert, and said out loud
+    if affected_commands(current) != commands:
         return "full", "the change edits the `Affected tests:` command in AGENTS.md"
     changed = changed_since(merge_base)
     if not changed:
         return "full", f"no path changed in {merge_base[:7]}..HEAD"
+    named = command_paths(command, changed)
+    if named:
+        return "full", f"the `Affected tests:` command names {named[0]}, which changed"
     docs = docs_only_patterns(base_md) or []
-    code = [f for f in changed if not record_or_docs(docs, f)]
+    # A `tasks/` record accompanies the area only where `Docs only:` accepts it:
+    # this route allows nothing a project has not declared.
+    code = [f for f in changed if not docs_only_match(docs, f)]
     if not code:
         return "full", "every changed path is a doc or task record, which the `Docs only:` rule governs"
     covered: dict[str, None] = {}  # an ordered set: the areas this change touches
@@ -361,7 +439,8 @@ def isolated_route(merge_base: str) -> tuple[str, str] | None:
         return "full", f"changes span {len(covered)} isolated areas ({' '.join(covered)})"
     area = next(iter(covered))
     return "affected", (f"{scope_summary(merge_base, len(changed))} "
-                        f"sit inside `Isolated areas: {area}` in {merge_base[:7]}:AGENTS.md")
+                        f"sit inside `Isolated areas: {area}` in {merge_base[:7]}:AGENTS.md "
+                        f"and run `{command}`")
 
 
 def main(argv: list[str]) -> int:
