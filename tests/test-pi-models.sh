@@ -400,8 +400,11 @@ if documented != rendered:
 
 # 2. the session default is the [session] entry
 session_block = json.loads(fence('"defaultProvider"'))
-for key, expected in (("defaultModel", map_json["session"]["default"]),
-                      ("defaultThinkingLevel", map_json["session"].get("thinking"))):
+session = map_json.get("session", {})
+if "default" not in session:
+    sys.exit("the map has no [session] default")
+for key, expected in (("defaultModel", session["default"]),
+                      ("defaultThinkingLevel", session.get("thinking"))):
     if expected is not None and session_block.get(key) != expected:
         problems.append(f"the session block's {key} is {session_block.get(key)!r}, the map says {expected!r}")
 

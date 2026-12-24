@@ -197,11 +197,14 @@ def _refuse_unknown_env(environ: dict, agents: list[str]) -> None:
                 f"{key} overrides no agent (accepted: {', '.join(sorted(known))})")
 
 
-def _merged_agent(name: str, base: dict, overlay: dict, local_path: Path) -> tuple[dict, str]:
+def _merged_agent(name: str, base: dict, overlay: dict, local_path: Path,
+                  defaults_path: Path) -> tuple[dict, str]:
     """The plugin's entry with the local file's keys over it, field by field."""
     entry = {**base, **overlay}
-    where = f"file:{local_path}" if overlay else "file:"
+    where = f"file:{local_path if overlay else defaults_path}"
     if entry.get("disabled") is True:
+        # `disabled = true` is the whole entry: the model the plugin gave it stops
+        # applying, so no caller can see a disabled agent that still has one.
         return {"disabled": True}, where
     entry.pop("disabled", None)
     if "model" not in entry:
@@ -250,9 +253,7 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
     for name in names:
         entry, where = _merged_agent(
             name, defaults.get("agents", {}).get(name, {}), local.get("agents", {}).get(name, {}),
-            local_path)
-        if where == "file:":
-            where = f"file:{defaults_path}"
+            local_path, defaults_path)
         from_env = environ.get(env_name(name))
         if from_env:
             if entry.get("disabled"):
@@ -263,17 +264,17 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
         agents[name] = {**entry, "source": where}
     resolved["agents"] = agents
 
-    for section in ("session", "presets"):
-        if section not in defaults and section not in local:
-            continue
-        if section == "session":
-            merged, where = _section("session", defaults.get("session", {}), local.get("session", {}),
-                                     local_path, defaults_path)
-            resolved["session"] = {**merged, "source": where}
-            continue
+    if "session" in defaults or "session" in local:
+        session, where = _merged(
+            "session", defaults.get("session", {}), local.get("session", {}),
+            local_path, defaults_path)
+        if "default" not in session:
+            raise ConfigError("[session] names no default model, and the plugin default names none")
+        resolved["session"] = {**session, "source": where}
+    if "presets" in defaults or "presets" in local:
         presets = {}
         for name in dict.fromkeys([*defaults.get("presets", {}), *local.get("presets", {})]):
-            merged, where = _section(
+            merged, where = _merged(
                 f"presets.{name}", defaults.get("presets", {}).get(name, {}),
                 local.get("presets", {}).get(name, {}), local_path, defaults_path)
             presets[name] = {**merged, "source": where}
@@ -282,11 +283,10 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
     return resolved
 
 
-def _section(name: str, base: dict, overlay: dict, local_path: Path,
-             defaults_path: Path) -> tuple[dict, str]:
-    """One `[session]` or `[presets.<name>]` entry: the file's keys, then the plugin's."""
-    entry = {**base, **overlay}
-    return entry, f"file:{local_path if overlay else defaults_path}"
+def _merged(name: str, base: dict, overlay: dict, local_path: Path,
+            defaults_path: Path) -> tuple[dict, str]:
+    """One `[session]` or `[presets.<name>]` entry: the file's keys over the plugin's."""
+    return {**base, **overlay}, f"file:{local_path if overlay else defaults_path}"
 
 
 def render(resolved: dict) -> dict:
