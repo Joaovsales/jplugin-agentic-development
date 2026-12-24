@@ -1,0 +1,64 @@
+# config/pi-models.toml — the plugin's default Pi (pi-subagents) model map.
+#
+# This file is the one home of the plugin's default Pi model IDs. The operator
+# changes what a role runs on without editing it, highest precedence first:
+#
+#   1. environment
+#        JPLUGIN_PI_MODEL                 the default model (subagents.defaultModel)
+#        JPLUGIN_PI_MODEL_<AGENT>         one agent, e.g. JPLUGIN_PI_MODEL_WORKER
+#                                         (`context-builder` -> CONTEXT_BUILDER)
+#        JPLUGIN_PI_MODELS_FILE           another file to read instead of the local one
+#   2. the operator's local file
+#        ${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml
+#        same shape; only the keys it names are overridden
+#   3. this file, the plugin default
+#
+#   python3 scripts/pi-models show     the effective map and where each value came from
+#   python3 scripts/pi-models render   the `subagents` block for ~/.pi/agent/settings.json
+#
+# An entry's `model` is a provider-qualified id, the literal "inherit" (the Pi
+# spelling of the Ceiling tier, which resolves the parent session model), or
+# "disabled". A local `[subagents.agents.<name>]` entry replaces this one whole.
+
+schema_version = 1
+
+[subagents]
+# subagents.defaultModel. Every agent the overrides leave out falls through to
+# this, so it is an enforcement surface: point it at the cheapest routed tier,
+# never at the Builder model (PI_SETUP.md § Settings).
+default = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.limits]
+globalConcurrencyLimit = 6
+maxSubagentDepth = 2
+maxSubagentSpawnsPerSession = 30
+
+# The adversarial review: `inherit` cannot express a floor, so this one stays
+# pinned to the planner model rather than inheriting.
+[subagents.agents.oracle]
+model = "openrouter/deepseek/deepseek-v4-pro"
+thinking = "high"
+
+[subagents.agents.delegate]
+model = "openrouter/deepseek/deepseek-v4-pro"
+thinking = "high"
+
+[subagents.agents.reviewer]
+model = "inherit"
+thinking = "high"
+
+[subagents.agents.worker]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.scout]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+thinking = "off"
+
+[subagents.agents.context-builder]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.researcher]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.advisor]
+disabled = true

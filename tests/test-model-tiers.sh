@@ -106,6 +106,11 @@ assert_file_contains "$ROUTING" 'PI_SETUP.md` § Sub-Agent Routing' \
   "ModelTier: $ROUTING points at PI_SETUP.md for concrete IDs"
 assert_file_contains PI_SETUP.md "single source of concrete model IDs" \
   "ModelTier: PI_SETUP.md claims ownership of the concrete IDs"
+# ...and names the machine-readable file that ownership lives in. The page prints the
+# default map; tests/test-pi-models.sh fails when the two drift apart, so the pointer is
+# what makes the claim actionable rather than a restatement.
+assert_file_contains PI_SETUP.md "config/pi-models.toml" \
+  "ModelTier: PI_SETUP.md names the Pi model map the default IDs come from"
 
 # --- 8. No skill pins a Ceiling role to any alias -----------------------------
 # Any alias, not just sonnet. An alias-specific needle is trivially walked around
