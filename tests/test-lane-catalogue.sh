@@ -52,7 +52,7 @@ PY
 # 1. AC1 — the shipped catalogue, read through its views
 # ============================================================================
 printf '\n-- shipped catalogue --\n'
-views="$("$PY" - <<'PY'
+views="$("$PY" - <<'PY' | tr -d '\r'
 from registry.lanes import catalogue
 c = catalogue()
 print("names:", ",".join(c.names))
