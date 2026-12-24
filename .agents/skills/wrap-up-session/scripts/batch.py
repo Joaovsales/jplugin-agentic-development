@@ -327,13 +327,16 @@ def command_paths(command: str, changed: list[str]) -> list[str]:
     """Changed paths the `Affected tests:` command itself names.
 
     Editing a script the command runs changes the evidence it gives, so a change
-    to a path named in the command sends the run to the full suite. A script that
-    command only reaches through another script is beyond this check, and the
-    docs say so.
+    to a path the command names exactly sends the run to the full suite. A
+    directory argument names no file (`npm --prefix apps/web test`), and a
+    script the command reaches only through another script or a `cd` is beyond
+    this check — the docs say so.
     """
-    named = {token.strip("'\"") for token in command.split()}
-    return sorted(p for p in changed
-                  if any(p == token or ("/" in token and p.startswith(token + "/")) for token in named))
+    # Back to POSIX separators: `changed_since` reads git's paths, and on Windows
+    # `normpath` would turn every `/` into a `\\` that never matches one.
+    named = {os.path.normpath(token).replace(os.sep, "/")
+             for token in re.split(r"[\s;|&()=<>'\"`]+", command) if token}
+    return sorted(set(changed) & named)
 
 
 def scope_summary(merge_base: str, changed: int) -> str:

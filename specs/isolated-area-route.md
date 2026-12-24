@@ -11,9 +11,10 @@ implementation_paths:
 ## Behavior
 
 A repository holding several independent apps can declare which areas are
-isolated, in one line below its `AGENTS.md` end marker:
+isolated, in two lines below its `AGENTS.md` end marker:
 
 ```
+Docs only: docs/** tasks/**
 Isolated areas: apps/web/** apps/api/**
 ```
 
@@ -24,8 +25,10 @@ solo session, `batch.py mode wrap-up --base <base-branch>` then selects the
 existing `affected` route instead of `full` when every path changed since the
 merge base, committed or not, sits inside ONE declared area and the only other
 changed paths are docs the merge base's `Docs only:` globs accept — a `tasks/`
-record rides along only where that line covers it. `/wrap-up-session` § *Full
-suite* runs the project's declared `Affected tests: <command with {base}>`
+record rides along only where that line covers it, which is why the example
+carries `tasks/**`: `/wrap-up-session` writes `tasks/` records on every run.
+`/wrap-up-session` § *Full suite* runs the project's declared `Affected tests:
+<command with {base}>`
 command and any declared `Lint:` and `Typecheck:` commands through
 `cached-suite.sh`, and its `## Closure` section states that the full suite was
 skipped, by which declaration, and what ran. A run that selects no test file
@@ -43,8 +46,10 @@ opt-in. Both declarations — `Isolated areas:` and the `Affected tests:` comman
 that produces this route's evidence — are read from `<merge-base>:AGENTS.md` and
 compared with the working tree, and exactly one active line of each is required.
 The route drops to `full` when a branch edits either one, inserts a second, or
-changes a path the command itself names; a script the command reaches only
-through another script is beyond that check.
+changes a path the command names exactly (`bash apps/web/affected.sh`, with or
+without a leading `./`). A directory argument names no file, so
+`npm --prefix apps/web test` keeps the route. A script the command reaches only
+through another script, or through a `cd`, is beyond that check.
 
 The scope is `changed_since`: the union of the diffs for the working tree, the
 index and `HEAD` against the merge base, plus the untracked files, read from the
@@ -112,7 +117,8 @@ coordinator, the usual `git push -u origin <branch>`.
   untracked code file, a change made from a subdirectory, a change committed or
   staged and then reverted on disk, no `Affected tests:` command, an empty one,
   an empty or duplicated `Isolated areas:` line, a glob with no literal
-  top-level directory, a change to a path the command names, nothing changed, an
+  top-level directory, a change to a path the command names exactly, nothing
+  changed, an
   uninterpretable glob, a base that does not resolve, a branch that edits either
   declaration, and a deleted `AGENTS.md`.
 - A project with no `Isolated areas:` line prints no route reason at all, and

@@ -596,6 +596,29 @@ assert_eq full "$(sel_iso "$R")" "records: a docs-only change beside an edited d
 assert_file_contains "$R.err" "every changed path is a doc or task record" \
   "records: the reason sends it to the docs-only rule"
 
+R="$(seed_iso cmd-dir "$END_MARK\nAffected tests: npm --prefix apps/web test\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq affected "$(sel_iso "$R")" "declaration: a command naming a directory keeps the affected route"
+
+R="$(seed_iso cmd-equals "$END_MARK\nAffected tests: npm test --prefix=apps/web\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq affected "$(sel_iso "$R")" "declaration: an = argument is split off and the directory argument keeps the route"
+
+R="$(seed_iso cmd-cd "$END_MARK\nAffected tests: cd apps/web && bash affected.sh {base}\n$AREAS_LINE\n")"
+printf 'exit 0\n' > "$R/apps/web/affected.sh"; printf 'y\n' >> "$R/apps/web/i.py"
+git -C "$R" add -A && git -C "$R" commit -qm script
+printf 'exit 1\n' > "$R/apps/web/affected.sh"; git -C "$R" commit -qam edit-script
+assert_eq affected "$(sel_iso "$R")" "declaration: a script behind a cd is a documented limit, not a refusal"
+
+R="$(seed_iso cmd-relative "$END_MARK\nAffected tests: bash ./apps/web/affected.sh {base}\n$AREAS_LINE\n")"
+printf 'exit 0\n' > "$R/apps/web/affected.sh"; printf 'y\n' >> "$R/apps/web/i.py"
+git -C "$R" add -A && git -C "$R" commit -qm script
+printf 'exit 1\n' > "$R/apps/web/affected.sh"
+git -C "$R" commit -qam edit-script
+assert_eq full "$(sel_iso "$R")" "declaration: a changed script called with a relative path runs the full suite"
+assert_file_contains "$R.err" "command names apps/web/affected.sh" \
+  "declaration: the reason names the script behind the relative path"
+
 R="$(seed_iso record-code "$END_MARK\n$CMD_LINE\n$AREAS_LINE\n")"
 printf 'y\n' >> "$R/apps/web/i.py"; printf 'code\n' > "$R/tasks/worker.py"
 assert_eq full "$(sel_iso "$R")" "records: code under tasks/ runs the full suite unless Docs only accepts it"

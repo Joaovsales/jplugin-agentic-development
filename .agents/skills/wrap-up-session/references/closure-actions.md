@@ -362,29 +362,40 @@ cannot read), after a `docs-only not checked:` line on stderr.
 
 ## Isolated-area route
 
-A project holding several independent apps opts in with one line below the
-`AGENTS.md` end marker, such as `Isolated areas: apps/web/** apps/api/**`:
-space-separated globs, one area each. `apps/**` is ONE area, not one per app, so
-a change to `apps/web` and a change to `apps/api` both land in it; name the apps
-separately to keep them apart. A glob with no literal top-level directory (`**`,
-`*/web`) scopes nothing and is refused, and so is a leading exclamation mark.
+A project holding several independent apps opts in with two lines below the
+`AGENTS.md` end marker:
+
+```
+Docs only: docs/** tasks/**
+Isolated areas: apps/web/** apps/api/**
+```
+
+`Isolated areas:` takes space-separated globs, one area each. `apps/**` is ONE
+area, not one per app, so a change to `apps/web` and a change to `apps/api` both
+land in it; name the apps separately to keep them apart. A glob with no literal
+top-level directory (`**`, `*/web`) scopes nothing and is refused, and so is a
+leading exclamation mark.
 
 `batch.py mode wrap-up --base <base-branch>` prints `affected` for a solo
 session when every path changed since the merge base, committed or not, sits
 inside ONE of those areas, and every other changed path is a doc the merge
-base's own `Docs only:` globs accept. A `tasks/` record rides along only where
-that line covers it: declare `Docs only: docs/** tasks/**` to let the session's
-own registers accompany the change.
+base's own `Docs only:` globs accept. That is why the example carries `tasks/**`
+on the `Docs only:` line: `/wrap-up-session` writes `tasks/` records on every
+run, and without it those records would send the route to `full`. A `tasks/`
+record rides along only where that line covers it.
 
 Only the *active* text of the project's own block counts, and both declarations
 are read from the merge base and compared with the working tree. A declaration
 inside a code fence, an HTML comment or the managed block is documentation, not
 an opt-in. Exactly one active `Isolated areas:` line and one active `Affected
 tests:` line are required, and the route drops to the full suite when a branch
-edits either one, inserts a second, or changes a path the command itself names
-(`bash apps/web/affected.sh`). A script the command reaches only through
-another script is beyond that check, so the rule is "the declarations and the
-command line may not change", not "the branch cannot weaken its evidence".
+edits either one, inserts a second, or changes a path the command names exactly
+(`bash apps/web/affected.sh`, with or without a leading `./`). A directory
+argument names no file, so `npm --prefix apps/web test` keeps the affected
+route. A script the command reaches only through another script, or through a
+`cd` (`cd apps/web && bash affected.sh`), is beyond that check, so the rule is
+"the declarations and the command line may not change", not "the branch cannot
+weaken its evidence".
 
 The declaration selects the route only. `/wrap-up-session` § *Full suite* then
 runs the project's `Affected tests: <command with {base}>` command and any
@@ -400,8 +411,8 @@ Everything else prints `full`, after a `batch: full selected:` line on stderr
 naming the reason: a path outside the areas, a change spanning two, a path
 matching two area globs, a declaration carrying no glob or appearing twice, a
 glob with no literal top-level directory, an edited declaration or command line,
-a change to a path the command names, a project with no `Affected tests:`
-command or an empty one, nothing changed since the base. A scope the route
+a change to a path the command names exactly, a project with no `Affected
+tests:` command or an empty one, nothing changed since the base. A scope the route
 cannot read — a glob it cannot interpret or a diff it cannot walk — falls back
 the same way after a `batch: isolated areas not checked:` line instead. A
 project that declares no `Isolated areas:` line prints neither line and behaves
