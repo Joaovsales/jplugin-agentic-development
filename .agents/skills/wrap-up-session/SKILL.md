@@ -207,13 +207,7 @@ The `pr-sync` action owns PR creation. The PR adapter creates new batch PRs as d
 § *Commit and push* and § *Worktree integration* both call it. Report
 `pr: <n>`, or `pr: failed` when `gh` is unreachable or linkage keeps refusing.
 
-The body carries the `Quality receipt: <verdict> · <fp8> · policy <v>` line (or the record-only equivalent), a
-`## Closure` section for CI, mergeability and deployment outcomes, and the stdout
-of `python3 <this skill>/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the
-`## Visual evidence` section; its stderr `evidence:` line goes in the report),
-run before the PR is created and on every re-sync — a publish failure never
-blocks the PR. The title, issue linkage and draft flag are the caller's
-(§ *Draft and linkage*), with the step list it handed over.
+The body carries the `Quality receipt: <verdict> · <fp8> · policy <v>` line (or the record-only equivalent), a `## Closure` section for CI, mergeability and deployment outcomes, and the stdout of `python3 <this skill>/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the `## Visual evidence` section; its stderr `evidence:` line goes in the report), run before the PR is created and on every re-sync — a publish failure never blocks the PR. The title, issue linkage and draft flag are the caller's (§ *Draft and linkage*), with the step list it handed over.
 
 **No PR for this branch**: draft the body with its `## Handovers` section
 (`references/closure-actions.md` § *Handovers*), run `pr_linkage.py check
