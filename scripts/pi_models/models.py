@@ -122,6 +122,10 @@ def _check_entry(name: str, entry: object, path: Path, kind: str) -> dict:
             checked["thinking"] = _check_text(entry["thinking"], where, "thinking")
         if not checked:
             raise ConfigError(f"{where} names nothing: set model, thinking or disabled")
+        if checked.get("disabled") is True and len(checked) > 1:
+            raise ConfigError(
+                f"{where}: a disabled agent takes no model or thinking; drop them, or set "
+                f"`disabled = false` to enable it")
         return checked
     known = SESSION_KEYS if kind == "session" else PRESET_KEYS
     _refuse_unknown(entry, known, kind if not name else f"{kind}.{name}", path)
@@ -181,10 +185,10 @@ def load_map(path: Path, *, required: bool = True) -> dict:
         if not isinstance(presets, dict):
             raise ConfigError(f"{path}: [presets] must be a table")
         for name, entry in presets.items():
-            checked = _check_entry(name, entry, path, "presets")
-            if "model" not in checked:
-                raise ConfigError(f"{path}: presets.{name} must name a model")
-            loaded.setdefault("presets", {})[name] = checked
+            # No model required here: a preset the plugin's map already names is
+            # merged, so a local `[presets.plan]` carrying only `thinking` keeps the
+            # plugin's model. `effective` requires the *merged* entry to have one.
+            loaded.setdefault("presets", {})[name] = _check_entry(name, entry, path, "presets")
     return loaded
 
 
@@ -198,19 +202,26 @@ def _refuse_unknown_env(environ: dict, agents: list[str]) -> None:
 
 
 def _merged_agent(name: str, base: dict, overlay: dict, local_path: Path,
-                  defaults_path: Path) -> tuple[dict, str]:
-    """The plugin's entry with the local file's keys over it, field by field."""
+                  defaults_path: Path) -> tuple[dict, dict]:
+    """The plugin's entry with the local file's keys over it, and where each key came from."""
+    # Disabled by the other file, and this one did not re-enable it (`disabled = false`).
+    if base.get("disabled") is True and overlay.get("disabled") is not False:
+        # A model or thinking level aimed at that agent would evaporate: the entry
+        # renders as disabled either way. Say so instead of reporting the file as the
+        # origin of a value nothing will dispatch.
+        if set(overlay) - {"disabled"}:
+            raise ConfigError(
+                f"subagents.agents.{name} is disabled in the map; set `disabled = false` "
+                f"in the file that disables it to enable it")
     entry = {**base, **overlay}
-    where = f"file:{local_path if overlay else defaults_path}"
     if entry.get("disabled") is True:
-        # `disabled = true` is the whole entry: the model the plugin gave it stops
-        # applying, so no caller can see a disabled agent that still has one.
-        return {"disabled": True}, where
+        return {"disabled": True}, {"disabled": f"file:{local_path if 'disabled' in overlay else defaults_path}"}
     entry.pop("disabled", None)
     if "model" not in entry:
         raise ConfigError(
             f"subagents.agents.{name} names no model: an entry needs one, or `disabled = true`")
-    return entry, where
+    sources = {key: f"file:{local_path if key in overlay else defaults_path}" for key in entry}
+    return entry, sources
 
 
 def effective(environ: dict | None = None, local_path: Path | None = None,
@@ -250,43 +261,60 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
     names = list(dict.fromkeys([*defaults.get("agents", {}), *local.get("agents", {})]))
     _refuse_unknown_env(environ, names)
     agents = {}
+    notes: list[str] = []
     for name in names:
-        entry, where = _merged_agent(
+        entry, key_sources = _merged_agent(
             name, defaults.get("agents", {}).get(name, {}), local.get("agents", {}).get(name, {}),
             local_path, defaults_path)
         from_env = environ.get(env_name(name))
         if from_env:
             if entry.get("disabled"):
                 raise ConfigError(
-                    f"{env_name(name)} overrides a disabled agent; enable it in the file instead")
+                    f"{env_name(name)} overrides a disabled agent; set `disabled = false` "
+                    f"in the file that disables it to enable it")
             entry = {**entry, "model": _check_agent_model(from_env, env_name(name))}
-            where = f"env:{env_name(name)}"
-        agents[name] = {**entry, "source": where}
+            key_sources["model"] = f"env:{env_name(name)}"
+        if name not in defaults.get("agents", {}):
+            notes.append(
+                f"subagents.agents.{name} is not an agent the plugin's map names: it is added "
+                f"to agentOverrides as given")
+        agents[name] = {**entry, "sources": key_sources}
     resolved["agents"] = agents
 
     if "session" in defaults or "session" in local:
-        session, where = _merged(
-            "session", defaults.get("session", {}), local.get("session", {}),
-            local_path, defaults_path)
+        session, key_sources = _merged(
+            defaults.get("session", {}), local.get("session", {}), local_path, defaults_path)
         if "default" not in session:
-            raise ConfigError("[session] names no default model, and the plugin default names none")
-        resolved["session"] = {**session, "source": where}
+            raise ConfigError(
+                "[session] names no default model, and nothing else in the map names one")
+        resolved["session"] = {**session, "sources": key_sources}
     if "presets" in defaults or "presets" in local:
         presets = {}
         for name in dict.fromkeys([*defaults.get("presets", {}), *local.get("presets", {})]):
-            merged, where = _merged(
-                f"presets.{name}", defaults.get("presets", {}).get(name, {}),
-                local.get("presets", {}).get(name, {}), local_path, defaults_path)
-            presets[name] = {**merged, "source": where}
+            merged, key_sources = _merged(
+                defaults.get("presets", {}).get(name, {}), local.get("presets", {}).get(name, {}),
+                local_path, defaults_path)
+            if "model" not in merged:
+                raise ConfigError(
+                    f"presets.{name} names no model: the map does not name this preset, "
+                    f"so the file has to give it one")
+            if name not in defaults.get("presets", {}):
+                notes.append(
+                    f"presets.{name} is not a preset the plugin's map names: it is reported "
+                    f"here, and nothing in PI_SETUP.md ships it")
+            presets[name] = {**merged, "sources": key_sources}
         resolved["presets"] = presets
     resolved["sources"] = sources
+    resolved["notes"] = notes
     return resolved
 
 
-def _merged(name: str, base: dict, overlay: dict, local_path: Path,
-            defaults_path: Path) -> tuple[dict, str]:
-    """One `[session]` or `[presets.<name>]` entry: the file's keys over the plugin's."""
-    return {**base, **overlay}, f"file:{local_path if overlay else defaults_path}"
+def _merged(base: dict, overlay: dict, local_path: Path,
+            defaults_path: Path) -> tuple[dict, dict]:
+    """One `[session]` or `[presets.<name>]` entry: the file's keys over the plugin's,
+    and where each key came from."""
+    entry = {**base, **overlay}
+    return entry, {key: f"file:{local_path if key in overlay else defaults_path}" for key in entry}
 
 
 def render(resolved: dict) -> dict:
@@ -296,7 +324,7 @@ def render(resolved: dict) -> dict:
         if key in resolved["limits"]:
             block[key] = resolved["limits"][key]
     block["agentOverrides"] = {
-        name: {key: value for key, value in entry.items() if key != "source"}
+        name: {key: value for key, value in entry.items() if key != "sources"}
         for name, entry in resolved["agents"].items()
     }
     return block

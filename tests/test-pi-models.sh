@@ -196,6 +196,15 @@ else
   fail "merge: disabling an agent drops the model the plugin gave it"
 fi
 
+printf 'schema_version = 1\n\n[subagents.agents.advisor]\nmodel = "openrouter/vendor/advisor"\n' \
+  > "$BOX/model-on-disabled.toml"
+assert_exit 2 "a model on the agent the plugin disables: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/model-on-disabled.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_contains "$output" "is disabled in the map" \
+  "a model aimed at the plugin's disabled agent is refused, not silently dropped"
+assert_contains "$output" "disabled = false" "...and the refusal says how to enable it"
+
 printf 'schema_version = 1\n\n[subagents.agents.advisor]\ndisabled = false\nmodel = "openrouter/vendor/advisor"\n' \
   > "$BOX/enable-advisor.toml"
 assert_exit 0 "render with a locally enabled agent: exit status" \
@@ -205,6 +214,104 @@ assert_contains "$output" '"model": "openrouter/vendor/advisor"' \
   "merge: an agent the plugin disables can be enabled with a model"
 assert_not_contains "$output" '"disabled": true' \
   "merge: enabling an agent stops rendering it disabled"
+
+# --- 3b. [session] and [presets]: a local file merges into them too ---------
+# The plugin's map owns the session default and the five presets, so their override
+# path needs the same coverage the agent entries have: a local table that is ignored,
+# a replace that throws the plugin's other key away, a session left with no model,
+# and an unknown key in either table would each otherwise pass green.
+cat > "$BOX/session-and-presets.toml" <<'TOML'
+schema_version = 1
+
+[session]
+default = "deepseek/vendor/local-session"
+
+[presets.plan]
+model = "deepseek/vendor/local-planner"
+TOML
+assert_exit 0 "show with a local session and preset: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/session-and-presets.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"default": "deepseek/vendor/local-session"' \
+  "session: the local [session] default wins over the plugin's"
+assert_contains "$output" '"thinking": "high"' \
+  "session: a key the local file does not name stays the plugin's"
+assert_contains "$output" '"model": "deepseek/vendor/local-planner"' \
+  "presets: the local [presets.plan] model wins over the plugin's"
+assert_contains "$output" 'deepseek/vendor/local-planner' "presets: the override is reported by show"
+assert_contains "$output" '"model": "deepseek/deepseek-v4.1-flash-1214"' \
+  "presets: a preset the file does not name stays the plugin's"
+# `render` prints the subagents block only — the session and preset overrides are
+# `show`'s, and the page has to say so (PI_SETUP.md § Settings does).
+assert_exit 0 "render with the same file: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/session-and-presets.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_not_contains "$output" "vendor/local-session" \
+  "render: the subagents block carries no session id — show is where that override is reported"
+
+# A one-key edit over a table the plugin already has merges instead of replacing
+# it, which is what PI_SETUP.md's "only needs the keys you change" promises.
+printf 'schema_version = 1\n\n[session]\nthinking = "low"\n' > "$BOX/session-thinking.toml"
+assert_exit 0 "show with a thinking-only session: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/session-thinking.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"thinking": "low"' "session: the local thinking level is applied"
+assert_contains "$output" '"default": "deepseek/deepseek-v4.1-flash-1214"' \
+  "session: a thinking-only local table keeps the plugin's default model"
+
+printf 'schema_version = 1\n\n[presets.plan]\nthinking = "max"\n' > "$BOX/preset-thinking.toml"
+assert_exit 0 "show with a thinking-only preset: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/preset-thinking.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"thinking": "max"' "presets: the local thinking level is applied"
+assert_contains "$output" '"model": "deepseek/deepseek-v4-pro"' \
+  "presets: a thinking-only local table keeps the plugin's model"
+
+# A session table with no model in either file is refused, not rendered empty.
+printf 'schema_version = 1\n\n[subagents]\ndefault = "openrouter/vendor/only-subagents"\n' \
+  > "$BOX/no-session-map.toml"
+assert_exit 2 "a session with no default in either file: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/session-thinking.toml" \
+     --defaults "$BOX/no-session-map.toml"
+assert_contains "$output" "names no default model" \
+  "a [session] that resolves with no model is refused, not reported empty"
+
+# --- 3c. show attributes each key to the layer that set it --------------------
+# A per-entry source would credit the local file with the `inherit` it never named,
+# which is the one answer `show` exists to give.
+assert_exit 0 "show with a thinking-only reviewer: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/partial.toml" --defaults "$MODELS_CONFIG"
+sources_block() {
+  "$TEST_PYTHON" -c 'import json, sys; print(json.dumps(json.loads(sys.argv[1])["agents"][sys.argv[2]]["sources"], sort_keys=True))' \
+    "$output" "$1"
+}
+reviewer_sources="$(sources_block reviewer)"
+assert_contains "$reviewer_sources" "\"model\": \"file:$(json_path "$MODELS_CONFIG")\"" \
+  "show: the reviewer's inherit is attributed to the plugin's map, not the local file"
+assert_contains "$reviewer_sources" "\"thinking\": \"file:$(json_path "$BOX/partial.toml")\"" \
+  "show: the reviewer's thinking level is attributed to the local file"
+scout_sources="$(sources_block scout)"
+assert_contains "$scout_sources" "\"model\": \"file:$(json_path "$BOX/partial.toml")\"" \
+  "show: the scout's model is attributed to the local file"
+assert_contains "$scout_sources" "\"thinking\": \"file:$(json_path "$MODELS_CONFIG")\"" \
+  "show: the scout's thinking level is attributed to the plugin's map"
+
+# An agent the plugin's map does not name is accepted — an operator may have their
+# own builtin — and `show` says so, because nothing else would.
+printf 'schema_version = 1\n\n[subagents.agents.workr]\nmodel = "openrouter/vendor/own-agent"\n' \
+  > "$BOX/own-agent.toml"
+assert_exit 0 "show with an agent the map does not name: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/own-agent.toml" \
+     --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"model": "openrouter/vendor/own-agent"' \
+  "own agent: a file may add an agent the map does not name"
+assert_contains "$output" "subagents.agents.workr is not an agent the plugin's map names" \
+  "own agent: show notes the name the map does not know"
+assert_contains "$output" '"model": "openrouter/deepseek/deepseek-v4.1-flash-1214"' \
+  "own agent: adding one leaves the unrelated agent alone"
+assert_exit 0 "show with no such file: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"notes": []' "own agent: the plugin's own map notes nothing"
 
 # --- 4. Nothing configured is the normal state -------------------------------
 # The default local path does not exist on a fresh machine, and that must not be an
@@ -315,11 +422,27 @@ refused 2 "names no model" "an agent entry that names only thinking" \
 
 [subagents.agents.newcomer]
 thinking = "high"'
-refused 2 "must name a model" "a preset that names only a thinking level" \
+refused 2 "names no model" "a preset the map does not name, carrying only a thinking level" \
+  'schema_version = 1
+
+[presets.mine]
+thinking = "high"'
+refused 2 "unknown session key" "a misspelled session key" \
+  'schema_version = 1
+
+[session]
+defaultt = "deepseek/vendor/ok"'
+refused 2 "unknown presets.plan key" "a misspelled preset key" \
   'schema_version = 1
 
 [presets.plan]
-thinking = "high"'
+modle = "deepseek/vendor/ok"'
+refused 2 "a disabled agent takes no model" "a model on an entry it also disables" \
+  'schema_version = 1
+
+[subagents.agents.worker]
+disabled = true
+model = "openrouter/vendor/ok"'
 refused 2 "must be true or false" "a disabled that is not a boolean" \
   'schema_version = 1
 
@@ -442,6 +565,77 @@ for label, expected in expected_lines.items():
     elif match.group(1) != expected:
         problems.append(f"the AGENTS.md example's `{label}` is {match.group(1)!r}, the map says {expected!r}")
 
+# 5. the three id tables name the same models
+# A table is read by its header row, so a new row or a reordered column fails loudly
+# instead of quietly dropping out of the comparison.
+def table(signature):
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("|") and signature in line:
+            headers = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            rows = {}
+            for row in lines[index + 2:]:
+                if not row.startswith("|"):
+                    break
+                cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+                rows[cells[0]] = dict(zip(headers, cells))
+            if rows:
+                return rows
+            break
+    problems.append(f"no table with a header containing {signature!r}")
+    return None
+
+
+def cell_id(value):
+    return value.strip().strip("`")
+
+
+planner = bare(map_json["agents"]["delegate"]["model"])
+flash = bare(map_json["agents"]["worker"]["model"])
+scout = bare(map_json["agents"]["scout"]["model"])
+deep_think = map_json["presets"]["deep-think"]["model"]
+session_default = map_json["session"]["default"]
+
+for signature, column, rows in (
+    ("| Tier | Role | Recommended", "Recommended",
+     {"Orchestrator": session_default, "Worker": flash, "Explorer": scout,
+      "Deep-think": deep_think}),
+    ("| Tier | Model | $/M in", "Model",
+     {"Plan / oracle": planner, "Build / debug": flash, "Scout / context / docs": scout,
+      "Adversarial gate (Ceiling, planner floor)": planner}),
+    ("| Role | Agent | OpenRouter Model ID", "OpenRouter Model ID",
+     {"Planning / architecture": planner, "Second opinion": planner,
+      "Coding and fixing; test adequacy review": flash,
+      "Escalated fix (a stalled fix's reset)": planner, "Search / recon": scout}),
+):
+    documented = table(signature)
+    if documented is None:
+        continue
+    for row_key, expected in rows.items():
+        if row_key not in documented:
+            problems.append(f"the table at {signature!r} has no row {row_key!r}")
+            continue
+        actual = cell_id(documented[row_key][column])
+        if actual != expected:
+            problems.append(f"table {signature!r} row {row_key!r}: {actual!r} != {expected!r}")
+
+# The two rows whose model cell is prose rather than a bare id, and the one row that
+# names no model on purpose.
+rules = table("| Role | Agent | OpenRouter Model ID")
+if rules is not None:
+    for row_key, needle in (("Highest-stakes review (Ceiling)", '"model": "inherit"'),
+                            ("Adversarial gate (Ceiling, planner floor)", planner)):
+        if row_key not in rules:
+            problems.append(f"the role table has no row {row_key!r}")
+        elif needle not in rules[row_key]["OpenRouter Model ID"]:
+            problems.append(f"the role table's {row_key!r} row does not name {needle!r}")
+rationale = table("| Tier | Model | $/M in")
+if rationale is not None:
+    if "Review / escalation" not in rationale:
+        problems.append("the tier rationale table has no 'Review / escalation' row")
+    elif "inherits the session model" not in rationale["Review / escalation"]["Model"]:
+        problems.append("the tier rationale's 'Review / escalation' row does not say it inherits the session model")
+
 if problems:
     sys.exit("PI_SETUP.md and config/pi-models.toml disagree:\n  - " + "\n  - ".join(problems))
 PY
@@ -467,6 +661,18 @@ cat > "$BOX/drifted.md" <<'MD'
 ```json
 { "$schema": "./presets.schema.json", "plan": { "model": "x" } }
 ```
+
+| Tier | Role | Recommended | Cost/M in | Alternative |
+|------|------|-------------|-----------|-------------|
+| Orchestrator | Planning, dispatch | `deepseek/vendor/drifted` | x | x |
+
+| Tier | Model | $/M in → out | Why |
+|------|-------|--------------|-----|
+| Plan / oracle | `deepseek/deepseek-v4-pro` | x | x |
+
+| Role | Agent | OpenRouter Model ID | $/M in → out |
+|------|-------|--------------------|--------------|
+| Planning / architecture | `delegate` | `deepseek/deepseek-v4-pro` | x |
 MD
 assert_exit 1 "a drifted PI_SETUP block: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$BOX/pi_setup_drift.py" "$BOX/drifted.md" "$CLI" "$MODELS_CONFIG"
@@ -474,6 +680,26 @@ assert_contains "$output" "the subagents block differs" "a drifted block is repo
 assert_contains "$output" "the session block's defaultModel" "a drifted session default is reported"
 assert_contains "$output" "preset code is in the map and missing from" \
   "a preset the page dropped is reported"
+assert_contains "$output" "row 'Orchestrator': 'deepseek/vendor/drifted'" \
+  "a drifted id in the per-tier table is reported"
+
+# ...and a page that lost a whole table is reported too, never skipped quietly.
+cat > "$BOX/drifted-no-table.md" <<'MD'
+```json
+"subagents": { "defaultModel": "x", "agentOverrides": {} }
+```
+```json
+{ "defaultProvider": "openrouter", "defaultModel": "deepseek/deepseek-v4.1-flash-1214", "defaultThinkingLevel": "high" }
+```
+```json
+{ "$schema": "./presets.schema.json" }
+```
+MD
+assert_exit 1 "a page with no id tables: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$BOX/pi_setup_drift.py" "$BOX/drifted-no-table.md" "$CLI" \
+     "$MODELS_CONFIG"
+assert_contains "$output" "no table with a header containing '| Role | Agent | OpenRouter Model ID'" \
+  "a table the page dropped is reported instead of silently skipped"
 
 # --- 7. The operator can find the override without reading the code ----------
 # AC7: an override nobody documents is not an override. The page names the plugin's

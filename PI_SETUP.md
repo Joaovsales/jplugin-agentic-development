@@ -30,7 +30,10 @@ left on it silently stays a release behind — and a config left on 1017 silentl
 **Every Pi id in this page is a default from `config/pi-models.toml`.** That file holds three
 tables — `[subagents]` (the `settings.json` block § *Settings* prints), `[session]` (this section's
 `defaultModel` and `defaultThinkingLevel`) and `[presets]` (§ 3's per-preset `model` and
-`thinkingLevel`) — and `tests/test-pi-models.sh` fails when any id in this page stops matching it.
+`thinkingLevel`). `tests/test-pi-models.sh` compares every *machine-read* copy of those ids: the
+three JSON blocks, the four `AGENTS.md` example lines, and the three tables — § 3's *Model Options
+by Tier*, § *Tier rationale* and § *How Build Skill Sub-Agent Routing Works*'s role table. Prose
+that restates an id in a sentence is not compared; when it and the map disagree, the map is right.
 The operator overrides them without editing the plugin (§ Settings).
 
 **Quote the routed price, not the catalog headline, and date it.** OpenRouter's model list shows
@@ -394,13 +397,21 @@ model = "deepseek/deepseek-v4-pro"
 Run `python3 scripts/pi-models render` from your clone to print the block above with your values
 folded in, and `python3 scripts/pi-models show` to see which layer answered each one (it prints
 `env:JPLUGIN_PI_MODEL_WORKER`, `file:/home/…/.config/jplugin/pi-models.toml` or the plugin's own
-path per key, so a stale override is visible rather than guessed). Nothing configured is the
-normal state: with no local file and no variable the defaults apply unchanged. An agent's `model`
-accepts a provider-qualified id or the literal `inherit`, and an agent is disabled with
-`disabled = true` — a `model = "disabled"` is refused, because pi-subagents reads `model` as a
-plain string and would dispatch it. A model that is not an id, an unknown key (`defalt`,
-`thinkng`), and a `JPLUGIN_PI_MODEL_<AGENT>` naming no agent are all refused with exit 2 rather
-than silently ignored.
+path per key — each key of an entry carries its own — so a stale override is visible rather than
+guessed). **`render` prints the `subagents` block only**: a `[session]` or `[presets]` override is
+reported by `show` and has to be copied into the `defaultModel`/`presets.json` entry it belongs
+to by hand. Nothing configured is the normal state: with no local file and no variable the
+defaults apply unchanged.
+
+An agent's `model` accepts a provider-qualified id or the literal `inherit`, and an agent is
+disabled with `disabled = true` — there is no model name for it, and a `model = "disabled"` is
+refused, because pi-subagents reads `model` as a plain string and would dispatch it. A model aimed
+at an agent the map disables is refused too (set `disabled = false` and give it a model to enable
+one), as are a model that is not an id, an unknown key (`defalt`, `thinkng`) and a
+`JPLUGIN_PI_MODEL_<AGENT>` naming no agent: every one exits 2 with the reason rather than doing
+nothing quietly. A `[presets.<name>]` or `[subagents.agents.<name>]` entry the map does not name is
+accepted if it carries a model — it is your own preset or builtin — and `show` lists it under
+`notes`, because nothing else would mention it.
 
 **Ceiling cannot be expressed by omission on Pi — `reviewer` keeps an explicit entry.** On
 Claude Code, omitting `model` means the sub-agent inherits the session model; that is the whole
@@ -481,9 +492,11 @@ unmapped level has no defined behaviour.
 **`config/pi-models.toml` is the single source of the Pi model IDs.** `.agents/references/model-routing.md` and `/build` name tiers
 only and point here; this page is what that file resolves to — its `[subagents]` block, its
 `[session]` default and its `[presets]` — so a model release touches one file instead of three,
-and `tests/test-pi-models.sh` fails when any id on this page stops matching it. If you find an
-OpenRouter ID in `model-routing.md` or `/build`, delete it rather than updating it. The operator's
-override never requires editing either file.
+and `tests/test-pi-models.sh` fails when a pinned copy drifts: the three JSON blocks, the
+`AGENTS.md` example and the three id tables listed in § 1. A sentence elsewhere on this page that
+quotes an id is commentary the test does not read. If you find an OpenRouter ID in
+`model-routing.md` or `/build`, delete it rather than updating it. The operator's override never
+requires editing either file.
 
 Model ID per sub-agent role:
 
