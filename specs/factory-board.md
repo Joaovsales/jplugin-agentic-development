@@ -7,6 +7,9 @@ implementation_paths:
 
 > Origin: "prompt" (2026-10-16) · MVP · Review status: **built** 2026-10-16
 
+> Retired 2026-12-23 (#661): `mods/session-viz/` absorbed the Kanban, and the mod was never
+> listed in `marketplace.json`, so it was deleted. This spec is kept as the record.
+
 ## Behavior
 
 A Claude Code mod (a plugin of function hooks, hot-reloadable) that opens a

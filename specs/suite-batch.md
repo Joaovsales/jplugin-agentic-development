@@ -57,7 +57,7 @@ failing branch or minimal interacting set and the suite output to its worker.
 
 ## Acceptance Criteria
 
-1. Solo build and wrap-up select the full suite. Batch build omits its baseline, batch wrap-up uses affected tests, and PR publication keeps worker PRs draft.
+1. Solo build and wrap-up select the full suite, except for a solo wrap-up whose every change sits inside one declared `Isolated areas:` area, which selects affected ([isolated-area-route.md](isolated-area-route.md)). Batch build omits its baseline, batch wrap-up uses affected tests whatever the declaration says, and PR publication keeps worker PRs draft.
 2. The documented close command merges the supplied PR heads into a fresh branch, runs the full suite once through cached-suite.sh, pushes only the integration branch, and marks the tested PRs ready.
 3. A red, refused, or stale integration never publishes unverified changes. Check-only runs the same tests without publication and supports branch-level diagnosis.
 4. AGENTS.md and the worker-dispatch guidance document opt-in, coordinator closure, and routing evidence back to workers after a red integration.

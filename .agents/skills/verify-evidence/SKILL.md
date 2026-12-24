@@ -1,7 +1,7 @@
 ---
 name: verify-evidence
-description: Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success.
-argument-hint: "[--scope deployment|e2e]"
+description: Enforce evidence-based verification before any completion claims. Supports --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success.
+argument-hint: "[--scope e2e]"
 harness: universal
 ---
 
@@ -49,54 +49,6 @@ suite lock refusal, a missing tool, a review that could not be dispatched — is
 - About to commit or push without a fresh test run in the same message
 - Trusting an agent's success report without independently running verification commands
 - Relying on partial verification
-
----
-
-## `--scope deployment`
-
-Wait for post-push deployment builds to resolve. On failure, fetch logs, fix, push, and loop. Maximum 3 fix iterations per service before escalation.
-
-This scope is **service-agnostic** — all service-specific behavior comes from runbook files in `tasks/deployments/<service>.md`.
-
-### Pre-Flight
-
-1. Run `git status --porcelain`. If any output: STOP — uncommitted changes must be resolved first.
-2. Locate the routing table: look for `^## Deployment Targets[[:space:]]*$` in `AGENTS.md`; no match there, look in `.claude/project.md` and, on a match, print `Deployment Targets found in .claude/project.md — /sync will move them to AGENTS.md` (Claude Code only). `CLAUDE.md` is the `@AGENTS.md` pointer and is not searched.
-3. Resolve: `git rev-parse HEAD` (current SHA), `git rev-parse --abbrev-ref HEAD` (branch), confirm remote exists.
-4. Filter: keep only target rows whose `Triggers on branch` matches the current branch. If empty: skip silently.
-
-### Per-Target Verification
-
-For each applicable target:
-
-**A. Load and validate the runbook** from `tasks/deployments/<service>.md`. Required fields: `name`, `display_name`, `detect_files`, `status_source`, `auth_check_command`, `dashboard_url_template`, `default_timeout_minutes`.
-
-**B. Auth check**: run `auth_check_command`. If non-zero: mark `AUTH_FAILED`, move to next target.
-
-**C. Wait for build status** once, as `<this skill>/../../references/waiting.md` says:
-- `github-checks` path: a blocking wait — `<this skill>/../wrap-up-session/scripts/gh_pr.py checks <n> --watch`, or the commit's checks filtered by `check_contexts`; all must succeed
-- `cli` path: run `cli_status_command`, parse `state` or `status` field, at growing intervals until the runbook's timeout
-- A transient error is retried there and does not consume a fix iteration.
-
-**D. Fix loop** (max 3 iterations on failure):
-1. Fetch logs (via `log_fetch_command` or `details_url`)
-2. Match `common_failure_patterns` hints
-3. Diagnose and apply fix in main context
-4. Commit fix as NEW commit: `fix(deploy): <summary> [deploy-retry N/3]`
-5. Push and restart poll
-
-**E. Escalation**: after 3 failed iterations, write `tasks/deploy-report.md` and mark `FAILED_MAX_ITERATIONS`.
-
-### Outcomes
-
-| State | Action |
-|-------|--------|
-| `ALL_GREEN` | Proceed, record attempt counts |
-| `AUTH_FAILED` | STOP — report which auth check failed |
-| `TIMEOUT` | STOP — report dashboard URL, ask user |
-| `CANCELLED` | STOP — ask user whether to proceed |
-| `FAILED_MAX_ITERATIONS` | STOP — point to `tasks/deploy-report.md` |
-| `SKIPPED` | Proceed |
 
 ---
 
@@ -365,4 +317,3 @@ verification and returns through the existing debug/build repair loop.
 - **Default mode required by**: `/build` (after each task and in Phase 4), `/debug` (Phase 3), `/wrap-up-session` (§ *Full suite*)
 - **`--scope e2e` invoked by**: `/build` Phase 4 (user-facing ACs), `/wrap-up-session` § *E2E coverage*
 - **Project recipe maintained by**: `/maintain-verification-skill --scope changed`
-- **`--scope deployment` invoked by**: `<this skill>/../wrap-up-session/references/closure-actions.md` § *Deployment verification*

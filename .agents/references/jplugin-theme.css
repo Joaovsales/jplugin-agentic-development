@@ -2,7 +2,7 @@
    (visual-plan/scripts/plan_page.py) and visual recap (visual-recap/scripts/visual-render.py).
    It sits in the jplugin root's references/ so every install (plugin, ~/.agents) carries it.
    Rules: design/plan-theme/DESIGN.md.
-   Derived from the minimal technical journal prototype (design/prototypes/minimalist/). */
+   Derived from the minimal technical journal prototype (see design/plan-theme/DESIGN.md). */
 
 :root {
   color-scheme: light;

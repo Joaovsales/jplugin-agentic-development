@@ -113,6 +113,7 @@ Before finalizing a skill:
 - [ ] Integration section documents skill relationships
 - [ ] No placeholder text ("TBD", "add later")
 - [ ] Tested by reading through as if you had no context — could you follow it?
+- [ ] A new or grown skill names the eval case showing it beats the plain model (`/eval` Mode D), or a dated plan to measure it
 
 ## Naming Conventions
 

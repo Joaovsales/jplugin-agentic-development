@@ -88,34 +88,6 @@ The session is done when the frontier is empty: every branch of the design
 tree visited, every fact looked up, nothing left silently assumed. Do not act on the outcome until
 the user confirms you have reached a shared understanding.
 
-### Resumable planning
-
-Only save when the user explicitly asks to save or hand off the interview for a
-feature or draft they identified in the current request or conversation. If the
-feature or draft is unidentified or ambiguous, ask which one they mean and make
-no writes; a sole candidate file does not establish the target. The identified
-feature's existing `specs/<feature>.md` draft is eligible only if it has a
-`## Decisions` table with existing `Source` and `Why` columns. If it is missing,
-mismatched, lacks that table, or lacks either column, ask for a compatible draft
-and make no writes. Do not create a second draft, add columns, convert its schema,
-or write to another feature's spec. Save the goal and settled answers in its
-existing Decisions table, preserving its columns and content. Keep undecided
-questions open; put a material prerequisite in the existing Why column. Mark user
-choices separately from agent assumptions in the existing Source field; never
-present an assumption as a user decision. If the interview began through
-`/grill-me`, it remains read-only; the user must explicitly start `/grilling`
-before any save or handoff can write.
-
-On resume, read that draft as the handoff. Carry settled decisions forward
-without asking again. Ask only open questions whose prerequisites are settled;
-leave dependent questions open until their prerequisites resolve. End grilling
-at its existing confirmation gate. Do not start `/plan` merely because the
-frontier is settled or the user confirms the shared understanding. If the user
-explicitly asks to plan, the caller can then start the existing `/plan` flow and
-carry forward the draft's Decisions table. A normal one-session interview
-remains conversational and does not write a draft unless the user explicitly
-asks to save or hand off.
-
 ## Opt-out
 
 A user who prefers the sequential rhythm adds the line
@@ -127,8 +99,8 @@ carrying its ➡️ recommendation.
 
 - Called by: `/grill-me` (typed by the user, writes nothing), `/plan` Step 1
   and `/system-design-planning` § 2.5.
-- Writes: nothing for ordinary single-session interviews; resumable planning
-  records decisions in the existing draft spec as described above.
+- Writes: nothing. To keep an interview's outcome, run `/plan`, which carries
+  settled decisions forward (`DECISIONS CARRIED`).
 
 ## Provenance
 

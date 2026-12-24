@@ -2,8 +2,8 @@
 
 One docked pane, titled `Session`, that shows how a jplugin session is going.
 It observes and never intervenes: no hook denies, rewrites or answers for the
-engine. It supersedes `mods/factory-board/`, whose sub-agent Kanban it absorbs
-into its Agents section.
+engine. It absorbs the sub-agent Kanban of the retired factory-board mod into its
+Agents section.
 
 ```
 PHASE                                   AGENT

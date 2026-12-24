@@ -62,6 +62,17 @@ Codex routing and reports configuration layers that are unavailable or shadow
 managed roles. A global model or reasoning-effort default can cap Ceiling roles, so use named Scout
 roles rather than setting one for the entire session.
 
+Pi's side of the same layer is `config/pi-models.toml` — the plugin's default model per
+`pi-subagents` role — and the operator overrides it without editing the plugin, from the
+environment or from `~/.config/jplugin/pi-models.toml`:
+
+```bash
+python3 scripts/pi-models show      # the effective map, and which layer answered each key
+python3 scripts/pi-models render    # the subagents block for ~/.pi/agent/settings.json
+```
+
+`PI_SETUP.md` § Settings documents the precedence and the local-file shape.
+
 For a non-default Codex directory, set `CODEX_HOME` before running the script.
 For an existing project, run `bash ~/jplugin-agentic-development/scripts/scaffold-project.sh`
 from inside the repository: it adds the neutral `project-template/AGENTS.md`
@@ -437,8 +448,8 @@ Invoke with `/skill-name` in any session (Claude Code: `/jplugin:<name>`; bare `
 | `/system-design-planning` | Architecture review and dependency-ordered build plan, ending with a build prompt for a fresh session. Use instead of /plan when a change crosses a component boundary, changes a persisted data model, or changes an external contract. |  |
 | `/task-registry` | Resolve one task against an external tracker (GitHub Issues) or a local Markdown store. Use when reading a task's full record, recording discovered work as a task, checking which tracker is configured, or listing the lanes /go routes to. |  |
 | `/tdd` | Red-green-refactor for a list of acceptance criteria or a bug's expected behaviour, with Prove-It for bugs (reproduce with a failing test first). Called by /build for a slice's Test first criteria and by /debug for its fix step; use directly when asked to do TDD or to write the test first. |  |
-| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. | claude |
-| `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope deployment and --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
+| `/verify-deployment` | Wait for post-push deployment builds to resolve, fetch logs on failure, and loop a delegated fix cycle up to 3 iterations before escalating. Service-agnostic — driven by runbook files in .claude/deployments/. |  |
+| `/verify-evidence` | Enforce evidence-based verification before any completion claims. Supports --scope e2e. Use before committing, creating PRs, marking tasks done, or claiming success. |  |
 | `/visual-plan` | Render an existing text spec into a self-contained HTML visual plan — typed cards for decisions, criteria, risks, open questions and slices, real diagrams, a blockers panel, the build prompt and a review export — for approval before implementation. Use before asking anyone to approve a spec, whether /plan wrote it or it was written by hand. |  |
 | `/visual-recap` | Turn a completed branch's git diff into a self-contained HTML visual recap — narrative, file-tree, and annotated key changes. Use after implementation to produce a richer review artifact than a plain diff. |  |
 | `/why` | Use for 'why does X work this way', 'why we picked Y', design rationale, regressions, postmortems, or data-backed thresholds. Returns a cited read on decisions and tradeoffs. Use how for runtime behavior. |  |
@@ -515,8 +526,9 @@ harness dispatches for a tier are `.agents/references/model-routing.md`.
 │   ├── AGENTS.md                    ← Agent reference documentation
 │   ├── settings.json                ← plugin declaration (no env, no hooks — see hooks/hooks.json)
 │   └── agents/                      ← 8 specialized subagents
+├── docs/
+│   └── map/                         ← interactive 3D map of the harness (preview: python3 scripts/build-map.py /tmp/map && python3 -m http.server -d /tmp/map)
 ├── mods/
-│   ├── factory-board/               ← Claude Code mod: Kanban pane of the session's sub-agents (see its README)
 │   └── session-viz/                 ← Claude Code mod: the Session pane — phase, plan, agents, gates (install id session-viz@jplugin-agentic-development)
 ├── tasks/
 │   ├── todo.md                      ← Task index (rows that belong to no plan)

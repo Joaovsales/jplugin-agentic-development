@@ -1,0 +1,113 @@
+# config/pi-models.toml — the plugin's default Pi model map.
+#
+# This file is the one home of the Pi model IDs the plugin ships. It holds three
+# tables, one per file an operator pastes models into, and every ID in
+# PI_SETUP.md is one of them (tests/test-pi-models.sh fails when the two drift):
+#
+#   [subagents]  ~/.pi/agent/settings.json's `subagents` block, which is what
+#                scripts/pi-models render prints
+#   [session]    the same file's `defaultModel` and `defaultThinkingLevel`
+#   [presets]    ~/.pi/agent/presets.json's per-preset `model` and `thinkingLevel`
+#
+# The operator changes any of them without editing this file, highest precedence
+# first:
+#
+#   1. environment
+#        JPLUGIN_PI_MODEL                 the sub-agents default model
+#        JPLUGIN_PI_MODEL_<AGENT>         one agent's model, e.g. JPLUGIN_PI_MODEL_WORKER
+#                                         (`context-builder` -> CONTEXT_BUILDER)
+#        JPLUGIN_PI_MODELS_FILE           another file to read instead of the local one
+#      The environment covers the sub-agents default and the agent models; the
+#      [session] and [presets] entries are set in the file.
+#   2. the operator's local file
+#        ${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml
+#      same shape; it is merged key by key over this file, so it only needs the
+#      keys it changes. An agent entry it names keeps this file's other keys: a
+#      local [subagents.agents.reviewer] carrying only `thinking` leaves the
+#      `inherit` that makes it a Ceiling role.
+#   3. this file, the plugin default
+#
+#   python3 scripts/pi-models show     the effective map and where each value came from
+#   python3 scripts/pi-models render   the `subagents` block for ~/.pi/agent/settings.json
+#
+# An entry's `model` is a provider-qualified id, or for an agent the literal
+# "inherit" — the Pi spelling of the Ceiling tier, which resolves the parent
+# session model. An agent is disabled with `disabled = true`, never with a model
+# name: pi-subagents reads `model` as a plain string. An unknown key, an unknown
+# agent in a variable, and a model that is not an id are refused rather than
+# ignored.
+
+schema_version = 1
+
+[subagents]
+# subagents.defaultModel. It applies to every agent the overrides leave out, so
+# it stays at the Scout tier and never goes above it: a blanket default above the
+# tier a role needs is how unscoped agents got expensive (PI_SETUP.md § Settings).
+# Since the flash tier is one id again it also equals the `worker` entry on
+# purpose; the rule that still holds is that neither rises above the flash tier.
+default = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.limits]
+globalConcurrencyLimit = 6
+maxSubagentDepth = 2
+maxSubagentSpawnsPerSession = 30
+
+# The Ceiling directive: `inherit` resolves the parent session model, which is
+# what Claude Code gets by passing no model at all. Omitting the entry would fall
+# through to `defaultModel` instead — a downgrade, not an inherit.
+[subagents.agents.reviewer]
+model = "inherit"
+thinking = "high"
+
+# The adversarial review: `inherit` cannot express a floor, so this one stays
+# pinned to the planner model rather than inheriting.
+[subagents.agents.oracle]
+model = "openrouter/deepseek/deepseek-v4-pro"
+thinking = "high"
+
+[subagents.agents.delegate]
+model = "openrouter/deepseek/deepseek-v4-pro"
+thinking = "high"
+
+[subagents.agents.worker]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.scout]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+thinking = "off"
+
+[subagents.agents.context-builder]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.researcher]
+model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+
+[subagents.agents.advisor]
+disabled = true
+
+# ~/.pi/agent/settings.json: the session model. Bare id — the same file carries
+# `defaultProvider` next to it.
+[session]
+default = "deepseek/deepseek-v4.1-flash-1214"
+thinking = "high"
+
+# ~/.pi/agent/presets.json: the session presets. Bare ids for the same reason.
+[presets.plan]
+model = "deepseek/deepseek-v4-pro"
+thinking = "high"
+
+[presets.code]
+model = "deepseek/deepseek-v4.1-flash-1214"
+thinking = "high"
+
+[presets.search]
+model = "deepseek/deepseek-v4.1-flash-1214"
+thinking = "off"
+
+[presets.worker]
+model = "deepseek/deepseek-v4.1-flash-1214"
+thinking = "off"
+
+[presets.deep-think]
+model = "deepseek/deepseek-v4-pro"
+thinking = "xhigh"
