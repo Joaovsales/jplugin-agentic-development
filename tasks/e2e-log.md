@@ -2437,3 +2437,25 @@ disabled in the map; set disabled = false in the file that disables it to enable
 refusal the variable gives — and `[subagents.agents.workr] model = …` exited 0 and landed in
 `notes` as `subagents.agents.workr is not an agent the plugin's map names`.
 Result: PASS
+
+## E2E Walkthrough — the isolated-area route — 2026-12-24 5a37211b
+
+Spec: specs/isolated-area-route.md (AC1–AC6)
+
+### AC-1, AC-2, AC-3, AC-4, AC-5: the real selector picks the route and says why
+
+Tier: CLI-FUNCTIONAL
+Harness: the real `.agents/skills/wrap-up-session/scripts/batch.py` in a scratch repository outside the checkout, with an `AGENTS.md` declaring `Docs only: docs/** *.md` and `Isolated areas: apps/web/** apps/api/**` plus `apps/web`, `apps/api`, `docs`, `tasks` and `shared` files at `master`.
+Journey: a branch changing `apps/web/index.ts` with `docs/guide.md` and `tasks/history.md` beside it printed `batch: affected selected: all 3 changed path(s) in fb0141b..ecb31f2 sit inside \`Isolated areas: apps/web/**\` in fb0141b:AGENTS.md` on stderr and `affected` on stdout, exit 0. A branch changing both `apps/web` and `apps/api` printed `batch: full selected: changes span 2 isolated areas (apps/api/** apps/web/**)` then `full`; a branch also touching `shared/lib.ts` printed `batch: full selected: shared/lib.ts is outside the declared isolated areas` then `full`; `JPLUGIN_BATCH_ID=batch1` printed `affected` with an empty stderr across the same two-area change; `mode baseline` printed `full`.
+Result: PASS
+
+## E2E Walkthrough — the isolated-area route, fail-closed scopes — 2026-12-24
+
+Spec: specs/isolated-area-route.md (AC1-AC2)
+
+### AC-2: every deliberate widening of the scope chooses the full suite
+
+Tier: CLI-FUNCTIONAL
+Harness: the real `.agents/skills/wrap-up-session/scripts/batch.py` in throwaway repositories, driven by an adversarial script of 33 cases plus the fixture cases in `tests/test-suite-batch.sh`.
+Journey: an untracked file outside the areas counted from `apps/web` (`shared/new.py is outside the declared isolated areas`); a change to `shared/u.py` committed and then reverted on disk, and one staged then reverted, both `full`; a declaration inside an HTML comment, a code fence or the managed block left the route off with empty stderr; two `Isolated areas:` lines gave `AGENTS.md has 2 active \`Isolated areas:\` lines — one is required`; a branch inserting a second command line gave `the change edits the \`Affected tests:\` command in AGENTS.md`; `Isolated areas: **` gave `names no literal top-level directory`; a change to the script the command names gave `the \`Affected tests:\` command names affected.sh, which changed`; a submodule pointer move under `.gitmodules` `ignore = all` gave `shared/lib is outside the declared isolated areas`. The control (one area, docs the base accepts) stayed `affected` on both a root and a subdirectory run.
+Result: PASS

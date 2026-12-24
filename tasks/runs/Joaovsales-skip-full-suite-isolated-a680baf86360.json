@@ -1,0 +1,19 @@
+{
+  "base_sha": "a680baf86360a82db232d18beea2f912927cf51f",
+  "branch": "Joaovsales/skip-full-suite-isolated",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": null,
+  "recorded_at": "2026-12-24T15:20:39Z",
+  "run_id": "Joaovsales-skip-full-suite-isolated-a680baf86360",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "01a2a875-f6c0-7429-925d-2c5d1ab7dcd6"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
