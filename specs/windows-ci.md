@@ -3,6 +3,7 @@ implementation_paths:
   - .github/workflows/tests-windows.yml
   - tests/expected-failures.txt
   - tests/test-run-sh.sh
+  - tests/test-docs-only-line.sh
 ---
 
 # Spec: Windows CI
@@ -80,3 +81,5 @@ a failure the list does not name, or on a listed failure that now passes.
 - `.github/workflows/tests-windows.yml` — the Windows job.
 - `tests/expected-failures.txt` — the Windows CI rows: `msys*`, `msys` and `msys-ci`.
 - `tests/test-run-sh.sh` — assertions on the workflow's contract.
+- `tests/test-docs-only-line.sh` — the guard that no path a test reads is routed
+  docs-only (#684), pinned against this repository's own `Docs only:` line.
