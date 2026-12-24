@@ -5,10 +5,13 @@ name: tests-windows
 # Windows-only branches in tests/lib.sh and the msys* rows of
 # tests/expected-failures.txt run somewhere other than a dev laptop (#130).
 #
-# Its own workflow, not a job in tests.yml, so the paths-ignore below skips
+# Its own workflow, not a job in tests.yml, so a paths-ignore list can skip
 # docs-only changes for Windows alone; the Linux suite still runs on every PR.
-# The ignore list is AGENTS.md's `Docs only:` line. Not a required check until
-# it is green; standard hosted runners are free on a public repository.
+# The ignore list is AGENTS.md's `Docs only:` line, and tests/test-run-sh.sh
+# keeps the two equal. This repository declares none — every path the line
+# named is read by a test (#684) — so nothing is ignored here and the job runs
+# on every pull request and push. Not a required check until it is green;
+# standard hosted runners are free on a public repository.
 #
 # Checkout: core.autocrlf is turned off before the checkout, so the scripts
 # keep LF endings the way Linux sees them. fetch-depth 0 for the same reason
@@ -22,10 +25,8 @@ name: tests-windows
 
 on:
   pull_request:
-    paths-ignore: ["README.md", "docs/**", "specs/**"]
   push:
     branches: [master]
-    paths-ignore: ["README.md", "docs/**", "specs/**"]
 
 permissions:
   contents: read

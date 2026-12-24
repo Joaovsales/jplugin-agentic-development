@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Print the effective Pi model map, or the settings.json block it renders to.
+
+    pi-models show    [--defaults FILE] [--local FILE]   effective map + provenance
+    pi-models render  [--defaults FILE] [--local FILE]   the `subagents` block
+
+The plugin's defaults are `config/pi-models.toml`; an operator overrides them
+from the environment or from their own local file without editing the plugin.
+Precedence, highest first: JPLUGIN_PI_MODEL / JPLUGIN_PI_MODEL_<AGENT> /
+JPLUGIN_PI_MODELS_FILE, then ${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml,
+then the plugin default.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from pi_models import DEFAULT_MAP, ConfigError, effective, render
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    for name, summary in (("show", "the effective map and where each value came from"),
+                          ("render", "the subagents block for ~/.pi/agent/settings.json")):
+        sub = subcommands.add_parser(name, help=summary)
+        sub.add_argument("--defaults", type=Path, default=DEFAULT_MAP)
+        sub.add_argument("--local", type=Path, default=None)
+    return parser
+
+
+def main() -> int:
+    parser = _parser()
+    args = parser.parse_args()
+    try:
+        # `--local` stays None when the operator did not pass it, so the library can
+        # tell a path they named (missing is an error) from the default one (missing
+        # is the ordinary state of a machine that configured nothing).
+        resolved = effective(local_path=args.local, defaults_path=args.defaults)
+    except ConfigError as exc:
+        parser.exit(2, f"pi-models: {exc}\n")
+    if args.command == "render":
+        print(json.dumps(render(resolved), indent=2))
+    else:
+        print(json.dumps(resolved, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

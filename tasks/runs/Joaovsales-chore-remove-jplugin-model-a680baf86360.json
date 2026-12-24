@@ -1,0 +1,22 @@
+{
+  "base_sha": "a680baf86360a82db232d18beea2f912927cf51f",
+  "branch": "Joaovsales/chore-remove-jplugin-model",
+  "decisions": [],
+  "human_result": null,
+  "models": {
+    "builder": "deepseek/deepseek-v4.1-flash-1214",
+    "reviewer": "claude-opus-5-6"
+  },
+  "parent_run_id": null,
+  "pr": 679,
+  "recorded_at": "2026-12-24T14:24:28Z",
+  "run_id": "Joaovsales-chore-remove-jplugin-model-a680baf86360",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "01a2a844-b42f-7296-8f2b-9f5cd34843cd"
+    }
+  ],
+  "slices": [],
+  "spec": "specs/pi-model-map.md"
+}

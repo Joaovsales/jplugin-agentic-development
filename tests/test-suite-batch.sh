@@ -276,6 +276,18 @@ docs_branch moved
 git -C "$DOCS" mv src/app.py docs/app.md && git -C "$DOCS" commit -qm move
 assert_eq full "$(docs_mode)" "docs-only: code moved under a docs glob runs the suite"
 
+docs_branch committed-reverted
+# The scope is the union of what is committed, staged and on disk: a change
+# committed and then reverted on disk still ships.
+printf 'b\n' >> "$DOCS/docs/guide.md"; printf 'y\n' >> "$DOCS/src/app.py"
+git -C "$DOCS" commit -qam both; printf 'x\n' > "$DOCS/src/app.py"
+assert_eq full "$(docs_mode)" "docs-only: a committed code change reverted on disk runs the suite"
+
+docs_branch staged-reverted
+printf 'b\n' >> "$DOCS/docs/guide.md"; printf 'y\n' >> "$DOCS/src/app.py"
+git -C "$DOCS" add -A; printf 'x\n' > "$DOCS/src/app.py"
+assert_eq full "$(docs_mode)" "docs-only: a staged code change reverted on disk runs the suite"
+
 docs_branch unknown-base
 assert_eq full "$(cd "$DOCS" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base no-such-ref 2>"$DOCS.err")" \
   "docs-only: a base that cannot be resolved keeps the usual policy"
@@ -292,12 +304,368 @@ git -C "$DOCS" checkout -q -B unreadable-docs
 printf 'c\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
 assert_eq full "$(docs_mode)" "docs-only: an unreadable glob keeps the full suite"
 assert_file_contains "$DOCS.err" "docs-only not checked" "docs-only: an unreadable glob is refused out loud"
+
+# Only active text declares: a `Docs only:` line a reader sees as an example or a
+# comment is not a declaration, so the skip stays off.
+git -C "$DOCS" checkout -q master
+printf '# rules\n<!-- jplugin-agentic-development:end -->\nFull suite: bash run.sh\n<!-- Docs only: docs/** *.md -->\n' > "$DOCS/AGENTS.md"
+git -C "$DOCS" commit -qam commented-declaration
+docs_branch commented-declaration
+printf 'b\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq full "$(docs_mode)" "docs-only: a commented-out declaration keeps the full suite"
+assert_eq "" "$(cat "$DOCS.err")" "docs-only: an inert declaration is not an error"
+
+git -C "$DOCS" checkout -q master
+printf '# rules\n<!-- jplugin-agentic-development:end -->\nFull suite: bash run.sh\n\140\140\140\nDocs only: docs/** *.md\n\140\140\140\n' > "$DOCS/AGENTS.md"
+git -C "$DOCS" commit -qam fenced-declaration
+docs_branch fenced-declaration
+printf 'b\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq full "$(docs_mode)" "docs-only: a fenced declaration keeps the full suite"
+
+# A superseded malformed line is still only the last line that decides, as before.
+git -C "$DOCS" checkout -q master
+printf '# rules\n<!-- jplugin-agentic-development:end -->\nFull suite: bash run.sh\nDocs only: docs/{a,b}/**\nDocs only: docs/** *.md\n' > "$DOCS/AGENTS.md"
+git -C "$DOCS" commit -qam superseded
+docs_branch superseded-declaration
+printf 'b\n' >> "$DOCS/docs/guide.md" && git -C "$DOCS" commit -qam docs
+assert_eq docs-only "$(docs_mode)" "docs-only: a superseded malformed line does not cost the skip"
 run "$PY" "$BATCH" mode baseline --base master
 assert_exit 2 "docs-only: --base is refused for the build baseline"
+
+# Isolated areas: a solo wrap-up whose every changed path sits inside ONE
+# declared area runs the existing affected route; anything else keeps the full
+# suite and says why on stderr. A batch worker and the build baseline are
+# untouched by the declaration.
+ISO="$(fixture_repo)"
+git -C "$ISO" checkout -q -B master
+printf '# rules\n<!-- jplugin-agentic-development:end -->\nFull suite: bash run.sh\nAffected tests: bash affected.sh --run {base}\nDocs only: docs/** *.md tasks/**\nIsolated areas: apps/web/** apps/api/**\n' > "$ISO/AGENTS.md"
+mkdir -p "$ISO/apps/web" "$ISO/apps/api" "$ISO/docs" "$ISO/shared" "$ISO/tasks"
+printf 'w\n' > "$ISO/apps/web/index.py"; printf 'a\n' > "$ISO/apps/api/main.py"
+printf 'test -x .\n' > "$ISO/affected.sh"
+printf 'd\n' > "$ISO/docs/guide.md"; printf 's\n' > "$ISO/shared/util.py"
+printf 'h\n' > "$ISO/tasks/history.md"
+git -C "$ISO" add -A && git -C "$ISO" commit -q -m base
+iso_mode() { (cd "$ISO" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>"$ISO.err"); }
+iso_branch() { git -C "$ISO" checkout -q -f master && git -C "$ISO" clean -qfd && git -C "$ISO" checkout -q -B "$1"; }
+
+iso_branch one-area
+printf 'w2\n' >> "$ISO/apps/web/index.py"
+git -C "$ISO" commit -qam web
+assert_eq affected "$(iso_mode)" "isolated: a change inside one declared area selects the affected route"
+assert_file_contains "$ISO.err" "affected selected:" "isolated: the route and its reason are on stderr"
+assert_file_contains "$ISO.err" "Isolated areas: apps/web/**" "isolated: the reason names the declaration and the area"
+assert_file_contains "$ISO.err" ":AGENTS.md" "isolated: the reason names the base's declaration"
+
+iso_branch with-records
+printf 'w3\n' >> "$ISO/apps/web/index.py"
+printf 'd2\n' >> "$ISO/docs/guide.md"
+printf 'h2\n' >> "$ISO/tasks/history.md"
+git -C "$ISO" commit -qam records
+assert_eq affected "$(iso_mode)" "isolated: docs and task records accompany the area"
+assert_file_contains "$ISO.err" "all 3 changed path(s)" "isolated: the reason counts every changed path"
+
+iso_branch untracked-docs
+printf 'd3\n' > "$ISO/docs/new.md"
+printf 'w4\n' >> "$ISO/apps/web/index.py"
+assert_eq affected "$(iso_mode)" "isolated: an untracked doc accompanies the area"
+assert_file_contains "$ISO.err" "plus uncommitted changes" "isolated: the reason says the tree is dirty"
+
+iso_branch shared
+printf 'w5\n' >> "$ISO/apps/web/index.py"
+printf 's2\n' >> "$ISO/shared/util.py"
+git -C "$ISO" commit -qam shared
+assert_eq full "$(iso_mode)" "isolated: a change outside the declared areas runs the full suite"
+assert_file_contains "$ISO.err" "shared/util.py is outside" "isolated: the reason names the path that left the areas"
+
+iso_branch two-areas
+printf 'w6\n' >> "$ISO/apps/web/index.py"
+printf 'a2\n' >> "$ISO/apps/api/main.py"
+git -C "$ISO" commit -qam both
+assert_eq full "$(iso_mode)" "isolated: changes spanning two areas run the full suite"
+assert_file_contains "$ISO.err" "changes span 2 isolated areas" "isolated: the reason names the areas"
+
+iso_branch moved-out
+git -C "$ISO" mv apps/web/index.py shared/index.py && git -C "$ISO" commit -qm move
+assert_eq full "$(iso_mode)" "isolated: a file moved out of the area runs the full suite"
+
+iso_branch untracked-code
+printf 'w7\n' >> "$ISO/apps/web/index.py"
+printf 'x\n' > "$ISO/shared/new.py"
+assert_eq full "$(iso_mode)" "isolated: an untracked file outside the areas runs the full suite"
+
+iso_branch docs-only-change
+printf 'd4\n' >> "$ISO/docs/guide.md"
+git -C "$ISO" commit -qam docs
+assert_eq docs-only "$(iso_mode)" "isolated: a declared docs-only change still skips the suite"
+
+iso_branch shared-to-area
+# Only a rename-aware scope sees the old path: shared code moved into an area.
+git -C "$ISO" mv shared/util.py apps/web/util.py && git -C "$ISO" commit -qm move-in
+assert_eq full "$(iso_mode)" "isolated: code moved from shared into an area runs the full suite"
+assert_file_contains "$ISO.err" "shared/util.py is outside" "isolated: the reason names the path the file left"
+
+iso_branch command-script
+# The affected command names a script: editing it would change the evidence.
+printf 'y\n' >> "$ISO/affected.sh"
+git -C "$ISO" commit -qam cmd
+assert_eq full "$(iso_mode)" "isolated: a change to the script the affected command names runs the full suite"
+assert_file_contains "$ISO.err" "command names affected.sh" "isolated: the reason names the changed script"
+
+iso_branch no-agents-md
+git -C "$ISO" rm -q AGENTS.md && git -C "$ISO" commit -qm drop-rules
+assert_eq full "$(iso_mode)" "isolated: a deleted AGENTS.md keeps the full suite"
+assert_file_contains "$ISO.err" "no AGENTS.md" "isolated: the reason names the missing AGENTS.md"
+
+iso_branch batch-both
+printf 'w8\n' >> "$ISO/apps/web/index.py"
+printf 'a3\n' >> "$ISO/apps/api/main.py"
+git -C "$ISO" commit -qam both
+assert_eq affected "$(cd "$ISO" && JPLUGIN_BATCH_ID=sample "$PY" "$BATCH" mode wrap-up --base master 2>"$ISO.err")" \
+  "isolated: a batch worker keeps the affected route across two areas"
+assert_eq "" "$(cat "$ISO.err")" "isolated: a batch worker hears no isolated reason"
+assert_eq full "$(cd "$ISO" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode baseline 2>"$ISO.err")" \
+  "isolated: the build baseline keeps the full suite"
+
+iso_branch nothing-changed
+assert_eq full "$(iso_mode)" "isolated: an unchanged branch keeps the full suite"
+assert_file_contains "$ISO.err" "no path changed in" "isolated: the reason says nothing changed"
+
+iso_branch unknown-base
+assert_eq full "$(cd "$ISO" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base no-such-ref 2>"$ISO.err")" \
+  "isolated: an unresolvable base keeps the full suite"
+assert_file_contains "$ISO.err" "docs-only not checked" "isolated: the unverified scope is named once"
+assert_file_not_matches "$ISO.err" "isolated areas not checked" \
+  "isolated: an unreadable scope is reported once, by the docs-only line"
+
+git -C "$ISO" checkout -q master && sed -i '/^Affected tests:/d' "$ISO/AGENTS.md" && git -C "$ISO" commit -qam no-command
+iso_branch no-command
+printf 'w9\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web9
+assert_eq full "$(iso_mode)" "isolated: a project with no affected command runs the full suite"
+assert_file_contains "$ISO.err" "no \`Affected tests:\` command" "isolated: the reason names the missing command"
+
+git -C "$ISO" checkout -q master && printf 'Affected tests:\n' >> "$ISO/AGENTS.md" \
+  && git -C "$ISO" commit -qam empty-command
+iso_branch empty-command
+printf 'w9b\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web9b
+assert_eq full "$(iso_mode)" "isolated: an empty affected line declares no command"
+assert_file_contains "$ISO.err" "\`Affected tests:\` line declares no command" \
+  "isolated: the empty line is named as no command"
+
+git -C "$ISO" checkout -q master \
+  && sed -i 's|^Affected tests:.*|Affected tests: bash affected.sh --run {base}|' "$ISO/AGENTS.md" \
+  && sed -i 's|^Isolated areas:.*|Isolated areas: apps/{web,api}/**|' "$ISO/AGENTS.md" \
+  && git -C "$ISO" commit -qam bad-glob
+iso_branch bad-glob
+printf 'w10\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web10
+assert_eq full "$(iso_mode)" "isolated: an unreadable area glob runs the full suite"
+assert_file_contains "$ISO.err" "isolated areas not checked" "isolated: the unreadable glob is refused out loud"
+
+git -C "$ISO" checkout -q master && sed -i 's|^Isolated areas:.*|Isolated areas: apps/web/** apps/api/**|' "$ISO/AGENTS.md" \
+  && git -C "$ISO" commit -qam good-glob
+iso_branch widened-areas
+# AGENTS.md is a docs path here, so only the declaration comparison can force full.
+sed -i 's|^Isolated areas:.*|Isolated areas: apps/web/** apps/api/** shared/**|' "$ISO/AGENTS.md"
+printf 'w11\n' >> "$ISO/apps/web/index.py"
+git -C "$ISO" add -A && git -C "$ISO" commit -qm widen
+assert_eq full "$(iso_mode)" "isolated: a branch that widens the declaration runs the full suite"
+assert_file_contains "$ISO.err" "edits the \`Isolated areas:\` declaration" \
+  "isolated: the reason names the edited declaration"
+
+iso_branch weakened-command
+# The command is this route's only evidence, so the branch may not weaken it.
+sed -i 's|^Affected tests:.*|Affected tests: true|' "$ISO/AGENTS.md"
+printf 'w11b\n' >> "$ISO/apps/web/index.py"
+git -C "$ISO" add -A && git -C "$ISO" commit -qm weaken
+assert_eq full "$(iso_mode)" "isolated: a branch that weakens the affected command runs the full suite"
+assert_file_contains "$ISO.err" "edits the \`Affected tests:\` command" \
+  "isolated: the reason names the edited command"
+
+git -C "$ISO" checkout -q master && sed -i 's|^Isolated areas:.*|Isolated areas: apps/** apps/web/**|' "$ISO/AGENTS.md" \
+  && git -C "$ISO" commit -qam overlapping
+iso_branch overlapping-areas
+printf 'w11c\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web11c
+assert_eq full "$(iso_mode)" "isolated: a path matching two declared areas runs the full suite"
+assert_file_contains "$ISO.err" "more than one declared isolated area" \
+  "isolated: the reason names the ambiguous path"
+
+git -C "$ISO" checkout -q master && sed -i 's|^Isolated areas:.*|Isolated areas:|' "$ISO/AGENTS.md" \
+  && git -C "$ISO" commit -qam empty-areas
+iso_branch empty-areas
+printf 'w11d\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web11d
+assert_eq full "$(iso_mode)" "isolated: an empty areas line keeps the full suite"
+assert_file_contains "$ISO.err" "declares no area" "isolated: an inert declaration is said out loud"
+
+git -C "$ISO" checkout -q master && sed -i '/^Isolated areas:/d' "$ISO/AGENTS.md" && git -C "$ISO" commit -qam undeclare
+iso_branch undeclared-areas
+printf 'w12\n' >> "$ISO/apps/web/index.py" && git -C "$ISO" commit -qam web12
+assert_eq full "$(iso_mode)" "isolated: no declaration keeps the full suite"
+assert_eq "" "$(cat "$ISO.err")" "isolated: a project that declares nothing hears nothing"
+
+# One throwaway repository per case: the declaration rules turn on the base's own
+# AGENTS.md, so each case needs its own base.
+END_MARK='<!-- jplugin-agentic-development:end -->'
+CMD_LINE='Affected tests: bash affected.sh --run {base}'
+AREAS_LINE='Isolated areas: apps/web/** apps/api/**'
+seed_iso() {
+  local d
+  d="$(fixture_repo)" || exit 143
+  git -C "$d" checkout -q -B master
+  mkdir -p "$d/apps/web" "$d/apps/api" "$d/shared" "$d/docs" "$d/tasks"
+  printf 'x\n' > "$d/apps/web/i.py"; printf 'x\n' > "$d/apps/api/m.py"
+  printf 'x\n' > "$d/shared/u.py"; printf 'x\n' > "$d/docs/g.md"
+  printf 'x\n' > "$d/tasks/h.md"; printf 'x\n' > "$d/affected.sh"
+  printf '%b' "$2" > "$d/AGENTS.md"
+  git -C "$d" add -A && git -C "$d" commit -q -m base && git -C "$d" checkout -q -b b
+  printf '%s\n' "$d"
+}
+sel_iso() { (cd "$1" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>"$1.err"); }
+
+R="$(seed_iso subdir "$END_MARK\n$CMD_LINE\nDocs only: docs/**\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'n\n' > "$R/shared/new.py"
+assert_eq full "$(cd "$R/apps/web" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>"$R.err")" \
+  "scope: an untracked file outside the areas counts when run from a subdirectory"
+assert_file_contains "$R.err" "shared/new.py is outside" "scope: the reason names the untracked path"
+assert_eq full "$(cd "$R" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>/dev/null)" \
+  "scope: the same tree from the root agrees with the subdirectory run"
+rm -f "$R/shared/new.py"
+assert_eq affected "$(cd "$R/apps/web" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>/dev/null)" \
+  "scope: the area-only change is the control from a subdirectory"
+
+R="$(seed_iso committed-reverted "$END_MARK\n$CMD_LINE\nDocs only: docs/**\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'y\n' >> "$R/shared/u.py"
+git -C "$R" commit -qam c; printf 'x\n' > "$R/shared/u.py"
+assert_eq full "$(sel_iso "$R")" "scope: a committed change to shared code reverted on disk runs the full suite"
+assert_file_contains "$R.err" "shared/u.py is outside" "scope: the reason names the committed path"
+
+R="$(seed_iso staged-reverted "$END_MARK\n$CMD_LINE\nDocs only: docs/**\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'y\n' >> "$R/shared/u.py"
+git -C "$R" add -A; printf 'x\n' > "$R/shared/u.py"
+assert_eq full "$(sel_iso "$R")" "scope: a staged change to shared code reverted on disk runs the full suite"
+
+R="$(seed_iso commented "$END_MARK\n$CMD_LINE\n<!--\n$AREAS_LINE\n-->\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: a commented-out areas line keeps the full suite"
+assert_eq "" "$(cat "$R.err")" "declaration: a commented-out areas line is not a declaration"
+
+R="$(seed_iso fenced "$END_MARK\n$CMD_LINE\n\`\`\`\n$AREAS_LINE\n\`\`\`\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: an areas line in a code fence keeps the full suite"
+assert_eq "" "$(cat "$R.err")" "declaration: a fenced areas line is not a declaration"
+
+R="$(seed_iso managed "$AREAS_LINE\n$CMD_LINE\n$END_MARK\nprj\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: an areas line in the managed block keeps the full suite"
+
+R="$(seed_iso two-lines "$END_MARK\n$CMD_LINE\nIsolated areas: apps/web/**\nIsolated areas: apps/api/**\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: two areas lines keep the full suite"
+assert_file_contains "$R.err" "2 active \`Isolated areas:\` lines" "declaration: the reason counts the ambiguous lines"
+
+R="$(seed_iso extra-cmd "$END_MARK\n$CMD_LINE\nDocs only: docs/** *.md\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+sed -i "s|^$CMD_LINE|Affected tests: true\n&|" "$R/AGENTS.md"
+git -C "$R" commit -qam insert
+assert_eq full "$(sel_iso "$R")" "declaration: a branch that inserts a second affected command runs the full suite"
+assert_file_contains "$R.err" "edits the \`Affected tests:\` command" "declaration: the reason names the edited command"
+
+R="$(seed_iso glob-all "$END_MARK\n$CMD_LINE\nIsolated areas: **\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: a repo-wide areas glob keeps the full suite"
+assert_file_contains "$R.err" "no literal top-level directory" "declaration: the reason names the glob that cannot scope"
+
+R="$(seed_iso bang-area "$END_MARK\n$CMD_LINE\nIsolated areas: apps/web/** !apps/web/fixtures/**\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq full "$(sel_iso "$R")" "declaration: an exception glob in an area keeps the full suite"
+assert_file_contains "$R.err" "isolated areas not checked" "declaration: the refused glob is said out loud"
+
+R="$(seed_iso docs-widened "$END_MARK\n$CMD_LINE\nDocs only: docs/** *.md\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'n\n' > "$R/NOTES.txt"
+sed -i 's|^Docs only:.*|Docs only: docs/** *.md NOTES.txt|' "$R/AGENTS.md"
+git -C "$R" add -A && git -C "$R" commit -qm widen-docs
+assert_eq full "$(sel_iso "$R")" "declaration: docs the base's globs reject run the full suite"
+assert_file_contains "$R.err" "NOTES.txt is outside" \
+  "declaration: the reason names the doc only the branch's globs accept"
+
+R="$(seed_iso records-only "$END_MARK\n$CMD_LINE\nDocs only: docs/** *.md\n$AREAS_LINE\n")"
+# No code path at all: the docs-only rule is the one that decides these, and it
+# is out of play here because the branch edited its own declaration.
+printf 'y\n' >> "$R/docs/g.md"
+sed -i 's|^Docs only:.*|Docs only: docs/** *.md README.md|' "$R/AGENTS.md"
+git -C "$R" commit -qam docs
+assert_eq full "$(sel_iso "$R")" "records: a docs-only change beside an edited declaration runs the full suite"
+assert_file_contains "$R.err" "every changed path is a doc or task record" \
+  "records: the reason sends it to the docs-only rule"
+
+R="$(seed_iso cmd-dir "$END_MARK\nAffected tests: npm --prefix apps/web test\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq affected "$(sel_iso "$R")" "declaration: a command naming a directory keeps the affected route"
+
+R="$(seed_iso cmd-equals "$END_MARK\nAffected tests: npm test --prefix=apps/web\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"
+assert_eq affected "$(sel_iso "$R")" "declaration: an = argument is split off and the directory argument keeps the route"
+
+R="$(seed_iso cmd-cd "$END_MARK\nAffected tests: cd apps/web && bash affected.sh {base}\n$AREAS_LINE\n")"
+printf 'exit 0\n' > "$R/apps/web/affected.sh"; printf 'y\n' >> "$R/apps/web/i.py"
+git -C "$R" add -A && git -C "$R" commit -qm script
+printf 'exit 1\n' > "$R/apps/web/affected.sh"; git -C "$R" commit -qam edit-script
+assert_eq affected "$(sel_iso "$R")" "declaration: a script behind a cd is a documented limit, not a refusal"
+
+R="$(seed_iso cmd-relative "$END_MARK\nAffected tests: bash ./apps/web/affected.sh {base}\n$AREAS_LINE\n")"
+printf 'exit 0\n' > "$R/apps/web/affected.sh"; printf 'y\n' >> "$R/apps/web/i.py"
+git -C "$R" add -A && git -C "$R" commit -qm script
+printf 'exit 1\n' > "$R/apps/web/affected.sh"
+git -C "$R" commit -qam edit-script
+assert_eq full "$(sel_iso "$R")" "declaration: a changed script called with a relative path runs the full suite"
+assert_file_contains "$R.err" "command names apps/web/affected.sh" \
+  "declaration: the reason names the script behind the relative path"
+
+R="$(seed_iso record-code "$END_MARK\n$CMD_LINE\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'code\n' > "$R/tasks/worker.py"
+assert_eq full "$(sel_iso "$R")" "records: code under tasks/ runs the full suite unless Docs only accepts it"
+assert_file_contains "$R.err" "tasks/worker.py is outside" "records: the reason names the tasks/ path"
+
+R="$(seed_iso record-declared "$END_MARK\n$CMD_LINE\nDocs only: docs/** tasks/**\n$AREAS_LINE\n")"
+printf 'y\n' >> "$R/apps/web/i.py"; printf 'row\n' > "$R/tasks/h.md"
+assert_eq affected "$(sel_iso "$R")" "records: tasks/** declared in Docs only accompanies the area"
+
+LIB="$(fixture_repo)"
+printf 'x\n' > "$LIB/f"; git -C "$LIB" add -A && git -C "$LIB" commit -q -m one
+R="$(seed_iso submodule "$END_MARK\n$CMD_LINE\nDocs only: docs/**\n$AREAS_LINE\n")"
+# The submodule is part of the base; only its pointer moves on the branch, and
+# the project tells git to ignore it.
+git -C "$R" checkout -q master
+git -C "$R" -c protocol.file.allow=always submodule add -q "$LIB" shared/lib
+git -C "$R" config -f .gitmodules submodule.shared/lib.ignore all
+git -C "$R" add -A && git -C "$R" commit -q -m submodule
+git -C "$R" checkout -q -b bump master
+printf 'y\n' >> "$R/shared/lib/f"
+git -C "$R/shared/lib" -c user.name=t -c user.email=t@t commit -qam two
+git -C "$R" update-index --add --cacheinfo 160000,$(git -C "$R/shared/lib" rev-parse HEAD),shared/lib
+printf 'y\n' >> "$R/apps/web/i.py"
+git -C "$R" add apps && git -C "$R" commit -q -m bump
+assert_eq full "$(sel_iso "$R")" "scope: a submodule pointer moved outside the areas counts even when .gitmodules ignores it"
+assert_file_contains "$R.err" "shared/lib is outside" "scope: the reason names the submodule"
+
+
+# A git failure inside the isolated check falls back to full with a reason, never
+# a traceback: the route is read on every solo wrap-up.
+BROKEN="$(fixture_repo)"
+git -C "$BROKEN" checkout -q -B master
+printf 'Full suite: bash run.sh\nAffected tests: bash affected.sh --run {base}\nIsolated areas: apps/web/**\n' > "$BROKEN/AGENTS.md"
+mkdir -p "$BROKEN/apps/web" && printf 'w\n' > "$BROKEN/apps/web/index.py"
+git -C "$BROKEN" add -A && git -C "$BROKEN" commit -q -m base
+git -C "$BROKEN" checkout -q -b broken-index
+printf 'w2\n' >> "$BROKEN/apps/web/index.py" && git -C "$BROKEN" commit -qam web
+printf 'garbage' > "$BROKEN/.git/index"
+assert_eq full "$(cd "$BROKEN" && JPLUGIN_BATCH_ID= "$PY" "$BATCH" mode wrap-up --base master 2>"$BROKEN.err")" \
+  "isolated: an unwalkable diff keeps the full suite"
+assert_file_contains "$BROKEN.err" "isolated areas not checked" "isolated: the unwalkable diff is named"
+assert_file_not_matches "$BROKEN.err" "Traceback" "isolated: a git failure prints no traceback"
 
 BUILD="$REPO/.agents/skills/build/SKILL.md"
 WRAP="$REPO/.agents/skills/wrap-up-session/SKILL.md"
 GUIDE="$REPO/.agents/skills/wrap-up-session/references/batch-close.md"
+ACTIONS="$REPO/.agents/skills/wrap-up-session/references/closure-actions.md"
 for file in "$REPO/AGENTS.md" "$REPO/.agents/skills/build/references/harness-dispatch.md"; do
   assert_file_contains "$file" "JPLUGIN_BATCH_ID" "workflow: $(basename "$file") documents worker opt-in"
   assert_file_contains "$file" "batch-close.md" "workflow: $(basename "$file") points coordinators to batch close"
@@ -308,5 +676,17 @@ assert_file_contains "$WRAP" "mode wrap-up --base" "workflow: wrap-up asks for t
 assert_file_contains "$WRAP" "draft before pushing" "workflow: a reused worker PR stays draft during push"
 assert_file_contains "$GUIDE" "batch.py close master batch/" "workflow: coordinator command is documented"
 assert_file_contains "$GUIDE" "batch.py close --check-only" "workflow: red-run bisection uses the diagnostic command"
+assert_file_contains "$WRAP" "Isolated areas:" "workflow: wrap-up names the isolated-areas declaration"
+assert_file_contains "$ACTIONS" "Isolated areas:" "workflow: the declaration is documented beside the docs-only rule"
+assert_file_contains "$WRAP" "a solo session" "workflow: a solo affected route is not the worker handover"
+assert_file_contains "$WRAP" 'declared `Lint:` and `Typecheck:` commands' \
+  "workflow: the affected route runs the declared lint and typecheck"
+assert_file_contains "$WRAP" "selects no test file falls back to the full suite" \
+  "workflow: an affected run that selects nothing falls back to the full suite"
+for claim in "is ONE area" "no literal top-level directory" "falls back to the full suite" \
+             "a path matching two area globs" "Only active text counts" \
+             "Only the *active* text"; do
+  assert_prose_contains "$ACTIONS" "$claim" "workflow: closure-actions.md states '$claim'"
+done
 
 finish

@@ -73,8 +73,10 @@ before pushing: `python3 pr_wrapup_check.py --base <sha> --head <sha>
   its worker, so it passes like any other.
 - **Renames** count at both paths (`--no-renames`), as in `batch.py`: code
   moved under a docs glob is not docs.
-- **No `Docs only:` line** in the base `AGENTS.md` (this repo today): case 2
-  passes only `tasks/`-only PRs until one is declared (D4).
+- **No `Docs only:` line** in the base `AGENTS.md` (this repo since #684):
+  case 2 passes only `tasks/`-only PRs until one is declared (D4), so a
+  docs-only PR carries a run record, a `Quality receipt:` line, or a
+  `Wrap-up: skipped — <reason>` line.
 - **A malformed `Docs only:` glob** in the base fails the job with the glob
   named, instead of silently treating nothing as docs.
 - **A stale record**: a record for the same branch from an earlier PR that is
@@ -89,7 +91,7 @@ before pushing: `python3 pr_wrapup_check.py --base <sha> --head <sha>
 | D1 | Where wrap-up is checked | A) a CI job on every PR; B) the weekly recap only; C) a conditional Stop hook | A | B is right if a week's delay cost nothing; C was rejected (per-session Stop hook). Owner chose A, 2026-12-20 | settled |
 | D2 | Docs-only PRs | A) pass with no record or receipt, via the base's `Docs only:` globs; B) always require wrap-up | A | B is right if docs changed behaviour; owner asked for A, 2026-12-20 | settled |
 | D3 | How a simple non-docs change opts out | A) a `Wrap-up: skipped — <reason>` line in the PR body; B) a diff-size threshold; C) both | A | B is right if size tracked risk, but a two-line SKILL.md edit can change behaviour a lot. Owner chose A, 2026-12-20 | settled |
-| D4 | This repo's `Docs only:` globs | A) `README.md docs/** specs/**` below the AGENTS.md end marker; B) declare none | A | B is right if spec-only PRs needed the gate; `.agents/**` is the product and stays code either way. The same line also turns on wrap-up's suite skip | settled |
+| D4 | This repo's `Docs only:` globs | A) `README.md docs/** specs/**` below the AGENTS.md end marker; B) declare none | A, superseded 2026-12-24 by #684: the line is deleted. README.md and specs/spec-review.md are asserted on directly; every tracked file outside tasks/ and specs/ is grepped by the whole-tree sweeps, so all of `docs/**` is read; `specs/` is grepped by `test-doc-conventions.sh` for a retired `/slice` option. Too little is left to declare, so B now stands | B is right if spec-only PRs needed the gate; `.agents/**` is the product and stays code either way. The same line also turns on wrap-up's suite skip | settled |
 | D5 | Where the job lives | A) its own `.github/workflows/wrap-up-check.yml`; B) a job in `tests.yml` | A | B is right if the `edited` trigger did not re-run the full suite on every body edit | settled |
 | D6 | The docs-only rule | A) one function in `batch.py` that the check imports; B) a copy in the check | A | B is right if the two rules were meant to differ | settled |
 | D7 | Blocking | A) advisory until the owner marks it required; B) make it required in this change | A | B needs a repo setting, not code; `master` has no branch protection today | settled |
