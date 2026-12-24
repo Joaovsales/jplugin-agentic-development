@@ -2399,3 +2399,14 @@ Harness: `scripts/build-map.py` output served locally and driven in Chromium by 
 Journey: at 1280, 720 and 390 px wide the page falls back to its list view and lists all 45 skills and 12 lanes. AGENTS.md opens in the file console, Tour opens its first stop, and clicking a skill replaces the tour with that skill's panel, uncovered by the list. No page error. A second site holds a file over 120 KB, which says it is too large and links to GitHub.
 By hand, with three.js served: the 3D view, the tour and a file open with no console error, also on a clone without /go.
 Result: PASS
+
+## E2E Walkthrough — the isolated-area route — 2026-12-24 5a37211b
+
+Spec: specs/isolated-area-route.md (AC1–AC6)
+
+### AC-1, AC-2, AC-3, AC-4, AC-5: the real selector picks the route and says why
+
+Tier: CLI-FUNCTIONAL
+Harness: the real `.agents/skills/wrap-up-session/scripts/batch.py` in a scratch repository outside the checkout, with an `AGENTS.md` declaring `Docs only: docs/** *.md` and `Isolated areas: apps/web/** apps/api/**` plus `apps/web`, `apps/api`, `docs`, `tasks` and `shared` files at `master`.
+Journey: a branch changing `apps/web/index.ts` with `docs/guide.md` and `tasks/history.md` beside it printed `batch: affected selected: all 3 changed path(s) in fb0141b..ecb31f2 sit inside \`Isolated areas: apps/web/**\` in fb0141b:AGENTS.md` on stderr and `affected` on stdout, exit 0. A branch changing both `apps/web` and `apps/api` printed `batch: full selected: changes span 2 isolated areas (apps/api/** apps/web/**)` then `full`; a branch also touching `shared/lib.ts` printed `batch: full selected: shared/lib.ts is outside the declared isolated areas` then `full`; `JPLUGIN_BATCH_ID=batch1` printed `affected` with an empty stderr across the same two-area change; `mode baseline` printed `full`.
+Result: PASS
