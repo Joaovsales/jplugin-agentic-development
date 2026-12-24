@@ -2,12 +2,12 @@
 
 Which tier every sub-agent runs on, what Ceiling and a floor mean, which agent each
 harness dispatches for a tier, and the dispatch rules per harness. Concrete provider model IDs
-live in `PI_SETUP.md` § Sub-Agent Routing for Pi and `config/agent-policy.toml` for
-Codex, never here.
+live in `config/pi-models.toml` for Pi (whose map `PI_SETUP.md` § Sub-Agent Routing prints) and
+`config/agent-policy.toml` for Codex, never here.
 
 ## Tiers
 
-Canonical tiers. Concrete provider model IDs are deliberately **not** repeated here — `PI_SETUP.md` § Sub-Agent Routing owns Pi's mapping and `config/agent-policy.toml` owns Codex's mapping:
+Canonical tiers. Concrete provider model IDs are deliberately **not** repeated here — `config/pi-models.toml` owns Pi's mapping and `config/agent-policy.toml` owns Codex's mapping:
 
 | Tier | Used for | Claude Code |
 |------|----------|-------------|
@@ -142,8 +142,8 @@ Which agent each harness dispatches for a tier:
 
 A review dispatch says in its prompt that the reviewer reports and edits no file. On
 Codex the read-only roles also run in a read-only sandbox (`config/agent-policy.toml`).
-The Pi agents are `pi-subagents` builtins; `PI_SETUP.md` § Sub-Agent Routing owns their
-`agentOverrides`.
+The Pi agents are `pi-subagents` builtins; `config/pi-models.toml` owns their
+`agentOverrides`, which `PI_SETUP.md` § Sub-Agent Routing prints.
 
 **Rule**: One focused task per subagent. Resolve each dispatch's model through the
 tier in *Tiers* above — on Claude Code pass `model` explicitly for the
@@ -191,4 +191,4 @@ configuration that shadows a managed role before relying on its tier.
   rather than inherits, and no Ceiling entry may be deleted. The adversarial
   review's `oracle` is the exception: `inherit` cannot express a floor, so it stays
   pinned to the planner model. The Pi equivalent of this section lives in
-  `PI_SETUP.md` § Sub-Agent Routing.
+  `PI_SETUP.md` § Sub-Agent Routing, whose ids come from `config/pi-models.toml`.

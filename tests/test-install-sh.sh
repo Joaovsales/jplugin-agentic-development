@@ -6,8 +6,13 @@
 # throwaway CWD, so nothing touches the developer's own ~/.claude.
 . "$(dirname "$0")/lib.sh"
 
-# Installer fixtures override HOME; never inherit the agent's real Codex home.
-unset CODEX_HOME
+# Installer fixtures override HOME; never inherit the agent's real Codex home or Pi
+# data dir. install.sh reads ${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/agents, so a
+# runner with that variable set (a Pi session on this machine) made the retired-agent
+# notice read the real ~/.pi/agent/agents and three assertions fail on a checkout that
+# was fine — the same isolation trap as
+# tasks/solutions/bugs/code-graph-installer-fixtures-must-isolate-codex-home.md.
+unset CODEX_HOME PI_CODING_AGENT_DIR
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"

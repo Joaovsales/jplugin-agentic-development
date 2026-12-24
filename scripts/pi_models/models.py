@@ -3,13 +3,19 @@
 One file holds the plugin's default Pi model IDs (`config/pi-models.toml`), and an
 operator changes them without editing it. Precedence, highest first:
 
-  1. environment — `JPLUGIN_PI_MODEL` (the default model), `JPLUGIN_PI_MODEL_<AGENT>`
-     (one agent), `JPLUGIN_PI_MODELS_FILE` (another file instead of the local one);
-  2. the operator's local file, `${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml`;
+  1. environment — `JPLUGIN_PI_MODEL` (the sub-agents default), `JPLUGIN_PI_MODEL_<AGENT>`
+     (one agent's model), `JPLUGIN_PI_MODELS_FILE` (another file instead of the local one);
+  2. the operator's local file, `${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml`,
+     merged key by key over the plugin default;
   3. the plugin default.
 
-`effective()` resolves one key at a time and records which layer answered, so
-`show` can print the provenance and a stale override is visible rather than guessed.
+`effective()` resolves one key at a time and records which layer answered, so `show`
+prints the provenance and a stale override is visible rather than guessed. An entry
+the layer does not name keeps the plugin's value: a local `[subagents.agents.reviewer]`
+carrying only `thinking` leaves the `inherit` that makes it a Ceiling role.
+
+The environment covers the sub-agents default and the agent models; the `[session]`
+and `[presets]` entries are set in the file only.
 """
 
 from __future__ import annotations
@@ -24,9 +30,15 @@ except ModuleNotFoundError as exc:  # pragma: no cover - Python 3.11 is the floo
 
 DEFAULT_MAP = Path(__file__).resolve().parents[2] / "config/pi-models.toml"
 LIMIT_KEYS = ("globalConcurrencyLimit", "maxSubagentDepth", "maxSubagentSpawnsPerSession")
-# `inherit` resolves the parent session model, the Pi spelling of the Ceiling
-# tier; `disabled` removes the builtin. Neither is a provider-qualified id.
-LITERAL_MODELS = ("inherit", "disabled")
+TOP_KEYS = ("schema_version", "subagents", "session", "presets")
+SUBAGENTS_KEYS = ("default", "limits", "agents")
+AGENT_KEYS = ("model", "thinking", "disabled")
+SESSION_KEYS = ("default", "thinking")
+PRESET_KEYS = ("model", "thinking")
+# `inherit` resolves the parent session model — the Pi spelling of the Ceiling
+# tier. It is the one non-id value accepted, and only as an agent's model: a
+# session or preset model that is not an id cannot be dispatched at all.
+INHERIT = "inherit"
 
 
 class ConfigError(ValueError):
@@ -52,42 +64,76 @@ def _read(path: Path) -> dict:
     try:
         with Path(path).open("rb") as stream:
             return tomllib.load(stream)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise ConfigError(f"cannot read model map {path}: {exc}") from exc
 
 
-def _check_model(value: object, where: str) -> str:
+def _refuse_unknown(keys, known, where: str, path: Path) -> None:
+    for key in keys:
+        if key not in known:
+            raise ConfigError(
+                f"{path}: unknown {where} key {key!r} (accepted: {', '.join(sorted(known))})")
+
+
+def _check_id(value: object, where: str) -> str:
+    """A provider-qualified model id: `provider/model`, every part non-empty."""
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{where}: model must be non-empty text")
     model = value.strip()
-    if model in LITERAL_MODELS or "/" in model:
-        return model
-    raise ConfigError(
-        f"{where}: model {model!r} is neither {LITERAL_MODELS[0]!r}, "
-        f"{LITERAL_MODELS[1]!r}, nor a provider-qualified id (provider/model)"
-    )
+    if model == "disabled":
+        raise ConfigError(
+            f"{where}: {model!r} is not a model; disable the entry with `disabled = true`")
+    if model == INHERIT:
+        raise ConfigError(f"{where}: {INHERIT!r} is only valid as an agent's model")
+    parts = model.split("/")
+    if len(parts) < 2 or any(part == "" or any(ch.isspace() for ch in part) for part in parts):
+        raise ConfigError(f"{where}: {model!r} is not a provider-qualified id (provider/model)")
+    return model
 
 
-def _check_agent(name: str, entry: object) -> dict:
-    where = f"subagents.agents.{name}"
+def _check_agent_model(value: object, where: str) -> str:
+    if isinstance(value, str) and value.strip() == INHERIT:
+        return INHERIT
+    return _check_id(value, where)
+
+
+def _check_text(value: object, where: str, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"{where}.{field} must be non-empty text")
+    return value.strip()
+
+
+def _check_entry(name: str, entry: object, path: Path, kind: str) -> dict:
+    """One `[subagents.agents.<name>]`, `[session]` or `[presets.<name>]` table."""
+    where = f"{path}: {kind}.{name}" if name else f"{path}: {kind}"
     if not isinstance(entry, dict):
         raise ConfigError(f"{where} must be a table")
-    checked: dict = {}
-    if entry.get("disabled") is True:
-        checked["disabled"] = True
-    if "disabled" in entry and entry["disabled"] is not True:
-        raise ConfigError(f"{where}.disabled must be true when present")
+    if kind == "subagents.agents":
+        _refuse_unknown(entry, AGENT_KEYS, f"subagents.agents.{name}", path)
+        checked: dict = {}
+        if "disabled" in entry:
+            if not isinstance(entry["disabled"], bool):
+                raise ConfigError(
+                    f"{where}.disabled must be true or false, got {entry['disabled']!r}")
+            checked["disabled"] = entry["disabled"]
+        if "model" in entry:
+            checked["model"] = _check_agent_model(entry["model"], f"{where}.model")
+        if "thinking" in entry:
+            checked["thinking"] = _check_text(entry["thinking"], where, "thinking")
+        if not checked:
+            raise ConfigError(f"{where} names nothing: set model, thinking or disabled")
+        return checked
+    known = SESSION_KEYS if kind == "session" else PRESET_KEYS
+    _refuse_unknown(entry, known, kind if not name else f"{kind}.{name}", path)
+    checked = {}
+    if "default" in entry:
+        checked["default"] = _check_id(entry["default"], f"{where}.default")
     if "model" in entry:
-        checked["model"] = _check_model(entry["model"], f"{where}.model")
+        checked["model"] = _check_id(entry["model"], f"{where}.model")
     if "thinking" in entry:
-        thinking = entry["thinking"]
-        if not isinstance(thinking, str) or not thinking.strip():
-            raise ConfigError(f"{where}.thinking must be non-empty text")
-        checked["thinking"] = thinking.strip()
+        checked["thinking"] = _check_text(entry["thinking"], where, "thinking")
     if not checked:
-        raise ConfigError(f"{where} names nothing: set model, thinking or disabled")
-    if checked.get("disabled") and len(checked) > 1:
-        raise ConfigError(f"{where}: a disabled agent takes no model or thinking")
+        raise ConfigError(f"{where} names nothing: set model or thinking")
     return checked
 
 
@@ -101,28 +147,67 @@ def load_map(path: Path, *, required: bool = True) -> dict:
     raw = _read(path)
     if raw.get("schema_version") != 1:
         raise ConfigError(f"unsupported schema version in {path}: {raw.get('schema_version')!r}")
-    subagents = raw.get("subagents")
-    if not isinstance(subagents, dict):
-        raise ConfigError(f"{path}: [subagents] must be a table")
+    _refuse_unknown(raw, TOP_KEYS, "top-level", path)
     loaded: dict = {}
-    if "default" in subagents:
-        loaded["default"] = _check_model(subagents["default"], f"{path}: subagents.default")
-    limits = subagents.get("limits", {})
-    if not isinstance(limits, dict):
-        raise ConfigError(f"{path}: [subagents.limits] must be a table")
-    for key, value in limits.items():
-        if key not in LIMIT_KEYS:
-            raise ConfigError(f"{path}: unknown subagents.limits key {key!r}")
-        if type(value) is not int or value <= 0:
-            raise ConfigError(f"{path}: subagents.limits.{key} must be a positive integer")
-    if limits:
-        loaded["limits"] = dict(limits)
-    agents = subagents.get("agents", {})
-    if not isinstance(agents, dict):
-        raise ConfigError(f"{path}: [subagents.agents] must be a table")
-    for name, entry in agents.items():
-        loaded.setdefault("agents", {})[name] = _check_agent(name, entry)
+
+    subagents = raw.get("subagents")
+    if subagents is not None:
+        if not isinstance(subagents, dict):
+            raise ConfigError(f"{path}: [subagents] must be a table")
+        _refuse_unknown(subagents, SUBAGENTS_KEYS, "subagents", path)
+        if "default" in subagents:
+            loaded["default"] = _check_id(subagents["default"], f"{path}: subagents.default")
+        limits = subagents.get("limits", {})
+        if not isinstance(limits, dict):
+            raise ConfigError(f"{path}: [subagents.limits] must be a table")
+        _refuse_unknown(limits, LIMIT_KEYS, "subagents.limits", path)
+        for key, value in limits.items():
+            if type(value) is not int or value <= 0:
+                raise ConfigError(f"{path}: subagents.limits.{key} must be a positive integer")
+        if limits:
+            loaded["limits"] = dict(limits)
+        agents = subagents.get("agents", {})
+        if not isinstance(agents, dict):
+            raise ConfigError(f"{path}: [subagents.agents] must be a table")
+        for name, entry in agents.items():
+            loaded.setdefault("agents", {})[name] = _check_entry(
+                name, entry, path, "subagents.agents")
+
+    if "session" in raw:
+        loaded["session"] = _check_entry("", raw["session"], path, "session")
+
+    presets = raw.get("presets")
+    if presets is not None:
+        if not isinstance(presets, dict):
+            raise ConfigError(f"{path}: [presets] must be a table")
+        for name, entry in presets.items():
+            checked = _check_entry(name, entry, path, "presets")
+            if "model" not in checked:
+                raise ConfigError(f"{path}: presets.{name} must name a model")
+            loaded.setdefault("presets", {})[name] = checked
     return loaded
+
+
+def _refuse_unknown_env(environ: dict, agents: list[str]) -> None:
+    """A variable naming no agent is a typo, not an override that did nothing."""
+    known = {env_name(name) for name in agents}
+    for key in sorted(environ):
+        if key.startswith("JPLUGIN_PI_MODEL_") and key not in known and environ[key]:
+            raise ConfigError(
+                f"{key} overrides no agent (accepted: {', '.join(sorted(known))})")
+
+
+def _merged_agent(name: str, base: dict, overlay: dict, local_path: Path) -> tuple[dict, str]:
+    """The plugin's entry with the local file's keys over it, field by field."""
+    entry = {**base, **overlay}
+    where = f"file:{local_path}" if overlay else "file:"
+    if entry.get("disabled") is True:
+        return {"disabled": True}, where
+    entry.pop("disabled", None)
+    if "model" not in entry:
+        raise ConfigError(
+            f"subagents.agents.{name} names no model: an entry needs one, or `disabled = true`")
+    return entry, where
 
 
 def effective(environ: dict | None = None, local_path: Path | None = None,
@@ -136,13 +221,12 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
     local_path = default_local_path(environ) if local_path is None else Path(local_path)
     defaults = load_map(defaults_path)
     local = load_map(local_path, required=named)
-
     sources: dict = {}
     resolved: dict = {}
 
     default_env = environ.get("JPLUGIN_PI_MODEL")
     if default_env:
-        resolved["default"] = _check_model(default_env, "JPLUGIN_PI_MODEL")
+        resolved["default"] = _check_id(default_env, "JPLUGIN_PI_MODEL")
         sources["default"] = "env:JPLUGIN_PI_MODEL"
     elif "default" in local:
         resolved["default"], sources["default"] = local["default"], f"file:{local_path}"
@@ -161,40 +245,58 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
     resolved["limits"] = limits
 
     names = list(dict.fromkeys([*defaults.get("agents", {}), *local.get("agents", {})]))
+    _refuse_unknown_env(environ, names)
     agents = {}
     for name in names:
-        if name in local.get("agents", {}):
-            entry, where = dict(local["agents"][name]), f"file:{local_path}"
-        else:
-            entry, where = dict(defaults.get("agents", {}).get(name, {})), f"file:{defaults_path}"
+        entry, where = _merged_agent(
+            name, defaults.get("agents", {}).get(name, {}), local.get("agents", {}).get(name, {}),
+            local_path)
+        if where == "file:":
+            where = f"file:{defaults_path}"
         from_env = environ.get(env_name(name))
         if from_env:
-            # An environment override replaces the model and keeps the entry's
-            # other keys (an agent's thinking level, say).
-            entry = {**_without_model(entry, name), "model": _check_model(from_env, env_name(name))}
+            if entry.get("disabled"):
+                raise ConfigError(
+                    f"{env_name(name)} overrides a disabled agent; enable it in the file instead")
+            entry = {**entry, "model": _check_agent_model(from_env, env_name(name))}
             where = f"env:{env_name(name)}"
         agents[name] = {**entry, "source": where}
     resolved["agents"] = agents
+
+    for section in ("session", "presets"):
+        if section not in defaults and section not in local:
+            continue
+        if section == "session":
+            merged, where = _section("session", defaults.get("session", {}), local.get("session", {}),
+                                     local_path, defaults_path)
+            resolved["session"] = {**merged, "source": where}
+            continue
+        presets = {}
+        for name in dict.fromkeys([*defaults.get("presets", {}), *local.get("presets", {})]):
+            merged, where = _section(
+                f"presets.{name}", defaults.get("presets", {}).get(name, {}),
+                local.get("presets", {}).get(name, {}), local_path, defaults_path)
+            presets[name] = {**merged, "source": where}
+        resolved["presets"] = presets
     resolved["sources"] = sources
     return resolved
 
 
-def _without_model(entry: dict, name: str) -> dict:
-    """The entry minus its model, refusing one that the environment cannot override."""
-    kept = {key: value for key, value in entry.items() if key != "model"}
-    if kept.get("disabled"):
-        raise ConfigError(f"{env_name(name)} overrides a disabled agent; enable it in the file instead")
-    return kept
+def _section(name: str, base: dict, overlay: dict, local_path: Path,
+             defaults_path: Path) -> tuple[dict, str]:
+    """One `[session]` or `[presets.<name>]` entry: the file's keys, then the plugin's."""
+    entry = {**base, **overlay}
+    return entry, f"file:{local_path if overlay else defaults_path}"
 
 
 def render(resolved: dict) -> dict:
-    """The `subagents` block for `~/.pi/agent/settings.json`, key order as PI_SETUP.md prints it."""
+    """The `subagents` block for `~/.pi/agent/settings.json`, in the order the map lists agents."""
     block: dict = {"defaultModel": resolved["default"]}
     for key in LIMIT_KEYS:
         if key in resolved["limits"]:
             block[key] = resolved["limits"][key]
-    overrides = {}
-    for name, entry in resolved["agents"].items():
-        overrides[name] = {key: value for key, value in entry.items() if key != "source"}
-    block["agentOverrides"] = overrides
+    block["agentOverrides"] = {
+        name: {key: value for key, value in entry.items() if key != "source"}
+        for name, entry in resolved["agents"].items()
+    }
     return block

@@ -5,8 +5,11 @@ implementation_paths:
   - scripts/pi_models/**
   - PI_SETUP.md
   - README.md
+  - install.sh
+  - .agents/references/model-routing.md
   - tests/test-pi-models.sh
   - tests/test-model-tiers.sh
+  - tests/test-install-sh.sh
 ---
 
 # Spec: Pi Model Map
@@ -29,12 +32,20 @@ around Codex's own model IDs.
 - `config/pi-models.toml` is the plugin's default `pi-subagents` model map: `default`
   (`subagents.defaultModel`), the three caps, and one entry per builtin carrying
   `model`, an optional `thinking` and `disabled`. It is the one home for the plugin's
-  default Pi model IDs; the flash tier (default, `worker`, `scout`, `context-builder`,
-  `researcher`) is `openrouter/deepseek/deepseek-v4.1-flash-1214`.
+  default Pi model IDs, in three tables — `[subagents]` for `settings.json`'s
+  `subagents` block, `[session]` for that file's `defaultModel` and
+  `defaultThinkingLevel`, and `[presets]` for `presets.json`'s per-preset `model` and
+  `thinkingLevel`. The flash tier (default, `worker`, `scout`, `context-builder`,
+  `researcher`, and the `code`/`search`/`worker` presets) is
+  `openrouter/deepseek/deepseek-v4.1-flash-1214`.
 - An operator overrides any key without editing the plugin, highest precedence first:
   environment (`JPLUGIN_PI_MODEL`, `JPLUGIN_PI_MODEL_<AGENT>` where `-` becomes `_`,
   `JPLUGIN_PI_MODELS_FILE`) > the local file
-  `${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml` > the plugin default.
+  `${XDG_CONFIG_HOME:-$HOME/.config}/jplugin/pi-models.toml` > the plugin default. The
+  environment covers the sub-agents default and the agent models; `[session]` and
+  `[presets]` are set in the file.
+- The local file is **merged** into the default key by key, so it only needs the keys it
+  changes: an agent entry it names keeps the plugin's other keys.
 - `python3 scripts/pi-models show` prints the effective map and the layer that answered
   each key; `python3 scripts/pi-models render` prints the `subagents` block for
   `~/.pi/agent/settings.json`.
@@ -59,15 +70,23 @@ around Codex's own model IDs.
 - No local file at the default path is the ordinary state and is not an error.
 - A path the operator *named* (`--local`, `$JPLUGIN_PI_MODELS_FILE`) that is not there
   is refused, never silently replaced by the plugin default.
-- A local `[subagents.agents.<name>]` entry replaces the plugin's entry for that agent
-  whole, so an operator can enable the disabled `advisor` by giving it a model.
-- An environment override replaces only the model and keeps the entry's other keys
-  (`scout` keeps `thinking = "off"`); it refuses an entry the file disabled.
-- A `model` that is neither `inherit`, `disabled` nor a provider-qualified id is
-  refused with exit 2 rather than dispatched. `thinking` is not checked against a fixed
-  list, because the DeepSeek families disagree on the map and a new one must not be
-  refused.
-- An unknown `schema_version` or an unknown `subagents.limits` key is refused.
+- A local `[subagents.agents.<name>]` entry is merged into the plugin's entry for that
+  agent: `[subagents.agents.reviewer]` carrying only `thinking` keeps the `inherit` that
+  makes it a Ceiling role, and a model-only `scout` entry keeps `thinking = "off"`.
+  `disabled = true` in the local file drops the model; `disabled = false` plus a model
+  re-enables an agent the plugin disables.
+- An environment override replaces only the model and keeps the entry's other keys, and
+  it refuses an entry the file disabled.
+- An agent's `model` is a provider-qualified id or the literal `inherit`. `disabled` is
+  the boolean on the entry, never a model name: pi-subagents reads `model` as a plain
+  string and would dispatch `"disabled"`.
+- An unknown key at any level (`defalt`, `thinkng`, an unknown cap), an agent entry that
+  names no model and is not disabled, a preset that names no model, an unknown
+  `schema_version`, a per-agent variable naming no agent, and a model that is not an id
+  are each refused with exit 2 rather than ignored. `thinking` is not checked against a
+  fixed list, because the DeepSeek families disagree on the map and a new one must not
+  be refused.
+- A local file that is not valid UTF-8 is a refusal with exit 2, not a traceback.
 
 ## Decisions
 
@@ -76,8 +95,9 @@ around Codex's own model IDs.
 | A second file in `config/`, not a new config layer | `config/agent-policy.toml` + `scripts/agent-policy` already ARE the repo's config layer; Pi's map is the Pi side of it | Extending `agent-policy.toml`'s `[tiers.*]`/`[providers.codex.models.*]` schema with a second provider, which would rewrite the validator, the renderer and the doctor for one harness's sake |
 | Precedence env > local file > plugin default | The environment is the shortest-lived, most explicit layer; a checked-in default must lose to both | Env-only, which cannot hold a per-agent map; a plugin-side default with no override, which is the bug |
 | `render` prints, never writes `~/.pi/agent/settings.json` | That file holds unrelated user keys; a merge would have to own them | A `--write` that merges into the user's settings |
-| Session presets stay in the operator's `presets.json` | A preset is the *session* model, not a role; `PI_SETUP.md` shows them as an example | Folding presets into the map, which would put the session's model under the plugin's default |
-| `PI_SETUP.md`'s block is pinned to the render output by a test | A doc block is a copy; the pin is what keeps the copy from going stale | Leaving the page as the only home, which is what it was |
+| The map owns the session default and the preset models too | An id the operator pastes from the page but the map does not hold is a second home, and the operator's override stops at the page | Leaving `[session]` and `[presets]` as page prose, which is what made the first draft's "single source" claim false |
+| A local entry merges field by field, never replaces | Replace semantics let a one-key edit (`thinking` alone) silently drop `model: inherit` and demote a Ceiling reviewer to the flash default | Replace-whole, documented — a footgun that fails silent |
+| Every id in `PI_SETUP.md` is pinned to the map by a test | A doc block is a copy; the pin is what keeps the copy from going stale | Leaving the page as the only home, which is what it was |
 | The audit's fixed-by-architecture IDs stay fixed | `oracle` must stay on the planner model (a floor `inherit` cannot express) and `reviewer` must stay `inherit` (the Pi spelling of Ceiling); `config/agent-policy.toml`'s Codex IDs and `token_cost.py`'s price table are not routing decisions | Making every ID in the repo operator-configurable |
 
 ## Acceptance Criteria
@@ -87,15 +107,20 @@ around Codex's own model IDs.
   `oracle` pinned to `openrouter/deepseek/deepseek-v4-pro`, and `advisor` disabled;
   `python3 scripts/pi-models render` prints that map.
 - AC2: with nothing configured (empty `XDG_CONFIG_HOME`, no variable) `render` and
-  `show` exit 0 and return the plugin default.
+  `show` exit 0 and return the plugin default, including the caps and `advisor` disabled.
 - AC3: the local file overrides the plugin default, the environment overrides the local
-  file, and each layer is named as the source.
-- AC4: a local file naming only some keys leaves the others at the plugin default.
-- AC5: a missing path the operator named exits 2 with `model map not found`; a bare
-  alias, an unknown `schema_version`, an unknown cap and a model on a disabled entry
-  each exit 2 with their reason.
-- AC6: `PI_SETUP.md`'s `subagents` JSON block equals `render`'s output, and a drifted
-  copy fails the check.
+  file — per agent too — `$JPLUGIN_PI_MODELS_FILE` is the file that is read, and each
+  layer is named as the source.
+- AC4: a local file naming only some keys leaves the others at the plugin default, and
+  an agent entry it names keeps the plugin's other keys (`reviewer` keeps `inherit`).
+- AC5: a missing path the operator named exits 2 with `model map not found`.
+- AC6: every id `PI_SETUP.md` prints — the `subagents` block, the `[session]` default
+  and thinking level, each preset's model and thinking level, and the AGENTS.md
+  example's four lines — equals what the map resolves to, and a drifted copy fails the
+  check with what differs.
+- AC6b: an unknown key, an agent entry with no model, `model = "disabled"`, a
+  per-agent variable naming no agent, an override of a disabled agent and an
+  undecodable local file are each refused with exit 2 and a reason.
 - AC7: `PI_SETUP.md` § Settings states the precedence and the local-file shape;
   `README.md` names `config/pi-models.toml` beside the Codex policy.
 
@@ -103,6 +128,11 @@ around Codex's own model IDs.
 
 - `config/pi-models.toml` — the default map.
 - `scripts/pi-models`, `scripts/pi_models/**` — `load_map`, `effective`, `render`, the CLI.
-- `tests/test-pi-models.sh` — AC1–AC7.
-- `tests/test-model-tiers.sh` — the pin that `PI_SETUP.md` names the map.
-- `PI_SETUP.md`, `README.md` — the operator-facing paragraph and the drift-pinned block.
+- `tests/test-pi-models.sh` — AC1–AC7; every path assertion goes through `arg_path` and a
+  JSON escape, so the same assert holds on Git Bash's `C:\...` form and on Linux.
+- `tests/test-model-tiers.sh` — the pin that `PI_SETUP.md` and `model-routing.md` name the map.
+- `tests/test-install-sh.sh` — clears `PI_CODING_AGENT_DIR` beside `CODEX_HOME`, so the
+  installer fixtures never read the runner's real `~/.pi/agent/agents`.
+- `PI_SETUP.md`, `README.md` — the operator-facing paragraph and the drift-pinned ids.
+- `install.sh`, `.agents/references/model-routing.md` — the owner pointer, which named
+  `PI_SETUP.md` as the home of the ids before the map existed.
