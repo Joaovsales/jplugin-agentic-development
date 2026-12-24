@@ -2400,6 +2400,44 @@ Journey: at 1280, 720 and 390 px wide the page falls back to its list view and l
 By hand, with three.js served: the 3D view, the tour and a file open with no console error, also on a clone without /go.
 Result: PASS
 
+## E2E Walkthrough — the Pi model map — 2026-12-24
+
+Spec: specs/pi-model-map.md (AC1–AC7). Tier: CLI-FUNCTIONAL.
+Harness: the real `scripts/pi-models` in the checkout, with `XDG_CONFIG_HOME` pointed at a scratch
+directory and every `JPLUGIN_PI_*` variable cleared — an operator machine that configured nothing.
+
+### AC2/AC4/AC7: an operator changes a model without editing the plugin
+
+Journey: with nothing configured, `show` reports `default` `openrouter/deepseek/deepseek-v4.1-flash-1214`,
+its source the plugin's own `pi-models.toml`, the plugin's caps, and `session.default`
+`deepseek/deepseek-v4.1-flash-1214`. A local `$XDG_CONFIG_HOME/jplugin/pi-models.toml` naming three keys
+(`subagents.default`, `[subagents.agents.reviewer] thinking = "low"`, `[session] default`) then made
+`render` print `defaultModel` `openrouter/vendor/my-flash`, `reviewer` `{"model": "inherit", "thinking": "low"}` — the
+Ceiling `inherit` the file did not name survived — and `scout` unchanged at
+`{"model": "openrouter/deepseek/deepseek-v4.1-flash-1214", "thinking": "off"}`; `show` reported the session default from
+the file. With `JPLUGIN_PI_MODEL_WORKER=openrouter/vendor/env-worker` added, `worker` reported
+`{"model": "openrouter/vendor/env-worker", "source": "env:JPLUGIN_PI_MODEL_WORKER"}` over the file's value.
+Result: PASS
+
+### AC5: a typo is a refusal, not an override that did nothing
+
+Journey: `JPLUGIN_PI_MODEL_WORKR=openrouter/vendor/x python3 scripts/pi-models render` printed
+`pi-models: JPLUGIN_PI_MODEL_WORKR overrides no agent (accepted: JPLUGIN_PI_MODEL_ADVISOR, …)` and exited 2.
+Result: PASS
+
+### AC8/AC9 (round 3): a one-key table merges, and a value aimed at a disabled agent is refused
+
+Journey: with `XDG_CONFIG_HOME` on a scratch directory and every `JPLUGIN_PI_*` variable cleared,
+a local `[presets.plan] thinking = "max"` made `show` report `plan` `{"model":
+"deepseek/deepseek-v4-pro", "thinking": "max"}` — the plugin's model survived the one-key edit —
+and a local `[subagents.agents.reviewer] thinking = "low"` reported its two `sources` apart:
+`model` from the plugin's `pi-models.toml`, `thinking` from the local file. A local
+`[subagents.agents.advisor] model = "openrouter/vendor/x"` exited 2 with `subagents.agents.advisor is
+disabled in the map; set disabled = false in the file that disables it to enable it` — the same
+refusal the variable gives — and `[subagents.agents.workr] model = …` exited 0 and landed in
+`notes` as `subagents.agents.workr is not an agent the plugin's map names`.
+Result: PASS
+
 ## E2E Walkthrough — the isolated-area route — 2026-12-24 5a37211b
 
 Spec: specs/isolated-area-route.md (AC1–AC6)

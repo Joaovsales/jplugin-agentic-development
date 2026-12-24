@@ -62,6 +62,17 @@ Codex routing and reports configuration layers that are unavailable or shadow
 managed roles. A global model or reasoning-effort default can cap Ceiling roles, so use named Scout
 roles rather than setting one for the entire session.
 
+Pi's side of the same layer is `config/pi-models.toml` — the plugin's default model per
+`pi-subagents` role — and the operator overrides it without editing the plugin, from the
+environment or from `~/.config/jplugin/pi-models.toml`:
+
+```bash
+python3 scripts/pi-models show      # the effective map, and which layer answered each key
+python3 scripts/pi-models render    # the subagents block for ~/.pi/agent/settings.json
+```
+
+`PI_SETUP.md` § Settings documents the precedence and the local-file shape.
+
 For a non-default Codex directory, set `CODEX_HOME` before running the script.
 For an existing project, run `bash ~/jplugin-agentic-development/scripts/scaffold-project.sh`
 from inside the repository: it adds the neutral `project-template/AGENTS.md`
