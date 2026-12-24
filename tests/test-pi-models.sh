@@ -201,9 +201,13 @@ printf 'schema_version = 1\n\n[subagents.agents.advisor]\nmodel = "openrouter/ve
 assert_exit 2 "a model on the agent the plugin disables: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/model-on-disabled.toml" \
      --defaults "$MODELS_CONFIG"
-assert_contains "$output" "is disabled in the map" \
+assert_contains "$output" "is disabled in the plugin's map" \
   "a model aimed at the plugin's disabled agent is refused, not silently dropped"
-assert_contains "$output" "disabled = false" "...and the refusal says how to enable it"
+# The refusal must point at the operator's own file: editing the plugin's map is what
+# this layer exists to spare them, and the `disabled = false` they would add there has no
+# model beside it, so every later `render` would refuse the map.
+assert_contains "$output" "add \`disabled = false\` beside it in $(arg_path "$BOX/model-on-disabled.toml")" \
+  "...and the refusal says how to enable it, in the operator's own file"
 
 printf 'schema_version = 1\n\n[subagents.agents.advisor]\ndisabled = false\nmodel = "openrouter/vendor/advisor"\n' \
   > "$BOX/enable-advisor.toml"
@@ -472,8 +476,10 @@ assert_contains "$output" "JPLUGIN_PI_MODEL_WORKER" \
 assert_exit 2 "a per-agent env var for a disabled agent: exit status" \
   -- "${CLEAN[@]}" JPLUGIN_PI_MODEL_ADVISOR=openrouter/vendor/ok \
      "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
-assert_contains "$output" "overrides a disabled agent" \
+assert_contains "$output" "names an agent the plugin's map disables" \
   "an env override of a disabled agent is refused rather than applied"
+assert_contains "$output" "give advisor \`disabled = false\` and a \`model\` to enable it" \
+  "the env refusal says what to put in the operator's own file"
 
 # A file that is not valid UTF-8 is a refusal with the exit code the spec promises,
 # not a traceback.

@@ -137,7 +137,9 @@ def _check_entry(name: str, entry: object, path: Path, kind: str) -> dict:
     if "thinking" in entry:
         checked["thinking"] = _check_text(entry["thinking"], where, "thinking")
     if not checked:
-        raise ConfigError(f"{where} names nothing: set model or thinking")
+        # Name the keys this table accepts: `model` belongs to a preset, not to
+        # `[session]`, which spells its model `default`.
+        raise ConfigError(f"{where} names nothing: set {' or '.join(sorted(known))}")
     return checked
 
 
@@ -210,9 +212,12 @@ def _merged_agent(name: str, base: dict, overlay: dict, local_path: Path,
         # renders as disabled either way. Say so instead of reporting the file as the
         # origin of a value nothing will dispatch.
         if set(overlay) - {"disabled"}:
+            # Point at the operator's own file, never at the plugin's map: editing
+            # that map is the thing this layer exists to spare them, and `disabled =
+            # false` without a model there is refused as "names no model".
             raise ConfigError(
-                f"subagents.agents.{name} is disabled in the map; set `disabled = false` "
-                f"in the file that disables it to enable it")
+                f"subagents.agents.{name} is disabled in the plugin's map; add "
+                f"`disabled = false` beside it in {local_path} to enable it")
     entry = {**base, **overlay}
     if entry.get("disabled") is True:
         return {"disabled": True}, {"disabled": f"file:{local_path if 'disabled' in overlay else defaults_path}"}
@@ -270,8 +275,8 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
         if from_env:
             if entry.get("disabled"):
                 raise ConfigError(
-                    f"{env_name(name)} overrides a disabled agent; set `disabled = false` "
-                    f"in the file that disables it to enable it")
+                    f"{env_name(name)} names an agent the plugin's map disables; in "
+                    f"{local_path} give {name} `disabled = false` and a `model` to enable it")
             entry = {**entry, "model": _check_agent_model(from_env, env_name(name))}
             key_sources["model"] = f"env:{env_name(name)}"
         if name not in defaults.get("agents", {}):
