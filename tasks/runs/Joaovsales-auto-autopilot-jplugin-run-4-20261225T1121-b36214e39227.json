@@ -1,0 +1,20 @@
+{
+  "base_sha": "b36214e39227a1fa1e2d4328190171796fb5f3df",
+  "branch": "Joaovsales/auto-autopilot-jplugin-run-4-20261225T1121",
+  "decisions": [],
+  "human_result": null,
+  "lane": "fix",
+  "models": {},
+  "parent_run_id": null,
+  "pr": 689,
+  "recorded_at": "2026-12-25T11:29:08Z",
+  "run_id": "Joaovsales-auto-autopilot-jplugin-run-4-20261225T1121-b36214e39227",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "a354cf71-4ed1-4977-ae41-1892ce855860"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
