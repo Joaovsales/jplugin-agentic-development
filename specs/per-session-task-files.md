@@ -9,14 +9,12 @@ implementation_paths:
   - .agents/skills/slice/references/build-prompt.md
   - .agents/skills/build/SKILL.md
   - .agents/skills/wrap-up-session/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/references/spec-reconcile.md
   - .agents/skills/wrap-up-session/scripts/spec-reconcile.py
   - .agents/skills/task-registry/scripts/registry/config.py
   - .agents/skills/task-registry/scripts/registry/index.py
   - .agents/skills/task-registry/scripts/registry/upsert.py
   - .agents/skills/task-registry/scripts/registry/detail.py
-  - .agents/skills/task-registry/scripts/registry/escalation.py
   - .agents/skills/task-registry/scripts/task-registry.py
   - .agents/skills/task-registry/SKILL.md
   - .agents/skills/wrap-up-session/references/closure-actions.md
@@ -54,7 +52,6 @@ implementation_paths:
   - .agents/skills/system-design-planning/SKILL.md
   - .agents/skills/quality-gate/SKILL.md
   - .agents/skills/auto-push/SKILL.md
-  - .agents/skills/task-registry/routine-prompts/plan.md
   - tests/fixtures/slice/**
 ---
 

@@ -5,12 +5,9 @@ implementation_paths:
   - .agents/skills/task-registry/scripts/task-registry.py
   - .agents/skills/task-registry/SKILL.md
   - .agents/skills/task-registry/templates/task-tracking.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - tests/fixtures/task-registry/gh
   - tests/test-task-registry-providers.sh
   - tests/test-task-registry-regressions-github.sh
-  - tests/test-routine-selectors.sh
-  - tests/test-routines-contract.sh
   - tests/test-task-registry-config.sh
 ---
 

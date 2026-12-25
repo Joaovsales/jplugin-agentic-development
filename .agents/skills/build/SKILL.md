@@ -134,7 +134,7 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert <id> --spe
 ```
 
 Pass `--approve` only when a person started the build; `/yolo` and an unattended lane run
-(`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*) omit `--approve`, so the write waits. `local-pending` prints `feature issue pending: <reason>`, a failure
+(`<this skill>/../go/SKILL.md` § *Crossing the plan handover*) omit `--approve`, so the write waits. `local-pending` prints `feature issue pending: <reason>`, a failure
 `feature issue not filed: <reason>`, and the build continues on both: the issue records the work, it does not gate it.
 
 A `## Plan:` block with no `### Slice` headings is one implicit slice (`<this skill>/../slice/references/plan-block.md`).
@@ -157,7 +157,7 @@ between them is a plan defect, serialized in table order and reported.
 **Who implements a slice.** This session implements a slice itself by default. A sub-agent costs more than it looks: it re-reads what this session holds. Delegate only
 when it buys something — **parallelism** (disjoint ready slices) or **context** (building here would crowd out what the rest of
 the build needs, as in the session that planned it:
-`<this skill>/../wrap-up-session/references/routines.md` § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair, runs here in table order. Verification stays central either way.
+`<this skill>/../go/SKILL.md` § *Crossing the plan handover*). A lone ready slice, and each slice of a serialized pair, runs here in table order. Verification stays central either way.
 Without sub-agents, disjoint slices run one at a time and the build says so in one line. The fresh-context reviewer in `/quality-gate` stays a dispatch.
 
 - Read `<this skill>/references/parallel-dispatch.md` when `slice.py ready` names two or more disjoint slices, or

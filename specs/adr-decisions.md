@@ -30,7 +30,6 @@ implementation_paths:
   - tests/test-session-recap.sh
   - tests/test-living-spec-reconciliation.sh
   - tests/test-tdd-retirement.sh
-  - tests/test-routine-skills.sh
   - tests/expected-failures.txt
 ---
 

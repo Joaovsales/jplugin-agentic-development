@@ -1,8 +1,6 @@
 ---
 implementation_paths:
   - .agents/skills/tidy/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/task-registry/routine-prompts/tidy.md
   - .agents/skills/task-registry/lanes/tidy.md
   - tests/test-doc-conventions.sh
 ---

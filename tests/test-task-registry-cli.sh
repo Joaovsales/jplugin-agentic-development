@@ -386,21 +386,41 @@ no_id_code=$?
 assert_eq "2" "$no_id_code" "CLI: 'show' without a task id is a usage error"
 assert_contains "$no_id_out" "requires a task id" "CLI: the usage error says what is missing"
 
-no_dir_out="$(reg selectors --repo "$F_CLI/nope" 2>&1)"
+no_dir_out="$(reg doctor --repo "$F_CLI/nope" 2>&1)"
 no_dir_code=$?
 assert_eq "2" "$no_dir_code" "CLI: a missing project root is a usage error"
 assert_contains "$no_dir_out" "no such directory" "CLI: the usage error names the missing path"
+
+# Removed with the routine machinery (specs/routine-agnostic.md AC1, AC10):
+# argparse refuses each command and flag with its usage line.
+for command in escalate select selectors claim workflow; do
+  out="$(reg "$command" x --repo "$F_CLI" 2>&1)"
+  assert_eq "2" "$?" "CLI: the removed '$command' command exits 2"
+  assert_contains "$out" "invalid choice" "CLI: the removed '$command' command is refused by argparse"
+done
+for flag in --reason --reproduction-state --run-at --repro-command --observed \
+            --evidence-unavailable --blocker-file --routine --claimant; do
+  out="$(reg show x "$flag" v --repo "$F_CLI" 2>&1)"
+  assert_eq "2" "$?" "CLI: the removed '$flag' flag exits 2"
+done
+assert_file_absent "$SCRIPTS/registry/escalation.py" "CLI: registry/escalation.py is gone (AC10)"
+assert_file_absent "$SCRIPTS/registry/routines.py" "CLI: registry/routines.py is gone (AC1)"
+assert_file_absent "$SCRIPTS/registry/lease.py" "CLI: registry/lease.py is gone (AC1)"
+assert_eq "" "$(grep -nE 'def (claim|.*lease|.*claim_status|linked_pr)' "$SCRIPTS/registry/providers/github.py" "$SCRIPTS/registry/providers/base.py" || true)" \
+  "CLI: the providers have no claim, lease, claim-status or linked-PR method (AC1)"
+assert_eq "" "$(grep -rln 'escalation_label\|preserve_existing\|EXISTING_HELD\|upsert_task_result' "$SCRIPTS" || true)" \
+  "CLI: no registry code reads escalation_label or keeps the held-upsert path (AC10)"
 
 # `--dry-run` beating `--apply` is decided in main() for every gated command,
 # so `upsert` pins it for all of them.
 dry_wins="$(reg upsert cli.dry --repo "$F_CLI" --title 'Dry run wins' --apply --dry-run 2>&1)"
 assert_contains "$dry_wins" "would create" "CLI: --dry-run overrides --apply"
 
-reg selectors --repo "$F_CLI" --report "$F_CLI/report.txt" >/dev/null 2>&1
-assert_file_contains "$F_CLI/report.txt" "selectors:" \
+reg doctor --repo "$F_CLI" --report "$F_CLI/report.txt" >/dev/null 2>&1
+assert_file_contains "$F_CLI/report.txt" "provider:" \
   "CLI: --report writes the same output to a file"
 
-for command in doctor selectors; do
+for command in doctor lanes; do
   out="$(reg "$command" --repo "$F_CLI" 2>&1)"
   code=$?
   assert_eq "0" "$code" "CLI: '$command' runs clean on a well-formed repository"

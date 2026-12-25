@@ -1,7 +1,5 @@
 ---
 implementation_paths:
-  - .agents/skills/wrap-up-session/references/routines.md
-  - .agents/skills/task-registry/routine-prompts/improve.md
   - .agents/skills/go/SKILL.md
   - .agents/skills/task-registry/lanes/improve.md
   - .agents/skills/task-registry/lanes/refactor.md
@@ -10,7 +8,6 @@ implementation_paths:
   - AGENTS.md
   - tests/test-doc-conventions.sh
   - tests/test-go-lanes.sh
-  - tests/test-routines-contract.sh
 ---
 
 # Spec: Crossing the plan handover from a lane

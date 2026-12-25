@@ -14,7 +14,6 @@ implementation_paths:
   - specs/lean-build-skill.md
   - specs/perf-audit-and-debug.md
   - specs/workflow-routing.md
-  - tests/test-routine-escalation-handoff.sh
   - tests/test-lean-build-skill.sh
   - tests/fixtures/build-eval/README.md
   - tests/test-lane-catalogue.sh

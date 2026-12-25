@@ -1,28 +1,24 @@
-"""The lane catalogue — one markdown file per lane, read by both routers.
+"""The lane catalogue — one markdown file per lane, read by `/go`.
 
-A **lane** is what an agent runs next. The scheduled router reaches one through
-an issue's kind label (`task-registry workflow`); the interactive router reaches
-one through a goal in plain words (`/go`). Both used to hold their own copy of
-the answer — routine constants transcribed into `config.py`, playbooks under the
-`/go` skill — and the one lane they shared was pinned equal by a test because
-nothing else kept it so. specs/lane-catalogue.md makes the file the source: the
-frontmatter carries what the registry reads, the numbered steps carry what `/go`
-records, and the chain is *derived* from the steps rather than declared beside
-them, so there is no second statement to drift.
+A **lane** is what an agent runs next. `/go` reaches one by matching a goal in
+plain words, or an issue's labels and text, against each lane's `cues:`
+(specs/lane-catalogue.md). The frontmatter carries the cues and what the lane
+ends with, the numbered steps carry what `/go` records, and the chain is
+*derived* from the steps rather than declared beside them, so there is no
+second statement to drift.
 
 The grammar is the whole interface between prose and machine, so it is small:
 
 * The **name is the filename stem** — `lanes/fix.md` defines `fix`.
-* Frontmatter is `key: value` lines between `---` fences; lists are comma
-  separated. Five keys, all optional but `ends`.
+* Frontmatter is `key: value` lines between `---` fences. Two keys, `cues`
+  and `ends`, both required. The retired `routine` and `selects` keys are
+  refused by name.
 * A **step** is a line `N. text` at column 0, numbered from 1 without gaps,
   one line each — an indented line right after a step is refused, not
   silently dropped from the playbook.
 * A step whose text opens with a backticked skill (`` `/name`` …) is a **skill
   step** unless it ends with ` — optional`; every other step is **inline**. The
   **chain** is the skill steps' names in order.
-* A lane is a routine (`routine:` set), interactive (`cues:` set), or both.
-  One with neither is reachable by no router and is refused.
 * A `## Reply` section is required — `/go` copies it as what the lane ends
   with, so an empty one would be recorded as evidence.
 
@@ -39,9 +35,9 @@ import functools
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, Mapping, NoReturn, Optional, Sequence, Tuple
+from typing import Dict, Mapping, NoReturn, Sequence, Tuple
 
-from .config import TERMINAL_ROUTINE_SKILL, ConfigError
+from .config import ConfigError
 
 __all__ = [
     "Lane",
@@ -53,14 +49,15 @@ __all__ = [
 ]
 
 #: The directory shipped beside this package. Package data, not project
-#: configuration: a project changes a routine's chain through
-#: `[routines.skills]`, never by editing these files.
+#: configuration: no project setting changes a lane.
 SHIPPED_LANES_DIR = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lanes")
 )
 
-ROUTINE_KINDS = ("consumer", "producer")
-FRONTMATTER_KEYS = ("routine", "selects", "cues", "ends")
+FRONTMATTER_KEYS = ("cues", "ends")
+#: Keys the routine machinery read (specs/routine-agnostic.md D3). A lane that
+#: still carries one is refused by name, so the stale line is found, not ignored.
+RETIRED_KEYS = ("routine", "selects")
 OPTIONAL_SUFFIX = "— optional"
 
 _STEM_RE = re.compile(r"^[a-z][a-z-]*$")
@@ -82,30 +79,16 @@ class Lane:
     """One lane, exactly as its file states it."""
 
     name: str
+    cues: str
     ends: str
     steps: Tuple[str, ...]
     chain: Tuple[str, ...]
     reply: str
-    routine: Optional[str] = None
-    selects: Tuple[str, ...] = ()
-    cues: str = ""
-
-    @property
-    def is_routine(self) -> bool:
-        return self.routine is not None
-
-    @property
-    def is_interactive(self) -> bool:
-        return bool(self.cues)
 
 
 @dataclass(frozen=True)
 class LaneCatalogue:
-    """Every lane, and the views the two routers read.
-
-    The views are what `config.py` used to hold as literals. Each is derived
-    here, once, so a reader of any one of them is reading the lane files.
-    """
+    """Every lane, by name."""
 
     lanes: Mapping[str, Lane]
 
@@ -121,43 +104,6 @@ class LaneCatalogue:
     @property
     def names(self) -> Tuple[str, ...]:
         return tuple(sorted(self.lanes))
-
-    @property
-    def routines(self) -> Tuple[str, ...]:
-        """Names the scheduler may run — the contract routines."""
-        return tuple(name for name in self.names if self.lanes[name].is_routine)
-
-    @property
-    def producers(self) -> Tuple[str, ...]:
-        return tuple(name for name in self.names if self.lanes[name].routine == "producer")
-
-    @property
-    def selectors(self) -> Mapping[str, Tuple[str, ...]]:
-        """Consumer name -> the labels it selects. A consumer without labels is absent."""
-        return {
-            name: self.lanes[name].selects
-            for name in self.names
-            if self.lanes[name].routine == "consumer" and self.lanes[name].selects
-        }
-
-    @property
-    def chains(self) -> Mapping[str, Tuple[str, ...]]:
-        """Consumer name -> chain: the domain `[routines.skills]` configures.
-
-        Producers are deliberately outside it. Their chain is read through
-        `lane(name).chain` and is not project-configurable, which is also why a
-        `[routines.skills]` key naming one is refused as unknown.
-        """
-        return {
-            name: self.lanes[name].chain
-            for name in self.names
-            if self.lanes[name].routine == "consumer"
-        }
-
-    @property
-    def interactive(self) -> Tuple[Lane, ...]:
-        """Lanes with cues — the rows `/go` matches a goal against."""
-        return tuple(self.lanes[name] for name in self.names if self.lanes[name].is_interactive)
 
 
 @functools.lru_cache(maxsize=None)
@@ -192,13 +138,11 @@ def _read_lane(path: str) -> Lane:
     steps = _steps(body, refuse)
     lane = Lane(
         name=name,
+        cues=front.get("cues", ""),
         ends=front.get("ends", ""),
         steps=steps,
         chain=_chain(steps),
         reply=_reply(body, refuse),
-        routine=front.get("routine") or None,
-        selects=_csv(front.get("selects")),
-        cues=front.get("cues", ""),
     )
     _validate(lane, refuse)
     return lane
@@ -228,6 +172,11 @@ def _split_frontmatter(text: str, refuse) -> Tuple[Dict[str, str], str]:
             continue
         key, separator, value = line.partition(":")
         key = key.strip()
+        if separator and key in RETIRED_KEYS:
+            refuse(
+                f"`{key}:` is retired — the harness decides when a lane runs, "
+                "and an issue's labels are matched against `cues:`; delete the line"
+            )
         if not separator or key not in FRONTMATTER_KEYS:
             refuse(
                 f"unknown frontmatter line {line.strip()!r}; "
@@ -279,26 +228,8 @@ def _reply(body: str, refuse) -> str:
     return body[match.end():].strip("\n")
 
 
-def _csv(value: Optional[str]) -> Tuple[str, ...]:
-    return tuple(item.strip() for item in (value or "").split(",") if item.strip())
-
-
 def _validate(lane: Lane, refuse) -> None:
+    if not lane.cues:
+        refuse("`cues:` is required — a lane with no cues is reachable by no router")
     if not lane.ends:
         refuse("`ends:` is required — every lane names what it ends with")
-    if lane.routine is not None and lane.routine not in ROUTINE_KINDS:
-        refuse(f"routine: {lane.routine!r} — must be one of {', '.join(ROUTINE_KINDS)}")
-    if lane.selects and lane.routine != "consumer":
-        refuse("`selects:` is allowed only with `routine: consumer` — only a consumer selects issues")
-    if not lane.is_routine and not lane.is_interactive:
-        refuse(
-            "a lane is a routine (`routine:`), interactive (`cues:`), or both — "
-            "one with neither is reachable by no router"
-        )
-    # The review gate whose omission shipped #93 green; `config` enforces the
-    # same rule on a project's declared chains, from the same constant.
-    if lane.is_routine and (not lane.chain or lane.chain[-1] != TERMINAL_ROUTINE_SKILL):
-        refuse(
-            f"a routine lane's chain must end at {TERMINAL_ROUTINE_SKILL}; this one is "
-            f"{' -> '.join(lane.chain) or 'empty'}"
-        )

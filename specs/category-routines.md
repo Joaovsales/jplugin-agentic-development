@@ -5,15 +5,12 @@ implementation_paths:
   - .agents/skills/debug/SKILL.md
   - .agents/skills/build/SKILL.md
   - .agents/skills/verify-evidence/SKILL.md
-  - tests/test-routine-branch.sh
-  - tests/test-routines-contract.sh
-  - tests/test-routine-selectors.sh
   - tests/test-routine-wrapup.sh
   - tests/test-routine-step-ledger.sh
-  - tests/test-routine-escalation-handoff.sh
-  - tests/test-task-escalation.sh
 ---
 
+> Superseded by specs/routine-agnostic.md: the routine contract, selectors, claims and routine branches are gone; the harness schedules runs and `/go #N` picks up an issue. The text below is kept as history.
+>
 > **Amended** by `specs/tracker-owned-index.md` (2026-12-22): a routine's step list is written to the PR body only; no step rows go into `tasks/todo.md`.
 
 # Spec — Category Routines

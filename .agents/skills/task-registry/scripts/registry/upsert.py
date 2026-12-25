@@ -20,15 +20,12 @@ project already set.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, replace
-from enum import Enum
 from typing import List, Optional, Tuple
 
 from .config import FILE_INDEX, TRACKER_INDEX
 from .index import IndexRefresh, feature_issue_ref, is_pending, load_task_index, read_text, refuse_problems, render_row
 from .model import DEFAULT_KIND, Task, is_valid_id, slugify_id
 from .providers.base import ProviderError, ProviderUnavailable, preserve_labels
-from .routines import is_escalated
 
 #: Where a task's canonical body lives once this command has run.
 EXTERNAL = "external"
@@ -36,42 +33,6 @@ LOCAL = "local"
 LOCAL_PENDING = "local-pending"
 
 TERMINAL = ("done", "cancelled")
-
-
-class UpsertDisposition(str, Enum):
-    """Stable machine outcomes returned to escalation callers."""
-
-    PREVIEW = "preview"
-    EXTERNAL = EXTERNAL
-    LOCAL = LOCAL
-    LOCAL_PENDING = LOCAL_PENDING
-    EXISTING_HELD = "existing-held"
-    EXISTING_TERMINAL = "existing-terminal"
-    FAILED = "failed"
-    UNKNOWN = "unknown"
-
-    def __str__(self) -> str:
-        return self.value
-
-
-@dataclass(frozen=True)
-class UpsertResult:
-    """Machine-readable persistence outcome with compatible legacy rendering."""
-
-    disposition: UpsertDisposition
-    task: Optional[Task] = None
-    readback: Optional[Task] = None
-    detail: str = ""
-    lines: Tuple[str, ...] = ()
-    code: int = 0
-
-    def reference_summary(self) -> str:
-        """Render the confirmed destination without exposing outcome branching."""
-        if self.task is None:
-            return "unconfirmed"
-        if self.disposition is UpsertDisposition.LOCAL_PENDING:
-            return f"{self.task.id} (publication pending)"
-        return self.task.external.display() if self.task.external else self.task.id
 
 
 def resolve_destination(provider_name: str, gate, reachable: bool) -> str:
@@ -178,18 +139,6 @@ def _accreted(existing: tuple, incoming: tuple) -> tuple:
     return tuple(seen)
 
 
-def _merge_blocker(existing: Optional[Task], incoming: Task) -> Tuple[Task, str]:
-    """Merge fresh evidence while freezing an existing blocker's identity/routing."""
-    merged, action = _merge(existing, incoming)
-    if existing is None:
-        return merged, action
-    return merged.with_(
-        title=existing.title,
-        source_path=existing.source_path,
-        kind=existing.kind,
-    ), action
-
-
 def _persist(target, task: Task, existing: Optional[Task]) -> Task:
     """Write the task and return the record the provider actually wrote.
 
@@ -237,29 +186,16 @@ def _sync_index(
     return outcome
 
 
-def upsert_task_result(registry, task: Task, apply: bool) -> UpsertResult:
-    """Persist for escalation callers, preserving human-owned existing tasks."""
-    return _upsert_task_result(registry, task, apply, preserve_existing=True)
-
-
 def upsert_task(
     registry, task: Task, apply: bool, *, keep_summary: bool = False, plan: Optional[str] = None
 ) -> Tuple[List[str], int]:
-    """Compatible human-oriented wrapper, including legacy reopen behavior.
+    """Create or update the task `task.id` names: (report lines, exit code).
 
-    `plan` names the active plan file a new row is added to (`upsert --plan`).
+    A closed task reopens. `plan` names the active plan file a new row is added
+    to (`upsert --plan`).
     """
-    result = _upsert_task_result(registry, task, apply, preserve_existing=False, keep_summary=keep_summary, plan=plan)
-    return list(result.lines), result.code
-
-
-def _upsert_task_result(
-    registry, task: Task, apply: bool, preserve_existing: bool, *, keep_summary: bool = False,
-    plan: Optional[str] = None,
-) -> UpsertResult:
     if not is_valid_id(task.id):
-        line = f"upsert: {task.id!r} is not a valid task id"
-        return UpsertResult(UpsertDisposition.FAILED, detail=line, lines=(line,), code=2)
+        return [f"upsert: {task.id!r} is not a valid task id"], 2
 
     config, provider = registry.config, registry.provider
     gate = provider.gate
@@ -281,20 +217,15 @@ def _upsert_task_result(
         existing = _existing(target, task.id, lookup)
         pending = _pending_record(config, gate, task.id) if tracker and destination == EXTERNAL else None
     except (ProviderError, ProviderUnavailable) as exc:
-        line = f"upsert: cannot establish whether {task.id} already exists: {exc}"
-        return UpsertResult(UpsertDisposition.FAILED, detail=str(exc), lines=(line,), code=1)
+        return [f"upsert: cannot establish whether {task.id} already exists: {exc}"], 1
 
     # The feature issue a pending deferral recorded (`_with_feature_parent`).
     pending_parent = pending.parent if existing is None and pending is not None else None
-    preserved = _preserved_result(existing, config) if preserve_existing else None
-    if preserved is not None:
-        return preserved
-    merge = _merge_blocker if preserve_existing else _merge
-    merged, action = merge(existing, task)
+    merged, action = _merge(existing, task)
     if existing is None and pending is not None:
         # Publishing a pending record: its body is the base the issue is created
         # from, and a field this call leaves empty keeps the record's value.
-        merged, _ = merge(pending.with_(external=None), _filled_from(pending, task))
+        merged, _ = _merge(pending.with_(external=None), _filled_from(pending, task))
     # Pending local storage keeps the already-published issue address.
     if published is not None and published.provider == provider.name:
         merged = merged.with_(external=published)
@@ -303,7 +234,7 @@ def _upsert_task_result(
     # An external create obtains its address from the provider. Keep the
     # creation path, including publication of an unlinked, prewritten row.
     # A tracker index refreshes only a row that already holds the id, and adds none.
-    if not preserve_existing and merged.external is not None and not (tracker and row is None) and (
+    if merged.external is not None and not (tracker and row is None) and (
         existing is not None or (row is not None and destination == LOCAL_PENDING)
     ):
         projected = merged
@@ -317,23 +248,7 @@ def _upsert_task_result(
         # what would happen, and reads as a typo in the past tense.
         intent = {"created": "create", "updated": "update", "reopened": "reopen"}[action]
         sync = "no index row (the tracker is the index)" if tracker and row is None else "index row would be synced"
-        line = f"upsert: would {intent} {merged.id} ({destination}); {sync}"
-        return UpsertResult(UpsertDisposition.PREVIEW, task=merged, detail=line, lines=(line,))
-
-    if preserve_existing:
-        try:
-            existing = _existing(target, task.id, lookup)
-        except (ProviderError, ProviderUnavailable) as exc:
-            line = f"upsert: cannot refresh {task.id} before persistence: {exc}"
-            return UpsertResult(UpsertDisposition.FAILED, detail=str(exc), lines=(line,), code=1)
-        preserved = _preserved_result(existing, config)
-        if preserved is not None:
-            return preserved
-        merged, action = _merge_blocker(existing, task)
-        if existing is None and pending is not None:
-            merged, _ = _merge_blocker(pending.with_(external=None), _filled_from(pending, task))
-        if published is not None and published.provider == provider.name:
-            merged = merged.with_(external=published)
+        return [f"upsert: would {intent} {merged.id} ({destination}); {sync}"], 0
 
     if tracker and destination == LOCAL_PENDING and plan:
         # A pending record carries its feature issue as `parent:`, so the later
@@ -345,19 +260,7 @@ def _upsert_task_result(
     except (ProviderError, ProviderUnavailable) as exc:
         # The record is the whole point of the command, so failing to write it is
         # a failure of the command — never a warning attached to a success.
-        return _persist_failure(merged, destination, existing, exc)
-    except Exception as exc:
-        if not preserve_existing:
-            raise
-        return _persist_failure(merged, destination, existing, exc)
-
-    if preserve_existing:
-        result = _structured_success(config, target, destination, action, written, append=not tracker)
-        if not (tracker and destination == EXTERNAL and result.code == 0):
-            return result
-        extra: List[str] = []
-        code = _after_publication(config, target, written, None, extra, pending_parent)
-        return replace(result, lines=result.lines + tuple(extra), code=code)
+        return [f"upsert: could not persist {merged.id}: {exc}"], 1
 
     index_outcome = _sync_index(config, written, refresh=refresh, plan=plan, append=not tracker)
     lines = [f"upsert: {action} {written.id} ({destination}); {index_outcome}"]
@@ -370,7 +273,7 @@ def _upsert_task_result(
             f"{'is unreachable' if not status.available else 'requires approval'}; "
             "the local record is canonical until it is published"
         )
-    return UpsertResult(UpsertDisposition(destination), task=written, readback=written, lines=tuple(lines), code=code)
+    return lines, code
 
 
 #: Body fields a publishing upsert takes from the pending record when it passes none.
@@ -467,49 +370,3 @@ def _link_under(
     how = "sub-issue" if result.native else "parent metadata"
     lines.append(f"upsert: linked {written.id} under {ref_text} ({how})")
     return 0
-
-
-def _preserved_result(existing: Optional[Task], config) -> Optional[UpsertResult]:
-    if existing is None:
-        return None
-    if existing.status in TERMINAL:
-        disposition = UpsertDisposition.EXISTING_TERMINAL
-    elif is_escalated(existing.labels, config):
-        disposition = UpsertDisposition.EXISTING_HELD
-    else:
-        return None
-    detail = f"upsert: preserved {existing.id} ({disposition}); human review required"
-    return UpsertResult(disposition, task=existing, readback=existing, detail=detail, lines=(detail,))
-
-
-def _persist_failure(task, destination, existing, exc: Exception) -> UpsertResult:
-    unknown = destination == EXTERNAL and existing is None
-    disposition = UpsertDisposition.UNKNOWN if unknown else UpsertDisposition.FAILED
-    line = f"upsert: could not persist {task.id}: {exc}"
-    return UpsertResult(disposition, task=task, detail=str(exc), lines=(line,), code=1)
-
-
-def _structured_success(config, target, destination, action, written, append: bool = True) -> UpsertResult:
-    try:
-        readback = _existing(target, written.id, written.external)
-    except (ProviderError, ProviderUnavailable) as exc:
-        line = f"upsert: {action} {written.id} ({destination}); authoritative readback failed: {exc}"
-        return UpsertResult(UpsertDisposition(destination), task=written, detail=str(exc), lines=(line,), code=1)
-    if readback is None:
-        detail = "authoritative readback did not find the persisted task"
-        line = f"upsert: {action} {written.id} ({destination}); {detail}"
-        return UpsertResult(UpsertDisposition(destination), task=written, detail=detail, lines=(line,), code=1)
-    authoritative = readback
-    if destination == LOCAL_PENDING and written.external is not None:
-        authoritative = readback.with_(external=written.external)
-    preserved = _preserved_result(readback, config)
-    disposition = preserved.disposition if preserved else UpsertDisposition(destination)
-    try:
-        index_outcome = _sync_index(config, authoritative, append=append)
-    except Exception as exc:
-        line = f"upsert: {action} {written.id} ({destination}); index sync failed: {exc}"
-        return UpsertResult(disposition, task=written, readback=authoritative, detail=str(exc), lines=(line,), code=1)
-    lines = [f"upsert: {action} {written.id} ({destination}); {index_outcome}"]
-    if destination == LOCAL_PENDING:
-        lines.append("upsert: external publication pending; the local record is canonical")
-    return UpsertResult(disposition, task=written, readback=authoritative, lines=tuple(lines))

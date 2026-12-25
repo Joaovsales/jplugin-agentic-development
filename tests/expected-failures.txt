@@ -87,9 +87,6 @@ tests/test-publish-evidence.sh msys* layout: importing the publisher loads nothi
 tests/test-skill-invocation-chain.sh msys Chain: .agents/build maintains before e2e
 tests/test-skill-invocation-chain.sh msys Chain: .agents/wrap-up-session maintains before e2e
 
-# tests/test-task-escalation.sh: ln -s creates a real directory on this host, so the confinement fixture cannot be set up — #203
-tests/test-task-escalation.sh msys* AC9: artifact confinement failure is reported explicitly
-
 # tests/test-verification-skill-integration.sh: CRLF checkout bytes compared with the LF repository notice — #203
 tests/test-verification-skill-integration.sh msys create-verification-skill: bundled license matches the complete repository notice
 tests/test-verification-skill-integration.sh msys maintain-verification-skill: bundled license matches the complete repository notice
@@ -207,9 +204,6 @@ tests/test-slice-outcome.sh msys-ci absent claim: the reason carries the honest 
 
 # tests/test-upstream-drift.sh: the checker's helper process outlives it on Windows; cause not yet diagnosed — #129
 tests/test-upstream-drift.sh msys-ci process tree: the helper is dead once the checker returns
-
-# tests/test-workflow-lane.sh: the gap's reason keeps the transcript's project directory on Windows; cause not yet diagnosed — #129
-tests/test-workflow-lane.sh msys-ci scan: a gap's reason names the transcript without its project directory
 
 # tests/test-session-start.sh: the drift line reads no template version on Windows; cause not yet diagnosed — #129
 tests/test-session-start.sh msys-ci Drift: the line names the project's synced version and commit and the template's version

@@ -1,6 +1,6 @@
 ---
 implementation_paths:
-  - .agents/skills/wrap-up-session/references/routines.md
+  - .agents/skills/wrap-up-session/references/unattended.md
 ---
 
 # Spec: simplify — enforced-prose in .agents/skills/wrap-up-session/references/routines.md

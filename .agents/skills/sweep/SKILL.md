@@ -1,6 +1,6 @@
 ---
 name: sweep
-description: Producer routine engine — verify the codebase through one lens (janitor for bugs, architect for design, workflow for agent workflow efficiency) and file every proven finding as a registry task with a reproduction and a proposed fix. Use unattended from the janitor, architect and workflow routines, or by hand for a weekly audit.
+description: Producer — verify the codebase through one lens (janitor, the weekly verification audit; architect for design; workflow for agent workflow efficiency), file every proven finding as a registry task with a reproduction and a proposed fix, and open the PR. Use from a weekly scheduled task, whose prompt is the skill call, or by hand for an audit.
 argument-hint: "--routine <janitor|architect|workflow>"
 disable-model-invocation: false
 harness: universal
@@ -10,9 +10,9 @@ harness: universal
 
 A **producer**: it reads the open backlog so it does not duplicate, runs
 extensive verification, and files issues. It never edits product code and never
-fixes what it finds — the `fix` and `improve` consumer routines do that later, cold,
-from the issue body this skill writes. Contract: `specs/sweep-routines.md` and
-`<this skill>/../wrap-up-session/references/routines.md` § *Producers*.
+fixes what it finds — a later run on the issue does that, cold, from the issue
+body this skill writes. It ends by running `/wrap-up-session` itself.
+Contract: `specs/sweep-routines.md`.
 
 `--routine <name>` picks the lens. Steps 3 and 4 differ per lens and live in
 `references/lens-janitor.md`, `references/lens-architect.md` and
@@ -24,9 +24,8 @@ from the issue body this skill writes. Contract: `specs/sweep-routines.md` and
 | `architect` | design — APOSD red flags over the whole tree | `--kind task --label tech-debt`, or `--kind decision` when the proposed fix is a choice between designs | same |
 | `workflow` | agent workflow efficiency and reliability — completed sessions after a cursor | `--kind bug` for a reproduced reliability defect, `--kind task --label tech-debt` for proven waste, `--kind decision` for a tradeoff needing an owner | same |
 
-**No sub-agent is dispatched anywhere in a sweep.** The prompt that invokes this
-skill is universal across projects and carries no dispatch; the skill runs every
-engine inline. The cost is stated, not hidden: every finding this run files has a
+**No sub-agent is dispatched anywhere in a sweep**: the skill runs every engine
+inline. The cost is stated, not hidden: every finding this run files has a
 **single witness**. Verification-promotion (reading one more line,
 `<this skill>/../../references/finding-model.md` § *Resolving an anchor-75 finding*) is how a
 `75` becomes a `100`.
@@ -40,6 +39,30 @@ Tracker access is only ever through `/task-registry`. This skill never calls a
 tracker CLI or REST API for task state — the coupling guard in
 `tests/test-doc-conventions.sh` applies to it.
 
+## On a schedule
+
+A scheduled task's prompt is `/sweep --routine <lens>`, and it should say that
+nobody is watching. The harness decides when the run starts and how it runs;
+this skill is what it does. `janitor` is the **weekly verification audit**: the
+full suite plus `/maintain-verification-skill`'s full pass, each regression filed
+as a `bug`. Whether to schedule a lens is the project owner's call. What each
+run needs where it runs:
+
+- **`janitor`: an app that launches there.** It drives every mapped feature live
+  through the project's `verify-<app>` skill, so it needs what that skill's
+  doctor step needs (a database, seeded fixtures, a browser). A feature that
+  cannot launch is a coverage gap, not a finding.
+- **`workflow`: the operator's own transcripts.** The engine reads this
+  repository's sessions under `~/.claude/projects` on the machine that runs it
+  and keeps its cursor under `~/.local/state/jplugin/`, so it runs where the
+  sessions are, never in a fresh cloud checkout. Run it by hand once and review
+  the findings before scheduling it; `workflow-incidence.py pending` exits 1
+  when no settled session waits after the cursor.
+- **Publishing issues**: `require_write_approval = false` in the project's
+  task-tracking file **and** `TASK_REGISTRY_TRUSTED_CONFIG=1` in the run's
+  environment, with an authenticated `gh`. Without them the run still files
+  local records marked *publication pending* (§ *File*).
+
 ## Steps
 
 ### 1. Doctor
@@ -47,18 +70,24 @@ tracker CLI or REST API for task state — the coupling guard in
 Run `task-registry doctor` (`python3
 <this skill>/../task-registry/scripts/task-registry.py doctor`) and record which
 provider resolved and whether unattended writes are permitted — that is the
-destination every finding will take (§ *Filing*). Idempotent with the producer
-spine's step 1, so running it again here costs nothing and protects a hand-run
-sweep. Then:
+destination every finding will take (§ *File*). Then, before any work:
 
 - **Clean tree** — `git status --porcelain` empty. A dirty tree makes the
   recorded sha a lie; STOP and say what is dirty.
+- **Not the default branch** — the harness, or the operator by hand, names the
+  run's branch. When `git branch --show-current` is the branch part of
+  `<base-branch>` (resolved as `/wrap-up-session` § *No-change exit* does), STOP
+  non-zero naming it: a record committed there would reach it without review.
 - **Record `HEAD`** — the short sha is stamped into every `discovered:` evidence
   line and the session record.
 - `janitor` only — exactly one project-local `verify-<app>` skill must exist. None
   → exit non-zero naming `/create-verification-skill` (human-run: it needs a live
-  proof). The routine branch already exists (spine step 2); leave it as it is and
-  open no PR.
+  proof), commit nothing and open no PR.
+- **Today's PR** — an open PR whose title starts with
+  `chore(sweep): <routine> <YYYY-MM-DD>` with today's date (a clean run's carries
+  `— clean` after it) (read open PRs the way the tracker doc's § *Reading work* reads
+  issues, at `pulls?state=open`) means this lens already ran today: stop non-zero
+  naming it, so a second run cannot open a duplicate.
 - Keep the **step ledger** in the host's own checklist (TodoWrite on Claude Code,
   `update_plan` on Codex, Pi's todo), titled `Sweep: <routine> <date>`, one item
   per step below. They are ticked as steps complete; the ticked list is copied
@@ -70,10 +99,6 @@ Read the backlog: the open tasks the tracker doc's § *Reading work* lists, then
 ticket is the detail) and load every **open** task's title, summary, and evidence. This is the **dedupe set**: a candidate whose
 `file:line` already appears in an open task's summary or evidence updates *that*
 task at step 5 instead of minting a new one.
-
-An open task carrying the configured escalation label remains in this dedupe set,
-but is human-owned: record its existing reference in the sweep record and do not
-update, reopen, relabel, or create an eligible replacement for the same finding.
 
 ### 3. Run the engine — lens file
 
@@ -156,13 +181,13 @@ python3 <this skill>/../task-registry/scripts/task-registry.py upsert --apply \
   Pending publication never pauses or fails the run. The record and the PR body
   name the two switches that would publish next time: `require_write_approval =
   false` in the project's task-tracking file **and** `TASK_REGISTRY_TRUSTED_CONFIG=1`
-  in the routine's environment. Only a failed **local** write STOPs the run —
+  in the run's environment. Only a failed **local** write STOPs the run —
   findings must not be lost — and the STOP message names the path that failed.
 
 ### 6. Session record
 
-Write `tasks/sweeps/<YYYY-MM-DD>-<routine>.md` and commit it on the routine
-branch. It is the sweep's artifact, so the "keep run notes out of the commit"
+Write `tasks/sweeps/<YYYY-MM-DD>-<routine>.md` and commit it on the branch the
+run started on. It is the sweep's artifact, so the "keep run notes out of the commit"
 rule does not apply to it. Six sections, all mandatory; write `none` explicitly
 when a section is empty:
 
@@ -186,23 +211,22 @@ PR title is suffixed `— clean`.
 *Scope*. Never before — a run that stops early must leave the sessions it read
 in front of the cursor.
 
-### 7. Hand off
+### 7. Wrap up
 
-Stop. This skill commits nothing but the record and opens nothing. The producer
-spine's step 4 runs `/wrap-up-session`, which on a `routine/<routine>/<YYYYMMDD>-sweep`
-branch opens a **ready** PR titled `chore(sweep): <routine> <YYYY-MM-DD>` whose body
-carries the step ledger, the record path, and `Refs #N` for every issue in the
-record's *Filed* section — never `Closes`. The number in the branch is a run
-stamp, not an issue, and is not looked up as one.
+This skill commits nothing but the record. Run `/wrap-up-session`, handing it a
+**ready** PR titled `chore(sweep): <routine> <YYYY-MM-DD>` (suffixed `— clean`
+when nothing was filed) whose body carries the step ledger, the record path, and
+`Refs #N` for every issue in the record's *Filed* section — never `Closes`
+(`/wrap-up-session` § *Draft and linkage*).
 
 ## Edge cases
 
 | Situation | Behavior |
 |---|---|
 | Same finding, later run | Derived ID matches → task updated or reopened, evidence appended. No second issue. |
-| Same finding, escalated task | Keep its reference in the record; do not mutate it or file a replacement. Only human re-triage clears the hold. |
 | Same defect, new wording | `file:line` already in an open task → that task is updated. |
-| `janitor` with no `verify-<app>` skill | Stops at step 1, loud non-zero, names `/create-verification-skill`. No PR; the empty routine branch is left for the operator. |
+| `janitor` with no `verify-<app>` skill | Stops at step 1, loud non-zero, names `/create-verification-skill`. Nothing committed, no PR. |
+| Today's sweep PR already open | Stops at step 1, non-zero, naming that PR. |
 | App will not launch here | Every unreachable feature is a coverage gap with its prerequisite. Not a finding. |
 | Publication pending | Run continues; record and PR body name both switches. |
 | Local write fails | STOP naming the path. Findings must not be lost. |

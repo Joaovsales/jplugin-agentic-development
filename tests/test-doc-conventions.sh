@@ -177,7 +177,7 @@ assert_file_contains "README.md" "\`/system-design-planning\`" \
 for f in .claude/skills/tidy/SKILL.md; do
   for token in "name: tidy" 'argument-hint: "[--report] [--check <name>[,<name>]]"' \
                "disable-model-invocation: false" "harness: claude" \
-               "neither a producer nor a consumer" \
+               "not a producer" \
                "Tier 0" "Tier 1" "Tier 2" \
                "git log --no-renames --diff-filter=D" \
                "bash install.sh" "installed_plugins.json" \
@@ -649,26 +649,16 @@ assert_sweep_empty "task-registry: no skill outside the registry calls a tracker
 # specs/github-rest-in-sandboxes.md AC9. A Claude Code cloud sandbox reaches GitHub
 # through a proxy that accepts REST and refuses GraphQL, and `gh auth status` exits
 # non-zero there although every REST call succeeds. The provider therefore probes
-# `gh api user`, and the four documents that state the environment requirement say
+# `gh api user`, and the three documents that state the environment requirement say
 # the same thing: `gh api user` succeeding, never `gh auth status`.
 for doc in .agents/skills/task-registry/references/configuration.md \
            .agents/skills/task-registry/templates/task-tracking.md \
-           docs/task-tracking.md \
-           .agents/skills/task-registry/routine-prompts/README.md; do
+           docs/task-tracking.md; do
   assert_file_contains "$doc" 'gh api user' \
     "reachability (AC9): $doc states the requirement as \`gh api user\`"
   assert_file_not_matches "$doc" 'gh auth status' \
     "reachability (AC9): $doc no longer names \`gh auth status\`"
 done
-
-# The routines contract describes the in-flight exclusion as the registry reads
-# it now -- each candidate's REST timeline -- and no longer gates a routine on a
-# `gh` version or a GraphQL field (specs/github-rest-in-sandboxes.md AC11).
-ROUTINES_MD=.agents/skills/wrap-up-session/references/routines.md
-assert_file_not_matches "$ROUTINES_MD" 'closedByPullRequestsReferences|2\.73|GraphQL' \
-  "routines (AC11): no gh version floor and no GraphQL read in routines.md"
-assert_prose_contains "$ROUTINES_MD" "REST timeline" \
-  "routines (AC11): the exclusion is described as a timeline read"
 
 # --- /route is gone, and nothing in the shipping surface still names it ------
 # specs/category-routines.md AC1/AC2. The issue router computed how much autonomy
@@ -676,7 +666,7 @@ assert_prose_contains "$ROUTINES_MD" "REST timeline" \
 # lattice -- 923 LOC of policy plus 728 of tests, which produced three unattended
 # halts in one week, two of them from routing preconditions rather than from the
 # work itself. A schedule already answers the autonomy question, so routines
-# replaced it (.agents/skills/wrap-up-session/references/routines.md).
+# replaced it; specs/routine-agnostic.md later left the schedule to the harness.
 #
 # SCOPE. "References /route" is asserted over the SHIPPING SURFACE -- the trees
 # /sync and install.sh actually copy, plus the root docs and the test suite. Three
@@ -709,13 +699,6 @@ assert_file_not_matches ".claude/settings.json" "user-prompt-route" \
   "AC2: settings.json no longer registers the routing hook"
 assert_file_not_matches ".agents/hooks/session-start.sh" "/route" \
   "AC2: the session-start banner no longer advertises the router"
-
-# The routines that replaced it must be reachable from the skill that implements
-# the branch convention, in both trees.
-for tree in .agents; do
-  assert_file_exists "$tree/skills/wrap-up-session/references/routines.md" \
-    "AC1: $tree ships the routine contract that replaced the router"
-done
 
 # --- /plan's reuse gate must look INWARD before outward ----------------------
 # The Research & Reuse rule enumerates `gh search repos`, `gh search code`, Exa,
@@ -1033,14 +1016,14 @@ assert_file_contains "$AUTO_PUSH_SKILL" "fresh session" \
 
 assert_file_not_matches .agents/skills/task-registry/SKILL.md '--file' \
   "filing-callers: task-registry/SKILL.md names no /slice --file"
-ROUTINES_REF=.agents/skills/wrap-up-session/references/routines.md
-crossing_fc="$(awk '/^### Crossing the plan handover/{f=1;next} f&&/^##/{exit} f' "$ROUTINES_REF" | tr -s '[:space:]' ' ')"
+GO_REF=.agents/skills/go/SKILL.md
+crossing_fc="$(awk '/^### Crossing the plan handover/{f=1;next} f&&/^##/{exit} f' "$GO_REF" | tr -s '[:space:]' ' ')"
 assert_contains "$crossing_fc" '`> Issue:`' \
-  "filing-callers: routines.md crossing writes the claimed issue as > Issue:"
+  "filing-callers: /go's crossing writes the issue it was given as > Issue:"
 assert_contains "$crossing_fc" 'files nothing' \
-  "filing-callers: routines.md crossing files nothing"
+  "filing-callers: /go's crossing files nothing"
 assert_not_contains "$crossing_fc" '--file' \
-  "filing-callers: routines.md crossing names no /slice --file"
+  "filing-callers: /go's crossing names no /slice --file"
 CA_FC=.agents/skills/wrap-up-session/references/closure-actions.md
 assert_prose_contains "$CA_FC" 'one `Closes <ref>` for the feature issue' \
   "filing-callers: closure-actions writes one Closes <ref> for a new block"
@@ -1170,20 +1153,19 @@ assert_file_contains "specs/spec-review.md" "| D5 | When the review runs | A) bo
 assert_file_contains "specs/spec-review.md" "| D7 | What blocks the build prompt | A) a finding the author left \`open\`" "review-trigger (AC11): specs/spec-review.md D7 keeps its wording"
 
 # --- spec-review: unattended callers (AC12) ---
-# No caller crosses a `not ready:` line: routines.md states the rule, and each
+# No caller crosses a `not ready:` line: /go states the rule, and each
 # skill that overrides /plan names it beside its override. /yolo's Step 1
 # override answers open rows itself, so it states it never answers an RV row.
-ROUTINES_MD=".agents/skills/wrap-up-session/references/routines.md"
-CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' "$ROUTINES_MD" | tr -s '[:space:]' ' ')"
-assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: routines.md § Crossing the plan handover states the not ready: rule"
-assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: routines.md says no override answers an RV row"
-assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: routines.md says an unattended run builds nothing on not ready:"
+CROSSING="$(awk '/^### Crossing the plan handover/{p=1;next} /^#{2,3} /{p=0} p' ".agents/skills/go/SKILL.md" | tr -s '[:space:]' ' ')"
+assert_contains "$CROSSING" "**No caller crosses a \`not ready:\` line.**" "spec-review: /go § Crossing the plan handover states the not ready: rule"
+assert_contains "$CROSSING" "An override never answers a row whose ID begins \`RV\`" "spec-review: /go says no override answers an RV row"
+assert_contains "$CROSSING" "an unattended one builds nothing" "spec-review: /go says an unattended run builds nothing on not ready:"
 YOLO_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/yolo/SKILL.md" | tr -s '[:space:]' ' ')"
 AUTOPUSH_A="$(awk '/^### Phase A/{p=1;next} /^### Phase B/{p=0} p' ".agents/skills/auto-push/SKILL.md" | tr -s '[:space:]' ' ')"
 for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A"; do
   label="${pair%%:*}"; body="${pair#*:}"
   assert_contains "$body" "not ready:" "spec-review: /$label names the not ready: line beside its /plan override"
-  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at the routines.md rule"
+  assert_contains "$body" "§ *Crossing the plan handover*" "spec-review: /$label points at /go's rule"
 done
 assert_contains "$YOLO_A" "This override never answers a row whose ID begins \`RV\`" "spec-review: /yolo Step 1 never answers an RV row"
 assert_contains "$YOLO_A" "## HALT — not ready: <ids>" "spec-review: /yolo halts the loop on not ready:"
@@ -1206,7 +1188,7 @@ assert_file_contains .agents/skills/slice/SKILL.md "review stale" "review line (
 # specs/spec-review-trigger.md AC10 (D3): every unattended route passes the flag
 # to the trigger and to /slice, so an unattended spec is always reviewed.
 # /make-it-simpler runs no planner since master #581, so it has no row here.
-for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "routines.md lane runs:$CROSSING"; do
+for pair in "yolo:$YOLO_A" "auto-push:$AUTOPUSH_A" "/go lane runs:$CROSSING"; do
   label="${pair%%:*}"; body="${pair#*:}"
   assert_contains "$body" "slice.py review-trigger --spec specs/<feature>.md --unattended" "review-trigger (AC10): $label passes --unattended to the trigger"
   assert_contains "$body" "\`/slice specs/<feature>.md --unattended\`" "review-trigger (AC10): $label passes --unattended to /slice"
@@ -1369,7 +1351,7 @@ for token in 'run_ledger.py last --branch' \
   assert_file_contains .agents/skills/receive-review/SKILL.md "$token" "run ledger: /receive-review contains '$token'"
 done
 for token in 'run_ledger.py record --branch' '--slice "<n> attempts=<k> <Outcome line>"' \
-             '--result merged' '--result closed' 'routine/fix/' \
+             '--result merged' '--result closed' 'retries an earlier fix' \
              'a final human decision is never overwritten' 'never 0' 'run_ledger.py stats'; do
   assert_file_contains .agents/skills/build/references/run-ledger.md "$token" "run ledger: the reference contains '$token'"
 done
@@ -1506,7 +1488,7 @@ assert_file_not_matches "$BUILD_SKILL" "Tasks are independent when" \
 # specs/aposd-first-build.md AC4 (one-issue): /slice has no --file mode; /build
 # pre-flight makes the one feature upsert; every slice is dispatched.
 # An unattended lane run omits --approve alongside /yolo.
-assert_prose_contains "$BUILD_SKILL" "\`/yolo\` and an unattended lane run (\`<this skill>/../wrap-up-session/references/routines.md\` § *Crossing the plan handover*) omit \`--approve\`" \
+assert_prose_contains "$BUILD_SKILL" "\`/yolo\` and an unattended lane run (\`<this skill>/../go/SKILL.md\` § *Crossing the plan handover*) omit \`--approve\`" \
   "one-issue: pre-flight names an unattended lane run alongside /yolo"
 assert_file_not_matches "$SLICE_SKILL" '--file' \
   "one-issue: slice/SKILL.md has no --file mode"
@@ -2047,21 +2029,15 @@ for token in "facts known" "before" "the push" "CI, conflict-repair and deployme
   assert_contains "$STEP2" "$token" "closure history: § Task register names '$token'"
 done
 
-# --- routine spine: step 5/4 name the receipt, not review passes ------------
-# specs/quality-receipt-closure.md AC13.
-ROUTINES=.agents/skills/wrap-up-session/references/routines.md
-flat_routines="$(flatten "$ROUTINES")"
-assert_contains "$flat_routines" "checks the quality receipt" \
-  "routine spine: routines.md names the quality receipt in place of review passes"
-assert_not_contains "$flat_routines" "review passes, tests, and the pull request" \
-  "routine spine: routines.md no longer names review passes in either spine table"
+# --- the receipt, not review passes (specs/quality-receipt-closure.md AC13) --
 # specs/wrap-up-phases.md AC10: the same ban reaches every lane file and the
 # README's flow line, which described wrap-up as running review passes.
 for lane in .agents/skills/task-registry/lanes/*.md; do
   assert_file_not_matches "$lane" 'wrap-up-session` — review passes' \
     "routine spine: $lane no longer says wrap-up runs review passes"
 done
-for lane in architect fix improve janitor plan workflow; do
+# The sweep lanes' one step, /sweep, runs wrap-up itself (specs/routine-agnostic.md D18).
+for lane in fix improve plan; do
   assert_file_contains ".agents/skills/task-registry/lanes/$lane.md" \
     "\`/wrap-up-session\` — checks the quality receipt, tests" \
     "routine spine: lanes/$lane.md names the quality receipt check"

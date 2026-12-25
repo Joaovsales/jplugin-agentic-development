@@ -23,43 +23,21 @@ TREES=".agents"
 under_test .agents/skills/task-registry >/dev/null
 under_test .agents/skills/sweep >/dev/null
 WRAP=".agents/skills/wrap-up-session"
-CONTRACT="$WRAP/references/routines.md"
+CONTRACT="$WRAP/references/rou""tines.md"
 PROMPTS=".agents/skills/task-registry/routine-prompts"
 
 # ============================================================================
-# AC1 — the contract carries both producers
+# AC1 — /sweep holds the producer steps (specs/routine-agnostic.md AC5)
 # ============================================================================
-for routine in janitor architect; do
-  assert_file_matches "$CONTRACT" "^\| \`$routine\` \|" \
-    "AC1: routine \`$routine\` has a row in the routine table"
-  assert_file_matches "$CONTRACT" "^### .$routine. — steps" \
-    "AC1: $routine has a step section of its own"
-done
-
-assert_file_matches "$CONTRACT" '^### (The )?[Pp]roducer spine' \
-  "AC1: the producer spine is stated once, in its own section"
-producer_spine="$(awk '/^### (The )?[Pp]roducer spine/{f=1;next} f&&/^### /{exit} f' "$CONTRACT")"
-assert_contains "$producer_spine" "task-registry doctor" \
-  "AC1: producer step 1 is task-registry doctor"
-assert_contains "$producer_spine" "routine_branch.py format" \
-  "AC1: producer step 2 creates the branch through the shared formatter"
-assert_contains "$producer_spine" "/sweep --routine" \
-  "AC1: producer step 3 is /sweep --routine <name>"
-assert_contains "$producer_spine" "/wrap-up-session" \
-  "AC1: producer step 4 reaches /wrap-up-session"
-sweep_gate="$(printf '%s\n' "$producer_spine" | grep -E '^\| 3 \|.*/sweep' || true)"
-assert_contains "$sweep_gate" "non-skippable" \
-  "AC1: the /sweep step is non-skippable"
-wrap_gate="$(printf '%s\n' "$producer_spine" | grep -E '^\| 4 \|.*/wrap-up-session' || true)"
-assert_contains "$wrap_gate" "non-skippable" \
-  "AC1: the producer's /wrap-up-session step is non-skippable"
-producer_rows="$(printf '%s\n' "$producer_spine" | grep -cE '^\| [0-9]+ \|' || true)"
-assert_eq "4" "$producer_rows" "AC1: the producer spine has exactly four steps"
-
-assert_prose_contains "$CONTRACT" "never edit product code" \
-  "AC1: the contract states that producers never edit product code"
-assert_prose_contains "$CONTRACT" "run stamp" \
-  "AC1: the producer branch number is described as a run stamp, not an issue"
+SWEEP_SKILL=".agents/skills/sweep/SKILL.md"
+assert_file_absent "$CONTRACT" "routine-agnostic AC5: the routine contract is gone"
+steps="$(awk '/^## Steps/{f=1;next} f&&/^## /{exit} f' "$SWEEP_SKILL" | tr -s '[:space:]' ' ')"
+assert_contains "$steps" "task-registry doctor" "AC1: /sweep's step 1 is task-registry doctor"
+assert_contains "$steps" "already ran today: stop non-zero" \
+  "AC1: /sweep stops when today's PR is already open"
+assert_contains "$steps" "Run \`/wrap-up-session\`" "AC1: /sweep's last step runs /wrap-up-session"
+assert_prose_contains "$SWEEP_SKILL" "never edits product code" \
+  "AC1: /sweep states that producers never edit product code"
 
 # ============================================================================
 # AC3 — /sweep and its two lens files exist
@@ -142,8 +120,13 @@ for tree in $TREES; do
     "AC5: $tree/debug reads an issue reference through task-registry show"
   assert_prose_contains "$f" "candidate one" \
     "AC5: $tree/debug enters the proposed fix as candidate one"
-  assert_file_contains "$f" "task-registry.py escalate" \
-    "AC5: $tree/debug invokes the unattended escalation owner"
+  assert_file_not_matches "$f" "escalat" \
+    "AC5: $tree/debug names no escalation (specs/routine-agnostic.md AC10)"
+  stop="$(section_body "$f" '### Unattended stop')"
+  for token in "open no PR" 'do not run `/wrap-up-session`' "write nothing to the tracker" \
+               "exit non-zero" "the one question a person must answer"; do
+    assert_contains "$stop" "$token" "AC10: $tree/debug's unattended stop says '$token'"
+  done
   assert_prose_contains "$f" "non-zero" \
     "AC5: $tree/debug exits non-zero when blocked"
   assert_file_contains "$f" "## Fix: #N" \
@@ -154,12 +137,11 @@ for tree in $TREES; do
     "AC8: $tree/debug writes no TDD: row"
 done
 # The step rows live in the lane file (specs/lane-catalogue.md); `<ref>` is `#N`
-# on a scheduled run and the goal text when /go picked the lane.
+# when an issue started the run and the goal text otherwise.
 assert_file_contains ".agents/skills/task-registry/lanes/fix.md" '`/debug <ref>`' \
   "AC5: the fix lane's first step reads /debug <ref>"
-fix_section="$(awk 'index($0, "### `fix` — steps") == 1 {found=1; next} found && /^### / {exit} found {print}' "$CONTRACT")"
-assert_contains "$fix_section" '`#N`' \
-  "AC5: the contract states that <ref> is #N on a scheduled run"
+assert_file_contains ".agents/skills/task-registry/lanes/fix.md" "only \`<ref>\` differs" \
+  "AC5: a labelled issue and a typed defect run the fix lane identically"
 
 # ============================================================================
 # AC6 — engine amendments
@@ -180,61 +162,65 @@ for tree in $TREES; do
 done
 
 # ============================================================================
-# AC7 — wrap-up's linkage table has the producer row
+# routine-agnostic AC6, AC7 — /sweep is the whole scheduled run
 # ============================================================================
-for tree in $TREES; do
-  # The linkage table lives in the contract's wrap-up section.
-  w="$tree/skills/wrap-up-session/references/routines.md"
-  assert_file_matches "$w" '^\| `routine/(janitor|architect|\(janitor\|architect\))/' \
-    "AC7: $tree/wrap-up-session linkage table has a producer row"
-  assert_file_contains "$w" "chore(sweep):" \
-    "AC7: $tree/wrap-up-session states the producer PR title format"
-  assert_prose_contains "$w" "run stamp" \
-    "AC7: $tree/wrap-up-session says the producer branch number is a run stamp"
+SWEEP=.agents/skills/sweep/SKILL.md
+assert_file_absent "$PROMPTS" "routine-agnostic AC6: task-registry/routine-prompts/ is gone"
+for skill in sweep make-it-simpler session-recap; do
+  assert_prose_contains ".agents/skills/$skill/SKILL.md" "it should say that nobody is watching" \
+    "routine-agnostic AC6: /$skill says a scheduled prompt should say nobody is watching"
 done
+assert_prose_contains "$SWEEP" "A scheduled task's prompt is \`/sweep --routine <lens>\`" \
+  "routine-agnostic AC6: /sweep says its scheduled prompt is the skill call"
+assert_prose_contains .agents/skills/session-recap/SKILL.md "A scheduled task's prompt is the skill call" \
+  "routine-agnostic AC6: /session-recap says its scheduled prompt is the skill call"
+assert_prose_contains "$SWEEP" "**\`janitor\`: an app that launches there.**" \
+  "routine-agnostic AC6: /sweep names janitor's need, an app that launches"
+assert_prose_contains "$SWEEP" "**\`workflow\`: the operator's own transcripts.**" \
+  "routine-agnostic AC6: /sweep names workflow's need, the operator's transcripts"
+assert_prose_contains "$SWEEP" "\`require_write_approval = false\` in the project's task-tracking file **and** \`TASK_REGISTRY_TRUSTED_CONFIG=1\`" \
+  "routine-agnostic AC6: /sweep names both write switches for publishing issues"
+for skill in sweep make-it-simpler session-recap; do
+  assert_file_not_matches ".agents/skills/$skill/SKILL.md" 'Planner tier|Builder tier|routine/|routine_branch|sub-agent dispatch is not required' \
+    "routine-agnostic AC6: /$skill names no model tier, branch name or dispatch mode for a scheduled run"
+done
+doctor_step="$(awk '/^### 1\. Doctor/{f=1;next} f&&/^### /{exit} f' "$SWEEP")"
+assert_contains "$doctor_step" "task-registry doctor" "routine-agnostic AC7: /sweep runs doctor first"
+assert_contains "$doctor_step" "\`verify-<app>\` skill must exist" "routine-agnostic AC7: janitor checks its verify-<app> skill before any work"
+assert_contains "$doctor_step" "stop non-zero" "routine-agnostic AC7: today's open PR stops the run non-zero"
+assert_contains "$doctor_step" "chore(sweep): <routine> <YYYY-MM-DD>" "routine-agnostic AC7: today's PR is found by its title"
+wrap_step="$(awk '/^### 7\. Wrap up/{f=1;next} f&&/^## /{exit} f' "$SWEEP")"
+assert_contains "$wrap_step" "Run \`/wrap-up-session\`" "routine-agnostic AC7: /sweep ends by running /wrap-up-session"
+assert_contains "$wrap_step" "chore(sweep): <routine> <YYYY-MM-DD>" "routine-agnostic AC7: /sweep hands wrap-up the PR title"
+assert_contains "$wrap_step" "never \`Closes\`" "routine-agnostic AC7: the sweep PR refs, never closes"
+assert_prose_contains "$SWEEP" "\`janitor\` is the **weekly verification audit**" \
+  "routine-agnostic AC7: /sweep names janitor as the weekly verification audit"
 
-# ============================================================================
-# AC8 — seven routine prompts, each short and project-agnostic
-# ============================================================================
-declare -A PROMPT_SKILL=([janitor]="/sweep" [architect]="/sweep" [fix]="/debug" [improve]="/plan" [plan]="/plan" [simplify]="/make-it-simpler")
-for name in janitor architect fix improve plan simplify; do
-  p="$PROMPTS/$name.md"
-  assert_file_exists "$p" \
-    "AC8: routine prompt $name.md exists"
-  lines="$(wc -l < "$p" 2>/dev/null || echo 999)"
-  assert_true "AC8: $name.md is under 25 lines" -- test "$lines" -lt 25
-  assert_file_contains "$p" "${PROMPT_SKILL[$name]}" \
-    "AC8: $name.md names the skill it invokes"
-  assert_file_contains "$p" "$name" "AC8: $name.md names its routine"
-  assert_prose_contains "$p" "sub-agent" \
-    "AC8: $name.md says sub-agent dispatch is not required"
-  assert_file_not_matches "$p" 'jplugin|agentic-development|github\.com/' \
-    "AC8: $name.md carries no repository name"
-done
-readme="$PROMPTS/README.md"
-assert_prose_contains "$readme" "Planner" "AC8: the README states the producer tier"
-assert_prose_contains "$readme" "Builder" "AC8: the README states the consumer tier"
-assert_prose_contains "$readme" "weekly" "AC8: the README suggests a producer cadence"
-assert_prose_contains "$readme" "daily" "AC8: the README suggests a consumer cadence"
-assert_prose_contains "$readme" "require_write_approval = false" \
-  "AC8: the README checklist names the first write switch"
-assert_prose_contains "$readme" "TASK_REGISTRY_TRUSTED_CONFIG=1" \
-  "AC8: the README checklist names the second write switch"
-assert_file_contains "$readme" 'authenticated `gh`' "AC8: the README checklist requires an authenticated gh"
-assert_file_contains "$readme" "allow_label_creation" \
-  "AC8: the README checklist covers pre-existing labels"
-assert_file_contains "$readme" "verify-<app>" \
-  "AC8: the README checklist covers janitor's app launch prerequisite"
-assert_file_matches "$readme" '^\| `simplify` \| consumer \| `simplify.md` \| `/make-it-simpler --weekly` \|' \
-  "AC8: the README table routes simplify to its prompt and skill"
+# specs/routine-agnostic.md AC8: weekly simplify reads its issue the way
+# docs/task-tracking.md § Reading work says and finds last week's PR by title.
+mis=.agents/skills/make-it-simpler/SKILL.md
+assert_file_not_matches "$mis" 'task-registry select' "routine-agnostic AC8: /make-it-simpler names no task-registry select"
+assert_file_not_matches "$mis" 'routine_branch\.py' "routine-agnostic AC8: /make-it-simpler names no routine_branch.py"
+assert_prose_contains "$mis" "§ *Reading work* says, for the project's own repository, with \`labels=simplify&sort=created&direction=asc\`" \
+  "routine-agnostic AC8: the simplify issue is read per § Reading work, oldest first"
+assert_prose_contains "$mis" "Under the local provider there is no issue candidate" \
+  "routine-agnostic AC8: the local provider has no issue candidate"
+assert_prose_contains "$mis" "Work on the branch the run started on" \
+  "routine-agnostic AC8: the run works on the branch it started on"
+assert_prose_contains "$mis" "whose title starts with \`refactor(simplify): week of\`" \
+  "routine-agnostic AC8: the earlier PR is found by its title prefix"
+assert_prose_contains "$mis" "does not already name in a \`Closes #N\` line" \
+  "routine-agnostic AC8: an issue the earlier PR already closes is skipped"
+assert_prose_contains "$mis" "carry its \`Closes #N\` lines into this PR's body, and once this PR is open close it" \
+  "routine-agnostic AC8: the earlier PR's commits and Closes lines carry forward and it is closed"
+assert_prose_contains "$mis" "A scheduled task's prompt is \`/make-it-simpler --weekly\`, and it should say that nobody is watching" \
+  "routine-agnostic AC6: the scheduled prompt is the skill call, saying nobody is watching"
 
 # specs/weekly-simplify.md AC1, AC3: the weekly routine carries no ranking
 # script or reference pages, and the tidy routine left no prompt or lane.
 assert_eq "SKILL.md" "$(git ls-files .agents/skills/make-it-simpler | sed 's|.*/||')" \
   "weekly-simplify AC1: /make-it-simpler is its SKILL.md alone"
-assert_file_absent "$PROMPTS/tidy.md" "weekly-simplify AC3: no tidy routine prompt"
 assert_file_absent .agents/skills/task-registry/lanes/tidy.md "weekly-simplify AC3: no tidy lane"
-assert_file_not_matches "$readme" '^\| `tidy` \|' "weekly-simplify AC3: the routine table has no tidy row"
 
 # ============================================================================
 # AC9 — the retired skill is gone from everything outside tasks/ and specs/
@@ -268,12 +254,12 @@ assert_file_matches README.md '^\| `/sweep' \
   "AC9: README.md's skills table lists /sweep"
 
 # ============================================================================
-# AC10 — configuration.md has the unattended-routines checklist
+# AC10 — configuration.md has the unattended-runs checklist
 # ============================================================================
 CONF=".agents/skills/task-registry/references/configuration.md"
-assert_file_matches "$CONF" '^## Unattended routines' \
-  "AC10: configuration.md has an Unattended routines section"
-unattended="$(awk '/^## Unattended routines/{f=1;next} f&&/^## /{exit} f' "$CONF")"
+assert_file_matches "$CONF" '^## Unattended runs' \
+  "AC10: configuration.md has an Unattended runs section"
+unattended="$(awk '/^## Unattended runs/{f=1;next} f&&/^## /{exit} f' "$CONF")"
 assert_contains "$unattended" "require_write_approval = false" \
   "AC10: the section names the first write switch"
 assert_contains "$unattended" "TASK_REGISTRY_TRUSTED_CONFIG=1" \

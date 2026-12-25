@@ -63,8 +63,7 @@ CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 #: `check` exit code when the body has references a closing keyword does not
 #: reach. Deliberately not 1 (an uncaught exception) and not 2 (argparse's
 #: usage error), so a caller reading the exit code cannot mistake a crash or a
-#: typo'd flag for a finding — the same reasoning as routine_branch.py's
-#: NOT_A_ROUTINE_BRANCH=3.
+#: typo'd flag for a finding.
 ORPHANED_REFERENCES = 3
 
 

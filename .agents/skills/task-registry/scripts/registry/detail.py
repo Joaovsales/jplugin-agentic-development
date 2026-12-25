@@ -12,7 +12,7 @@ record, and renders it. Nothing here writes.
 `Registry` is the exception to that framing and the reason this file is not
 purely a reader. It is the three-field application context -- config, provider,
 selection reason -- that every command threads through, including the writing
-ones (`upsert`, `claim`). It lives here because `show` is its only method and
+ones (`upsert`, `closes`). It lives here because `show` is its only method and
 `reconcile.py`, its previous home, is gone. Splitting the context out from the
 capability is the honest next move; it is deliberately not this cut, which is a
 deletion rather than a rearrangement.

@@ -2,8 +2,6 @@
 implementation_paths:
   - .agents/skills/task-registry/**
   - tests/test-task-registry.sh
-  - tests/test-task-escalation.sh
-  - tests/test-routine-selectors.sh
   - tests/fixtures/task-registry/**
   - docs/task-tracking.md
 ---

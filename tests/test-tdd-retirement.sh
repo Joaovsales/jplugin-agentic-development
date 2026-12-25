@@ -62,9 +62,6 @@ assert_file_contains ".agents/skills/debug/SKILL.md" "- [ ] <criterion" \
 hits="$(grep -rlF 'TDD:' .agents/skills/debug .agents/skills/task-registry/lanes \
         .agents/skills/task-registry/routine-prompts 2>/dev/null || true)"
 assert_eq "" "$hits" "Writers: no lane, routine prompt or /debug names a TDD: row"
-for f in .agents/skills/task-registry/routine-prompts/fix.md; do
-  assert_file_contains "$f" "/tdd" "Writers: $f says the fix runs through /tdd"
-done
 
 # ── The escape hatch is nowhere ──────────────────────────────────────────────
 # .claude/worktrees/ holds other checkouts (git-excluded, frozen at older

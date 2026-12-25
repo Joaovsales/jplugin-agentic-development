@@ -15,13 +15,10 @@ reference, preserves provider metadata, annotates incomplete reads and unknown
 dependencies, and returns the normalized task directly
 (`.agents/skills/task-registry/scripts/registry/reconcile.py:161-165`).
 
-Callers reach for the seam, never the rendered output. Routine selection reads
-labels and configuration through `select_routine`
-(`.agents/skills/task-registry/scripts/registry/routines.py`) rather than parsing
-a report, and the `selectors` command checks the tracker's vocabulary through the
-`known_labels()` provider method rather than scraping `doctor`. The original
-example was the issue router, which has since been deleted; the seam it consumed
-is unchanged, which is the point — the pattern survives its first consumer.
+Callers reach for the seam, never the rendered output. The original examples —
+the issue router, then routine selection — have both since been deleted; the
+seam they consumed is unchanged, which is the point — the pattern survives its
+consumers.
 
 Use the CLI summary for humans and semantic inspection; use the structured operation
 for policy. This keeps provider selection and failure degradation inside the module

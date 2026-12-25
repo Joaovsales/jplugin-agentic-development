@@ -138,24 +138,6 @@ except ProviderError as exc:
     print("foreign=" + str(exc))
 clean = provider._to_task({"number": 1, "title": "clean", "state": "open", "html_url": ""})
 
-
-def pull(state):
-    return {"event": "cross-referenced", "source": {"type": "issue", "issue": {
-        "number": 9, "state": state, "body": "", "pull_request": {"merged_at": None},
-        "repository_url": "https://api.github.com/repos/owner/repo"}}}
-
-
-def linked(events):
-    provider._json = lambda command, input=None: events
-    task = provider._to_task({"number": 2, "title": "linked", "state": "open",
-                              "html_url": "https://github.com/owner/repo/issues/2"})
-    return (provider.linked_pr_state(task) or {}).get("unresolved_linked_pr", "unknown")
-
-
-print("clean-pr=" + linked([]))
-print("open-pr=" + linked([pull("open")]))
-print("unread-pr=" + linked([pull(None)]))
-print("plain-read=" + clean.extra.get("unresolved_linked_pr", "unset"))
 print("identity=" + clean.extra.get("registry_identity", "stable"))
 EOF
 )"
@@ -163,14 +145,6 @@ assert_contains "$github_reference_out" "own=42" \
   "GitHub: canonical URLs for the configured repository resolve"
 assert_contains "$github_reference_out" "foreign=github: issue URL belongs to other/repo, not owner/repo" \
   "GitHub: a foreign repository URL is refused instead of retargeted"
-assert_contains "$github_reference_out" "clean-pr=false" \
-  "GitHub: an empty timeline explicitly attests no unresolved PR"
-assert_contains "$github_reference_out" "open-pr=true" \
-  "GitHub: an open cross-referencing PR is reported as unresolved"
-assert_contains "$github_reference_out" "unread-pr=true" \
-  "GitHub: a cross-referencing PR whose state is missing counts as unresolved"
-assert_contains "$github_reference_out" "plain-read=unset" \
-  "GitHub: a plain read carries no linked-PR state -- only select's read looks it up"
 assert_contains "$github_reference_out" "identity=provisional-title-slug" \
   "GitHub: an unmanaged issue exposes its provisional identity"
 fi
@@ -315,7 +289,7 @@ published_ref_out="$(cd "$F_PUBLISHED_REF" && "$PY" - <<'EOF'
 from registry.config import load_config
 from registry.model import Task
 from registry.providers.base import ProviderStatus, WriteGate
-from registry.upsert import upsert_task, upsert_task_result
+from registry.upsert import upsert_task
 
 class FakeGithub:
     name = "github"
@@ -350,15 +324,13 @@ provider = FakeGithub(config)
 registry = type("Registry", (), {"config": config, "provider": provider})()
 task = Task(id="recipe.morph-live-grid", title="Morph live grid recipe")
 
-first_result = upsert_task_result(registry, task, apply=True)
-first_lines, first_code = first_result.lines, first_result.code
+first_lines, first_code = upsert_task(registry, task, apply=True)
 provider.gate.approved = True
 second_lines, second_code = upsert_task(registry, task, apply=True)
 index = open("tasks/todo.md", encoding="utf-8").read()
 print("first-code=" + str(first_code))
 print("first-output=" + " | ".join(first_lines))
-print("first-result-ref=" + first_result.reference_summary())
-print("first-readback-ref=" + first_result.readback.external.display())
+print("first-index-ref=" + str("([#42](https://github.com/fixture-owner/fixture-repo/issues/42))" in open("tasks/todo.md", encoding="utf-8").read()))
 print("second-code=" + str(second_code))
 print("second-output=" + " | ".join(second_lines))
 print("fetched=" + ",".join(ref.display() for ref in provider.fetched))
@@ -373,10 +345,8 @@ assert_contains "$published_ref_out" "first-code=0" \
   "Upsert reference preservation: approval-gated fallback succeeds"
 assert_contains "$published_ref_out" "local-pending" \
   "Upsert reference preservation: first run uses the local-pending destination"
-assert_contains "$published_ref_out" "first-result-ref=recipe.morph-live-grid (publication pending)" \
-  "AC7: structured fallback truthfully identifies pending publication"
-assert_contains "$published_ref_out" "first-readback-ref=github:42" \
-  "AC7: structured fallback retains the published reference after local readback"
+assert_contains "$published_ref_out" "first-index-ref=True" \
+  "AC7: the pending fallback keeps the published reference in the index"
 assert_contains "$published_ref_out" "index-has-github=True" \
   "Upsert reference preservation: fallback keeps the original GitHub link"
 assert_contains "$published_ref_out" "index-has-local=False" \

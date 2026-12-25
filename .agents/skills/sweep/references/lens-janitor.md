@@ -17,7 +17,7 @@ reproduction this run actually executed.
    its live pass drives every mapped feature under the `/verify-evidence --scope e2e`
    rules. When invoked from `/sweep` its ship-or-stop step defers to the caller:
    the sweep owns the PR, so
-   verification map corrections it proved are carried on the sweep branch and
+   verification map corrections it proved are carried in the sweep's PR and
    nothing else is committed by the engine.
 3. **Product regressions** the full pass reports are candidates. Features the
    pass could not reach — app failed to launch, fixture absent, credentials

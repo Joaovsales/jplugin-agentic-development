@@ -8,15 +8,22 @@ implementation_paths:
   - .agents/skills/task-registry/SKILL.md
   - .agents/skills/task-registry/templates/task-tracking.md
   - .agents/skills/go/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - tests/test-lane-catalogue.sh
   - tests/test-go-lanes.sh
-  - tests/test-routines-contract.sh
-  - tests/test-routine-selectors.sh
   - tasks/concepts.md
 ---
 
 # The lane catalogue — one definition per lane, read by both routers
+
+> **The tree today** (after specs/routine-agnostic.md). There is one router,
+> `/go`. A lane's frontmatter is two required keys, `cues:` and `ends:`; the
+> `routine:` and `selects:` keys are refused by name, and the old selector labels
+> are cues (`fix`: `bug`, `tech-debt`; `improve`: `enhancement`,
+> `documentation`; `plan`: `design-decision`; `simplify`: `simplify`). The
+> catalogue has no routine, producer, selector or chain views, no
+> `[routines.skills]` override exists, and `janitor`, `architect` and `workflow`
+> carry cues and the one step `/sweep --routine <lens>`, which runs wrap-up
+> itself. The text below is the design as first built.
 
 > Supersedes the *No `[lanes.skills]` configuration section* decision in
 > `specs/go-front-door.md` and the `TODO(shortcut):` it left in

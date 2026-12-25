@@ -280,8 +280,7 @@ keeps its existing path.
 For a practical obstacle, return a **structured blocked outcome** containing the
 exact failing command or walkthrough step, retained evidence (or why none is
 available), and whether reproduction was already confirmed. The caller owns the
-policy response. `/verify-evidence` must not invoke `task-registry escalate`; this avoids
-two reports for one failure. A completed check that finds a defect is a failed
+policy response, so one failure is reported once. A completed check that finds a defect is a failed
 verification and returns through the existing debug/build repair loop.
 
 - **Step fails**: STOP, report exact step + evidence, hand back to `/build` or `/debug`

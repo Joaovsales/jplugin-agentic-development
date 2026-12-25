@@ -153,7 +153,7 @@ assert_eq "$(printf '%s\n' '## Bookkeeping' '## Reconcile' '## Gate' '## Ship' '
   "Budget: /wrap-up-session has exactly the five phase headings, in order"
 assert_eq "" "$(tr -d '\r' < "$WRAP" | unfenced | grep -nE '^#{2,4} Step ' || true)" \
   "Budget: /wrap-up-session has no numbered step heading"
-for ref in spec-reconcile closure-actions routines; do
+for ref in spec-reconcile closure-actions unattended; do
   assert_file_contains "$WRAP" "references/$ref.md" \
     "Budget: /wrap-up-session links references/$ref.md"
 done

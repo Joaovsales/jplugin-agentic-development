@@ -128,13 +128,12 @@ assert_not_contains "$(grep -- '--method POST' "$F_GH/gh-reg.log")" "brand-new-l
 
 # A listing is complete when GitHub advertises no next page, not when a count is
 # reached: exactly 500 issues is a whole repository, read in five requests with
-# no sixth. A page that fails mid-listing leaves the pool partial, and `select`
-# refuses rather than claim from it.
+# no sixth. A page that fails mid-listing leaves the listing partial, and `show`
+# refuses rather than answer "no such task" from it.
 F_PAGE="$(registry_project)"
 write_index "$F_PAGE"
 write_github_config "$F_PAGE"
 install_gh_mock "$F_PAGE"
-add_labels "$F_PAGE" in-progress needs-investigation
 "$PY" - "$F_PAGE/ghdata/issues.json" <<'PY'
 import io, json, sys
 issues = [
@@ -147,25 +146,26 @@ issues = [
 io.open(sys.argv[1], "w", encoding="utf-8", newline="\n").write(json.dumps(issues))
 PY
 page_out="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
-  GH_MOCK_LOG="$F_PAGE/gh.log" GH_MOCK_FAIL_ISSUE_PAGE=4 reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_code=$?
+  GH_MOCK_LOG="$F_PAGE/gh.log" GH_MOCK_FAIL_ISSUE_PAGE=4 reg show page.absent --repo "$F_PAGE" 2>&1)"; page_code=$?
 assert_eq "1" "$page_code" \
-  "GitHub (AC5): a listing cut short by a failing page makes select refuse"
-assert_contains "$page_out" "could not complete the issue listing" \
+  "GitHub (AC5): a listing cut short by a failing page makes show refuse"
+assert_contains "$page_out" "the provider read failed" \
   "GitHub (AC5): the refusal says the listing was not completed"
 assert_contains "$(cat "$F_PAGE/gh.log")" "issues?state=all&per_page=100&page=1" \
   "GitHub (AC5): the issue list is paged from page 1, 100 per page"
 assert_not_contains "$(cat "$F_PAGE/gh.log")" "page=5" \
   "GitHub (AC5): the read stops at the failing page instead of paging past it"
 page_whole="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
-  GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_whole_code=$?
-assert_eq "0" "$page_whole_code" "GitHub (AC5): exactly 500 issues is a whole repository and select succeeds"
-assert_contains "$page_whole" "candidate:     none" "GitHub (AC5): the whole 500-issue listing is read and answered"
+  GH_MOCK_LOG="$F_PAGE/gh-whole.log" reg show page.absent --repo "$F_PAGE" 2>&1)"; page_whole_code=$?
+assert_eq "1" "$page_whole_code" "GitHub (AC5): exactly 500 issues is a whole repository, so show answers not found"
+assert_contains "$page_whole" "no task with reference 'page.absent'" "GitHub (AC5): the whole 500-issue listing is read and answered"
+assert_not_contains "$page_whole" "the provider read failed" "GitHub (AC5): the whole listing is not reported partial"
 assert_contains "$(cat "$F_PAGE/gh-whole.log")" "per_page=100&page=5" \
   "GitHub (AC5): the fifth and last page is read"
 assert_not_contains "$(cat "$F_PAGE/gh-whole.log")" "page=6" \
   "GitHub (AC5): a full last page with no next link ends the listing without another read"
 page_fifth="$(cd "$F_PAGE" && PATH="$F_PAGE/bin:$PATH" GH_MOCK_DIR="$F_PAGE/ghdata" \
-  GH_MOCK_LOG="$F_PAGE/gh-fifth.log" GH_MOCK_FAIL_ISSUE_PAGE=5 reg select --routine fix --repo "$F_PAGE" 2>&1)"; page_fifth_code=$?
+  GH_MOCK_LOG="$F_PAGE/gh-fifth.log" GH_MOCK_FAIL_ISSUE_PAGE=5 reg show page.absent --repo "$F_PAGE" 2>&1)"; page_fifth_code=$?
 assert_eq "1" "$page_fifth_code" "GitHub (AC5): a failing fifth page of the exact-500 listing is refused, not skipped"
 
 F_LBL="$(registry_project)"
@@ -570,32 +570,6 @@ out="$(treg "$T" upsert render.dither-strategy --title "Dither decided" --apply 
 assert_contains "$out" "updated render.dither-strategy (external); no index row (the tracker is the index)" \
   "tracker (AC1): updating an existing issue reports no index row"
 assert_file_absent "$T/tasks/todo.md" "tracker (AC1): updating an existing issue never recreates tasks/todo.md"
-
-# The escalation path (preserve_existing) publishes a pending record and removes it too.
-E="$(tracker_fixture true)"
-treg "$E" upsert esc.pending --title "Escalated later" --summary "Held body." --apply >/dev/null 2>&1
-assert_file_exists "$E/tasks/details/esc.pending.md" "tracker (AC7): the escalation fixture starts pending"
-esc="$(cd "$E" && PATH="$E/bin:$PATH" GH_MOCK_DIR="$E/ghdata" GH_MOCK_LOG="$E/gh.log" "$PY" - <<'PYEOF'
-from registry.config import FILE_INDEX, TRACKER_INDEX, load_config
-from registry.detail import Registry
-from registry.model import Task
-from registry.providers import build_provider
-from registry.providers.base import WriteGate
-from registry import upsert
-
-config = load_config(".")
-provider = build_provider("github", config, WriteGate(apply=True, require_approval=True, approved=True))
-result = upsert.upsert_task_result(Registry(config, provider, index_owner=TRACKER_INDEX),
-                                   Task(id="esc.pending", title="Escalated later"), apply=True)
-print("disposition=" + str(result.disposition), "code=" + str(result.code))
-print("\n".join(result.lines))
-PYEOF
-)"
-assert_contains "$esc" "disposition=external code=0" "tracker (AC7): the escalation path publishes the pending record"
-assert_contains "$esc" "removed its pending record tasks/details/esc.pending.md" \
-  "tracker (AC7): the escalation path removes the published task's pending record"
-assert_file_absent "$E/tasks/details/esc.pending.md" "tracker (AC7): no escalated task is both published and pending"
-assert_file_contains "$E/gh.log" "Held body." "tracker (AC7): the escalated issue keeps the pending record's body"
 
 # D1: an auto-detected GitHub provider keeps the file index and its rows.
 A="$(registry_repo)"

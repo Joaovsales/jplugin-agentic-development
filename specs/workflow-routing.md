@@ -7,10 +7,17 @@ implementation_paths:
   - CLAUDE.md
   - tests/test-task-registry.sh
   - tests/test-routine-*.sh
-  - tests/test-routines-contract.sh
 ---
 
 # Shrinking the task registry
+
+> **The tree today** (after specs/routine-agnostic.md). The `workflow`,
+> `select`, `selectors` and `claim` commands, `registry/routines.py` and the
+> `[routines]`, `[routines.selectors]` and `[routines.skills]` sections are
+> gone. `/go #N` reads the issue with `task-registry show` and matches its
+> labels against the lanes' `cues:` before its title and body; the harness's own
+> issue trigger decides when that runs. The design below is the history of how
+> the registry got there.
 
 > **v2.** v1 proposed replacing the registry with a new `workflow` skill. Two
 > independently dispatched reviews rejected it. The rejection was correct and its

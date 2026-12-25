@@ -17,16 +17,16 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
-CONTRACT=".agents/skills/wrap-up-session/references/routines.md"
+CONTRACT=".agents/skills/wrap-up-session/references/unattended.md"
 
 for tree in .agents; do
   skill="$tree/skills/wrap-up-session/SKILL.md"
 
   # --- the step list's one home: the PR body -------------------------------
   step2="$(awk '/^### Task register/{f=1;next} f&&/^##/{exit} f' "$skill")"
-  # The rule itself lives in the contract's wrap-up section; the skill points at it.
-  rows="$(awk '/^### Step-ledger rows/{f=1;next} f&&/^##/{exit} f' "$CONTRACT")"
-  assert_contains "$step2" "Step-ledger rows" \
+  # The rule itself lives in references/unattended.md; the skill points at it.
+  rows="$(awk '/^## Step ledger/{f=1;next} f&&/^## /{exit} f' "$CONTRACT" | tr -s '[:space:]' ' ')"
+  assert_contains "$step2" "Step ledger" \
     "AC9: $tree § Task register points at the contract's step-ledger rule"
   assert_contains "$rows" "step list into the PR body" \
     "AC9: $tree Step 2 writes the routine's step list into the PR body"
@@ -51,12 +51,11 @@ for tree in .agents; do
   assert_prose_contains "$CONTRACT" "never deleted" \
     "AC9: $tree forbids deleting a skipped row"
 
-  # --- the ledger is visible in the report the session ends on ---------------
+  # --- the ledger lives in the PR body; the report has no Routine line --------
+  # specs/routine-agnostic.md D19: wrap-up reads no branch, so it has no routine to name.
   done_report="$(awk '/^## Done/{f=1} f&&/^## Claude Code Enhancements/{exit} f' "$skill")"
-  assert_contains "$done_report" "Routine:" \
-    "AC9: $tree the Done report carries a Routine line"
-  assert_contains "$done_report" "skipped" \
-    "AC9: $tree the Done report names the skipped-step count"
+  assert_not_contains "$done_report" "- Routine:" \
+    "routine-agnostic D19: $tree the Done report carries no Routine line"
 done
 
 # --- the contract is the other half of the convention ------------------------
@@ -64,7 +63,7 @@ assert_file_matches "$CONTRACT" '^## Step ledger' \
   "AC9: the contract has a Step ledger section the skill can cite"
 assert_prose_contains "$CONTRACT" "keeps its row" \
   "AC9: the contract states a step that could not run keeps its row"
-assert_prose_contains "$CONTRACT" 'that list into the PR body, always' \
+assert_prose_contains "$CONTRACT" 'one row per mandatory step, and nowhere else' \
   "AC9: the contract names the PR body as the step list's home"
 # specs/wrap-up-check-in-recap.md AC2: wrap-up writes no session file any more.
 for f in "$CONTRACT" ".agents/skills/wrap-up-session/SKILL.md"; do

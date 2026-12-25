@@ -20,7 +20,6 @@ implementation_paths:
   - tests/test-living-spec-reconciliation.sh
   - tests/test-routine-wrapup.sh
   - tests/test-routine-step-ledger.sh
-  - tests/test-routine-escalation-handoff.sh
   - tests/test-sweep-routines.sh
   - tests/test-skill-invocation-chain.sh
   - tests/test-review-context.sh

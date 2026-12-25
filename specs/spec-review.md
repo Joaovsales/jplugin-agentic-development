@@ -6,7 +6,6 @@ implementation_paths:
   - .agents/skills/system-design-planning/SKILL.md
   - .agents/skills/yolo/SKILL.md
   - .agents/skills/auto-push/SKILL.md
-  - .agents/skills/wrap-up-session/references/routines.md
   - .agents/skills/wrap-up-session/scripts/spec-reconcile.py
   - README.md
   - THIRD_PARTY_NOTICES.md

@@ -1,22 +1,25 @@
-# Checkpoint — 2026-12-23T15:30:20Z
+# Checkpoint — 2026-12-23T20:27:03Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
 ## Git
-- Branch: claude/project-thread-6w2ag5
+- Branch: claude/project-thread-3md8ny
 
 ```
- M tasks/plans/standing-approval.md
+(working tree clean)
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
-(none)
+(no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)
 
 ## Active Plan
-(unknown: slice: a shallow clone cannot date its plan files, so the active plan is unknown: run `git fetch --unshallow`, or name the spec with --spec)
+- tasks/plans/routine-agnostic.md
+- [ ] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
+- [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
+- [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
 
 ## Active Spec
-(none discovered)
+- specs/routine-agnostic.md
 
 ## How to Resume
 1. Read this file, `tasks/todo.md` and the active plan file

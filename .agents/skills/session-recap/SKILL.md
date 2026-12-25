@@ -26,7 +26,9 @@ at most three recommendations for the harness. The contract is
   `~/.pi/agent/sessions` for Pi (the same reader reads all three).
 - `--harness` is a checkout of the harness the analysis reads.
 
-Every argument comes from the scheduled task that runs the skill. There is no
+A scheduled task's prompt is the skill call below, and it should say that
+nobody is watching; the harness decides when and how it runs. Every argument
+comes from the scheduled task that runs the skill. There is no
 default for any of them: the data repository, the source and the zone belong to
 the operator, never to the skill.
 

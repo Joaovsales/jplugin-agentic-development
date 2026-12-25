@@ -52,46 +52,43 @@ PY
 # 1. AC1 — the shipped catalogue, read through its views
 # ============================================================================
 printf '\n-- shipped catalogue --\n'
-views="$("$PY" - <<'PY'
+views="$("$PY" - <<'PY' | tr -d '\r'
 from registry.lanes import catalogue
 c = catalogue()
 print("names:", ",".join(c.names))
-print("routines:", ",".join(c.routines))
-print("producers:", ",".join(c.producers))
-for name in sorted(c.selectors):
-    print(f"selects {name}: {','.join(c.selectors[name])}")
-for name in sorted(c.chains):
-    print(f"chain {name}: {' -> '.join(c.chains[name])}")
-print("interactive:", ",".join(lane.name for lane in c.interactive))
+for name in c.names:
+    print(f"chain {name}: {' -> '.join(c.lane(name).chain)}")
+    print(f"cues {name}: {c.lane(name).cues}")
 print("investigate-chain:", "|".join(c.lane("investigate").chain) or "none")
 print("fix-ends:", c.lane("fix").ends)
 print("fix-first-step:", c.lane("fix").steps[0])
 print("babysit-chain:", " -> ".join(c.lane("babysit").chain))
-print("janitor-chain:", " -> ".join(c.lane("janitor").chain))
 print("none-chain:", " -> ".join(c.lane("none").chain))
+print("attrs:", ",".join(sorted(a for a in vars(c.lane("fix")))))
 PY
 )"
 assert_contains "$views" "names: architect,babysit,fix,improve,investigate,janitor,none,perf,plan,refactor,simplify,workflow" \
   "AC1: the catalogue carries the twelve lanes, alphabetical"
-assert_contains "$views" "routines: architect,fix,improve,janitor,plan,simplify,workflow" \
-  "AC1: routines are the seven lanes with routine: set"
-assert_contains "$views" "producers: architect,janitor,workflow" \
-  "AC1: producers are the three routine: producer lanes"
-assert_contains "$views" "selects fix: bug,tech-debt" "AC1: fix selects bug and tech-debt"
-assert_contains "$views" "selects improve: enhancement,documentation" \
-  "AC1: improve selects enhancement and documentation"
-assert_contains "$views" "selects plan: design-decision" "AC1: plan selects design-decision"
+assert_contains "$views" "attrs: chain,cues,ends,name,reply,steps" \
+  "AC3: a lane is its cues, ends, steps, chain and reply -- no routine or selects field"
 assert_contains "$views" "chain fix: /debug -> /quality-gate -> /wrap-up-session" \
   "AC1: fix's chain"
 assert_contains "$views" "chain improve: /plan -> /build -> /quality-gate -> /wrap-up-session" \
   "AC1: improve's chain"
 assert_contains "$views" "chain plan: /plan -> /wrap-up-session" "AC1: plan's chain"
-assert_not_contains "$views" "chain janitor" \
-  "AC1: chains covers consumers only — the domain [routines.skills] has"
-assert_contains "$views" "janitor-chain: /sweep -> /wrap-up-session" \
-  "AC1: a producer's chain is read from its lane"
-assert_contains "$views" "interactive: babysit,fix,improve,investigate,none,perf,plan,refactor,simplify" \
-  "AC1: interactive lanes are those with cues, alphabetical"
+# The old selector labels are cues now (specs/routine-agnostic.md D12).
+assert_contains "$views" "cues fix: bug, tech-debt," "AC3: fix's cues carry bug and tech-debt"
+assert_contains "$views" "cues improve: enhancement, documentation," "AC3: improve's cues carry enhancement and documentation"
+assert_contains "$views" "cues plan: design-decision," "AC3: plan's cues carry design-decision"
+assert_contains "$views" "cues simplify: simplify," "AC3: simplify's cues carry the simplify label"
+# The three sweep lanes: cues of their own and one step, /sweep, which wraps up itself (D7, D18).
+assert_contains "$views" "cues janitor: sweep for bugs, verify every feature" "AC3: janitor's cues"
+assert_contains "$views" "cues architect: audit the design, find design debt" "AC3: architect's cues"
+assert_contains "$views" "cues workflow: audit how the agents worked" "AC3: workflow's cues"
+for lens in janitor architect workflow; do
+  assert_contains "$views" "chain $lens: /sweep"$'\n' "AC3: $lens's chain is /sweep alone"
+  assert_file_contains "$LANES_DIR/$lens.md" "\`/sweep --routine $lens\`" "AC3: $lens's one step is /sweep --routine $lens"
+done
 assert_contains "$views" "investigate-chain: none" \
   "AC1: investigate has no chain — its /how, /why and /checkpoint steps are optional"
 assert_contains "$views" "fix-ends: ready PR" "AC1: ends is read verbatim"
@@ -101,28 +98,15 @@ assert_contains "$views" "babysit-chain: /receive-review -> /debug -> /plan -> /
   "AC1: babysit's two branches are two skill steps, so the chain is linear"
 assert_contains "$views" "none-chain: /grilling" "AC1: none routes to /grilling"
 
-# --- AC1: config.py resolves its four names from the catalogue, lazily --------
+# --- AC1: importing config reads no lane file ---------------------------------
 lazy="$("$PY" - <<'PY'
 import registry.config as config
 from registry import lanes
 print("after-import:", lanes.catalogue.cache_info().currsize)
-print("contract:", ",".join(config.CONTRACT_ROUTINES))
-print("producers:", ",".join(config.PRODUCER_ROUTINES))
-print("selectors:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_SELECTORS.items())))
-print("skills:", ";".join(f"{k}={','.join(v)}" for k, v in sorted(config.DEFAULT_ROUTINE_SKILLS.items())))
-print("after-access:", lanes.catalogue.cache_info().currsize)
 PY
 )"
 assert_contains "$lazy" "after-import: 0" \
   "AC1: importing registry.config reads no lane file"
-assert_contains "$lazy" "contract: architect,fix,improve,janitor,plan,simplify,workflow" \
-  "AC1: CONTRACT_ROUTINES is the catalogue's routines view, one order everywhere"
-assert_contains "$lazy" "producers: architect,janitor,workflow" "AC1: PRODUCER_ROUTINES from the catalogue"
-assert_contains "$lazy" "selectors: fix=bug,tech-debt;improve=enhancement,documentation;plan=design-decision;simplify=simplify" \
-  "AC1: DEFAULT_SELECTORS from the catalogue"
-assert_contains "$lazy" "skills: fix=/debug,/quality-gate,/wrap-up-session;improve=/plan,/build,/quality-gate,/wrap-up-session;plan=/plan,/wrap-up-session;simplify=/make-it-simpler,/quality-gate,/wrap-up-session" \
-  "AC1: DEFAULT_ROUTINE_SKILLS from the catalogue"
-assert_contains "$lazy" "after-access: 1" "AC1: the catalogue is read once, on first access"
 
 config_py="$SCRIPTS/registry/config.py"
 for literal in '"/debug"' '"/quality-gate"' '"janitor"' '"architect"' '"tidy"' '"workflow"' '("plan", "fix"'; do
@@ -147,23 +131,21 @@ from registry.lanes import load_catalogue
 lane = load_catalogue(sys.argv[1]).lane("alpha")
 print("chain:", " ".join(lane.chain))
 print("steps:", len(lane.steps))
-print("routine:", lane.routine)
 print("reply:", lane.reply.strip())
 PY
 )"
 assert_contains "$grammar" "chain: /first /wrap-up-session" \
   "AC2: the chain is the head skill of each step; prose and optional steps are not in it"
 assert_contains "$grammar" "steps: 4" "AC2: every numbered line is a step, optional or not"
-assert_contains "$grammar" "routine: None" "AC2: a lane without routine: is interactive-only"
 assert_contains "$grammar" "reply: What to say." "AC2: the Reply section is read"
 
 printf '\n-- refusals --\n'
-r="$(fixture_dir)"; write_lane "$r" "Bad_Name" "ends: x" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "Bad_Name" "$(printf 'ends: x\ncues: x')" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
 assert_contains "$(refusal_of "$r")" "Bad_Name" "AC2: a stem outside [a-z][a-z-]* is refused by file"
 
-r="$(fixture_dir)"; write_lane "$r" "beta" "$(printf 'ends: x\nselcts: bug')" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "beta" "$(printf 'ends: x\ncues: x\nselcts: bug')" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
 out="$(refusal_of "$r")"
@@ -171,61 +153,47 @@ assert_contains "$out" "REFUSED:" "AC2: an unknown frontmatter key is refused, n
 assert_contains "$out" "selcts" "AC2: the refusal names the unknown key"
 assert_contains "$out" "beta.md" "AC2: the refusal names the file"
 
-r="$(fixture_dir)"; write_lane "$r" "gamma" "$(printf 'ends: x\nselects: bug')" <<'EOF'
+# The retired routine keys are refused by name (specs/routine-agnostic.md AC3).
+for key in "routine: consumer" "routine: producer" "selects: bug"; do
+  r="$(fixture_dir)"; write_lane "$r" "gamma" "$(printf 'ends: x\ncues: x\n%s' "$key")" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
-assert_contains "$(refusal_of "$r")" "selects" "AC2: selects without routine: consumer is refused"
+  out="$(refusal_of "$r")"
+  assert_contains "$out" "\`${key%%:*}:\` is retired" "AC3: a lane carrying '$key' is refused by name"
+  assert_contains "$out" "gamma.md" "AC3: the retired-key refusal names the file"
+done
 
-r="$(fixture_dir)"; write_lane "$r" "delta" "$(printf 'ends: x\nroutine: producer\nselects: bug')" <<'EOF'
-1. `/wrap-up-session` — x
-EOF
-assert_contains "$(refusal_of "$r")" "selects" "AC2: selects on a producer is refused"
-
-r="$(fixture_dir)"; write_lane "$r" "epsilon" "$(printf 'ends: x\nroutine: consumer\ndeferred: not yet')" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "epsilon" "$(printf 'ends: x\ncues: x\ndeferred: not yet')" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
 assert_contains "$(refusal_of "$r")" "unknown frontmatter line" "AC2: the retired deferred: key is refused as unknown"
-
-r="$(fixture_dir)"; write_lane "$r" "zeta" "$(printf 'ends: x\nroutine: consumer')" <<'EOF'
-1. `/build` — x
-2. `/wrap-up-session` — y
-3. `/extra` — after the gate
-EOF
-out="$(refusal_of "$r")"
-assert_contains "$out" "/wrap-up-session" "AC2: a routine chain not ending at /wrap-up-session is refused"
-assert_contains "$out" "zeta.md" "AC2: the terminal refusal names the file"
 
 r="$(fixture_dir)"; write_lane "$r" "eta" "$(printf 'ends: x\ncues: eta')" <<'EOF'
 1. `/build` — x
 2. `/extra` — no gate needed
 EOF
 assert_eq "LOADED" "$(refusal_of "$r")" \
-  "AC2: an interactive-only lane carries no terminal rule"
+  "AC2: a chain need not end at /wrap-up-session -- the skill that ends the work owns it"
 
-r="$(fixture_dir)"; write_lane "$r" "theta" "ends: x" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "theta" "$(printf 'ends: x\ncues: x')" <<'EOF'
 1. `/build` — x
 3. `/wrap-up-session` — a gap before me
 EOF
 assert_contains "$(refusal_of "$r")" "theta.md" "AC2: a step gap is refused by file"
 
-r="$(fixture_dir)"; write_lane "$r" "iota" "ends: x" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "iota" "$(printf 'ends: x\ncues: x')" <<'EOF'
 1. `/build` — x
 - [ ] TDD: a checkbox row /build would dispatch
 2. `/wrap-up-session` — y
 EOF
 assert_contains "$(refusal_of "$r")" "iota.md" "AC2: a checkbox row is refused by file"
 
-r="$(fixture_dir)"; write_lane "$r" "kappa" "" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "kappa" "cues: kappa" <<'EOF'
 1. `/wrap-up-session` — x
 EOF
-assert_contains "$(refusal_of "$r")" "ends" "AC2: a lane without ends: is refused"
+assert_contains "$(refusal_of "$r")" "\`ends:\` is required" "AC3: a lane without ends: is refused"
 
-r="$(fixture_dir)"; write_lane "$r" "lambda" "$(printf 'ends: x\nroutine: sometimes')" <<'EOF'
-1. `/wrap-up-session` — x
-EOF
-assert_contains "$(refusal_of "$r")" "sometimes" "AC2: routine: outside consumer|producer is refused by value"
-
-r="$(fixture_dir)"; write_lane "$r" "mu" "ends: x" <<'EOF'
+r="$(fixture_dir)"; write_lane "$r" "mu" "$(printf 'ends: x\ncues: x')" <<'EOF'
 No numbered steps at all.
 EOF
 assert_contains "$(refusal_of "$r")" "mu.md" "AC2: a lane with no steps is refused by file"
@@ -234,8 +202,8 @@ r="$(fixture_dir)"; write_lane "$r" "nu" "ends: x" <<'EOF'
 1. `/build` — x
 EOF
 out="$(refusal_of "$r")"
-assert_contains "$out" "cues" "AC2: a lane with neither routine: nor cues: is refused — no router reaches it"
-assert_contains "$out" "nu.md" "AC2: the ghost-lane refusal names the file"
+assert_contains "$out" "\`cues:\` is required" "AC3: a lane without cues: is refused — no router reaches it"
+assert_contains "$out" "nu.md" "AC3: the missing-cues refusal names the file"
 
 r="$(fixture_dir)"; write_lane "$r" "xi" "$(printf 'ends: x\ncues: xi')" <<'EOF'
 1. `/build` — a long step that an editor
@@ -310,23 +278,6 @@ assert_file_not_matches "$LANES_DIR/investigate.md" '/wrap-up-session' \
   "AC3: investigate never names /wrap-up-session"
 
 # ============================================================================
-# 4. AC6 — the template's [routines.skills] block equals the catalogue
-# ============================================================================
-printf '\n-- template pin --\n'
-template=".agents/skills/task-registry/templates/task-tracking.md"
-template_chains="$(awk '/^\[routines.skills\]/{f=1;next} f&&/^\[/{exit} f&&/^[a-z]+ *=/' "$template" \
-  | sed -E 's/ *= */=/; s/, */,/g' | sort | paste -sd';' -)"
-catalogue_chains="$("$PY" - <<'PY'
-from registry.lanes import catalogue
-print(";".join(f"{k}={','.join(v)}" for k, v in sorted(catalogue().chains.items())))
-PY
-)"
-assert_eq "$catalogue_chains" "$template_chains" \
-  "AC6: the template's [routines.skills] block equals catalogue().chains"
-assert_file_contains "$template" "lanes/" \
-  "AC6: the template names the lane catalogue as the source of its defaults"
-
-# ============================================================================
 # 5. AC4 — the `lanes` command
 # ============================================================================
 printf '\n-- lanes command --\n'
@@ -339,6 +290,8 @@ assert_contains "$table" "/debug -> /quality-gate -> /wrap-up-session" \
   "AC4: fix's row prints the effective chain"
 assert_not_contains "$table" "deferred" "AC4: no lane prints a deferred status"
 assert_contains "$table" "broken, fails" "AC4: cues are printed for matching"
+assert_eq "" "$(printf '%s\n' "$table" | grep -E '^ *(routine|selects):|\((consumer|producer|interactive)\)' || true)" \
+  "AC3: task-registry lanes prints no routine:, selects: or lane-kind marker"
 
 one="$(reg lanes fix --repo "$REPO" 2>&1)"; code=$?
 assert_eq "0" "$code" "AC4: lanes fix exits 0"
@@ -352,7 +305,7 @@ assert_eq "0" "$code" "simplify: lanes simplify exits 0"
 assert_contains "$one" "/make-it-simpler -> /quality-gate -> /wrap-up-session" \
   "simplify: the chain has no /plan or /build"
 assert_contains "$one" "1. \`/make-it-simpler <ref>\`" "simplify: step 1 takes <ref>"
-assert_contains "$views" "selects simplify: simplify" "simplify: the lane selects the simplify label"
+assert_contains "$views" "cues simplify: simplify," "simplify: an issue labelled simplify matches the lane's cues"
 assert_not_contains "$one" "note:" "AC4: no note when the chain is not overridden"
 
 unknown="$(reg lanes nope --repo "$REPO" 2>&1)"; code=$?
@@ -380,102 +333,23 @@ write_config() {
   rm "$conf.ini"
 }
 
-# --- override: the project replaced fix's chain --------------------------------
+# --- an obsolete [routines.skills] changes no chain (specs/routine-agnostic.md D13)
 p="$(new_project debug build quality-gate wrap-up-session security-scan plan)"
 write_config "$p" <<'EOF'
 
-[routines]
-kind_precedence = bug, tech-debt, design-decision, enhancement, documentation
-
-[routines.selectors]
-plan = design-decision
-fix = bug, tech-debt
-improve = enhancement, documentation
-
 [routines.skills]
-plan = /plan, /wrap-up-session
 fix = /debug, /security-scan, /build, /quality-gate, /wrap-up-session
-improve = /plan, /build, /quality-gate, /wrap-up-session
 EOF
 over="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: an overridden lane still prints"
-assert_contains "$over" "/security-scan" "AC4: the effective chain is the project's"
-assert_contains "$over" "note:" "AC4: a configured override prints the note line"
-assert_contains "$over" "[routines.skills]" "AC4: the note names the section that replaced the chain"
-over_table="$(reg lanes --repo "$p" 2>&1)"
-assert_contains "$over_table" "/debug -> /security-scan -> /build" \
-  "AC4: the table prints the effective chain too"
+assert_eq "0" "$code" "AC4: a lane prints on a project still carrying [routines.skills]"
+assert_not_contains "$over" "/security-scan" "AC4: the obsolete section changes no chain"
+assert_not_contains "$over" "note:" "AC4: no override note -- nothing overrides a chain"
 
-# --- a producer's chain is shipped: [routines.skills] may not name one ---------
-p="$(new_project sweep wrap-up-session)"
-write_config "$p" <<'EOF'
-
-[routines.skills]
-janitor = /sweep, /wrap-up-session
-EOF
-prod="$(reg lanes janitor --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: a [routines.skills] key naming a producer is refused"
-assert_contains "$prod" "producer" "AC4: the refusal says janitor is a producer"
-assert_contains "$prod" "[routines.skills]" "AC4: the refusal names the section"
-
-# --- missing skill: the chain names a skill absent from both roots -------------
-# The shipped skills are always on disk in the install, which the loader finds
-# from its own location, so only a project chain can name a missing one.
-p="$(new_project build quality-gate wrap-up-session)"
-write_config "$p" <<'EOF'
-
-[routines]
-kind_precedence = bug
-
-[routines.selectors]
-fix = bug
-
-[routines.skills]
-fix = /summon-the-kraken, /wrap-up-session
-EOF
-missing="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: a chain skill absent from disk exits 2"
-assert_contains "$missing" "/summon-the-kraken" "AC4: the refusal names the missing skill"
-assert_contains "$missing" "fix" "AC4: the refusal names the lane"
-listing="$(reg lanes --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: the table does not check disk — it is for matching, not running"
-
-# --- unreadable configuration: interactive lanes are never blocked -------------
-p="$(new_project debug build quality-gate wrap-up-session plan checkpoint)"
-write_config "$p" <<'EOF'
-
-[routines]
-kind_precedence = bug, design-decision, tech-debt, enhancement, documentation
-
-[routines.selectors]
-plan = design-decision, bug
-fix = bug, tech-debt
-improve = enhancement, documentation
-EOF
-broken_table="$(reg lanes --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: lanes prints on a configuration that cannot be read"
-assert_contains "$broken_table" "configuration could not be read" \
-  "AC4: routine rows say the configuration could not be read"
-assert_contains "$broken_table" "/debug -> /quality-gate" \
-  "AC4: routine rows fall back to the shipped chain"
-broken_inv="$(reg lanes investigate --repo "$p" 2>&1)"; code=$?
-assert_eq "0" "$code" "AC4: lanes investigate exits 0 on a broken configuration"
-broken_fix="$(reg lanes fix --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4: lanes fix exits 2 on a broken configuration"
-assert_contains "$broken_fix" "same label" "AC4: the refusal is the configuration's own error"
-wf="$(reg workflow '#1' --repo "$p" 2>&1)"; code=$?
-assert_eq "2" "$code" "AC4 control: workflow still exits 2 on the same configuration"
-
-# --- no provider: a github declaration with no repository blocks workflow, not lanes
+# --- no provider: a github declaration with no repository does not block lanes
 p="$(new_project debug build quality-gate wrap-up-session plan)"
 fixture_copy task-registry/task-tracking.md "$p/docs/task-tracking.md"
 sed -i '/^repository = /d;/^require_write_approval = /d' "$p/docs/task-tracking.md"
-nogh_wf="$(reg workflow '#1' --repo "$p" 2>&1)"; wf_code=$?
 nogh_lanes="$(reg lanes --repo "$p" 2>&1)"; lanes_code=$?
-assert_true "AC4 control: workflow needs the provider and fails without a repository" -- \
-  test "$wf_code" -ne 0
-assert_contains "$nogh_wf" "no repository configured" \
-  "AC4 control: workflow's failure is the provider's"
 assert_eq "0" "$lanes_code" "AC4: lanes selects no provider, so the same project prints its table"
 assert_not_contains "$nogh_lanes" "repository" "AC4: lanes never mentions the provider it did not build"
 

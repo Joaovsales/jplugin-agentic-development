@@ -17,10 +17,8 @@ Every tree edit the session needs happens in Bookkeeping or Reconcile. From Gate
 on, `closure.py` names each action and this skill performs it; the only later
 edits are the loop's own repairs, each re-checked by the receipt and the suite
 before it is pushed. **Every early STOP ends through § *Terminal PR
-assertion*** — except a completed `routine/fix` investigation escalation
-(`references/routines.md` § *Fix-escalation terminal*). What applies only to a
-`routine/` branch or an unattended caller is `references/routines.md`
-§ *Wrap-up on a routine branch*.
+assertion***. What applies only to an
+unattended caller is `references/unattended.md`.
 
 ## Bookkeeping
 
@@ -47,8 +45,9 @@ blocking. Then run `/memory-maintain` (it self-gates).
   (`python3 <this skill>/../task-registry/scripts/task-registry.py show <task-reference>`),
   and paste none into the summary or commit message. External writes
   (`upsert --apply`) are a separate, explicitly authorized step.
-- **On a `routine/` branch**: write the routine's step list into the PR body, each skipped
-  step keeping its row with `skip: <reason>` — `references/routines.md` § *Step-ledger rows*.
+- **When the caller hands a step list** (`/sweep`, `/make-it-simpler --weekly`): write it
+  into the PR body, each skipped step keeping its row with `skip: <reason>` —
+  `references/unattended.md` § *Step ledger*.
 - The task files and `tasks/history.md` record only facts known **before** the push
   (Decision 7). CI, conflict-repair and deployment outcomes are never written here — only in
   the PR body's `## Closure` section and the report.
@@ -108,8 +107,8 @@ in the session diff and task evidence, so a user-facing bug fix still enters:
 4. On `acknowledge`: record the gap as a knowledge-track document in `tasks/solutions/process/` (tags: `[e2e-gap]`)
 
 It runs before the receipt and the suite, which then cover what it writes;
-internal-only sessions skip it and the map silently. A blocked walkthrough on
-`routine/fix/` follows `references/routines.md` § *E2E handoff on `routine/fix`*.
+internal-only sessions skip it and the map silently. A blocked walkthrough on an
+unattended fix follows `references/unattended.md` § *E2E handoff on an unattended fix*.
 
 ## Gate
 
@@ -195,7 +194,7 @@ The `commit-push` action; hooks stay enabled for every commit the loop makes.
 1. In solo mode mark `fixed — [YYYY-MM-DD]` only a `verified` bug document this branch changed, committed or not (`git diff --name-only $(git merge-base <base-branch> HEAD) -- tasks/solutions/` plus the new files `git ls-files --others --exclude-standard tasks/solutions/` lists) whose `**Regression test**:` the green full suite just ran; any other `verified` document, inherited from another branch, stays `verified` and is named on the report's `Bugs:` line. A run whose pre-push suite was the `affected` route — a batch worker, or a solo session the `Isolated areas:` declaration scoped — ran no full suite: it leaves the document `verified` and names it on the `Bugs:` line, and a batch worker's coordinator closes it (`references/batch-close.md` § *Marking the batch's bugs fixed*). Stage only relevant changes (`git add -p`); commit with a type prefix (`feat`,
    `fix`, `refactor`, `docs`, `test`, `chore`) and optional `Constraint:`,
    `Rejected:`, `Not-tested:`, `Confidence:` trailers
-2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/routines.md` § *Unattended scan*).
+2. Before the first push of a sliced build, weigh a stack of PRs: building one rewrites the branch (`references/closure-actions.md` § *Stacked PRs*). Push with `git push -u origin <branch>` in solo mode. In batch mode use `python3 <this skill>/scripts/batch.py worker-push` to keep the PR draft before pushing. For unattended runs set `UNATTENDED_SCAN=1` (`references/unattended.md` § *Unattended scan*).
 3. Report `push: ok`; `push: non-ff` with the branch, which the engine routes to
    `references/closure-actions.md` § *Conflict repair*, never a rebase; or
    `push: denied`. Other failures: `references/closure-actions.md` § *Push failures*
@@ -208,13 +207,7 @@ The `pr-sync` action owns PR creation. The PR adapter creates new batch PRs as d
 § *Commit and push* and § *Worktree integration* both call it. Report
 `pr: <n>`, or `pr: failed` when `gh` is unreachable or linkage keeps refusing.
 
-The body carries the `Quality receipt: <verdict> · <fp8> · policy <v>` line (or the record-only equivalent), a
-`## Closure` section for CI, mergeability and deployment outcomes, and the stdout
-of `python3 <this skill>/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the
-`## Visual evidence` section; its stderr `evidence:` line goes in the report),
-run before the PR is created and on every re-sync — a publish failure never
-blocks the PR. On a `routine/` branch the flags, title and issue linkage come
-from `references/routines.md` § *Draft and linkage*, with the executed step list.
+The body carries the `Quality receipt: <verdict> · <fp8> · policy <v>` line (or the record-only equivalent), a `## Closure` section for CI, mergeability and deployment outcomes, and the stdout of `python3 <this skill>/scripts/publish_evidence.py --sha <the short-sha § E2E coverage checked>` (the `## Visual evidence` section; its stderr `evidence:` line goes in the report), run before the PR is created and on every re-sync — a publish failure never blocks the PR. The title, issue linkage and draft flag are the caller's (§ *Draft and linkage*), with the step list it handed over.
 
 **No PR for this branch**: draft the body with its `## Handovers` section
 (`references/closure-actions.md` § *Handovers*), run `pr_linkage.py check
@@ -222,6 +215,15 @@ from `references/routines.md` § *Draft and linkage*, with the executed step lis
 `python3 <this skill>/scripts/gh_pr.py create --base <base> --title <title> --body-file <draft>` (plus `--draft` per § *Draft and linkage*). A stack chosen before the push opens per `references/closure-actions.md` § *Stacked PRs* instead.
 
 **A PR already exists**: re-sync its body on every push (§ *PR re-sync* there). For UI closure after push, follow `/verify-evidence` § *UI evidence publication*; `PublicationUnavailable` leaves the UI task open until its CI-created 30-day artifact link is validated through `/task-registry` (local-only projects use readable retained workspace links). **Then record the run**, from either branch above: `python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branch --show-current)" --base "$(git merge-base <base-branch> HEAD)" --session <id> --lane-from tasks/lanes/<branch-slug>.md [--pr <n>]` — `<id>` is `${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}`, the id the session recap keys its private usage on, `$CODEX_THREAD_ID` on Codex, `$PI_SESSION_ID` on Pi, or on a harness without one the id this session minted at its first ledger write (`<this skill>/../build/references/run-ledger.md` § *The session*); `--lane-from` stores the lane of the newest `/go` key line this branch added there, and nothing when it added none; no `--slice`, so a run with no slices is valid and counted and a lane that never ran `/build` gets its only record here; report `record: recorded <run-id>` or the refusal verbatim. When `git status --porcelain tasks/runs/` shows a change, commit the record alone (`chore(tasks): record the run`) and push it with § *Commit and push* step 2's command, so it merges with the PR: CI's `wrap-up-check` reads a PR with no record as one that skipped wrap-up. That push is the last one: it neither re-syncs the PR nor records the run again. The derivation, and why a build's own call plus this one stay one run, are `<this skill>/../build/references/run-ledger.md` § *`/wrap-up-session` — every run, build or not*; `run_ledger.py stats --github` reads the merge from GitHub, so nobody records it.
+
+### Draft and linkage
+
+The caller owns the PR's shape; wrap-up reads no branch name. `/sweep` hands over
+`chore(sweep): <lens> <YYYY-MM-DD>` and `Refs #N` per filed issue, never `Closes`;
+`/make-it-simpler --weekly` hands over `refactor(simplify): week of <YYYY-MM-DD>` and
+`Closes #N` per fixed issue; `/go` hands over `Closes #N` for the issue it was given,
+or `--draft` and `Refs #N` on the `plan` lane, a proposal. With no caller: a
+conventional title, ready, and whatever linkage the session warrants.
 
 CI's `wrap-up-check` workflow (`scripts/pr_wrapup_check.py`) fails a PR that changes code without this run record in its diff and the `Quality receipt:` line in its body; a change too small for the gate passes with a body line `Wrap-up: skipped — <reason>` instead.
 
@@ -241,7 +243,7 @@ locally follows `references/closure-actions.md` § *Local worktree merge*.
 Runs last, and **runs even when an earlier gate stopped the run** — the exits it
 exists to make loud are exactly the ones that end wrap-up early. **Scope:
 unattended runs only**; an **interactive** run is exempt, because a human is
-watching. Detection: `references/routines.md` § *Unattended detection*. Then:
+watching. Detection: `references/unattended.md` § *What "unattended" means*. Then:
 
 ```bash
 python3 <this skill>/scripts/gh_pr.py view "$(git branch --show-current)" --json number,url -q .url
@@ -283,7 +285,6 @@ Session wrapped up.
 - Tests: [PASS — suite name] or [FAIL] or [SKIPPED — no suite]
 - E2E coverage: [N user-facing ACs verified / NONE / GAP — N acknowledged]
 - Evidence: [published <n> to <owner/repo> (+ ` — public repo` / ` — visibility unknown`) / local <n> / none / publish failed]
-- Routine: [<name> #N — S steps, K skipped / none — not a routine branch]
 - Pushed: [yes / no — reason]
 - PR: [#N opened / #N description re-synced — what changed / #N already accurate / #N linkage repaired — <refs> / none]
 - Deployments: [results / not applicable — <reason> / SKIPPED / NONE]

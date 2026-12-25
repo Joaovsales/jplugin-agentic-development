@@ -44,7 +44,6 @@ implementation_paths:
   - tests/test-model-tiers.sh
   - tests/test-review-context.sh
   - tests/test-agents.sh
-  - tests/test-routine-skills.sh
   - tests/test-settings-json.sh
   - tests/test-install-sh.sh
   - tests/test-codex-install.sh
