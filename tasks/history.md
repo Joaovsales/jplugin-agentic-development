@@ -1692,3 +1692,8 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Behavior change: a docs-only branch no longer skips the local suite or the Windows job, and a docs-only PR now needs a run record, a `Quality receipt:` line or a `Wrap-up: skipped — <reason>` line to pass the advisory wrap-up check. The Linux suite already ran on every PR.
 - Not done: no `Docs only:` declaration exists for downstream projects to copy from this repository; the globs remain documented in wrap-up-session's closure-actions.md as a project option. Windows CI's first run without the ignore list is unverified here.
 - Learnings captured: patterns/docs-only-must-name-only-paths-no-test-reads.md.
+
+### 2026-12-25 — state-machine findings refresh
+- Key changes: dropped the deleted claim machine from `.jplugin/state-machines/findings.json` and re-cited the lock and phase machines (#687)
+- Learnings captured: [findings outlived the code they cite](solutions/bugs/state-machine-findings-outlived-the-code-they-cite.md)
+
