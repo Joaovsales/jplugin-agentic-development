@@ -367,13 +367,6 @@ def window_cost(history: Sequence[Observation], obs: Observation) -> Optional[fl
     return round(obs.cost - (prior.cost if prior else 0.0), 6)
 
 
-def window_tokens(history: Sequence[Observation], obs: Observation) -> Dict[str, int]:
-    prior = previous(history, obs)
-    tokens = obs.line.get("tokens") or {}
-    before = prior.line.get("tokens") or {} if prior else {}
-    return {k: tokens.get(k, 0) - before.get(k, 0) for k in TOKEN_KEYS}
-
-
 # --- lanes and routes ---------------------------------------------------------
 
 def runnable_lanes() -> Dict[str, Tuple[str, ...]]:
