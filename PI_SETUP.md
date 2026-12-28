@@ -256,6 +256,7 @@ Orchestrator (default): deepseek/deepseek-v4.1-flash-1214 — planning, architec
 Worker (sub-agents):    deepseek/deepseek-v4.1-flash-1214 — implementation, test writing
 Explorer (search):      deepseek/deepseek-v4.1-flash-1214 — grep/read/lint
 Deep-think (rare):      deepseek/deepseek-v4-pro     — hardest problems only
+Planner (per-run):      openrouter/deepseek/deepseek-v4-pro — `model` for a planner-floor review below planner tier, and for an escalated fix
 
 Presets: /plan, /code, /search, /worker, /deep-think
 
@@ -297,12 +298,13 @@ builtins by tier and names, in the task, the brief to follow
 
 | Builtin | Tier | Dispatched for |
 |---------|------|----------------|
-| `reviewer` | Ceiling | the `/quality-gate` reviewer, the design and security reviews, `/how` |
-| `oracle` | Ceiling, planner floor | the adversarial review and the `/quality-gate` tie-break |
-| `delegate` | Planner | planning work dispatched off the session |
+| `reviewer` | Ceiling, some with a planner floor | the `/quality-gate` reviewer and tie-break, the adversarial, spec, design and security reviews, `/how` |
 | `worker` | Builder, Reviewer | a delegated slice or fix; a test adequacy review |
 | `scout` | Scout | codebase recon |
 | `context-builder`, `researcher` | Scout | context gathering; web and docs research (needs `pi install npm:pi-web-access`) |
+
+No builtin is dispatched at Planner tier: no job runs there, so planner-tier work runs in the
+session (the `plan` preset).
 
 A review's task says that the reviewer reports and edits no file. Persona files an earlier
 `install-codex.sh` copied into `~/.pi/agent/agents/` (`planner.md`, `builder.md`,
@@ -336,7 +338,7 @@ Add a `subagents` block to `~/.pi/agent/settings.json` (agent name → model, pl
 
 A tier the overrides leave out falls through to `defaultModel`, the Scout tier, so keep an
 entry for every builtin the table above names. A settings file written from an earlier version
-of this page disabled `worker`, `reviewer` and `delegate`; those builtins now carry the tiers, so
+of this page disabled `worker` and `reviewer`; those builtins now carry the tiers, so
 replace their `{ "disabled": true }` entries with the ones below.
 
 ```json
@@ -347,13 +349,10 @@ replace their `{ "disabled": true }` entries with the ones below.
   "maxSubagentSpawnsPerSession": 30,
   "agentOverrides": {
     "reviewer":        { "model": "inherit", "thinking": "high" },
-    "oracle":          { "model": "openrouter/deepseek/deepseek-v4-pro", "thinking": "high" },
-    "delegate":        { "model": "openrouter/deepseek/deepseek-v4-pro", "thinking": "high" },
     "worker":          { "model": "openrouter/deepseek/deepseek-v4.1-flash-1214" },
     "scout":           { "model": "openrouter/deepseek/deepseek-v4.1-flash-1214", "thinking": "off" },
     "context-builder": { "model": "openrouter/deepseek/deepseek-v4.1-flash-1214" },
-    "researcher":      { "model": "openrouter/deepseek/deepseek-v4.1-flash-1214" },
-    "advisor":         { "disabled": true }
+    "researcher":      { "model": "openrouter/deepseek/deepseek-v4.1-flash-1214" }
   }
 }
 ```
@@ -374,8 +373,8 @@ read the whole map from a file of your choosing instead), then the local file
 the same shape as `config/pi-models.toml` and is merged into it key by key, so it only needs the
 keys you change: an entry you name keeps the plugin's other keys, which is why a
 `[subagents.agents.reviewer]` carrying only `thinking` does **not** drop the `inherit` that makes
-it a Ceiling role. The `[session]` and `[presets]` tables are set in the file (no variable reaches
-them):
+it a Ceiling role. `subagents.planner` and the `[session]` and `[presets]` tables are set in the
+file (no variable reaches them):
 
 ```toml
 # ~/.config/jplugin/pi-models.toml
@@ -427,11 +426,15 @@ session on the `plan` preset and the design review runs on `deepseek-v4-pro`; le
 default and the review runs there. **That is the point of the tier, not a defect** — but it does mean
 their cost and strength are the session's, not a number this table can state.
 
-`oracle`, which runs the adversarial review, is the exception and stays **pinned to a concrete
-model**, because that review carries a planner *floor* and `inherit` cannot express a conditional.
-Inheriting would let it resolve below planner tier whenever the session is cheaper than `deepseek-v4-pro` — the precise downgrade the floor exists to
-block. A floor is a dispatch rule, not a directive, so the pin is satisfied unconditionally; see
-`.agents/references/model-routing.md` § *Floors*.
+**A planner floor is a per-run `model`, not a pin.** The adversarial review, the `/quality-gate`
+tie-break and `/spec-review`'s reviewer never run below planner tier. They dispatch `reviewer` in a
+fresh context; when the session model is below planner tier the dispatch passes the planner model
+(`subagents.planner` in `config/pi-models.toml`) as a per-run `model`, and otherwise it passes
+nothing, so a stronger session is not capped. The session learns the id from the
+`Planner (per-run):` line of its `~/.pi/agent/AGENTS.md` (§ *Global Agent Rules*), so add that
+line to a file written from an earlier version of this page. An `agentOverrides` entry such a
+settings file carries for a builtin the block above no longer names is not dispatched and can be
+deleted. See `.agents/references/model-routing.md` § *Floors* and § *Rules*.
 
 > **The fleet is single-family as of this revision.** Every role resolves to a DeepSeek model, so the
 > cross-family property that used to make a reviewer catch the implementer's blind spots is **gone**.
@@ -457,10 +460,10 @@ Valid override keys are `description`, `advertise`, `output`, `outputMode`, `mod
 
 | Tier | Model | $/M in → out | Why |
 |------|-------|--------------|-----|
-| Plan / oracle | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 (Baidu, 2026-11-15) | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced at that measurement |
+| Plan | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 (Baidu, 2026-11-15) | 1M context, thinking off/high/xhigh, `xhigh` available — and 48× cheaper on input than the `openai/gpt-6-astra` it replaced at that measurement |
 | Build / debug | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) | Newest Flash build; one id for the flash tier, so the input/output split note below no longer splits anything |
 | Review / escalation | *inherits the session model* | session | True Ceiling: runs at whatever the session pays for, exactly as on Claude Code |
-| Adversarial gate (Ceiling, planner floor) | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | Same model as the planner, so the floor holds unconditionally — `inherit` cannot express a floor |
+| Adversarial gate (Ceiling, planner floor) | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 | The floor: passed per run only when the session is below planner tier; a stronger session is inherited |
 | Scout / context / docs | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) | Same id as Build: the flash tier, which reads heavily and writes little |
 
 **No cross-family check remains.** The Ceiling reviews were on `openai/gpt-5.6-sol` precisely because
@@ -502,17 +505,16 @@ Model ID per sub-agent role:
 
 | Role | Agent | OpenRouter Model ID | $/M in → out |
 |------|-------|--------------------|--------------|
-| Planning / architecture | `delegate` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
-| Second opinion | `oracle` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
+| Planning / architecture | the session (`plan` preset) | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Coding and fixing; test adequacy review | `worker` | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) |
 | Escalated fix (a stalled fix's reset) | `worker`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Highest-stakes review (Ceiling) | `reviewer` | `"model": "inherit"` on Pi; *omit* on Claude Code; `inherit_model = true` on Codex | session |
-| Adversarial gate (Ceiling, planner floor) | `oracle` | `deepseek/deepseek-v4-pro` on Pi; *inherit* on Claude Code | $0.21 → $0.42 |
+| Adversarial gate (Ceiling, planner floor) | `reviewer`, per-run `model` below the floor | session; `deepseek/deepseek-v4-pro` below planner tier | session |
 | Search / recon | `scout` | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) |
 
 On Claude Code these are passed to the Agent tool when dispatching sub-agents — **except Ceiling-tier
 roles, which take no `model` at all** so they inherit the session model (see `.agents/references/model-routing.md`). On Pi they resolve from `subagents.agentOverrides` (see previous section), where Ceiling roles
-stay explicitly pinned, because omission there falls through to `defaultModel` rather than to the
+keep an explicit `inherit` entry, because omission there falls through to `defaultModel` rather than to the
 session model. Each sub-agent runs
 independently with its own model and context.
 
@@ -534,7 +536,7 @@ before quoting a total.
 | Build phase | Model | Tokens | Cost |
 |------------|-------|--------|------|
 | 4 coding agents | the flash tier | 100K → 20K each | ~$0.055 |
-| 1 delegate + 1 oracle | `deepseek-v4-pro` | 150K → 20K each | ~$0.08 routed (2026-11-15) · ~$0.64 listed (Baidu, 2026-12-24) |
+| 2 planner-tier passes (plan; adversarial review on a flash session) | `deepseek-v4-pro` | 150K → 20K each | ~$0.08 routed (2026-11-15) · ~$0.64 listed (Baidu, 2026-12-24) |
 | 5 search calls | the flash tier | 25K → 3K each | ~$0.015 |
 | 2 code reviews | *session model* | 50K → 5K each | ~$0.011 on the flash default |
 | **Build total** | | | **~$0.16** at the 2026-11-15 planner route · **~$0.72** at the listed Baidu price |

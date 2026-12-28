@@ -46,6 +46,11 @@ schema_version = 1
 # Since the flash tier is one id again it also equals the `worker` entry on
 # purpose; the rule that still holds is that neither rises above the flash tier.
 default = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+# The planner model: the one a dispatch passes as a per-run `model`, for a
+# planner-floor review on a session below planner tier and for an escalated fix
+# (.agents/references/model-routing.md § Floors). No agent override carries it,
+# so it is not part of the rendered `subagents` block.
+planner = "openrouter/deepseek/deepseek-v4-pro"
 
 [subagents.limits]
 globalConcurrencyLimit = 6
@@ -57,16 +62,6 @@ maxSubagentSpawnsPerSession = 30
 # through to `defaultModel` instead — a downgrade, not an inherit.
 [subagents.agents.reviewer]
 model = "inherit"
-thinking = "high"
-
-# The adversarial review: `inherit` cannot express a floor, so this one stays
-# pinned to the planner model rather than inheriting.
-[subagents.agents.oracle]
-model = "openrouter/deepseek/deepseek-v4-pro"
-thinking = "high"
-
-[subagents.agents.delegate]
-model = "openrouter/deepseek/deepseek-v4-pro"
 thinking = "high"
 
 [subagents.agents.worker]
@@ -81,9 +76,6 @@ model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
 
 [subagents.agents.researcher]
 model = "openrouter/deepseek/deepseek-v4.1-flash-1214"
-
-[subagents.agents.advisor]
-disabled = true
 
 # ~/.pi/agent/settings.json: the session model. Bare id — the same file carries
 # `defaultProvider` next to it.

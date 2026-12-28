@@ -35,7 +35,9 @@ around Codex's own model IDs.
   default Pi model IDs, in three tables — `[subagents]` for `settings.json`'s
   `subagents` block, `[session]` for that file's `defaultModel` and
   `defaultThinkingLevel`, and `[presets]` for `presets.json`'s per-preset `model` and
-  `thinkingLevel`. The flash tier (default, `worker`, `scout`, `context-builder`,
+  `thinkingLevel`. `[subagents]` also holds `planner`, the planner model a dispatch passes
+  as a per-run `model` (model-routing.md § *Rules*); `show` reports it, `render` omits it,
+  and it is set in a file, never from the environment. The flash tier (default, `worker`, `scout`, `context-builder`,
   `researcher`, and the `code`/`search`/`worker` presets) is
   `openrouter/deepseek/deepseek-v4.1-flash-1214`.
 - An operator overrides any key without editing the plugin, highest precedence first:
@@ -107,16 +109,16 @@ around Codex's own model IDs.
 | A local entry merges field by field, never replaces | Replace semantics let a one-key edit (`thinking` alone) silently drop `model: inherit` and demote a Ceiling reviewer to the flash default | Replace-whole, documented — a footgun that fails silent |
 | Every machine-read id in `PI_SETUP.md` is pinned to the map by a test | A doc block or a table is a copy; the pin is what keeps the copy from going stale | Claiming the whole page is pinned, which the round-2 review showed it was not — the three id tables went unchecked while the page promised they were |
 | `render` prints the `subagents` block; `show` reports session and preset overrides | One command printing three files' fragments would need a mode per file; `show` already answers "what is effective and who set it" | A `render --session`/`--presets` pair, and a page that leaves the operator to discover it — which it did until round 2 |
-| The audit's fixed-by-architecture IDs stay fixed | `oracle` must stay on the planner model (a floor `inherit` cannot express) and `reviewer` must stay `inherit` (the Pi spelling of Ceiling); `config/agent-policy.toml`'s Codex IDs and `token_cost.py`'s price table are not routing decisions | Making every ID in the repo operator-configurable |
+| The audit's fixed-by-architecture IDs stay fixed | `reviewer` must stay `inherit` (the Pi spelling of Ceiling); the planner floor is a per-run `model` taken from `subagents.planner`, never an agent pin that would cap a stronger session (#680); `config/agent-policy.toml`'s Codex IDs and `token_cost.py`'s price table are not routing decisions | Making every ID in the repo operator-configurable |
 
 ## Acceptance Criteria
 
 - AC1: `config/pi-models.toml` declares the flash tier as
   `openrouter/deepseek/deepseek-v4.1-flash-1214` and keeps `reviewer` on `inherit`,
-  `oracle` pinned to `openrouter/deepseek/deepseek-v4-pro`, and `advisor` disabled;
+  `planner` as `openrouter/deepseek/deepseek-v4-pro` with no agent pinned to it;
   `python3 scripts/pi-models render` prints that map.
 - AC2: with nothing configured (empty `XDG_CONFIG_HOME`, no variable) `render` and
-  `show` exit 0 and return the plugin default, including the caps and `advisor` disabled.
+  `show` exit 0 and return the plugin default, including the caps and `planner`.
 - AC3: the local file overrides the plugin default, the environment overrides the local
   file — per agent too — `$JPLUGIN_PI_MODELS_FILE` is the file that is read, and each
   layer is named as the source.

@@ -58,7 +58,7 @@ Placement rules for a local tier:
   | Bonsai 2 9B Q2_0 | 2.37 | fully | 42.94 |
 
 A per-call model param does not select the local model for one dispatch: on
-Pi the only sanctioned per-call `model` is the escalated-fix exception in
+Pi the only sanctioned per-call `model` is the planner model, in the two exceptions in
 *Rules* below, so a local model is placed per agent through
 `subagents.agentOverrides`.
 
@@ -100,6 +100,8 @@ planner tier.** It is the gate of last resort (`adversarial-review.md`: the
 `/quality-gate` tie-break and the plan and spec critiques), and a plain ceiling
 would silently drop it beneath planner tier on a Builder- or Scout-tier session —
 downgrading the one review whose job is catching what the others missed.
+`/spec-review`'s reviewer carries the same floor. On Pi the floor is a per-run
+`model` (§ *Rules*).
 
 **An escalated fix — `ceiling (builder floor)`.** When a fix stalls and the
 reset moves the work to a stronger builder (`/build` § *When the evidence stops
@@ -134,8 +136,8 @@ Which agent each harness dispatches for a tier:
 | Tier | Claude Code | Codex role | Pi agent |
 |------|-------------|------------|----------|
 | Ceiling | `general-purpose`, no `model` | `ceiling` | `reviewer`, `"model": "inherit"` |
-| Ceiling (planner floor) | `general-purpose`, the planner alias only when the session is below planner tier | `ceiling-planner-floor` | `oracle`, pinned to the planner model |
-| Planner | `general-purpose`, `opus` | `planner` | `delegate` |
+| Ceiling (planner floor) | `general-purpose`, the planner alias only when the session is below planner tier | `ceiling-planner-floor` | `reviewer`, fresh context; the planner model per run only below planner tier |
+| Planner | `general-purpose`, `opus` | `planner` | none: no job in the briefs table runs at this tier, so planner-tier work runs in the session |
 | Builder | `general-purpose`, `sonnet` | `builder` | `worker` |
 | Reviewer | `general-purpose`, `sonnet` | `reviewer` | `worker` |
 | Scout | `Explore` or `general-purpose`, `haiku` | `explorer`, or `scout` for MCP access | `scout` |
@@ -149,8 +151,7 @@ The Pi agents are `pi-subagents` builtins; `config/pi-models.toml` owns their
 tier in *Tiers* above — on Claude Code pass `model` explicitly for the
 Planner, Builder, Reviewer, and Scout tiers, and pass **nothing** for Ceiling so it
 inherits the session model; on Pi, never pass per-call model params
-for routine routing (agentOverrides resolves them) — the one exception, an
-escalated fix, is in *Rules* below.
+for routine routing (agentOverrides resolves them) — the two exceptions are in *Rules* below.
 
 ### Codex dispatch
 
@@ -180,15 +181,23 @@ configuration that shadows a managed role before relying on its tier.
   this tier exists to prevent. The adversarial review is the one exception, and
   only downward, per its floor above.
 - **Pi**: never pass per-call model params for routine routing;
-  `subagents.agentOverrides` resolves them. The one exception is the per-run
-  `model` that `<jplugin root>/skills/build/SKILL.md` § *When the evidence stops changing*
-  passes to run an escalated fix one tier up; the mechanics are
-  `<jplugin root>/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter
-  routing (Model Routing)*. Ceiling-tier agents
-  carry `"model": "inherit"` — the Pi spelling of "pass nothing", which resolves the parent session model. Omitting an agent
-  from `agentOverrides` falls through to `subagents.defaultModel` — a fixed
-  builder-tier model, not the session model — so omission on Pi *downgrades*
-  rather than inherits, and no Ceiling entry may be deleted. The adversarial
-  review's `oracle` is the exception: `inherit` cannot express a floor, so it stays
-  pinned to the planner model. The Pi equivalent of this section lives in
-  `PI_SETUP.md` § Sub-Agent Routing, whose ids come from `config/pi-models.toml`.
+  `subagents.agentOverrides` resolves them. There are two exceptions, and both pass the
+  planner model as a per-run `model`:
+  - **An escalated fix**, which `<jplugin root>/skills/build/SKILL.md` § *When the evidence
+    stops changing* runs one tier up.
+  - **A planner-floor review** (the adversarial review, the `/quality-gate` tie-break and
+    `/spec-review`'s reviewer) on a session below planner tier. It dispatches `reviewer`
+    in a fresh context, which inherits the session model; on a session running the planner
+    model or a stronger one, pass nothing.
+
+  The planner model id has one home, `subagents.planner` in `config/pi-models.toml`; a Pi
+  session reads it from the `Planner (per-run):` line of its `~/.pi/agent/AGENTS.md`
+  (`PI_SETUP.md`). With no id, or one that does not resolve, ask the user rather than
+  run below the floor. The mechanics are
+  `<jplugin root>/skills/build/references/harness-dispatch.md` § *Pi + OpenRouter routing
+  (Model Routing)*. Ceiling-tier agents carry `"model": "inherit"` — the Pi spelling of
+  "pass nothing", which resolves the parent session model. Omitting an agent from
+  `agentOverrides` falls through to `subagents.defaultModel` — a fixed builder-tier model,
+  not the session model — so omission on Pi *downgrades* rather than inherits, and no
+  Ceiling entry may be deleted. The Pi equivalent of this section lives in `PI_SETUP.md`
+  § Sub-Agent Routing, whose ids come from `config/pi-models.toml`.

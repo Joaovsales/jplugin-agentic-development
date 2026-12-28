@@ -14,8 +14,8 @@ prints the provenance and a stale override is visible rather than guessed. An en
 the layer does not name keeps the plugin's value: a local `[subagents.agents.reviewer]`
 carrying only `thinking` leaves the `inherit` that makes it a Ceiling role.
 
-The environment covers the sub-agents default and the agent models; the `[session]`
-and `[presets]` entries are set in the file only.
+The environment covers the sub-agents default and the agent models; `subagents.planner`
+and the `[session]` and `[presets]` entries are set in the file only.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ except ModuleNotFoundError as exc:  # pragma: no cover - Python 3.11 is the floo
 DEFAULT_MAP = Path(__file__).resolve().parents[2] / "config/pi-models.toml"
 LIMIT_KEYS = ("globalConcurrencyLimit", "maxSubagentDepth", "maxSubagentSpawnsPerSession")
 TOP_KEYS = ("schema_version", "subagents", "session", "presets")
-SUBAGENTS_KEYS = ("default", "limits", "agents")
+SUBAGENTS_KEYS = ("default", "planner", "limits", "agents")
 AGENT_KEYS = ("model", "thinking", "disabled")
 SESSION_KEYS = ("default", "thinking")
 PRESET_KEYS = ("model", "thinking")
@@ -163,6 +163,8 @@ def load_map(path: Path, *, required: bool = True) -> dict:
         _refuse_unknown(subagents, SUBAGENTS_KEYS, "subagents", path)
         if "default" in subagents:
             loaded["default"] = _check_id(subagents["default"], f"{path}: subagents.default")
+        if "planner" in subagents:
+            loaded["planner"] = _check_id(subagents["planner"], f"{path}: subagents.planner")
         limits = subagents.get("limits", {})
         if not isinstance(limits, dict):
             raise ConfigError(f"{path}: [subagents.limits] must be a table")
@@ -253,6 +255,11 @@ def effective(environ: dict | None = None, local_path: Path | None = None,
         resolved["default"], sources["default"] = defaults["default"], f"file:{defaults_path}"
     else:
         raise ConfigError(f"no default model: {defaults_path} names none and nothing overrides it")
+
+    for candidate, path in ((local, local_path), (defaults, defaults_path)):
+        if "planner" in candidate:
+            resolved["planner"], sources["planner"] = candidate["planner"], f"file:{path}"
+            break
 
     limits = {}
     for key in LIMIT_KEYS:
