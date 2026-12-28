@@ -126,7 +126,7 @@ around Codex's own model IDs.
   an agent entry it names keeps the plugin's other keys (`reviewer` keeps `inherit`).
 - AC5: a missing path the operator named exits 2 with `model map not found`.
 - AC6: every machine-read copy of an id in `PI_SETUP.md` — the three JSON blocks, the
-  AGENTS.md example's four lines, and the three id tables (§ 3's *Model Options by Tier*,
+  AGENTS.md example's five lines, and the three id tables (§ 3's *Model Options by Tier*,
   § *Tier rationale*, § *How Build Skill Sub-Agent Routing Works*) — equals what the map
   resolves to, and a drifted copy or a dropped table fails the check with what differs.
 - AC6b: an unknown key, an agent entry with no model, `model = "disabled"`, a
