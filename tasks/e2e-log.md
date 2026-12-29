@@ -2471,6 +2471,29 @@ Harness: the real `python3 scripts/pi-models` with a scratch `XDG_CONFIG_HOME` i
 Journey: `render` printed no line naming `oracle`, `delegate`, `advisor` or `planner`; `show` with nothing configured gave `openrouter/deepseek/deepseek-v4-pro` sourced from `config/pi-models.toml`; `show --local local.toml` setting `subagents.planner` gave `openrouter/vendor/my-planner` sourced from `local.toml`; `planner = "inherit"` exited 2 with `'inherit' is only valid as an agent's model`.
 Result: PASS
 
+## E2E Walkthrough — STOP receipt enforcement (#681) — 2026-12-28 32612994
+
+Specs: specs/wrap-up-pr-check.md (AC10), specs/quality-receipt-closure.md (AC8 and base-run evidence).
+Harness: the changed CLIs in a scratch Git repository with a detached base checkout. Ran against the working tree on base 32612994.
+
+### AC8: wrap-up stops before the push
+
+Tier: CLI-FUNCTIONAL
+Journey: a red affected test led `receipt.py write` to mint STOP. `receipt.py check` exited 3 with `stale verdict STOP`. Feeding that observation to `closure.py step` printed `terminal stopped state=receipt reason=review STOP` before any commit or push action.
+Result: PASS
+
+### AC10: the PR workflow check rejects STOP and preserves HOLD
+
+Tier: CLI-FUNCTIONAL
+Journey: the checker used the workflow's Bash pipefail pipeline and a PR fixture containing a run record. A STOP line accompanied by a skip reason exited 1. Replacing the body with a HOLD receipt exited 0 silently.
+Result: PASS
+
+### Base-run evidence: the receipt keeps the actual test command and failure
+
+Tier: CLI-FUNCTIONAL
+Journey: `bash affected.sh` exited 1 with `FAIL fixture check` on the feature and the detached base. A claim omitting the command was refused with exit 2. The complete claim was persisted with the base SHA, command, exit status and matching assertion. The reviewed tree's red result still yielded STOP.
+Result: PASS
+
 ## E2E Walkthrough — user-scope Codex and Pi skills — 2026-12-28 32612994
 
 Spec: `specs/plugin-resolved-payload.md` (AC3), issue #638.
