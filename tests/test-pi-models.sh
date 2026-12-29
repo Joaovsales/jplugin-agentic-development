@@ -11,8 +11,8 @@
 # four properties have to hold for that to be true:
 #
 #   - the plugin default is the flash build the plugin ships, and the roles that must
-#     stay pinned stay pinned: oracle (a floor `inherit` cannot express) to the planner
-#     model, reviewer to the Ceiling directive `inherit`;
+#     keep their value: the planner id, which has one home (`subagents.planner`), and
+#     reviewer, the Ceiling directive `inherit`;
 #   - precedence is env > local file > plugin default, a missing local file is the
 #     ordinary case, and a *named* path that is not there is an error rather than a
 #     silent fallback to the plugin's value;
@@ -34,7 +34,7 @@ BOX="$(fixture_dir)"
 # of a machine where the operator configured nothing. `CLEAN` prefixes every run with
 # that dir and with *every* model variable the caller's environment carries cleared:
 # the list is read from the environment rather than hardcoded, because a variable this
-# file never names (`JPLUGIN_PI_MODEL_DELEGATE`, `_RESEARCHER`) still changes a verdict.
+# file never names (`JPLUGIN_PI_MODEL_SCOUT`, `_RESEARCHER`) still changes a verdict.
 # A case that wants one writes `<VAR>=<value>` after `${CLEAN[@]}`.
 XDG_EMPTY="$BOX/xdg-empty"
 mkdir -p "$XDG_EMPTY"
@@ -62,17 +62,38 @@ assert_contains "$rendered" '"model": "openrouter/deepseek/deepseek-v4.1-flash-1
   "default: the flash tier (worker, scout, context-builder, researcher) is the 1214 build"
 assert_contains "$rendered" '"thinking": "off"' "default: scout keeps its thinking level"
 assert_contains "$rendered" '"model": "inherit"' "default: reviewer carries the Pi Ceiling directive"
-assert_contains "$rendered" '"disabled": true' "default: advisor stays disabled"
 assert_contains "$rendered" '"maxSubagentSpawnsPerSession": 30' "default: the caps are rendered too"
 
-# oracle must stay pinned: `inherit` cannot express the planner floor, so a default
-# that resolved it to `inherit` would be a regression the floor exists to block.
-assert_contains "$rendered" '"model": "openrouter/deepseek/deepseek-v4-pro"' \
-  "default: oracle stays pinned to the planner model rather than inheriting"
+# No agent is pinned above the flash tier: a planner floor is a per-run `model`, so
+# the map carries only `inherit` and the flash tier.
+assert_eq "inherit
+openrouter/deepseek/deepseek-v4.1-flash-1214" \
+  "$(printf '%s' "$rendered" | "$TEST_PYTHON" -c 'import json, sys
+for model in sorted({entry["model"] for entry in json.load(sys.stdin)["agentOverrides"].values()}):
+    print(model)' | tr -d '\r')" \
+  "default: the agent map carries only inherit and the flash tier"
+assert_not_contains "$rendered" "planner" "default: the planner id is not part of the settings.json block"
+assert_eq "1" "$(grep -v '^#' "$MODELS_CONFIG" | grep -c '"openrouter/deepseek/deepseek-v4-pro"')" \
+  "default: the provider-qualified planner id has one home in the map"
+assert_exit 0 "show the default planner: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"planner": "openrouter/deepseek/deepseek-v4-pro"' \
+  "default: show reports the planner id"
+assert_contains "$output" "\"planner\": \"file:$(json_path "$MODELS_CONFIG")\"" \
+  "default: show attributes the planner id to the plugin's map"
+printf 'schema_version = 1\n\n[subagents]\nplanner = "openrouter/vendor/local-planner"\n' > "$BOX/planner.toml"
+assert_exit 0 "show with a local planner: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/planner.toml" --defaults "$MODELS_CONFIG"
+assert_contains "$output" '"planner": "openrouter/vendor/local-planner"' \
+  "precedence: the local file's planner wins over the plugin's"
+assert_contains "$output" "\"planner\": \"file:$(json_path "$BOX/planner.toml")\"" \
+  "show: an overridden planner is attributed to the local file"
+printf 'schema_version = 1\n\n[subagents]\nplanner = "inherit"\n' > "$BOX/planner-inherit.toml"
+assert_exit 2 "a planner that is not a model id: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/planner-inherit.toml" --defaults "$MODELS_CONFIG"
 
 # The order is the page's order, so `render`'s output can be pasted verbatim.
-for first_second in 'reviewer.*oracle.*delegate' 'worker.*scout.*context-builder' \
-                     'researcher.*advisor'; do
+for first_second in 'reviewer.*worker.*scout' 'context-builder.*researcher'; do
   # `tr -d ' \n\r'`: the native Python on Windows ends every line with CRLF, and a
   # stray CR between `"worker":{` and `"disabled":true` breaks an exact match. Every
   # squashed comparison in this file strips CR for that reason.
@@ -82,6 +103,10 @@ for first_second in 'reviewer.*oracle.*delegate' 'worker.*scout.*context-builder
     fail "default: agents render in the order PI_SETUP.md prints ($first_second)"
   fi
 done
+
+# The shipped map disables no agent; the disabled-agent rules run on a copy that does.
+WITH_DISABLED="$BOX/with-disabled.toml"
+{ cat "$MODELS_CONFIG"; printf '\n[subagents.agents.advisor]\ndisabled = true\n'; } > "$WITH_DISABLED"
 
 # --- 2. Precedence: env > local file > plugin default ------------------------
 cat > "$BOX/local.toml" <<'TOML'
@@ -133,7 +158,7 @@ assert_exit 0 "show with a per-agent env var: exit status" \
      "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
 assert_contains "$output" '"openrouter/vendor/env-worker"' \
   "precedence: JPLUGIN_PI_MODEL_<AGENT> overrides that agent only"
-assert_contains "$output" '"model": "openrouter/deepseek/deepseek-v4-pro"' \
+assert_contains "$output" '"model": "openrouter/deepseek/deepseek-v4.1-flash-1214"' \
   "precedence: an env override of one agent leaves the others alone"
 
 # The env var keeps the entry's other keys: scout's `off` survives its model changing.
@@ -182,7 +207,9 @@ assert_contains "$rendered" '"defaultModel": "openrouter/deepseek/deepseek-v4.1-
   "merge: a default the file does not name stays the plugin's"
 assert_contains "$rendered" '"maxSubagentSpawnsPerSession": 30' \
   "merge: the caps the file does not name stay the plugin's"
-assert_contains "$rendered" '"disabled": true' "merge: an agent the file does not name stays disabled"
+assert_exit 0 "render a partial file over a disabling map: exit status" \
+  -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/partial.toml" --defaults "$WITH_DISABLED"
+assert_contains "$output" '"disabled": true' "merge: an agent the file does not name stays disabled"
 
 # An entry the local file disables needs no model, and one it enables needs one.
 printf 'schema_version = 1\n\n[subagents.agents.worker]\ndisabled = true\n' > "$BOX/disable-worker.toml"
@@ -200,7 +227,7 @@ printf 'schema_version = 1\n\n[subagents.agents.advisor]\nmodel = "openrouter/ve
   > "$BOX/model-on-disabled.toml"
 assert_exit 2 "a model on the agent the plugin disables: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/model-on-disabled.toml" \
-     --defaults "$MODELS_CONFIG"
+     --defaults "$WITH_DISABLED"
 assert_contains "$output" "is disabled in the plugin's map" \
   "a model aimed at the plugin's disabled agent is refused, not silently dropped"
 # The refusal must point at the operator's own file: editing the plugin's map is what
@@ -213,7 +240,7 @@ printf 'schema_version = 1\n\n[subagents.agents.advisor]\ndisabled = false\nmode
   > "$BOX/enable-advisor.toml"
 assert_exit 0 "render with a locally enabled agent: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" render --local "$BOX/enable-advisor.toml" \
-     --defaults "$MODELS_CONFIG"
+     --defaults "$WITH_DISABLED"
 assert_contains "$output" '"model": "openrouter/vendor/advisor"' \
   "merge: an agent the plugin disables can be enabled with a model"
 assert_not_contains "$output" '"disabled": true' \
@@ -475,7 +502,7 @@ assert_contains "$output" "JPLUGIN_PI_MODEL_WORKER" \
   "the refusal names the variable the operator probably meant"
 assert_exit 2 "a per-agent env var for a disabled agent: exit status" \
   -- "${CLEAN[@]}" JPLUGIN_PI_MODEL_ADVISOR=openrouter/vendor/ok \
-     "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
+     "$TEST_PYTHON" "$CLI" show --defaults "$WITH_DISABLED"
 assert_contains "$output" "names an agent the plugin's map disables" \
   "an env override of a disabled agent is refused rather than applied"
 assert_contains "$output" "give advisor \`disabled = false\` and a \`model\` to enable it" \
@@ -557,12 +584,13 @@ for name in presets_block:
     if name not in map_json.get("presets", {}):
         problems.append(f"preset {name} is in § 3 and not in the map")
 
-# 4. the AGENTS.md example names the same four ids
+# 4. the AGENTS.md example names the same ids
 expected_lines = {
     "Orchestrator (default)": map_json["session"]["default"],
     "Worker (sub-agents)": bare(map_json["agents"]["worker"]["model"]),
     "Explorer (search)": bare(map_json["agents"]["scout"]["model"]),
     "Deep-think (rare)": map_json["presets"]["deep-think"]["model"],
+    "Planner (per-run)": map_json["planner"],
 }
 for label, expected in expected_lines.items():
     match = re.search(r"^" + re.escape(label) + r":\s+(\S+)", text, re.MULTILINE)
@@ -596,7 +624,7 @@ def cell_id(value):
     return value.strip().strip("`")
 
 
-planner = bare(map_json["agents"]["delegate"]["model"])
+planner = bare(map_json["planner"])
 flash = bare(map_json["agents"]["worker"]["model"])
 scout = bare(map_json["agents"]["scout"]["model"])
 deep_think = map_json["presets"]["deep-think"]["model"]
@@ -607,10 +635,10 @@ for signature, column, rows in (
      {"Orchestrator": session_default, "Worker": flash, "Explorer": scout,
       "Deep-think": deep_think}),
     ("| Tier | Model | $/M in", "Model",
-     {"Plan / oracle": planner, "Build / debug": flash, "Scout / context / docs": scout,
+     {"Plan": planner, "Build / debug": flash, "Scout / context / docs": scout,
       "Adversarial gate (Ceiling, planner floor)": planner}),
     ("| Role | Agent | OpenRouter Model ID", "OpenRouter Model ID",
-     {"Planning / architecture": planner, "Second opinion": planner,
+     {"Planning / architecture": planner,
       "Coding and fixing; test adequacy review": flash,
       "Escalated fix (a stalled fix's reset)": planner, "Search / recon": scout}),
 ):
@@ -674,11 +702,11 @@ cat > "$BOX/drifted.md" <<'MD'
 
 | Tier | Model | $/M in → out | Why |
 |------|-------|--------------|-----|
-| Plan / oracle | `deepseek/deepseek-v4-pro` | x | x |
+| Plan | `deepseek/deepseek-v4-pro` | x | x |
 
 | Role | Agent | OpenRouter Model ID | $/M in → out |
 |------|-------|--------------------|--------------|
-| Planning / architecture | `delegate` | `deepseek/deepseek-v4-pro` | x |
+| Planning / architecture | the session | `deepseek/deepseek-v4-pro` | x |
 MD
 assert_exit 1 "a drifted PI_SETUP block: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$BOX/pi_setup_drift.py" "$BOX/drifted.md" "$CLI" "$MODELS_CONFIG"

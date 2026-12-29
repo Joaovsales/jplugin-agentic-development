@@ -203,13 +203,22 @@ done
 assert_file_matches PI_SETUP.md '"reviewer":[^}]*"model": "inherit"' \
   "ModelTier: PI_SETUP.md gives the Ceiling agent (reviewer) the Pi Ceiling directive"
 
-# oracle, which runs the adversarial review, is the counter-assertion. "inherit"
-# cannot express a floor, so a Ceiling directive here is a *regression*: it lets
-# the review resolve below planner tier whenever the session is cheaper, which is
-# the downgrade its planner floor exists to block. Pinned as a concrete model,
-# matching § 6's rule text.
-assert_file_matches PI_SETUP.md '"oracle":[^}]*"model": "openrouter/' \
-  "ModelTier: PI_SETUP.md keeps oracle pinned rather than inheriting"
+# A planner floor cannot be spelled as a directive and a pin would cap a stronger
+# session, so it is a dispatch rule: `reviewer`, plus the planner model per run
+# only below planner tier. § Rules names that and the escalated fix as the two
+# per-call exceptions, and the planner id has one home.
+assert_file_matches "$ROUTING" '^\| Ceiling \(planner floor\) \|.*\| `reviewer`, fresh context; the planner model per run only below planner tier \|$' \
+  "ModelTier: model-routing.md dispatches the planner-floor review on reviewer"
+assert_prose_contains "$ROUTING" "**An escalated fix**, which" \
+  "ModelTier: model-routing.md names the escalated fix as an exception"
+assert_prose_contains "$ROUTING" "**A planner-floor review** (the adversarial review" \
+  "ModelTier: model-routing.md names the planner-floor review as an exception"
+assert_prose_contains "$ROUTING" "on a session running the planner model or a stronger one, pass nothing" \
+  "ModelTier: model-routing.md caps no stronger Pi session"
+assert_prose_contains "$ROUTING" 'The planner model id has one home, `subagents.planner` in `config/pi-models.toml`' \
+  "ModelTier: model-routing.md names the planner id's one home"
+assert_prose_contains "$ROUTING" "ask the user rather than run below the floor" \
+  "ModelTier: model-routing.md never drops the floor for want of an id"
 
 assert_prose_contains PI_SETUP.md "Ceiling cannot be expressed by omission on Pi" \
   "ModelTier: PI_SETUP.md explains why Pi needs an entry rather than omission"
@@ -284,12 +293,12 @@ assert_prose_contains "$ROUTING" "an escalated fix, whose \`ceiling (builder flo
 # dispatch. A statement of the Pi rule with no exception, followed literally,
 # retries the builder on its pinned Builder model, so the escalation never
 # reaches a stronger model (#371). The reference states the exception once; every other statement of
-# the rule names it ("one exception") or cites the reference's § *Rules*
+# the rule names them ("two exceptions") or cites the reference's § *Rules*
 # within 200 characters of the phrase, in flattened prose so a rewrap cannot
 # move the pointer out of reach. A bare `model-routing.md` mention does not
 # count: AGENTS.md cited the file on the very line that dropped the exception.
-assert_prose_contains "$ROUTING" "never pass per-call model params for routine routing; \`subagents.agentOverrides\` resolves them. The one exception is the per-run \`model\`" \
-  "ModelTier: model-routing.md § Rules states the Pi rule with the escalated-fix exception"
+assert_prose_contains "$ROUTING" "never pass per-call model params for routine routing; \`subagents.agentOverrides\` resolves them. There are two exceptions, and both pass the planner model as a per-run \`model\`" \
+  "ModelTier: model-routing.md § Rules states the Pi rule with its two exceptions"
 per_call_files="$(git grep -l -I 'per-call model param' -- .agents AGENTS.md PI_SETUP.md ':!.agents/references/model-routing.md' || true)"
 assert_contains "$per_call_files" "AGENTS.md" \
   "ModelTier: the per-call sweep sees AGENTS.md (non-vacuity)"
@@ -298,12 +307,12 @@ for file in $per_call_files; do
   windows="$(flatten "$file" | grep -oE '.{0,200}per-call model params?.{0,200}' || true)"
   while IFS= read -r window; do
     [ -n "$window" ] || continue
-    printf '%s' "$window" | grep -qE 'model-routing\.md` § \*Rules\*|one (sanctioned )?exception' \
+    printf '%s' "$window" | grep -qE 'model-routing\.md` § \*Rules\*|two (sanctioned )?exceptions' \
       || uncovered="$uncovered $file"
   done <<< "$windows"
 done
 assert_eq "" "$uncovered" \
-  "ModelTier: every Pi per-call model rule names the one exception or cites model-routing.md § Rules"
+  "ModelTier: every Pi per-call model rule names the two exceptions or cites model-routing.md § Rules"
 
 # --- 13. Codex dispatch uses named Scout and floor profiles ------------------
 for skill in plan grilling system-design-planning; do

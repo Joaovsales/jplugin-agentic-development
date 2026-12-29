@@ -34,21 +34,22 @@ before retrying; if it is not, reset in place or through `/refresh` instead.
 ## Pi + OpenRouter routing (Model Routing)
 
 On Pi, an escalated fix dispatches `worker` with a **per-run `model`**, e.g.
-`subagent({ agent: "worker", model: "<planner-tier provider/id>", task: … })`.
+`subagent({ agent: "worker", model: "<planner provider/id>", task: … })`, with the
+planner id from `<this skill>/../../references/model-routing.md` § *Rules*.
 The agent is pinned in `agentOverrides`, and a per-run override is the strongest
 precedence level, so it wins over the pin and is the only way to escalate —
-`pi-subagents` has no fallback field. This is the one sanctioned exception to
-§ *Pi Dispatch*'s "no per-call model params", and it applies to escalation alone.
-If the per-run model does not resolve, ask the user rather than repeating the
+`pi-subagents` has no fallback field. This is one of the two sanctioned exceptions to
+§ *Pi Dispatch*'s "no per-call model params"; the other is a planner-floor review. If the per-run model does not resolve, ask the user rather than repeating the
 attempt on the same model.
 
 > **For Pi + OpenRouter users:** Session-level routing goes in `~/.pi/agent/presets.json` (see `PI_SETUP.md`). **Sub-agent** routing requires the `pi-subagents` extension (`pi install npm:pi-subagents`) — set `subagents.agentOverrides` in `~/.pi/agent/settings.json` (agent name → model). There is no fallback field: `fallbackModels` was removed and now throws inside `discoverAgents`, which disables every subagent rather than just that override. The workflow defines no agents of its own: it dispatches the extension's builtins by tier (`<this skill>/../../references/model-routing.md` § *Agents*). See `PI_SETUP.md` § Sub-Agent Routing.
 
 ### Pi Dispatch
 
-- Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Each tier dispatches one of its builtins: `worker` for a delegated slice, `reviewer` for a Ceiling review, `oracle` for the adversarial review, `scout` for recon (`<this skill>/../../references/model-routing.md` § *Agents*).
+- Requires the `pi-subagents` extension (`pi install npm:pi-subagents`). Each tier dispatches one of its builtins: `worker` for a delegated slice, `reviewer` for a Ceiling review and for a planner-floor one, `scout` for recon (`<this skill>/../../references/model-routing.md` § *Agents*).
 - Dispatch with natural language or the `subagent` tool, naming the brief in the task — e.g. `subagent({ agent: "worker", task: "Read <brief path> first. Work type: frontend. …" })`.
-- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The one exception is the per-run escalation override above (§ *Pi + OpenRouter routing (Model Routing)*), used only by `<this skill>/../build/SKILL.md` § *When the evidence stops changing*, which runs the escalated fix with a per-run `model`. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
+- Do NOT pass per-call model params on Pi for routine routing — it comes from `subagents.agentOverrides` in `~/.pi/agent/settings.json`. The two exceptions are in `<this skill>/../../references/model-routing.md` § *Rules*: the escalated fix (§ *Pi + OpenRouter routing (Model Routing)*) and a planner-floor review, below. There is no fallback field to do it for you: `fallbackModels` was removed and now throws, disabling every subagent in the session.
+- A planner-floor review dispatches `reviewer` with a fresh context: `subagent({ agent: "reviewer", context: "fresh", task: "Read <brief path> first. …" })`, where the brief is the job's own row in `<this skill>/../../references/model-routing.md` § *Agents* (`adversarial-review.md` for the adversarial review and the tie-break, the lens files for `/spec-review`), adding `model: "<planner provider/id>"` only when the session is below planner tier. `reviewer` has no shell, so when the work under review is a change, write its diff to a file outside the worktree (`"$(git rev-parse --path-format=absolute --git-dir)/review.diff"`, which each worktree has to itself) and name that path in the task. The tie-break reads the code its disputed findings cite.
 - For 2+ independent tasks: ask for a parallel run ("run worker in parallel for slices A and B") and respect `globalConcurrencyLimit`.
 - If the extension is not installed, Phase 1 runs inline in the main context (single-agent).
 

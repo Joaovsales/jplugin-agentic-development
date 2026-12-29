@@ -1,0 +1,20 @@
+{
+  "base_sha": "1d83fc912042549618a6f0c936d7c27ee1f3333e",
+  "branch": "autopilot/issue-680-r2",
+  "decisions": [],
+  "human_result": null,
+  "lane": "simplify",
+  "models": {},
+  "parent_run_id": null,
+  "pr": 691,
+  "recorded_at": "2026-12-29T00:21:47Z",
+  "run_id": "autopilot-issue-680-r2-1d83fc912042",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "88adf3a7-ee7f-40ed-8eac-58d3fc07b05c"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
