@@ -1697,3 +1697,7 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 - Key changes: dropped the deleted claim machine from `.jplugin/state-machines/findings.json` and re-cited the lock and phase machines (#687)
 - Learnings captured: [findings outlived the code they cite](solutions/bugs/state-machine-findings-outlived-the-code-they-cite.md)
 
+
+## 2026-12-28 — #680: oracle, delegate and advisor leave the Pi model map
+
+Unattended autopilot run. The planner-floor reviews now dispatch `reviewer` with a per-run planner `model` only below planner tier; `subagents.planner` is the id's one home. The source commits were cherry-picked from the earlier run's local branch, which had stopped at a HOLD. Gate round 1 here also ended HOLD (`25754c8f`): three assertions deleted on purpose plus a missing provenance test for `planner`. The test was written and a second full-scope round returned GO (`455e66ad`).

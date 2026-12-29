@@ -2459,3 +2459,14 @@ Tier: CLI-FUNCTIONAL
 Harness: the real `.agents/skills/wrap-up-session/scripts/batch.py` in throwaway repositories, driven by an adversarial script of 33 cases plus the fixture cases in `tests/test-suite-batch.sh`.
 Journey: an untracked file outside the areas counted from `apps/web` (`shared/new.py is outside the declared isolated areas`); a change to `shared/u.py` committed and then reverted on disk, and one staged then reverted, both `full`; a declaration inside an HTML comment, a code fence or the managed block left the route off with empty stderr; two `Isolated areas:` lines gave `AGENTS.md has 2 active \`Isolated areas:\` lines — one is required`; a branch inserting a second command line gave `the change edits the \`Affected tests:\` command in AGENTS.md`; `Isolated areas: **` gave `names no literal top-level directory`; a change to the script the command names gave `the \`Affected tests:\` command names affected.sh, which changed`; a submodule pointer move under `.gitmodules` `ignore = all` gave `shared/lib is outside the declared isolated areas`. The control (one area, docs the base accepts) stayed `affected` on both a root and a subdirectory run.
 Result: PASS
+
+## E2E Walkthrough — the planner id in pi-models — 2026-12-28 dffdbf5
+
+Spec: specs/pi-model-map.md (AC1-AC3, the `planner` key)
+
+### AC-1, AC-2, AC-3: render omits the planner id, show reports it and its layer
+
+Tier: CLI-FUNCTIONAL
+Harness: the real `python3 scripts/pi-models` with a scratch `XDG_CONFIG_HOME` inside the worktree.
+Journey: `render` printed no line naming `oracle`, `delegate`, `advisor` or `planner`; `show` with nothing configured gave `openrouter/deepseek/deepseek-v4-pro` sourced from `config/pi-models.toml`; `show --local local.toml` setting `subagents.planner` gave `openrouter/vendor/my-planner` sourced from `local.toml`; `planner = "inherit"` exited 2 with `'inherit' is only valid as an agent's model`.
+Result: PASS
