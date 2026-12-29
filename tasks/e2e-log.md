@@ -2470,3 +2470,68 @@ Tier: CLI-FUNCTIONAL
 Harness: the real `python3 scripts/pi-models` with a scratch `XDG_CONFIG_HOME` inside the worktree.
 Journey: `render` printed no line naming `oracle`, `delegate`, `advisor` or `planner`; `show` with nothing configured gave `openrouter/deepseek/deepseek-v4-pro` sourced from `config/pi-models.toml`; `show --local local.toml` setting `subagents.planner` gave `openrouter/vendor/my-planner` sourced from `local.toml`; `planner = "inherit"` exited 2 with `'inherit' is only valid as an agent's model`.
 Result: PASS
+
+## E2E Walkthrough — user-scope Codex and Pi skills — 2026-12-28 32612994
+
+Spec: `specs/plugin-resolved-payload.md` (AC3), issue #638.
+Install source: `32612994c8edeb1820c5a4ca8de3722fa968ccef`.
+Tier: CLI-FUNCTIONAL.
+Fixture: a small Python budget library with a committed spec and build plan, a linked worktree
+without `.agents/`, and a local bare `origin`. Ran `bash scripts/install-codex.sh` with an isolated
+`HOME`. Compared `skills/{build,quality-gate,wrap-up-session}/SKILL.md`, `references/`, `hooks/`
+and `git-hooks/` against the install source.
+
+### AC3 — Codex 0.180.0, first attempt
+
+Command: `codex -a never exec --json --subagents --sandbox workspace-write` with
+`$build $quality-gate $wrap-up-session` in the prompt and the isolated `CODEX_HOME`.
+The rollout contains one `<skill>` user message per skill. All three `<path>` values point to
+`$HOME/.agents/skills/<name>/SKILL.md`, and all three bodies match the installed files.
+
+The first `gate-integrity.py --snapshot` hit a read-only Git object store. The session retried
+with approval and the gate-integrity check was clean. The baseline passed one test, the new
+overspending test failed with `-2 != 0`, and the fix passed both tests. A fresh Codex reviewer
+completed the six lenses and `receipt.py write` issued GO. Wrap-up reused it, passed both
+tests again, and pushed a commit whose SHA matched the local bare remote's branch.
+GitHub PR, CI, and deployment steps were unavailable for the fixture.
+
+Result: FAIL — the slice surface check ran before the code was committed and reported both
+files untouched. A retry against the final commit reported the plan and wrap-up bookkeeping
+outside the slice surface. A clean surface check still needed a separate slice commit.
+
+### AC3 — Codex 0.180.0, clean retry
+
+Command: the same Codex skill invocations from the same fixture baseline on a fresh branch.
+Committed just `budget.py` and `test_budget.py` in the slice before checking its surface.
+The rerun's rollout again contained three skill injections whose paths and bodies matched
+the isolated `$HOME/.agents/skills` install. The overspending test reproduced the failure.
+Both tests passed with the fix. The installed `slice.py check` exited 0 before bookkeeping,
+and the reviewer ran in a fresh Codex context through all six lenses.
+`receipt.py check` reported `valid GO`. Wrap-up ran the full two-test suite, pushed to the
+local bare remote and verified its branch SHA matched HEAD. The fixture still had no
+`.agents/`. The closure reached `terminal stopped state=pr reason=pr-sync failed` because the
+local remote provides no GitHub PR, CI, or deployment.
+
+Result: PASS for the local Codex walkthrough.
+
+### AC3 — Pi 1.11.0
+
+Command: `pi --mode json --print --provider openrouter --model deepseek/deepseek-v4.1-flash-1214 --thinking off`
+with `/skill:build`, `/skill:quality-gate`, and `/skill:wrap-up-session` as three prompts in
+one session. Used the same fixture and baseline on a new branch, with the operator's Pi
+settings and pi-subagents 0.91.0 copied into the isolated home. The session JSONL has an
+expanded `<skill>` block for each prompt. Each `location` is
+`$HOME/.agents/skills/<name>/SKILL.md`, and each block contains the matching installed body.
+
+The baseline passed one test, the new overspending test failed before the fix, and both tests
+passed afterward. An early surface check reported the uncommitted files as untouched. After
+committing just the implementation and test, `slice.py check` exited 0. Build ran the slice
+inline. Its gate dispatched only the builtin `reviewer` with fresh context and without a
+model override. The child session recorded the same OpenRouter model as the parent.
+The gate produced a valid GO receipt, which the explicit quality-gate turn and wrap-up
+reused. Wrap-up passed both tests and pushed to the local bare remote. The remote branch
+SHA matched HEAD and the fixture still had no `.agents/`. The closure reached
+`terminal stopped state=pr reason=pr-sync failed` at the GitHub-only stage. No fixture PR,
+CI run, or deployment was attempted.
+
+Result: PASS for the local Pi walkthrough.
