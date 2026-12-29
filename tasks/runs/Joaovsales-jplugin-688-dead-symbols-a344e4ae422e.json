@@ -1,0 +1,19 @@
+{
+  "base_sha": "a344e4ae422e205fa8807ef0115df296c6457102",
+  "branch": "Joaovsales/jplugin-688-dead-symbols",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": null,
+  "recorded_at": "2026-12-29T16:31:08Z",
+  "run_id": "Joaovsales-jplugin-688-dead-symbols-a344e4ae422e",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "a97554a7-a5fe-4d65-9bbe-ff715a73802e"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
