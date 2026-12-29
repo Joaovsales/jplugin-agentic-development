@@ -20,7 +20,7 @@ live provider driver or the focused mocked-provider regression.
 
 The local provider recipe cannot prove this feature. Record both entry points as
 `BLOCKED` unless a live external-provider driver is available. The supplemental
-regression in `tests/test-task-registry.sh` proves the state transition with a
+regression in `tests/test-task-registry-providers.sh` proves the state transition with a
 provider whose metadata listing is empty: the first write retains `github:42`,
 and the approved second write fetches and updates that reference without a
 create.
