@@ -1708,3 +1708,7 @@ Ran the installed build, quality gate and wrap-up skills in an isolated Codex an
 fixture. Verified skill paths and bodies from the session records, each GO receipt and
 each push to the local bare remote. The walkthrough log records the first Codex surface
 check failure and the clean retry, plus the GitHub-only steps the local fixture could not run.
+
+### [2026-12-29] — Prose-dependency record removed
+- Key changes: deleted the prose-dependency regex, its three helpers and both `Task.extra` writes from the task registry (#686); no output changes.
+- Learnings captured: none
