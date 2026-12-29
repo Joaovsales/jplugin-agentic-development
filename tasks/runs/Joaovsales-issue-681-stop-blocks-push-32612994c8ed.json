@@ -1,0 +1,20 @@
+{
+  "base_sha": "32612994c8edeb1820c5a4ca8de3722fa968ccef",
+  "branch": "Joaovsales/issue-681-stop-blocks-push",
+  "decisions": [],
+  "human_result": null,
+  "lane": "fix",
+  "models": {},
+  "parent_run_id": null,
+  "pr": 692,
+  "recorded_at": "2026-12-29T01:38:57Z",
+  "run_id": "Joaovsales-issue-681-stop-blocks-push-32612994c8ed",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "01a2bf61-fea5-71b3-ac46-3b1d6797ca68"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
