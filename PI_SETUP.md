@@ -511,7 +511,7 @@ Model ID per sub-agent role:
 | Coding and fixing; test adequacy review | `worker` | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) |
 | Escalated fix (a stalled fix's reset) | `worker`, per-run `model` | `deepseek/deepseek-v4-pro` | $0.21 → $0.42 |
 | Highest-stakes review (Ceiling) | `reviewer` | `"model": "inherit"` on Pi; *omit* on Claude Code; `inherit_model = true` on Codex | session |
-| Adversarial gate (Ceiling, planner floor) | `reviewer`, per-run `model` below the floor | session; `deepseek/deepseek-v4-pro` below planner tier | session |
+| Adversarial gate (Ceiling, planner floor) | `reviewer`, per-run `model` below the floor | session; `deepseek/deepseek-v4-pro` below planner tier | session; $0.21 → $0.42 below planner tier |
 | Search / recon | `scout` | `deepseek/deepseek-v4.1-flash-1214` | $0.09 → $0.24 (Sail, 2026-12-24) |
 
 On Claude Code these are passed to the Agent tool when dispatching sub-agents — **except Ceiling-tier
