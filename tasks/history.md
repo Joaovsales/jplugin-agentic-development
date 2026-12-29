@@ -1701,3 +1701,10 @@ could-not-run scan and the Git-configuration/PATH residual boundary.
 ## 2026-12-28 — #680: oracle, delegate and advisor leave the Pi model map
 
 Unattended autopilot run. The planner-floor reviews now dispatch `reviewer` with a per-run planner `model` only below planner tier; `subagents.planner` is the id's one home. The source commits were cherry-picked from the earlier run's local branch, which had stopped at a HOLD. Gate round 1 here also ended HOLD (`25754c8f`): three assertions deleted on purpose plus a missing provenance test for `planner`. The test was written and a second full-scope round returned GO (`455e66ad`).
+
+## 2026-12-28 — #638: user-scope harness walkthroughs
+
+Ran the installed build, quality gate and wrap-up skills in an isolated Codex and Pi
+fixture. Verified skill paths and bodies from the session records, each GO receipt and
+each push to the local bare remote. The walkthrough log records the first Codex surface
+check failure and the clean retry, plus the GitHub-only steps the local fixture could not run.
