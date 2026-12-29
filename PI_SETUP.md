@@ -31,7 +31,7 @@ left on it silently stays a release behind — and a config left on 1017 silentl
 tables — `[subagents]` (the `settings.json` block § *Settings* prints), `[session]` (this section's
 `defaultModel` and `defaultThinkingLevel`) and `[presets]` (§ 3's per-preset `model` and
 `thinkingLevel`). `tests/test-pi-models.sh` compares every *machine-read* copy of those ids: the
-three JSON blocks, the four `AGENTS.md` example lines, and the three tables — § 3's *Model Options
+three JSON blocks, the five `AGENTS.md` example lines, and the three tables — § 3's *Model Options
 by Tier*, § *Tier rationale* and § *How Build Skill Sub-Agent Routing Works*'s role table. Prose
 that restates an id in a sentence is not compared; when it and the map disagree, the map is right.
 The operator overrides them without editing the plugin (§ Settings).
