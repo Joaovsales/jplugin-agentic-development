@@ -16,6 +16,8 @@ session can run it before pushing. It passes when any one of these holds
 The PR's diff is always merge-base..head, so commits that reached the base
 after the PR branched never count as its changes.
 
+A STOP receipt fails before any of the three pass cases are considered.
+
 Exit 0 is silent, or prints one `wrap-up: skipped — <reason>` line for a skip.
 Exit 1 prints each missing item and the three ways to pass. Exit 2: the check
 could not run (an unknown commit, a malformed `Docs only:` glob in the base).
@@ -36,6 +38,8 @@ from gh_pr import GhError, git  # noqa: E402
 
 RECORD = re.compile(r"tasks/runs/[^/]+\.json")
 RECEIPT = re.compile(r"^Quality receipt:", re.MULTILINE)
+STOP_RECEIPT = re.compile(r"^Quality receipt:[ \t]*STOP(?=\s|$)", re.MULTILINE)
+STOP_FAILURE = "the PR body has a STOP quality receipt. Resolve STOP and re-run /quality-gate before pushing"
 SKIP = re.compile(r"^Wrap-up: skipped —(.*)$", re.MULTILINE)
 
 WAYS = """Pass in one of three ways:
@@ -67,6 +71,9 @@ def check(base: str, head: str, branch: str, body: str) -> tuple[list[str], str 
     and None when it fails. Raises GhError for an unknown commit and
     SpecPathError for a malformed `Docs only:` glob in the base.
     """
+    if STOP_RECEIPT.search(body):
+        return [STOP_FAILURE], None
+
     merge_base = git("merge-base", base, head)
     changed = changed_paths(merge_base, head)
     declared = base_docs_only(merge_base) or []
@@ -104,6 +111,9 @@ def main(argv: list[str]) -> int:
         print(f"wrap-up: {case}")
     if not missing:
         return 0
+    if STOP_FAILURE in missing:
+        print(f"wrap-up check: {STOP_FAILURE}.", file=sys.stderr)
+        return 1
     print("wrap-up check: this PR changes code but shows no wrap-up.", file=sys.stderr)
     for item in missing:
         print(f"- {item}", file=sys.stderr)

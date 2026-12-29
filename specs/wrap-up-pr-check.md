@@ -21,7 +21,9 @@ instead of on Monday. Nothing runs inside a session: a session
 that never opens a PR built nothing to check, and a session that opens one is
 checked whatever surface it ran on (local, cloud, project thread).
 
-The job passes when any one of these holds:
+A PR body with a `Quality receipt: STOP` verdict fails even when the PR meets
+one of the pass conditions. For other verdicts, including HOLD, the job passes
+when any one of these holds:
 
 1. **Wrapped up**: the PR's diff adds or changes a `tasks/runs/*.json` record
    whose `branch` is the PR's head branch, and the PR body has a line that
@@ -56,8 +58,8 @@ beyond `contents: read`.
 ## Outputs
 
 Exit 0 (silent, or one summary line for a skip) or exit 1 with the missing
-items. The script prints the same lines locally, so a session can run it
-before pushing: `python3 pr_wrapup_check.py --base <sha> --head <sha>
+items or STOP diagnostic. The script prints the same lines locally, so a
+session can run it before pushing: `python3 pr_wrapup_check.py --base <sha> --head <sha>
 --branch <name> --body-file <file>`.
 
 ## Edge Cases
@@ -121,7 +123,7 @@ Constraints: no GitHub API call and `contents: read` only; the body never reache
 ## Acceptance Criteria
 
 1. A PR whose diff adds a run record for its head branch and whose body has a
-   `Quality receipt:` line passes, silently.
+   `Quality receipt:` line other than STOP passes, silently.
 2. A PR that changes a file under `.agents/` with neither fails, naming both
    missing items and the three ways to pass; with only one, it names the other.
 3. A PR whose every changed path matches the base's `Docs only:` globs passes
@@ -129,8 +131,8 @@ Constraints: no GitHub API call and `contents: read` only; the body never reache
    the PR's own `AGENTS.md` edit.
 4. A PR that changes only `tasks/**` passes, and so does one that mixes
    `Docs only:` paths with `tasks/**` paths.
-5. A PR body with `Wrap-up: skipped — <reason>` passes and the reason is
-   printed; `Wrap-up: skipped —` with an empty reason fails.
+5. A PR body with `Wrap-up: skipped — <reason>` and no STOP receipt passes
+   and prints the reason. `Wrap-up: skipped —` with an empty reason fails.
 6. A record for the branch that is not in the PR's diff does not count,
    including one that reached the base branch after the PR branched.
 7. The workflow runs on `opened`, `synchronize`, `reopened`, `edited` and
@@ -141,6 +143,8 @@ Constraints: no GitHub API call and `contents: read` only; the body never reache
    (its existing tests stay green).
 9. `/wrap-up-session` names the check and the skip line in one sentence where
    it writes the receipt line and the run record.
+10. A `Quality receipt: STOP` line fails the check even with a run record,
+    a skip reason or docs-only changes (#681).
 
 ## Implementation Paths
 

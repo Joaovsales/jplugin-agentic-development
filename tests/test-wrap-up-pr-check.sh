@@ -50,6 +50,19 @@ if begin_case "check"; then
   assert_exit 0 "wrapped up: record and receipt pass"
   assert_eq "" "$output" "wrapped up: success is silent"
 
+  body 'Quality receipt: HOLD · abcd1234 · policy 3\n'
+  check
+  assert_exit 0 "a HOLD receipt keeps the current behavior"
+
+  body 'Quality receipt: STOP abcd1234 policy 3\n'
+  check
+  assert_exit 1 "a STOP receipt fails even with the run record"
+  assert_contains "$output" "STOP" "a STOP failure names the verdict"
+
+  body 'Quality receipt: GO · abcd1234 · policy 3\nQuality receipt: STOP · abcd1234 · policy 3\nWrap-up: skipped — tiny\n'
+  check
+  assert_exit 1 "a GO line or a skip reason does not override STOP"
+
   # AC 2: code with neither names both items and the three ways to pass.
   branch bare; code_change b; body 'Summary\n'
   check
@@ -83,6 +96,9 @@ if begin_case "check"; then
   check
   assert_exit 0 "docs only by the base's globs passes"
   assert_eq "" "$output" "docs only: success is silent"
+  body 'Quality receipt: STOP · abcd1234 · policy 3\r\n'
+  check
+  assert_exit 1 "a STOP receipt also fails for docs-only changes"
 
   branch widened
   sed -i 's|^Docs only: .*|Docs only: docs/** *.md .agents/**|' "$REPO/AGENTS.md"
@@ -190,6 +206,16 @@ if begin_case "docs"; then
   section="$(section_body "$SKILL" '### The Pull Request')"
   assert_contains "$section" 'wrap-up-check' "skill: § The Pull Request names the check"
   assert_contains "$section" 'Wrap-up: skipped — <reason>' "skill: § The Pull Request names the skip line"
+  section="$(section_body "$SKILL" '### Quality receipt')"
+  assert_contains "$section" 'stale verdict STOP' "skill: maps a stored STOP to refusal before push"
+  assert_contains "$section" 'Print both remedies' "skill: prints both STOP remedies"
+  actions="$(under_test .agents/skills/wrap-up-session/references/closure-actions.md)"
+  remedies="$(section_body "$actions" '## Resolving a STOP')"
+  assert_contains "$remedies" 'Fix the finding and re-run `/quality-gate`' "skill: offers fixing the finding"
+  assert_contains "$remedies" 'Reclassify the failing check as pre-existing' "skill: offers reclassifying with evidence"
+  assert_contains "$remedies" 'green reviewed-tree test run' "skill: reclassification still requires green tests"
+  assert_file_contains "$(under_test .agents/skills/quality-gate/SKILL.md)" \
+    'Gate → resolve STOP → wrap-up → push' "quality gate: documents the order before pushing"
 fi
 
 begin_case "the check reads no usage"

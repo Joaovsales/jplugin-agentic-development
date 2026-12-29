@@ -143,17 +143,20 @@ Taxonomy*, Layer 3). Wrap-up dispatches no reviewer and runs no
 | `receipt: valid <GO\|HOLD-approved> <fp8> policy <v>` | Reuse it. Quote `Quality receipt: <verdict> · <fp8> · policy <v>` for the PR body, and record the findings it left unfixed as tasks (`references/closure-actions.md` § *Review debt*) |
 | `receipt: stale record-only base <sha> (tasks/** only)` | Follow `references/closure-actions.md` § *Record-only closure*. The closure loop checks the PR target merge-base before running the full suite. |
 | `receipt: stale verdict HOLD` | The gate already reviewed this tree and left a HOLD — see *Approving a HOLD*. Never re-run the gate for it |
+| `receipt: stale verdict STOP` | Report `{"receipt":"stop"}` to the closure loop |
 | `receipt: stale diff-changed parent <fp> delta <path> ...` | Invoke `/quality-gate --scope <delta paths> --parent <fp>` **once** |
 | any other `receipt: stale <reason>` | Invoke `/quality-gate` **once** at full scope |
 
-Never call `/quality-gate` a second time on an unchanged tree. After a re-entry,
-run `receipt.py check` again and trust that second result, not the gate's report:
+Never call `/quality-gate` a second time on an unchanged tree. After a re-entry, run `receipt.py check` again and use its result:
 
 | Second check | Action |
 |--------------|--------|
 | `valid GO` or `valid HOLD-approved` | Record its review debt, as the first table says, then proceed to § *Full suite* |
 | `stale verdict HOLD` | *Approving a HOLD* |
-| any other `stale <reason>` (a `STOP` verdict included), or the gate reported `Receipt: none` | STOP wrap-up: report the reason, commit nothing, and end through § *Terminal PR assertion* |
+| `stale verdict STOP` | Report `{"gate":"STOP"}` to the closure loop |
+| any other `stale <reason>`, or the gate reported `Receipt: none` | STOP wrap-up: report the reason, commit nothing, and end through § *Terminal PR assertion* |
+
+For either STOP result, stop before the suite, commit or push. Print both remedies in `references/closure-actions.md` § *Resolving a STOP* and end through § *Terminal PR assertion*.
 
 **Approving a HOLD.** **Interactive run**: show the unresolved findings and ask.
 A yes runs `receipt.py approve --fingerprint <fp> --by "$(git config user.name)"`
