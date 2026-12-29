@@ -1,0 +1,19 @@
+{
+  "base_sha": "1d83fc912042549618a6f0c936d7c27ee1f3333e",
+  "branch": "simplify/week-of-2026-12-28",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 690,
+  "recorded_at": "2026-12-28T09:53:25Z",
+  "run_id": "simplify-week-of-2026-12-28-1d83fc912042",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "cse_01WdhihA5kH6ZrDUi4mMotkH"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}
