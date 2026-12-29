@@ -358,6 +358,28 @@ make_outcome "$BOX/outcome-redtests.json" "$TREE2" no 0 GO 1 '"full"' ""
 OUT="$(receipt_in "$REPO2" write --outcome "$BOX/outcome-redtests.json")"
 assert_contains "$OUT" "verdict STOP" "write: tests.exit != 0 forces STOP"
 
+# A pre-existing failure claim must preserve a failing affected-test run at the base.
+BASE2="$(git -C "$REPO2" rev-parse main)"
+HEAD2="$(git -C "$REPO2" rev-parse HEAD)"
+for invalid_claim in \
+  'True' \
+  "{'base': '$HEAD2', 'command': 'bash tests/run.sh tests/test-example.sh', 'exit': 1, 'result': 'FAIL example'}" \
+  "{'base': '$BASE2', 'exit': 1, 'result': 'FAIL example'}" \
+  "{'base': '$BASE2', 'command': 'bash tests/run.sh tests/test-example.sh', 'exit': 1}" \
+  "{'base': '$BASE2', 'command': 'bash tests/run.sh tests/test-example.sh', 'exit': 0, 'result': 'PASS example'}"; do
+  patch_outcome "$BOX/outcome-redtests.json" "$BOX/outcome-unproved.json" "o['tests']['pre_existing'] = $invalid_claim"
+  assert_refused 2 "tests.pre_existing" "write: rejects unproved pre-existing claim $invalid_claim" -- \
+    receipt_in "$REPO2" write --outcome "$BOX/outcome-unproved.json"
+done
+
+patch_outcome "$BOX/outcome-redtests.json" "$BOX/outcome-proved.json" \
+  "o['tests']['pre_existing'] = {'base': '$BASE2', 'command': 'bash tests/run.sh tests/test-example.sh', 'exit': 1, 'result': 'FAIL example'}"
+run receipt_in "$REPO2" write --outcome "$BOX/outcome-proved.json"
+assert_exit 0 "write: accepts a complete pre-existing claim"
+assert_contains "$output" "verdict STOP" "write: base evidence does not override a red reviewed tree"
+assert_file_contains "$STORE2/$FP2.json" 'bash tests/run.sh tests/test-example.sh' "receipt: records the base test command"
+assert_file_contains "$STORE2/$FP2.json" 'FAIL example' "receipt: records the base test result"
+
 # --- >3 unresolved SHOULD-FIX forces HOLD ----------------------------------
 set_round "$STORE2" "$BRANCH_SAN" 1
 make_outcome "$BOX/outcome-hold4.json" "$TREE2" no 4 GO 0 '"full"' ""

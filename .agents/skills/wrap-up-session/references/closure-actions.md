@@ -12,7 +12,7 @@ the rest are below.
 
 | Action | Performed by | Reports |
 |--------|---------------|---------|
-| `check-receipt` | `/wrap-up-session` § *Quality receipt*, `receipt.py check` | `receipt: valid` \| `receipt: record-only` (confirmed against the PR base) \| `receipt: hold` (on `stale verdict HOLD`) \| `receipt: stale`, `scope: delta\|full` |
+| `check-receipt` | `/wrap-up-session` § *Quality receipt*, `receipt.py check` | `receipt: valid` \| `receipt: record-only` (confirmed against the PR base) \| `receipt: hold` (on `stale verdict HOLD`) \| `receipt: stop` (on `stale verdict STOP`) \| `receipt: stale`, `scope: delta\|full` |
 | `quality-gate` | `/wrap-up-session` § *Quality receipt*, the `/quality-gate` re-entry | `gate: GO\|HOLD-approved\|HOLD\|STOP\|none` |
 | `approve-hold` | `/wrap-up-session` § *Quality receipt*, *Approving a HOLD* | `approve: approved\|declined` |
 | `run-suite` | `/wrap-up-session` § *Full suite*, `cached-suite.sh` | `suite: green\|red\|blocked` |
@@ -29,6 +29,19 @@ the rest are below.
 A `terminal` line ends the run: the engine records it, and the next
 `/wrap-up-session` on the branch starts a fresh run, while a run interrupted before its
 terminal line resumes where it stopped.
+
+## Resolving a STOP
+
+Print both remedies when the closure loop stops on a STOP receipt.
+
+1. Fix the finding and re-run `/quality-gate`.
+2. Reclassify the failing check as pre-existing when the affected tests
+   reproduce the same failure at the merge base. Include the base commit,
+   command and result in the next receipt (see `/quality-gate` § *Phase 4 — Tests*).
+   Where the project has an expected-failure procedure, use it to handle the
+   verified failure and re-run `/quality-gate` with a green reviewed-tree test run.
+
+Resume wrap-up with a GO or approved HOLD receipt.
 
 ## Record-only closure
 

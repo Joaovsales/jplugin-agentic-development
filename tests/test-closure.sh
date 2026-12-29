@@ -67,6 +67,11 @@ run_case "receipt-stale-gated-pr-open" \
 run_case "receipt-hold" \
   '{"phase":"receipt","pr_open":false,"gated":false,"ci_rounds":0,"conflict_rounds":0,"deploy_reentries":0}' \
   '{"receipt":"hold"}' "action approve-hold"
+run_case "receipt-stop" "$D0" \
+  '{"receipt":"stop"}' "terminal stopped state=receipt reason=review STOP"
+run_case "receipt-stop-pr-open" \
+  '{"phase":"receipt","pr_open":true,"gated":true}' \
+  '{"receipt":"stop"}' "action mark-draft reason=review STOP"
 
 printf '\n--- transitions: approve (an unapproved HOLD, § Quality receipt) ---\n'
 run_case "approve-approved" \

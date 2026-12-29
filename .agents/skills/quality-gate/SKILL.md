@@ -14,6 +14,8 @@ builder applies or disputes its findings, a tie-break settles the disputes, and
 the tests and the receipt close the run. This is the one review pass a diff gets — `/wrap-up-session` reuses its receipt instead of
 reviewing again (`specs/quality-receipt-closure.md`).
 
+**Gate → resolve STOP → wrap-up → push.**
+
 ## Scope
 
 Determine files to review — **the gate's own file list**, which every phase uses:
@@ -250,6 +252,13 @@ A failure here is a red `tests` record that the receipt turns into STOP —
 never a silent fix. Fixing it is a new edit, and a new edit means a new gate
 run on the new tree. This phase never runs the full suite: `/wrap-up-session`
 § *Full suite* owns that, through the same cache.
+
+To classify a failure as pre-existing, run the same affected tests in a clean
+checkout at the receipt's merge base and verify that the same failures recur.
+Select the tests on the reviewed tree first if the affected command selects
+by diff, then run those files at the base. Record the claim in `tests.pre_existing`
+with `{"base": "<merge-base>", "command": "<actual base command>", "exit": <nonzero status>, "result": "<matching failing assertions>"}`.
+The evidence is retained in the receipt. The reviewed-tree exit still determines whether its tests force STOP.
 
 ## Phase 5 — Receipt
 

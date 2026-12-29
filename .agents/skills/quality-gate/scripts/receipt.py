@@ -235,21 +235,31 @@ def validate_finding(finding: Dict, index: int) -> None:
     _require(finding.get("id") is None or isinstance(finding["id"], str), f"unresolved[{index}].id: a '<pass>.<number>' string")
 
 
-def validate_tests(tests: object, tree: str) -> None:
+def validate_tests(tests: object, base: str, tree: str) -> None:
     _require(isinstance(tests, dict), "tests: must be an object")
     _require(isinstance(tests.get("command"), str) and tests["command"], "tests.command: required")
     _require(isinstance(tests.get("exit"), int), "tests.exit: required")
     _require(isinstance(tests.get("tree"), str) and tests["tree"], "tests.tree: required")
     _require(tests["tree"] == tree, "tests.tree: does not match the reviewed tree")
 
+    if "pre_existing" in tests:
+        evidence = tests["pre_existing"]
+        _require(isinstance(evidence, dict), "tests.pre_existing: requires a base test run")
+        _require(evidence.get("base") == base, "tests.pre_existing.base: must match the reviewed merge base")
+        for field in ("command", "result"):
+            value = evidence.get(field)
+            _require(isinstance(value, str) and bool(value.strip()), f"tests.pre_existing.{field}: required")
+        status = evidence.get("exit")
+        _require(type(status) is int and status != 0, "tests.pre_existing.exit: requires a failing run")
 
-def validate_outcome(outcome: Dict, tree: str) -> None:
+
+def validate_outcome(outcome: Dict, base: str, tree: str) -> None:
     _require(isinstance(outcome, dict), "outcome is not an object")
     unresolved = outcome.get("unresolved", [])
     _require(isinstance(unresolved, list), "unresolved: must be a list")
     for index, finding in enumerate(unresolved):
         validate_finding(finding, index)
-    validate_tests(outcome.get("tests"), tree)
+    validate_tests(outcome.get("tests"), base, tree)
     scope = outcome.get("scope")
     is_delta = isinstance(scope, list) and len(scope) > 0
     _require(scope == "full" or is_delta, "scope: must be \"full\" or a non-empty path list")
@@ -449,7 +459,7 @@ def cmd_write(args: argparse.Namespace) -> None:
     base, tree, fingerprint = measured
     if fingerprint == EMPTY_DIFF_FINGERPRINT:
         raise ReceiptError(f"empty diff against base {base} (tasks/** excluded)")
-    validate_outcome(outcome, tree)
+    validate_outcome(outcome, base, tree)
     try:
         outcome["review"] = verify_review(outcome.get("review"), load_nonce(), outcome.get("unresolved", []))
     except EvidenceError as exc:
