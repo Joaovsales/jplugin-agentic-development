@@ -79,11 +79,15 @@ assert_exit 0 "show the default planner: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --defaults "$MODELS_CONFIG"
 assert_contains "$output" '"planner": "openrouter/deepseek/deepseek-v4-pro"' \
   "default: show reports the planner id"
+assert_contains "$output" "\"planner\": \"file:$(json_path "$MODELS_CONFIG")\"" \
+  "default: show attributes the planner id to the plugin's map"
 printf 'schema_version = 1\n\n[subagents]\nplanner = "openrouter/vendor/local-planner"\n' > "$BOX/planner.toml"
 assert_exit 0 "show with a local planner: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/planner.toml" --defaults "$MODELS_CONFIG"
 assert_contains "$output" '"planner": "openrouter/vendor/local-planner"' \
   "precedence: the local file's planner wins over the plugin's"
+assert_contains "$output" "\"planner\": \"file:$(json_path "$BOX/planner.toml")\"" \
+  "show: an overridden planner is attributed to the local file"
 printf 'schema_version = 1\n\n[subagents]\nplanner = "inherit"\n' > "$BOX/planner-inherit.toml"
 assert_exit 2 "a planner that is not a model id: exit status" \
   -- "${CLEAN[@]}" "$TEST_PYTHON" "$CLI" show --local "$BOX/planner-inherit.toml" --defaults "$MODELS_CONFIG"
