@@ -399,7 +399,9 @@ folded in, and `python3 scripts/pi-models show` to see which layer answered each
 path per key — each key of an entry carries its own — so a stale override is visible rather than
 guessed). **`render` prints the `subagents` block only**: a `[session]` or `[presets]` override is
 reported by `show` and has to be copied into the `defaultModel`/`presets.json` entry it belongs
-to by hand. Nothing configured is the normal state: with no local file and no variable the
+to by hand. The same goes for `subagents.planner`: `render` omits it and dispatch reads the id from the
+`Planner (per-run):` line of `~/.pi/agent/AGENTS.md`, so whoever overrides it in the local file must
+update that line too. Nothing configured is the normal state: with no local file and no variable the
 defaults apply unchanged.
 
 An agent's `model` accepts a provider-qualified id or the literal `inherit`, and an agent is
