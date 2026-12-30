@@ -240,8 +240,10 @@ repair* within the same 1-round bound as a conflict seen before CI; on
 `mergeable: unknown`, `mergeable: unknown`, which ends the run as it does there.
 
 The `debug-ci` action runs on `ci: fail` with rounds left (2 total): fetch
-the failing run's log, `gh run view <run-id> --log-failed`, and hand it to
-`/debug`. The fix re-enters `/wrap-up-session` § *Quality receipt* (`check-receipt`) and
+the failing run's log with `gh run view <run-id> --log-failed`. If
+`wrap-up-check` reports a missing run record and publication is still blocked,
+report the publication error with `debug: not-fixed`. Otherwise hand the
+failure to `/debug`. The fix re-enters `/wrap-up-session` § *Quality receipt* (`check-receipt`) and
 `/wrap-up-session` § *Full suite* (`run-suite`) before the next push — the same gates every other commit passes, so a repair
 commit is never smuggled past the receipt or the suite. Report `debug: fixed`
 once the fix is committed — the engine then routes it through
@@ -301,8 +303,11 @@ project root for any file a runbook in `.claude/deployments/*.md` lists under
 
 ## Recording the closure
 
-The `record-closure` action, entered once `deploy` reports `pass` (with
-`head-moved: false`) or `n/a`. Re-sync the PR body's `## Closure` section
+The `record-closure` action is entered once `deploy` reports `pass` (with
+`head-moved: false`) or `n/a`. If publishing a required run record failed
+and remains unresolved, report `record: record-failed`. When resuming after
+an interruption, verify the PR head contains the expected run JSON in its diff
+before reporting closure. Then re-sync the PR body's `## Closure` section
 (`/wrap-up-session` § *The Pull Request*) with every outcome the loop now knows — the CI
 result, conflict-repair rounds, the deployment result or its
 not-applicable reason, and the `Quality receipt:` line from `/wrap-up-session` § *Quality receipt*,
