@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T18:38:50Z
+# Checkpoint — 2027-01-01T18:42:56Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -15,7 +15,6 @@
 ## Active Plan
 - tasks/plans/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
-- [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
 - [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
 - [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
 - [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions

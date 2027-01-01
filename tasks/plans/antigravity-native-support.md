@@ -38,10 +38,18 @@
 > Surface: none; gate integrity: clean
 
 ### Slice 5/8 — Workspace bootstrap
-- [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
+- [x] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
+> Dispatched: attempt 1 · gate base 14a5edf6c6a417f4e49c7f86a2a82405c40bc1ed · 2027-01-01 18:38 UTC · returned 2027-01-01 18:51 UTC
+> Tried: native setup references were absent | change added scoped ownership and explicit install guidance | proof `REQUIRE_ALL=1 bash tests/test-antigravity-workspace.sh` | showed sync, post-sync and template instructions lacked the promised boundary | owner product
+> Tried: workspace test used an unavailable assertion helper | change asserted that the native note precedes the parsed roots block | proof `REQUIRE_ALL=1 bash tests/test-antigravity-workspace.sh` | showed the helper was not part of tests/lib.sh | owner verifier
+> Handover: landed afc6740..afc6740 — documented native AGENTS discovery and tested relocated runtime plus preservation
+> Do not re-derive: installation writes only `.agents/plugins/jplugin`; structural tests cover runtime and preservation and make no native discovery claim
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: clean
 
 ### Slice 6/8 — Conservative native dispatch
 - [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
+> Dispatched: attempt 1 · gate base 14a5edf6c6a417f4e49c7f86a2a82405c40bc1ed · 2027-01-01 18:38 UTC
 
 ### Slice 7/8 — Public native setup guide
 - [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
