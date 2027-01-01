@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T18:19:29Z
+# Checkpoint — 2027-01-01T18:22:53Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -6,17 +6,8 @@
 - Branch: feat/antigravity-native-support
 
 ```
-M  .agents/skills/sync/SKILL.md
-A  .agents/skills/sync/references/post-sync.md
+ M tasks/checkpoint.md
  M tasks/plans/antigravity-native-support.md
-A  tests/test-antigravity-payload.sh
-M  tests/test-install-sh.sh
-M  tests/test-instruction-budget.sh
-M  tests/test-sync-managed-block.sh
-M  tests/test-task-files-migration.sh
-?? antigravity/
-?? tasks/details/plan.specs-antigravity-native-support-md.md
-?? tests/test-antigravity-hooks.sh
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
@@ -25,7 +16,6 @@ M  tests/test-task-files-migration.sh
 ## Active Plan
 - tasks/plans/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
-- [ ] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
 - [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
 - [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
 - [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery

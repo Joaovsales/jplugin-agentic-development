@@ -12,8 +12,12 @@
 > Surface: undeclared: specs/antigravity-native-support.md, specs/antigravity-native-support.plan.html, specs/antigravity-native-support.review.md, tasks/plans/antigravity-native-support.md; gate integrity: ASSERTION_DELETED in tests/test-sync-managed-block.sh and tests/test-task-files-migration.sh (retargeted readers)
 
 ### Slice 2/8 — Native hook transport
-- [ ] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
-> Dispatched: attempt 1 · gate base 0f2c4e0e479c0e0ae36b5f6900bd131f73602c36 · 2027-01-01 18:09 UTC
+- [x] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
+> Dispatched: attempt 1 · gate base 0f2c4e0e479c0e0ae36b5f6900bd131f73602c36 · 2027-01-01 18:09 UTC · returned 2027-01-01 18:22 UTC
+> Handover: landed 68ec684..68ec684 — added flat native event declarations and validated shared hook transport
+> Do not re-derive: root hook JSON owns both native events; SessionStart maps conversationId to normalized session_id and Stop remains advisory
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: ASSERTION_DELETED findings are from slice 1 reader retargets in tests/test-sync-managed-block.sh and tests/test-task-files-migration.sh
 
 ### Slice 3/8 — Relocatable native package
 - [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
