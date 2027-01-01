@@ -2599,3 +2599,65 @@ Steps executed:
   ✓ Parsed `if` expression allows `master` push with `has_pages=true`, skips `master` push with `has_pages=false`, allows `master` `workflow_dispatch` bootstrap, and rejects non-`master` `workflow_dispatch`
 Negative: missing `index.html` or duplicate skill placement in `_site` caused `--validate-site` to exit 1 before upload/deploy ✓
 Result: PASS
+
+
+---
+
+## E2E Walkthrough — Star Map Solar System Viewer (v3) — 2027-01-01 21c0badc
+
+Spec: specs/solar-system-viewer.md (AC1–AC10) and specs/star-map.md
+Commit: 21c0badc1c3032b7beab730922869695ce2eec38
+Browser: Chromium 1259 / Playwright 1.48.0 (software WebGL2 via ANGLE SwiftShader, full-fidelity)
+
+### AC1–AC2: Release media pack & generated celestial inventory
+Tier: CLI-FUNCTIONAL
+Journey: Ran `bash tests/test-map-assets.sh` (17/17 passed) and `tests/test-map.sh` repository & miniature build checks (`build-map.py`, `map_preview.py --validate-site`).
+Steps executed:
+  ✓ All 24 release media assets validated offline (`1,461,143` B encoded total, stripped EXIF/XMP/ICC, exact dimensions & per-file/group byte caps)
+  ✓ Emitted `snapshot_schema: 2` (`celestial`, `pilotAssets`, `inventory`, 12 worlds, 10 distinct orbit tracks, 45 named skill moons, 12 lanes, Vesta shortcut to `/task-registry`)
+  ✓ Raw authoring manifests (`celestial.json`, `moon-catalog.json`, `assets/manifest.json`) excluded from built site
+Negative: orphaned lane command, duplicate parent ID, dangling parent ID, partial manifest pair, symlinked/missing/oversized media all exited 1 before copy; `$SMALL` & `$SMALL_LEGACY` miniatures both exited 0 with exact stale diagnostics ✓
+Result: PASS
+
+### AC-3: Named worlds, distinct orbits, Tour, Dysnomia card and offline mobile List
+Tier: VISUAL (references desktop/mobile layout, 390px List wrapping, Dysnomia 4-block width >= 85%, WebGL2 tracks & pause)
+Journey: Verified offline List at 1280/720/390px (`check_page.py`) and offline WebGL2 navigation (`check_webgl.py`) with all 9 vendor scripts SHA-384 verified; captured `overview-1280.png`, `guided-dysnomia-1280.png`, `guided-dysnomia-390.png`, `list-offline-390.png`, and compared visually against `v3-reference-1280.png` (`design/concepts/solar-system-webgl-v3.html`).
+Steps executed:
+  ✓ Side-by-side comparison vs `design/concepts/solar-system-webgl-v3.html` confirms matching palette, HUD, Sun core, 8 ordered planetary tracks (`36.68`–`218.92`), Main Asteroid Belt + Vesta shortcut (`123.80`), and Pluto/Haumea auxiliary track (`239.92`)
+  ✓ Orbit pause/resume halts orbital advancement and resumes without jump; `Main route` vs `All connections` expands directed call vertices; camera preserved across `Jupiter -> Europa -> Back` and `Vesta -> Pan -> Back`
+  ✓ Guided Tour pauses at 4/8 (`/spec-review` · Dysnomia · `◌ Borrowed moon`), `Return to planning` opens `/plan` while keeping `4 / 8`, and `ol.review-blocks > li` span >= 85% width at both 1280px and 390px with zero horizontal overflow
+  ✓ Mobile 390px defaults to List view, toggles cleanly to 3D, and opens all 45 skills, 12 lanes, Improve Tour, Simplify, and oversized file console
+Negative: blocked WebGL/CDN falls back cleanly to List; sabotaged `map-data.json` dropping phase skills failed nonzero naming `skill not listed: grill-me`; reduced motion disables `#orbit-pause` and freezes animation ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/21c0badc/AC-3.png
+
+### AC-5: All 8 planet globe maps, pilot 2K/detail shaders, ring alpha and budgets
+Tier: VISUAL (references 8 GPU-bound globes, upright Earth/Mars orientation, Jupiter/Saturn bands, Saturn radial ring, Europa ice fractures)
+Journey: Measured cold load (`index.html`, `map.css`, `map.js`, `pilot-materials.js`, `map-data.json`), waited for unattended deferred convergence across all 8 planets + Europa + Saturn ring (`check_webgl.py`), inspected every planet (`mercury`, `venus`, `earth`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`, plus `europa` `/tdd`), and captured visual inspection frames (`inspect-mercury.png`..`inspect-neptune.png`, `inspect-europa.png`).
+Steps executed:
+  ✓ Startup gzip-9 payload: `70,512` B (`<= 75,204` B ceiling, `+23,980` B vs `46,532` baseline)
+  ✓ Cold first-group media (`jupiter/base-1k`, `europa/base-1k`, `saturn/base-1k`, `saturn/rings`): `165,547` B; cold delta = `189,527` B (`<= 327,680` B)
+  ✓ Deferred 6-planet overview queue: `139,492` B (`<= 245,760` B); cumulative delta = `329,019` B (`<= 573,440` B); zero globe requests in mobile List mode
+  ✓ All 8 planets + Europa bound on GPU (`1024x512` overview) and Saturn radial ring bound (`2048x16`, `transparent: true`, `uvSample: [0, 1]`); Jupiter/Europa/Saturn inspections promote `2048x1024` + linear `detail-1k.png` with max-1 resident eviction back to `1024x512`
+Negative: HTTP 500 on `jupiter/base-2k.webp` retained `1K` overview and recovered on retry; timeout on `europa/detail-1k.png` rejected unit without partial 2K apply; deselected `saturn/base-2k.webp` late arrival disposed without mutating active state ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/21c0badc/AC-5.png
+
+### AC-7: Lazy credited photo cards and keyboard high-resolution inspection
+Tier: VISUAL (references photo framing, captions, credits, lightbox dialog)
+Journey: Executed `check_photos.py` against a prefixed same-origin server (`/star-map/?test=1`) in offline List, 390px mobile, and 3D WebGL2 modes; captured `lightbox-juno.png`.
+Steps executed:
+  ✓ Zero photo card bytes requested before Jupiter/Europa/Saturn panels opened
+  ✓ Preview variants (`640px` long edge) loaded lazily with visible NASA/JPL/ESA-Webb captions and source links; Enter on `[data-inspect-photo]` opened `#lightbox` (`3072px` Juno-Io, `2300px` Europa, `4096px` Cassini, `2560px` JWST), focused `#lb-close`, and Escape restored focus to triggering control
+Negative: HTTP 404 on `saturn/webb-640.webp` and `saturn/cassini-4096.webp` rendered `.photo-fallback` retaining `alt`, caption, credit, source link, and close control ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/21c0badc/AC-7.png
+
+### AC9: Inventory evolution & PR lifecycle validation
+Tier: CLI-FUNCTIONAL
+Journey: Ran `bash tests/test-map-inventory.sh` (39/39 passed) and `bash tests/test-map-preview.sh` (97/97 passed) covering deterministic builds, `suggest` / `moon-suggestion` alignment, catalog exhaustion, unresolved role fallback, stable-ID rename preservation, retirement & release, ambiguous delete+add replacement, claim collisions, legacy-to-v2 bootstrap, and `map-preview.yml` workflow simulation.
+Steps executed:
+  ✓ `suggest --skill smoke-api` ranked `phoebe` first matching emitted `moon-suggestion` warning in `diff.json`, `summary.md`, and `index.html`; reviewed claim removed warning cleanly
+  ✓ Renames preserving `map_id`, role moves preserving moon claims, legacy-to-v2 bootstrap, and `3D/List` `stable-ID`/status/alias parity all passed
+Negative: ID-changing `git mv`, missing retirement, unrecorded ambiguous delete+add, duplicate moon claim, conflicting seeded `map_moon`, and missing checkout all exited 1; depleted catalog emitted `moon-catalog-exhausted` ✓
+Result: PASS

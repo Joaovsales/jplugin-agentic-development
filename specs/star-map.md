@@ -2,8 +2,15 @@
 implementation_paths:
   - docs/map/**
   - scripts/build-map.py
+  - scripts/map_assets.py
+  - scripts/map_inventory.py
+  - scripts/map_preview.py
   - .github/workflows/map.yml
+  - .github/workflows/map-preview.yml
   - tests/test-map.sh
+  - tests/test-map-assets.sh
+  - tests/test-map-inventory.sh
+  - tests/test-map-preview.sh
   - tests/fixtures/map/**
 ---
 
@@ -11,30 +18,45 @@ implementation_paths:
 
 ## Behavior
 
-`docs/map/` is an interactive map of the harness, drawn as a small solar
-system: the core is the sun, the phases are planets on growing orbits, lanes are
-light trails between skills, and three outer planets hold the skills outside the
-phases. It opens in four levels: phases, then skills and lanes, then one skill's
-calls and files, then the text of a file with its links in both directions. A
-tour walks the `improve` lane, and a Simplify overlay ranks skills by size and
-by how many others call them. A list view shows the same content without 3D.
+`docs/map/` is an interactive map of the harness, drawn as a Solar System transit
+map: the Core sits at the Sun, workflow phases occupy named planets across
+eight distinct planetary orbits (Mercury and Venus for Ideation, Earth and Mars
+for Plan and spec, Jupiter for Build, Saturn and its radial rings for Quality
+gate, Uranus and Neptune for Wrap up), the Main Asteroid Belt (Ceres and the
+Vesta shortcut to `/task-registry`) hosts Routines, and an outer auxiliary track
+carries Pluto (Investigate) and Haumea (Toolkit). Skills appear as 45 natural
+or borrowed moons with explicit astronomical parentage alongside provisional
+satellites for unseeded skills resolved via `map_role`, `map_id`, and `map_moon`.
+All eight planets load credited equirectangular globe color maps progressively,
+while Jupiter, Europa (`/tdd`), and Saturn load on-demand 2K inspection color
+and linear detail channels plus lazy credited mission photo cards and keyboard
+accessible high-resolution inspection. Clicking a world, moon, shortcut, or file
+zooms in to its details, filtered call links (`Main route` or `All connections`),
+or file console; an 8-stop Guided Tour (pausing at Dysnomia 4/8 with a
+full-width Elephant/Goldfish workflow card and Return to planning), an Improve
+tour on the `improve` lane, Simplify overlay, pauseable orbits, and an offline
+accessible List view (default below 600 px or when WebGL/CDN is unavailable)
+are built in.
 
-`scripts/build-map.py OUT_DIR` copies the page and generates its data from the
-repository, so the map cannot drift from the harness. Only two things are
-written by hand, both in that script: which phase a skill sits in, and what each
-store and folder is for.
+`scripts/build-map.py OUT_DIR` validates authoring manifests
+(`docs/map/celestial.json`, `docs/map/moon-catalog.json`,
+`docs/map/assets/manifest.json`) and tracked repository inputs, emits
+`snapshot_schema: 2` (`celestial`, `pilotAssets`, `inventory`, canonical groups,
+skills, lanes, files), and publishes only the runtime allowlist and validated
+media derivatives (`docs/map/assets/**`). `scripts/map_inventory.py` supports
+`suggest` and transition lifecycle checks (`validate-transition`).
 
-The `map` workflow builds, validates (`scripts/map_preview.py --validate-site _site`), and deploys the site to GitHub Pages on every push to `master` (and master-only `workflow_dispatch`). While Pages is off for the repository, pushes skip and manual dispatch from `master` still runs to bootstrap Pages. An independent read-only PR preview route (`map-preview.yml` and `scripts/map_preview.py`, specified in [star-map-pr-preview.md](star-map-pr-preview.md)) compares base and candidate snapshots into a job summary and expiring artifact without sharing deployment authority or feeding Pages.
+The `map` workflow builds, validates (`scripts/map_preview.py --validate-site _site`), and deploys the site to GitHub Pages on every push to `master` (and master-only `workflow_dispatch`). While Pages is off for the repository, pushes skip and manual dispatch from `master` still runs to bootstrap Pages. An independent read-only PR preview route (`map-preview.yml`, `scripts/map_inventory.py validate-transition`, and `scripts/map_preview.py`, specified in [star-map-pr-preview.md](star-map-pr-preview.md) and [solar-system-viewer.md](solar-system-viewer.md)) compares base and candidate snapshots into a job summary and expiring artifact without sharing deployment authority or feeding Pages.
 
 ## Inputs
 
-- The repository's tracked files: skills, shared references, hooks, lanes,
-  workflows and the documents in `EXTRA`.
+- The repository's tracked files: skills (`map_id`, `map_role`, `map_moon`), shared references, hooks, lanes,
+  workflows, `docs/map/celestial.json`, `docs/map/moon-catalog.json`, `docs/map/assets/manifest.json`, approved `docs/map/assets/**` media derivatives, and the documents in `EXTRA`.
 
 ## Outputs
 
-- `OUT_DIR`: `index.html`, `map.css`, `map.js`, `map-data.json` and
-  `map-files.json`. Nothing generated is committed.
+- `OUT_DIR`: `index.html`, `map.css`, `map.js`, `pilot-materials.js`, validated `assets/**`, `map-data.json`, and
+  `map-files.json`. Raw authoring manifests (`celestial.json`, `moon-catalog.json`, `assets/manifest.json`) and private sources stay excluded, and nothing generated is committed.
 
 ## Edge Cases
 
