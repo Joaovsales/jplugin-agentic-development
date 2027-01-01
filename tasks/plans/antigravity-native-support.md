@@ -2,6 +2,9 @@
 > Spec: specs/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
 
+> Register: all eight build slices are closed; the overall task remains open for the AC10 live discovery and hook-delivery evidence gap recorded in Slice 8 and `tasks/e2e-log.md`. Strict real package validation passed with zero errors and warnings.
+> Spec reconciliation: `specs/antigravity-native-support.md` unchanged; D2, D4 and D8 are captured as architecture decisions in `tasks/solutions/architecture/`.
+
 ### Slice 1/8 — Complete native skill bodies
 - [x] Complete native skill bodies — Moves the complete sync tail into its reference, preserves parsed early blocks and updates every affected existing reader
 > Dispatched: attempt 1 · gate base 0f2c4e0e479c0e0ae36b5f6900bd131f73602c36 · 2027-01-01 18:09 UTC · returned 2027-01-01 18:09 UTC
@@ -75,7 +78,7 @@
 > Open: AC10 live Antigravity discovery and hook delivery is BLOCKED because the fresh fixture had no prepared isolated homes; no native session was run
 > Surface: earlier-slice files are outside this slice; the declared verifier, install test and sanitized e2e log carry the slice evidence
 
-## Planning handoff
+## Planning handoff (historical)
 
 Goldfish Run 1: 13 findings applied, none declined and none left open; the verbatim report and answer bases remain in `specs/antigravity-native-support.review.md`. Paraphrase: matches.
 
