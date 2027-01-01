@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jplugin star map</title>
-<meta name="claude:search" content="An interactive 3D map of how the Jplugin coding-agent harness works, drawn as a space transit map. Phases from ideation to wrap up are planets on an orbit, lanes are colored light trails between skills, and clicking a planet, skill or file zooms in to its details and opens the file in a terminal-style console. A simplify overlay highlights the heaviest and most coupled parts. Also works as a list view.">
+<meta name="claude:search" content="An interactive 3D map of how the Jplugin coding-agent harness works, drawn as a Solar System transit map. Phases from ideation to wrap up are named worlds on distinct orbits, lanes are colored light trails between named skill moons, and clicking a world, moon or file zooms in to its details and opens the file in a terminal-style console. Includes a Guided tour, Improve tour, Simplify overlay and accessible List view.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="map.css">
@@ -16,10 +16,18 @@
 <header>
   <h1>Jplugin star map</h1>
   <nav id="crumbs" aria-label="Where you are"></nav>
-  <div id="acts"><button class="act" id="tour" type="button" aria-pressed="false">Tour</button><button class="act" id="simp" type="button" aria-pressed="false">Simplify</button><button class="act" id="view" type="button" aria-pressed="false">List</button></div>
+  <div id="acts"><button class="act" id="guide" type="button" aria-pressed="false">Guided tour</button><button class="act" id="tour" type="button" aria-pressed="false">Improve tour</button><button class="act" id="simp" type="button" aria-pressed="false">Simplify</button><button class="act" id="view" type="button" aria-pressed="false">List</button></div>
 </header>
-<details id="dock" open><summary>Lanes</summary><div id="lanes" role="toolbar" aria-label="Lanes"></div>
-<h4>Set pieces</h4><div class="seg" id="decoSeg" role="radiogroup" aria-label="Set pieces"></div><p class="note">Look closer: <button class="lk" data-visit="station">station</button> · <button class="lk" data-visit="blackhole">black hole</button> · <button class="lk" data-visit="belt">asteroids</button></p>
+<details id="dock" open><summary>Lanes</summary>
+  <div class="rail-tools" aria-label="Diagram controls"><button class="act" id="orbit-pause" type="button" aria-pressed="false">Pause orbit</button><button class="act" id="diagram-mode" type="button" aria-pressed="false">All connections</button></div>
+  <div id="lanes" role="toolbar" aria-label="Lanes"></div>
+  <h4>Set pieces</h4>
+  <div class="seg" id="decoSeg" role="radiogroup" aria-label="Set pieces"></div>
+  <p class="note">Look closer: <button class="lk" data-visit="station">station</button> · <button class="lk" data-visit="blackhole">black hole</button> · <button class="lk" data-visit="belt">asteroids</button></p>
+  <details class="grp" id="legend"><summary>Legend</summary>
+    <p class="note">Orbits advance outward from Ideation (Mercury/Venus) through Wrap up (Uranus/Neptune); phase gaps scale with folder word count. Scale and placements are stylized workflow analogies.</p>
+    <p class="note"><span class="moon-tag badge-natural">● Natural moon</span> same astronomical parent · <span class="moon-tag badge-borrowed">◌ Borrowed moon</span> different parent · <span class="moon-tag badge-shortcut">↗ Shortcut</span> navigation alias.</p>
+  </details>
 </details>
 <div id="hint">Drag to move · right-drag or Ctrl-drag to turn · scroll to zoom</div>
 <aside id="panel" aria-live="polite"></aside>

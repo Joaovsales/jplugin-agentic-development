@@ -83,6 +83,63 @@ def check(page, origin, data, embedded):
     longest = max(data["skills"], key=len)  # its breadcrumb wraps the header
     click(f"#list [data-skill='{longest}'] >> nth=0")
     expect(HEADER_CLEAR, "a header button is covered or off screen")
+    if data.get("celestial", {}).get("schema_version") == 1 and not (set(data["skills"]) - shown):
+        expect("document.documentElement.scrollWidth <= window.innerWidth", "list overflows horizontally")
+        cel = data["celestial"]
+        if any(m.get("status") == "provisional" for m in cel.get("moons", {}).values()):
+            prov = next(s for s, m in cel["moons"].items() if m.get("status") == "provisional")
+            click("[data-crumb='home']")
+            click(f"#list [data-skill='{prov}'] >> nth=0")
+            expect("document.getElementById('panel').textContent.includes('Provisional satellite')", f"{prov} missing provisional label")
+        if "tdd" in data["skills"]:
+            click("[data-crumb='home']")
+            click("#list [data-skill='tdd'] >> nth=0")
+            expect("document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !document.getElementById('panel').textContent.includes('Borrowed moon')", "tdd missing natural moon details")
+        if "sweep" in data["skills"]:
+            click("[data-crumb='home']")
+            click("#list [data-skill='sweep'] >> nth=0")
+            expect("document.getElementById('panel').textContent.includes('Borrowed moon') && document.getElementById('panel').textContent.includes('Orbits 243 Ida') && document.getElementById('panel').textContent.includes('Shown at Ceres')", "sweep missing borrowed asteroid details")
+        if "spec-review" in data["skills"]:
+            click("[data-crumb='home']")
+            click("#list [data-skill='spec-review'] >> nth=0")
+            expect("""() => {
+                const card = document.querySelector('#panel .dysnomia-card');
+                const ol = card?.querySelector('ol.review-blocks');
+                const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
+                const text = document.getElementById('panel').textContent;
+                if (!ol || ol.classList.contains('steps') || items.length !== 4) return false;
+                if (!text.includes('Borrowed moon') || !text.includes('Orbits Eris') || !text.includes('Shown at Earth')) return false;
+                const olW = ol.clientWidth;
+                return olW > 0 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
+            }""", "spec-review Dysnomia card/block layout invalid")
+        if "vesta" in cel.get("aliases", {}) and "task-registry" in data["skills"]:
+            click("[data-crumb='home']")
+            expect("document.querySelectorAll(\"#list [data-skill='task-registry']\").length === 1", "vesta duplicated task-registry in list")
+            expect("document.querySelector(\"#list [data-alias='vesta']\")?.getAttribute('aria-label')?.includes('Opens Pan · /task-registry · Core') && document.querySelector(\"#list [data-alias='vesta']\")?.textContent?.includes('Shortcut')", "vesta list accessibility label invalid")
+            click("#list [data-alias='vesta']")
+            expect(PANEL_SAYS, "vesta shortcut panel did not open", "Vesta")
+            click("#panel [data-skill='task-registry']")
+            expect(PANEL_SAYS, "vesta did not open /task-registry", "/task-registry")
+        guided_stops = ["go", "grilling", "plan", "spec-review", "slice", "build", "quality-gate", "wrap-up-session"]
+        if all(s in data["skills"] for s in guided_stops):
+            click("[data-crumb='home']")
+            click("#guide")
+            expect("document.getElementById('guide-bar')?.textContent.includes('1 / 8') && document.getElementById('g-pause')?.textContent === 'Resume'", "guided tour did not open paused at 1 / 8 in list")
+            for _ in range(3):
+                click("#g-next")
+            expect("document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/spec-review'", "guided tour did not reach 4 / 8 /spec-review")
+            expect("""() => {
+                const ol = document.querySelector('#panel ol.review-blocks');
+                const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
+                const olW = ol?.clientWidth || 0;
+                return olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
+            }""", "guided tour 4/8 Dysnomia blocks narrower than 85%")
+            click("#return-plan")
+            expect("document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('guide-bar')?.textContent.includes('Planning restored') && document.getElementById('panel').querySelector('h2')?.textContent === '/plan'", "return to planning did not preserve 4 / 8")
+            click("#g-next")
+            expect("document.getElementById('guide-bar')?.textContent.includes('5 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/slice'", "guided next after return did not advance to 5 / 8 /slice")
+            click("#g-exit")
+            expect("!document.getElementById('guide-bar')", "guided tour did not exit")
     return problems
 
 

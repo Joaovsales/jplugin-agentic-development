@@ -190,4 +190,18 @@ json.dump(d, open(p, "w", encoding="utf-8"))' "$TMP/broken/map-data.json"
 run "$PY" "$FIX/check_page.py" "$TMP/broken" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 1 "sabotage: a page missing a phase's skills fails"
 assert_contains "$output" "skill not listed: grill-me" "sabotage: the missing skill is named"
+
+begin_case "browser: offline WebGL2 symbolic navigation"
+if [ -z "${STAR_MAP_VENDOR_DIR:-}" ] || [ ! -d "${STAR_MAP_VENDOR_DIR:-}" ]; then
+  if [ "${REQUIRE_BROWSER:-0}" = "1" ]; then
+    assert_eq "vendor dir exists" "missing" "webgl: REQUIRE_BROWSER=1 but STAR_MAP_VENDOR_DIR is unset or missing"
+  else
+    skip "webgl: STAR_MAP_VENDOR_DIR is unset or missing — WebGL2 navigation was NOT checked (provision with check_webgl.py --provision-vendor)"
+  fi
+  finish
+  exit $?
+fi
+run "$PY" "$FIX/check_webgl.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
+assert_exit 0 "webgl: symbolic navigation smoke passes"
+assert_contains "$output" " 0 problems" "webgl: WebGL2 navigation checked"
 finish
