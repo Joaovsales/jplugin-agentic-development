@@ -24,8 +24,7 @@ repository, so the map cannot drift from the harness. Only two things are
 written by hand, both in that script: which phase a skill sits in, and what each
 store and folder is for.
 
-The `map` workflow builds and deploys the site to GitHub Pages on every push to
-`master`. While Pages is off for the repository, the job is skipped.
+The `map` workflow builds, validates (`scripts/map_preview.py --validate-site _site`), and deploys the site to GitHub Pages on every push to `master` (and master-only `workflow_dispatch`). While Pages is off for the repository, pushes skip and manual dispatch from `master` still runs to bootstrap Pages. An independent read-only PR preview route (`map-preview.yml` and `scripts/map_preview.py`, specified in [star-map-pr-preview.md](star-map-pr-preview.md)) compares base and candidate snapshots into a job summary and expiring artifact without sharing deployment authority or feeding Pages.
 
 ## Inputs
 

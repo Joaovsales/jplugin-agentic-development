@@ -1,0 +1,162 @@
+name: map-preview
+
+# Read-only PR preview for the Star Map: builds base and candidate snapshots,
+# validates both, renders a static List preview and semantic diff, enforces the
+# 15 MiB artifact cap in the workflow before upload, and uploads a 7-day
+# artifact only on success. The entire artifact is produced from PR candidate
+# files and must be treated as untrusted PR content. Trusted GitHub Pages
+# remains exclusively in .github/workflows/map.yml on master.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: map-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      CANDIDATE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: base
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify candidate merge commit
+        shell: bash
+        run: |
+          printf 'merge-verification\n' > "$RUNNER_TEMP/preview-stage.txt"
+          actual="$(git -C candidate rev-parse HEAD)"
+          if [ "$actual" != "$CANDIDATE_SHA" ]; then
+            echo "Candidate commit $actual does not match expected merge SHA $CANDIDATE_SHA. Refresh the PR candidate merge ref and re-run." >&2
+            exit 1
+          fi
+          read -r _head p1 p2 extra <<< "$(git -C candidate rev-list --parents -n 1 HEAD)"
+          if [ "${p1:-}" != "$BASE_SHA" ] || [ "${p2:-}" != "$HEAD_SHA" ] || [ -n "${extra:-}" ]; then
+            echo "Candidate merge parents mismatch: expected ($BASE_SHA, $HEAD_SHA), got (${p1:-none}, ${p2:-none}${extra:+, extra}). Refresh the PR candidate merge ref and re-run." >&2
+            exit 1
+          fi
+      - name: Build snapshots and generate preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/logs"
+          stop_token="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          restore_commands() {
+            echo "::${stop_token}::"
+          }
+          trap restore_commands EXIT
+          echo "::stop-commands::${stop_token}"
+
+          run_untrusted() {
+            local stage="$1" log_file="$2"
+            shift 2
+            printf '%s\n' "$stage" > "$RUNNER_TEMP/preview-stage.txt"
+            if ! "$@" >"$log_file" 2>&1; then
+              tail -n 100 "$log_file" | sed 's/^[[:space:]]*::/[cmd] ::/g' >&2
+              return 1
+            fi
+            sed 's/^[[:space:]]*::/[cmd] ::/g' "$log_file"
+          }
+
+          run_untrusted base-build "$RUNNER_TEMP/logs/base-build.log" \
+            python3 base/scripts/build-map.py "$RUNNER_TEMP/base-site" --repo base
+          run_untrusted candidate-build "$RUNNER_TEMP/logs/candidate-build.log" \
+            python3 candidate/scripts/build-map.py "$RUNNER_TEMP/candidate-site" --repo candidate
+          run_untrusted preview-fixtures "$RUNNER_TEMP/logs/fixtures.log" \
+            bash candidate/tests/test-map-preview.sh --fixtures
+          run_untrusted snapshot-compare "$RUNNER_TEMP/logs/compare.log" \
+            python3 candidate/scripts/map_preview.py \
+              --base-site "$RUNNER_TEMP/base-site" \
+              --candidate-site "$RUNNER_TEMP/candidate-site" \
+              --base-sha "$BASE_SHA" \
+              --head-sha "$HEAD_SHA" \
+              --candidate-sha "$CANDIDATE_SHA" \
+              --out "$RUNNER_TEMP/preview-out"
+
+          printf 'artifact-gate\n' > "$RUNNER_TEMP/preview-stage.txt"
+          if ! python3 - "$RUNNER_TEMP/preview-out" <<'PY'
+          import os, stat, sys
+          root = sys.argv[1]
+          try:
+              root_st = os.lstat(root)
+          except OSError as exc:
+              raise SystemExit(f"preview-out directory missing: {exc}")
+          if stat.S_ISLNK(root_st.st_mode) or not stat.S_ISDIR(root_st.st_mode):
+              raise SystemExit("preview-out directory missing or not a real directory")
+          total = 0
+          for dp, dns, fns in os.walk(root, followlinks=False):
+              for dname in dns:
+                  p = os.path.join(dp, dname)
+                  st = os.lstat(p)
+                  if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+                      raise SystemExit(f"symlink or non-directory not allowed in preview-out: {p}")
+              for fname in fns:
+                  p = os.path.join(dp, fname)
+                  st = os.lstat(p)
+                  if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+                      raise SystemExit(f"non-regular file not allowed in preview-out: {p}")
+                  total += st.st_size
+          if total > 15 * 1024 * 1024:
+              raise SystemExit(f"preview-out size {total} exceeds 15 MiB cap")
+          for req in ("summary.md", "diff.json", "index.html", os.path.join("site", "index.html"), os.path.join("site", "map-data.json")):
+              req_path = os.path.join(root, req)
+              if not os.path.exists(req_path) or os.path.islink(req_path) or not os.path.isfile(req_path):
+                  raise SystemExit(f"preview-out missing required regular file: {req}")
+          PY
+          then
+            rm -rf "$RUNNER_TEMP/preview-out"
+            exit 1
+          fi
+      - name: Publish job summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            printf 'Event provenance — Base: `%s` | Head: `%s` | Candidate: `%s`\n\n' "$BASE_SHA" "$HEAD_SHA" "$CANDIDATE_SHA"
+            printf '> **Untrusted PR artifact:** The entire `star-map-pr-preview` artifact (`index.html`, `diff.json`, `site/`) is generated from PR candidate files. Treat every file in the artifact as untrusted PR content.\n\n'
+            cat "$RUNNER_TEMP/preview-out/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish failure summary
+        if: failure()
+        shell: bash
+        run: |
+          stage="unknown"
+          if [ -f "$RUNNER_TEMP/preview-stage.txt" ]; then
+            stage="$(tr -cd 'a-z0-9-' < "$RUNNER_TEMP/preview-stage.txt")"
+          fi
+          {
+            printf 'Base: `%s` | Head: `%s` | Candidate: `%s`\n\n' "$BASE_SHA" "$HEAD_SHA" "$CANDIDATE_SHA"
+            printf '## Star Map PR Preview Failed\n\n'
+            printf -- '- Failed stage: `%s`\n' "${stage:-unknown}"
+            printf -- '- Action: inspect the workflow job logs, fix or refresh the PR candidate merge ref, and re-run.\n'
+            printf -- '- Preview upload skipped.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload preview artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: star-map-pr-preview
+          path: ${{ runner.temp }}/preview-out
+          retention-days: 7
+          if-no-files-found: error
