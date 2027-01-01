@@ -3,6 +3,7 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 under_test scripts/install-antigravity.py >/dev/null
+under_test scripts/verify-antigravity.sh >/dev/null
 BOX="$(fixture_dir)"
 mkdir -p "$BOX/bin" "$BOX/output-parent"
 cat > "$BOX/bin/agy" <<'STUB'
@@ -97,22 +98,36 @@ git -C "$WORKSPACE" init -q
 git -C "$WORKSPACE" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
 printf 'personal skill\n' > "$WORKSPACE/.agents/skills-mine"
 printf '{"thirdParty":true}\n' > "$WORKSPACE/.agents/plugins.json"
-printf '{"hooks":{"other":[]}}\n' > "$WORKSPACE/.agents/hooks.json"
+printf '{"hooks":{"other":[],"third-party-hook":[{"type":"command","command":"keep-me"}]}}\n' > "$WORKSPACE/.agents/hooks.json"
+printf '{"skills":{"third-party-skill":"keep-me"}}\n' > "$WORKSPACE/.agents/skills.json"
+printf '{"thirdPartyConfig":true}\n' > "$WORKSPACE/.agents/config.json"
 printf 'project instructions\n' > "$WORKSPACE/AGENTS.md"
 cp -a "$WORKSPACE/.agents" "$BOX/agents-before"
 cp "$WORKSPACE/AGENTS.md" "$BOX/agents-md-before"
 AGY_INVENTORY='[]'; export AGY_INVENTORY
+OUT="$(python3 scripts/install-antigravity.py --workspace "$WORKSPACE" --preview 2>&1)"; RC=$?
+assert_eq 0 "$RC" "scope: preview succeeds with seeded registries"
+for registry in plugins.json hooks.json skills.json config.json; do
+  assert_files_identical "$BOX/agents-before/$registry" "$WORKSPACE/.agents/$registry" "scope: preview leaves $registry byte-identical"
+done
 python3 scripts/install-antigravity.py --workspace "$WORKSPACE"
 assert_eq 0 "$?" "scope: explicit Git workspace installs successfully"
 assert_file_exists "$WORKSPACE/.agents/plugins/jplugin/plugin.json" "scope: bundle is rooted under .agents/plugins/jplugin"
 assert_file_contains "$WORKSPACE/.agents/skills-mine" 'personal skill' "scope: neighboring project skill survives"
 assert_file_contains "$WORKSPACE/.agents/plugins.json" 'thirdParty' "scope: project plugin registry survives"
 assert_file_contains "$WORKSPACE/.agents/hooks.json" 'other' "scope: project hook registry survives"
+assert_file_contains "$WORKSPACE/.agents/hooks.json" 'third-party-hook' "scope: named third-party hook survives"
+for registry in plugins.json hooks.json skills.json config.json; do
+  assert_files_identical "$BOX/agents-before/$registry" "$WORKSPACE/.agents/$registry" "scope: install leaves $registry byte-identical"
+done
 assert_eq "$(cat "$BOX/agents-md-before")" "$(cat "$WORKSPACE/AGENTS.md")" "scope: installation leaves instructions unchanged"
 BEFORE_RECORD="$(sha256sum "$WORKSPACE/.agents/plugins/jplugin/.jplugin-install.json" | cut -d' ' -f1)"
 python3 scripts/install-antigravity.py --workspace "$WORKSPACE" >/dev/null
 assert_eq 0 "$?" "scope: identical reinstall succeeds"
 assert_eq "$BEFORE_RECORD" "$(sha256sum "$WORKSPACE/.agents/plugins/jplugin/.jplugin-install.json" | cut -d' ' -f1)" "scope: identical reinstall writes no changed record"
+for registry in plugins.json hooks.json skills.json config.json; do
+  assert_files_identical "$BOX/agents-before/$registry" "$WORKSPACE/.agents/$registry" "scope: reinstall leaves $registry byte-identical"
+done
 python3 scripts/install-antigravity.py --workspace "$WORKSPACE/subdir" >/dev/null 2>&1
 assert_eq 1 "$?" "scope: nested workspace argument is refused"
 HOME="$BOX/user-home" python3 scripts/install-antigravity.py >/dev/null
@@ -201,6 +216,14 @@ from pathlib import Path
 repo, source, target = map(Path, sys.argv[1:])
 source.mkdir()
 shutil.copytree(repo/'.agents', source/'.agents')
+registry_bytes = {
+    'plugins.json': b'{"thirdParty":true}\n',
+    'hooks.json': b'{"hooks":{"third-party-hook":[]}}\n',
+    'skills.json': b'{"thirdPartySkill":true}\n',
+    'config.json': b'{"thirdPartyConfig":true}\n',
+}
+for name, content in registry_bytes.items():
+    (source/'.agents'/name).write_bytes(content)
 shutil.copytree(repo/'antigravity', source/'antigravity')
 (source/'.claude-plugin').mkdir()
 shutil.copyfile(repo/'.claude-plugin/plugin.json', source/'.claude-plugin/plugin.json')
@@ -209,6 +232,7 @@ module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 module.inventory=lambda: []
 module.validate=lambda root: None
 module.install_scoped(source, target)
+assert all((source/'.agents'/name).read_bytes()==content for name,content in registry_bytes.items())
 pin=source/'.agents/graphify.pin'
 old_pin=pin.read_bytes()
 pin.write_text('9.9.1\n')
@@ -234,7 +258,13 @@ assert not (target.parent/'.transaction-target.jplugin-backup').exists()
 # A subsequent retry performs the exact owned update.
 module.install_scoped(source,target)
 assert (target/'graphify.pin').read_text()=='9.9.1\n'
+assert all((source/'.agents'/name).read_bytes()==content for name,content in registry_bytes.items())
 assert json.loads((target/'.jplugin-install.json').read_text())['files']['graphify.pin']==module.hashlib.sha256(b'9.9.1\n').hexdigest()
 TRANSACTION_PY
 assert_eq 0 "$?" "scope: owned update rolls back a failed promotion then updates cleanly"
+DRIVER_FIXTURE="$BOX/empty-live-fixture"; mkdir "$DRIVER_FIXTURE"
+OUT="$(bash scripts/verify-antigravity.sh "$DRIVER_FIXTURE" 2>&1)"; RC=$?
+assert_eq 2 "$RC" "live driver: an unprepared isolated fixture blocks"
+assert_contains "$OUT" 'BLOCKED: prepared fixture is missing workspace-home' "live driver: missing authenticated home is named as BLOCKED"
+assert_file_absent "$DRIVER_FIXTURE/results" "live driver: blocked preflight writes no raw results or host state"
 finish
