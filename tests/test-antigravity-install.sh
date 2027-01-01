@@ -247,16 +247,24 @@ assert_file_exists "$LINKED/.agents/plugins/jplugin/plugin.json" "scope: linked 
 
 # Isolate prerequisite discovery without depending on Windows DLLs or symlinks.
 "$TEST_PYTHON" - "$REPO/scripts/install-antigravity.py" "$BOX/prereq-workspace" <<'PREREQ_PY'
-import importlib.util, sys
+import contextlib, importlib.util, io, sys
 from pathlib import Path
 spec = importlib.util.spec_from_file_location('installer', sys.argv[1])
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 repo = Path(sys.argv[1]).parent.parent
 target = Path(sys.argv[2]) / '.agents/plugins/jplugin'
 real_which = module.shutil.which
-for missing in ('agy', 'bash'):
+for missing, diagnostic in (
+    ('agy', 'native validation and inventory not checked'),
+    ('bash', 'actual installation would fail'),
+):
     module.shutil.which = lambda name: None if name == missing else real_which(name)
-    assert module.preview(repo, target) == 0
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        assert module.preview(repo, target) == 0
+    assert 'preview: create' in stdout.getvalue(), stdout.getvalue()
+    assert f'preview: {missing} unavailable' in stderr.getvalue(), stderr.getvalue()
+    assert diagnostic in stderr.getvalue(), stderr.getvalue()
     assert not target.exists()
     try:
         module.install_scoped(repo, target)
