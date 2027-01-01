@@ -21,15 +21,15 @@
 - [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
 
 ### Slice 7/8 — Public native setup guide
-- [ ] Public native setup guide — Documents native effective names, both scopes and the selected D8 policy while retaining instruction budgets
+- [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
 
 ### Slice 8/8 — Native release evidence
 - [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
 
 ## Planning handoff
 
-Goldfish Run 1: 13 findings applied, none declined and none left open; the verbatim report and answer bases are in `specs/antigravity-native-support.review.md`. Paraphrase: matches.
+Goldfish Run 1: 13 findings applied, none declined and none left open; the verbatim report and answer bases remain in `specs/antigravity-native-support.review.md`. Paraphrase: matches.
 
-The feature ID remains the one minted by the original dry run; no issue is filed. D8 remains open for the owner; no build, push or PR occurs in this planning revision.
+The owner settles D8 on Option A: one active scope per session, user or project, with no additional deduplication layer. Every decision is settled, and the feature ID remains the original dry-run ID; no issue is filed in planning.
 
-Readiness: `not ready: D8` (exit 1); no build prompt is emitted.
+The recorded review and its spec line remain unchanged after this owner-approved settlement. Attended readiness has empty stdout and exit 0. The next session starts with the exact Build prompt in the spec, with eight slices and ready set 1, 2. This planning revision starts no build, push or PR.
