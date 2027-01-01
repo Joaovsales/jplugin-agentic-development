@@ -11,10 +11,13 @@ migrated_from: tasks/memory.md
 
 ## Keep a shared core with harness-specific adapters
 
-The original Claude-Code-primary decision has broadened. Shared workflow rules live
-in `CLAUDE.md`, which both Claude Code and Pi read, while project-specific layers
-differ by harness (`CLAUDE.md:5-8`). Canonical skills and agents live under
-`.agents/`; `.claude/` supplies Claude-specific compatibility copies and hooks.
+The original Claude-Code-primary decision has broadened. Shared workflow rules
+live in `AGENTS.md`; `CLAUDE.md:1` points Claude Code there. Canonical skills live
+under `.agents/skills/`. Antigravity projects that runtime into a native bundle
+and adds its transport adapter (`scripts/install-antigravity.py:45`).
+
+The 2027-01-01 maintenance pass corrected the obsolete claim that CLAUDE.md
+contains the shared rules and that Claude compatibility copies own the skills.
 
 Put portable behavior in the shared core. Use harness adapters only where the
 runtime surface genuinely differs.

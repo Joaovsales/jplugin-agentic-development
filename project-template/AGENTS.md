@@ -5,6 +5,8 @@
 > the shared workflow rules as a marker-delimited block below this text on its first run
 > and rewrites only that block afterwards; everything else in this file is yours.
 
+Antigravity reads this `AGENTS.md` natively. Install its plugin snapshot separately from a template checkout with `python3 scripts/install-antigravity.py --workspace <repository>`; scaffold and `/sync` do not install or enable native plugins.
+
 ## Project Context
 
 **Name**: [project name]

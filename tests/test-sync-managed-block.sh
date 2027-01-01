@@ -291,12 +291,13 @@ assert_contains "$OUT15B" "would migration: nothing to move" "case15b: dry-run w
 
 # --- /sync runs the migration inside the approved run (Step 6.6) -------------
 SYNC_SKILL="$REPO/.agents/skills/sync/SKILL.md"
-assert_file_matches "$SYNC_SKILL" '^### Step 6\.6 — Project-File Migration' "sync: Step 6.6 exists"
-step66="$(awk '/^### Step 6\.6/ { p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+SYNC_POST="$REPO/.agents/skills/sync/references/post-sync.md"
+assert_file_matches "$SYNC_POST" '^### Step 6\.6 — Project-File Migration' "sync: Step 6.6 exists"
+step66="$(awk '/^### Step 6\.6/ { p = 1; next } p && /^### / { exit } p' "$SYNC_POST")"
 assert_contains "$step66" '--target AGENTS.md --migrate .claude/project.md' "sync: Step 6.6 runs the script with --migrate"
 assert_contains "$step66" 'migration: nothing to move' "sync: Step 6.6 documents the re-run outcome"
 assert_contains "$step66" 'never runs this step' "sync: Step 6.6 says the CI mirror does not migrate (it never deletes)"
-step67="$(awk '/^### Step 6\.7/ { p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+step67="$(awk '/^### Step 6\.7/ { p = 1; next } p && /^### / { exit } p' "$SYNC_POST")"
 assert_contains "$step67" 'sync-workflow.yml' "sync: Step 6.7 targets the weekly caller"
 assert_contains "$step67" 'jplugin-agentic-development/.github/workflows/sync-template.yml@master' "sync: Step 6.7 names the current reusable path"
 assert_contains "$step67" 'ask before deleting' "sync: Step 6.7 deletes only after asking"
@@ -316,11 +317,11 @@ assert_exit 1 "sync: Step 6.7 ignores a commented-out reusable caller"
 # The commit comes after every step that deletes or migrates (#639): the step
 # that asks for it is the last numbered Step 6.x heading, and Step 6 itself no
 # longer asks.
-step6="$(awk '/^### Step 6 — /{ p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+step6="$(awk '/^### Step 6 — /{ p = 1; next } p && /^### / { exit } p' "$SYNC_POST")"
 assert_not_contains "$step6" 'commit the sync' "sync: Step 6 does not ask for the commit before the deletions run"
-last_step6="$(grep -E '^### Step 6\.[0-9]+ ' "$SYNC_SKILL" | tail -1)"
+last_step6="$(grep -E '^### Step 6\.[0-9]+ ' "$SYNC_POST" | tail -1)"
 assert_eq "### Step 6.8 — Commit the Sync" "$last_step6" "sync: the commit is the last Step 6.x, after 6.4's deletions and 6.7's"
-step68="$(awk '/^### Step 6\.8/ { p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"
+step68="$(awk '/^### Step 6\.8/ { p = 1; next } p && /^### / { exit } p' "$SYNC_POST")"
 assert_contains "$step68" 'Ask the user if they want to commit the sync' "sync: Step 6.8 asks for the commit"
 assert_contains "$step68" 'sync-keep.candidate' "sync: Step 6.8 commits the bootstrap candidate too"
 step3="$(awk '/^### Step 3 /{ p = 1; next } p && /^### / { exit } p' "$SYNC_SKILL")"

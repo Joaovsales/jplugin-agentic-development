@@ -400,6 +400,9 @@ GIT_SUBJECT_TESTS=(
   test-publish-evidence.sh   # a bare remote the evidence is published to
   test-session-recap.sh      # a bare data remote the recap pushes to, races included
   test-session-stop.sh       # a bare remote the unpushed-commit warning reads
+  test-antigravity-hooks.sh  # native hook selection resolves nested Git workspaces
+  test-antigravity-install.sh # scoped installs validate real Git worktree roots
+  test-antigravity-workspace.sh # workspace bootstrap runs relocated Git-bound skills
 )
 GIT_INIT='(git|GIT")( -C [^ ]+)? ini[t]'
 tests_except "${GIT_SUBJECT_TESTS[@]}"
