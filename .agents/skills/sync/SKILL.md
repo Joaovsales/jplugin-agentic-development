@@ -24,7 +24,7 @@ One instruction file per project, `AGENTS.md`, read by every harness. `/sync` re
 | `CLAUDE.local.md` | Personal per-project overrides (Claude Code, loaded natively) | No (gitignored) | **Never** |
 | `~/.pi/agent/AGENTS.md` | Cross-project personal (Pi) | N/A (global) | **Never** |
 
-Claude Code follows the `@AGENTS.md` import; Pi and Codex read `AGENTS.md` natively. There is no `.claude/project.md` any more. A project still carrying one keeps working — its pointer and its Deployment Targets are read after `AGENTS.md`, with a one-line notice — until a later `/sync` step moves that content below the end marker and deletes the file (`specs/single-instruction-file.md`).
+Claude Code follows the `@AGENTS.md` import; Pi, Codex and Antigravity read `AGENTS.md` natively. Antigravity's native snapshot is installed explicitly at `.agents/plugins/jplugin/`; `/sync` does not install or enable it. Project-owned `.agents/plugins.json`, `.agents/skills.json`, `.agents/hooks.json` and `.agents/plugins/` live outside the retired roots and stay untouched. There is no `.claude/project.md` any more. A project still carrying one keeps working — its pointer and its Deployment Targets are read after `AGENTS.md`, with a one-line notice — until a later `/sync` step moves that content below the end marker and deletes the file (`specs/single-instruction-file.md`).
 
 ## Source Repo
 

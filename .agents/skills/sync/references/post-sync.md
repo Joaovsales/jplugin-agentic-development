@@ -9,6 +9,7 @@ Step 6.8. Report these here:
 
 1. If `CLAUDE.md: written` replaced a full rules file with the pointer, say so: Claude Code now reads the block through `AGENTS.md`. A project that still has `.claude/project.md` is no longer importing it — Step 6.6 moves that file's content below the end marker in this same run; until it has run, the pointer and Deployment Targets there are still read (with a notice) and any other team text is loaded by nothing
 2. On the sync that first removes vendored copies (Step 6.4), say where the harness runs from now: Claude Code from the plugin, Codex and Pi from `~/.agents`, which one run of `scripts/install-codex.sh` from a template checkout fills. Nothing in the project is needed for either. A project allow rule written for a vendored path, such as `Bash(python3 .agents/skills/*)`, matches nothing any more; the user rewrites it for the install path or drops it.
+3. Antigravity reads `AGENTS.md` natively. Its explicit workspace snapshot lives under `.agents/plugins/jplugin/`; project-owned `.agents/plugins.json`, `.agents/skills.json` and `.agents/hooks.json` are outside the retired roots and stay untouched. `/sync` updates only the managed instruction block and does not install or enable the native plugin.
 
 ### Step 6.4 — Vendored Copy Removal
 
