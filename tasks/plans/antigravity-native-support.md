@@ -20,7 +20,12 @@
 > Surface: none; gate integrity: ASSERTION_DELETED findings are from slice 1 reader retargets in tests/test-sync-managed-block.sh and tests/test-task-files-migration.sh
 
 ### Slice 3/8 — Relocatable native package
-- [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
+- [x] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
+> Dispatched: attempt 1 · gate base 9f58b5a9eb7afdee1cf89ff21a97716de45cf0fe · 2027-01-01 18:23 UTC · returned 2027-01-01 18:30 UTC
+> Handover: landed 3ba8c22..3ba8c22 — added self-contained package mode and strict stubbed validator checks
+> Do not re-derive: plugin.json is projected from the existing release manifest; ownership hashes cover all bundle files, and both graphify pins match canonical source
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: clean
 
 ### Slice 4/8 — Safe scoped adoption
 - [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists

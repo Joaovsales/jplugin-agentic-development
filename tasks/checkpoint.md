@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T18:22:53Z
+# Checkpoint — 2027-01-01T18:27:11Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -6,7 +6,6 @@
 - Branch: feat/antigravity-native-support
 
 ```
- M tasks/checkpoint.md
  M tasks/plans/antigravity-native-support.md
 ```
 
@@ -16,7 +15,6 @@
 ## Active Plan
 - tasks/plans/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
-- [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
 - [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
 - [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
 - [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
