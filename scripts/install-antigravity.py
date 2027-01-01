@@ -101,8 +101,10 @@ def expected_record_from_payload(root: Path) -> dict[str, Any]:
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             raise InstallError(f"package contains a symlink: {path.relative_to(root).as_posix()}")
-        if path.is_file() and path.name != RECORD_NAME:
+        if path.is_file():
             relative = path.relative_to(root).as_posix()
+            if relative == RECORD_NAME:
+                continue
             validate_relative_path(relative)
             files[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
     return {"schema": RECORD_SCHEMA, "plugin": "jplugin", "version": manifest.get("version"), "files": files}

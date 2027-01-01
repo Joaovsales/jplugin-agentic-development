@@ -10,6 +10,7 @@ cat > "$BOX/bin/agy" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$AGY_CALLS"
 if [ "$1" = plugin ] && [ "$2" = list ]; then
+  [ "${AGY_MODE:-clean}" != inventory-failed ] || { printf 'inventory unavailable\n' >&2; exit 7; }
   printf '%s\n' "${AGY_INVENTORY:-[]}"
   exit 0
 fi
@@ -32,6 +33,17 @@ assert_file_exists "$TARGET/plugin.json" "package: projected manifest exists"
 assert_file_exists "$TARGET/hooks.json" "package: native hook declarations are at root"
 assert_file_exists "$TARGET/hooks/antigravity.py" "package: native adapter is in hook sibling"
 assert_file_exists "$TARGET/.jplugin-install.json" "package: exact ownership record exists"
+PIN="$(cat .agents/graphify.pin)"
+mkdir -p "$BOX/graphify-bin"
+cat > "$BOX/graphify-bin/graphify" <<'GRAPHIFY'
+#!/usr/bin/env bash
+case "$1" in --help) exit 0 ;; --version) printf 'graphify %s\n' "$GRAPHIFY_VERSION" ;; *) exit 0 ;; esac
+GRAPHIFY
+chmod +x "$BOX/graphify-bin/graphify"
+GRAPH_PROJECT="$BOX/graphify-project"; mkdir -p "$GRAPH_PROJECT/nested"; git -C "$GRAPH_PROJECT" init -q
+GRAPH_OUT="$(cd "$GRAPH_PROJECT/nested" && PATH="$BOX/graphify-bin:$PATH" HOME="$BOX/graph-home" GRAPHIFY_VERSION="$PIN" JPLUGIN_ROOT="$TARGET" bash "$TARGET/hooks/session-start.sh" 2>&1)"
+assert_not_contains "$GRAPH_OUT" 'code graph: broken' "package: relocated graphify pin resolves in installed runtime"
+assert_not_contains "$GRAPH_OUT" 'code graph: version drift' "package: matching graphify CLI version is accepted"
 python3 - "$TARGET" <<'PY'
 import hashlib, json, os, sys
 from pathlib import Path
@@ -165,6 +177,41 @@ python3 scripts/install-antigravity.py --workspace "$COLLISION" >/dev/null 2>&1
 assert_eq 1 "$?" "scope: unowned target collision is refused"
 assert_file_contains "$COLLISION/.agents/plugins/jplugin/personal" 'keep me' "scope: collision leaves personal target data unchanged"
 
+for kind in extra missing symlink nested-record unknown-schema; do
+  GUARD_WS="$BOX/guard-$kind"; mkdir -p "$GUARD_WS/.agents/plugins"; git -C "$GUARD_WS" init -q
+  cp -a "$TARGET" "$GUARD_WS/.agents/plugins/jplugin"
+  case "$kind" in
+    extra) printf 'private payload\n' > "$GUARD_WS/.agents/plugins/jplugin/extra" ;;
+    missing) rm "$GUARD_WS/.agents/plugins/jplugin/skills/slice/SKILL.md" ;;
+    symlink) ln -s "$TARGET/plugin.json" "$GUARD_WS/.agents/plugins/jplugin/extra-link" ;;
+    nested-record) mkdir -p "$GUARD_WS/.agents/plugins/jplugin/skills/slice"; printf 'personal nested record\n' > "$GUARD_WS/.agents/plugins/jplugin/skills/slice/.jplugin-install.json" ;;
+    unknown-schema) python3 - "$GUARD_WS/.agents/plugins/jplugin/.jplugin-install.json" <<'PY'
+import json, sys
+from pathlib import Path
+p=Path(sys.argv[1]); obj=json.loads(p.read_text()); obj['schema']='jplugin-antigravity/99'; p.write_text(json.dumps(obj))
+PY
+    ;;
+  esac
+  python3 scripts/install-antigravity.py --workspace "$GUARD_WS" >/dev/null 2>&1
+  assert_eq 1 "$?" "scope: owned update refuses $kind target"
+  case "$kind" in
+    extra) assert_file_contains "$GUARD_WS/.agents/plugins/jplugin/extra" 'private payload' "scope: extra file survives refusal" ;;
+    missing) assert_file_absent "$GUARD_WS/.agents/plugins/jplugin/skills/slice/SKILL.md" "scope: refusal does not recreate missing payload" ;;
+    symlink) assert_true "scope: symlink survives refusal" -- test -L "$GUARD_WS/.agents/plugins/jplugin/extra-link" ;;
+    nested-record) assert_file_contains "$GUARD_WS/.agents/plugins/jplugin/skills/slice/.jplugin-install.json" 'personal nested record' "scope: nested ownership-named file survives refusal" ;;
+    unknown-schema) assert_file_contains "$GUARD_WS/.agents/plugins/jplugin/.jplugin-install.json" 'jplugin-antigravity/99' "scope: unknown ownership schema stays untouched" ;;
+  esac
+done
+
+FAILED_INVENTORY="$BOX/failed-inventory"; mkdir -p "$FAILED_INVENTORY"; git -C "$FAILED_INVENTORY" init -q
+AGY_MODE=inventory-failed python3 scripts/install-antigravity.py --workspace "$FAILED_INVENTORY" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: failed agy plugin list is a hard error"
+assert_file_absent "$FAILED_INVENTORY/.agents/plugins" "scope: failed inventory leaves target untouched"
+EMPTY_PATH="$BOX/empty-python-path"; mkdir -p "$EMPTY_PATH"
+PATH="$EMPTY_PATH" python3 scripts/install-antigravity.py --workspace "$FAILED_INVENTORY" >/dev/null 2>&1
+assert_eq 127 "$?" "scope: missing Python launcher fails explicitly"
+assert_file_absent "$FAILED_INVENTORY/.agents/plugins" "scope: missing Python launcher leaves target untouched"
+
 printf 'edited\n' >> "$WORKSPACE/.agents/plugins/jplugin/plugin.json"
 python3 scripts/install-antigravity.py --workspace "$WORKSPACE" >/dev/null 2>&1
 assert_eq 1 "$?" "scope: edited owned snapshot is refused"
@@ -210,7 +257,7 @@ PATH="$NO_BASH" "$PYTHON_REAL" scripts/install-antigravity.py --workspace "$PRER
 assert_eq 1 "$?" "scope: actual install refuses missing Bash"
 assert_file_absent "$PREREQ_WS/.agents/plugins" "scope: missing Bash fails before staging"
 
-python3 - "$REPO" "$BOX/transaction-source" "$BOX/transaction-target" <<'TRANSACTION_PY'
+python3 - "$REPO" "$BOX/transaction-source" "$BOX/transaction-workspace/.agents/plugins/jplugin" <<'TRANSACTION_PY'
 import importlib.util, json, os, shutil, sys
 from pathlib import Path
 repo, source, target = map(Path, sys.argv[1:])
@@ -222,8 +269,9 @@ registry_bytes = {
     'skills.json': b'{"thirdPartySkill":true}\n',
     'config.json': b'{"thirdPartyConfig":true}\n',
 }
+target.parent.parent.mkdir(parents=True)
 for name, content in registry_bytes.items():
-    (source/'.agents'/name).write_bytes(content)
+    (target.parent.parent/name).write_bytes(content)
 shutil.copytree(repo/'antigravity', source/'antigravity')
 (source/'.claude-plugin').mkdir()
 shutil.copyfile(repo/'.claude-plugin/plugin.json', source/'.claude-plugin/plugin.json')
@@ -232,7 +280,7 @@ module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 module.inventory=lambda: []
 module.validate=lambda root: None
 module.install_scoped(source, target)
-assert all((source/'.agents'/name).read_bytes()==content for name,content in registry_bytes.items())
+assert all((target.parent.parent/name).read_bytes()==content for name,content in registry_bytes.items())
 pin=source/'.agents/graphify.pin'
 old_pin=pin.read_bytes()
 pin.write_text('9.9.1\n')
@@ -240,7 +288,7 @@ real_rename=os.rename
 failed=False
 def fail_promotion(src, dst):
     global failed
-    if Path(dst)==target and Path(src).name.startswith('.transaction-target.jplugin-stage-') and not failed:
+    if Path(dst)==target and Path(src).name.startswith('.jplugin.jplugin-stage-') and not failed:
         failed=True
         raise OSError('injected promotion failure')
     return real_rename(src,dst)
@@ -258,10 +306,36 @@ assert not (target.parent/'.transaction-target.jplugin-backup').exists()
 # A subsequent retry performs the exact owned update.
 module.install_scoped(source,target)
 assert (target/'graphify.pin').read_text()=='9.9.1\n'
-assert all((source/'.agents'/name).read_bytes()==content for name,content in registry_bytes.items())
+assert all((target.parent.parent/name).read_bytes()==content for name,content in registry_bytes.items())
 assert json.loads((target/'.jplugin-install.json').read_text())['files']['graphify.pin']==module.hashlib.sha256(b'9.9.1\n').hexdigest()
+
+# A promotion and its rollback can both fail; the old backup must remain recoverable.
+restore_target = target.parent/'restore-failure'
+module.install_scoped(source, restore_target)
+old_manifest = (restore_target/'plugin.json').read_bytes()
+pin.write_text('10.0.0\n')
+restore_backup = restore_target.parent/'.restore-failure.jplugin-backup'
+real_rename = os.rename
+def fail_promotion_and_restore(src, dst):
+    if Path(dst) == restore_target and Path(src).name.startswith('.restore-failure.jplugin-stage-'):
+        raise OSError('injected promotion failure')
+    if Path(src) == restore_backup and Path(dst) == restore_target:
+        raise OSError('injected restoration failure')
+    return real_rename(src, dst)
+module.os.rename = fail_promotion_and_restore
+try:
+    module.install_scoped(source, restore_target)
+except module.InstallError as exc:
+    assert str(restore_backup) in str(exc)
+    assert 'restore failed' in str(exc)
+else:
+    raise AssertionError('restoration failure was not returned')
+finally:
+    module.os.rename = real_rename
+assert (restore_backup/'plugin.json').read_bytes() == old_manifest
 TRANSACTION_PY
 assert_eq 0 "$?" "scope: owned update rolls back a failed promotion then updates cleanly"
+assert_file_exists "$BOX/transaction-workspace/.agents/plugins/.restore-failure.jplugin-backup/.jplugin-install.json" "scope: failed restoration preserves named recovery backup"
 DRIVER_FIXTURE="$BOX/empty-live-fixture"; mkdir "$DRIVER_FIXTURE"
 OUT="$(bash scripts/verify-antigravity.sh "$DRIVER_FIXTURE" 2>&1)"; RC=$?
 assert_eq 2 "$RC" "live driver: an unprepared isolated fixture blocks"

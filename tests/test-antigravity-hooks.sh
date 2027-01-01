@@ -53,6 +53,22 @@ OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"bad-r
 assert_eq 0 "$?" "hook: malformed record stays advisory"
 assert_contains "$(cat "$JPLUGIN_TEST_LOG")" $'antigravity\n0' "hook: malformed record cannot enable adoption"
 assert_file_contains "$BOX/record-error" 'invalid ownership record JSON' "hook: malformed record is diagnosed"
+printf '{"schema":"jplugin-antigravity/99","plugin":"jplugin","version":"1.0.0","files":{}}\n' > "$OWNED/.jplugin-install.json"
+OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"unknown-schema\",\"cwd\":\"$PROJECT\"}" 2>"$BOX/unknown-schema.err")"
+assert_eq 0 "$?" "hook: unknown workspace ownership schema remains advisory"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" $'antigravity\n0' "hook: unknown schema cannot enable adoption"
+
+cat > "$ROOT/hooks/session-start.sh" <<'CHILD'
+#!/usr/bin/env bash
+printf 'snowman ☃'
+CHILD
+chmod +x "$ROOT/hooks/session-start.sh"
+OUT="$(printf '%s' "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"utf8\",\"cwd\":\"$PROJECT\"}" | PYTHONIOENCODING=cp1252 JPLUGIN_ROOT=wrong python3 "$ROOT/hooks/antigravity.py")"; RC=$?
+assert_eq 0 "$RC" "hook: adapter ignores locale encoding for streams"
+assert_eq '{"injectSteps":[{"systemMessage":{"systemMessage":"snowman ☃"}}]}' "$OUT" "hook: non-ASCII banner is emitted as valid UTF-8 JSON"
+OUT="$(printf '\377' | python3 "$ROOT/hooks/antigravity.py" 2>"$BOX/invalid-utf8.err")"; RC=$?
+assert_eq 1 "$RC" "hook: invalid UTF-8 input is rejected"
+assert_file_contains "$BOX/invalid-utf8.err" 'utf-8' "hook: invalid UTF-8 input has a diagnostic"
 
 ACTUAL="$BOX/shared-hook-project"
 mkdir -p "$ACTUAL/.agents/skills/personal"
@@ -75,6 +91,19 @@ OUT="$(run_event "{\"hookEventName\":\"Stop\",\"conversationId\":\"c3\",\"cwd\":
 assert_eq 0 "$RC" "hook: Stop succeeds"
 assert_eq '{"decision":""}' "$OUT" "hook: Stop returns an empty decision"
 assert_file_contains "$BOX/stop.err" 'advisory warning' "hook: Stop advisory goes to stderr"
+
+REAL_STOP="$BOX/real-stop-project"
+mkdir -p "$REAL_STOP"
+git -C "$REAL_STOP" init -q
+printf 'tracked\n' > "$REAL_STOP/tracked"
+git -C "$REAL_STOP" add tracked
+git -C "$REAL_STOP" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+REAL_ROOT="$BOX/real-bundle"; mkdir -p "$REAL_ROOT"
+cp -a .agents/. "$REAL_ROOT/"
+cp antigravity/antigravity.py "$REAL_ROOT/hooks/antigravity.py"
+OUT="$(printf '%s' "{\"hookEventName\":\"Stop\",\"conversationId\":\"real-stop\",\"cwd\":\"$REAL_STOP\"}" | python3 "$REAL_ROOT/hooks/antigravity.py" 2>"$BOX/real-stop.err")"
+assert_eq '{"decision":""}' "$OUT" "hook: real shared Stop hook keeps stdout to empty native decision"
+assert_file_contains "$BOX/real-stop.err" 'SESSION END: branch' "hook: real shared Stop stdout advisory reaches native stderr"
 
 for payload in '{' '{"hookEventName":"Other","conversationId":"c"}' \
                '{"hookEventName":"SessionStart","conversationId":""}' \

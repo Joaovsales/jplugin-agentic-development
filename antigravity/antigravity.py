@@ -41,7 +41,7 @@ def select_project(payload: dict[str, Any]) -> Path:
     try:
         result = subprocess.run(
             ["git", "-C", str(path), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=5, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5, check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise ValueError("Git root lookup timed out") from exc
@@ -113,7 +113,7 @@ def run_shared(event: str, conversation_id: str, project: Path) -> str:
                   if event == "SessionStart" else "{}")
     try:
         result = subprocess.run(
-            ["bash", str(hook)], input=input_text, text=True, cwd=project,
+            ["bash", str(hook)], input=input_text.encode("utf-8"), cwd=project,
             env=env, capture_output=True, timeout=CHILD_TIMEOUT_SECONDS, check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -121,25 +121,27 @@ def run_shared(event: str, conversation_id: str, project: Path) -> str:
     except OSError as exc:
         raise RuntimeError(f"cannot start shared {event} hook: {exc}") from exc
     if result.returncode != 0:
-        detail = result.stderr.strip() or f"exit {result.returncode}"
+        detail = result.stderr.decode("utf-8", errors="replace").strip() or f"exit {result.returncode}"
         raise RuntimeError(f"shared {event} hook failed: {detail}")
-    return result.stdout if event == "SessionStart" else result.stderr
+    stdout = result.stdout.decode("utf-8", errors="strict")
+    stderr = result.stderr.decode("utf-8", errors="strict")
+    return stdout if event == "SessionStart" else stdout + stderr
 
 
 def main() -> int:
     try:
-        event, conversation_id, project = parse_event(sys.stdin.read())
+        event, conversation_id, project = parse_event(sys.stdin.buffer.read().decode("utf-8", errors="strict"))
         output = run_shared(event, conversation_id, project)
         if event == "Stop":
             if output.strip():
-                print(output.rstrip(), file=sys.stderr)
+                sys.stderr.buffer.write(output.rstrip().encode("utf-8") + b"\n")
             result = {"decision": ""}
         else:
             result = {"injectSteps": [{"systemMessage": {"systemMessage": output.rstrip("\n")}}]} if output else {"injectSteps": []}
-        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        sys.stdout.buffer.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
         return 0
     except (ValueError, RuntimeError) as exc:
-        print(f"antigravity hook: {exc}", file=sys.stderr)
+        sys.stderr.buffer.write(f"antigravity hook: {exc}\n".encode("utf-8", errors="replace"))
         return 1
 
 

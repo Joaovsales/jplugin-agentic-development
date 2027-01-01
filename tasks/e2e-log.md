@@ -2575,3 +2575,9 @@ Required evidence: a prepared isolated fixture root with separate authenticated 
 ### AC11: Shared registry preservation
 
 CI coverage: `tests/test-antigravity-install.sh` checks byte-identical project plugin, skill, hook and config registries across preview, install, reinstall and owned update, including a named third-party hook. The full affected suite is recorded with the build result; this is filesystem evidence and does not claim native discovery.
+
+### AC10: Real strict package validation
+
+Command: `python3 scripts/install-antigravity.py --package "$AGY_FIXTURE_ROOT/pkg"` followed by `agy plugin validate "$AGY_FIXTURE_ROOT/pkg" --strict --json`, with a fresh temporary fixture root that was removed after the run.
+
+Result: **PASS** — `agy plugin validate --strict --json` exited 0 with zero errors and zero warnings. This proves real package validation only; isolated user/workspace discovery and hook delivery remain **BLOCKED** as recorded above.

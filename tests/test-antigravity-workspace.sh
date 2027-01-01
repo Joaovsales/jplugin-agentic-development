@@ -33,6 +33,21 @@ done
 assert_eq 0 "$?" "workspace: relocated /slice executes at project root"
 (cd "$PROJECT/nested" 2>/dev/null || mkdir -p "$PROJECT/nested" && cd "$PROJECT/nested" && python3 "$BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
 assert_eq 0 "$?" "workspace: relocated plan renderer executes from nested CWD"
+
+USER_HOME="$BOX/user-home"
+mkdir -p "$USER_HOME" "$BOX/independent-project/nested"
+INDEPENDENT="$BOX/independent-project"
+git -C "$INDEPENDENT" init -q
+HOME="$USER_HOME" PATH="$BOX/bin:$PATH" python3 scripts/install-antigravity.py >/dev/null
+assert_eq 0 "$?" "workspace: isolated user-scope install succeeds"
+USER_BUNDLE="$USER_HOME/.gemini/config/plugins/jplugin"
+assert_file_exists "$USER_BUNDLE/plugin.json" "workspace: user bundle uses native user-scope target"
+assert_file_absent "$INDEPENDENT/.agents" "workspace: independent project has no .agents before runtime check"
+(cd "$INDEPENDENT" && python3 "$USER_BUNDLE/skills/slice/scripts/slice.py" --help >/dev/null)
+assert_eq 0 "$?" "workspace: user-scope /slice runs without project .agents"
+(cd "$INDEPENDENT/nested" && python3 "$USER_BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
+assert_eq 0 "$?" "workspace: user-scope plan renderer runs without project .agents"
+assert_file_absent "$INDEPENDENT/.agents" "workspace: user runtime creates no project .agents"
 assert_file_contains "$PROJECT/.agents/skills/personal/SKILL.md" 'owned skill' "workspace: project skill survives"
 cmp "$BOX/agents-before/plugins.json" "$PROJECT/.agents/plugins.json" >/dev/null
 assert_eq 0 "$?" "workspace: native plugins manifest is byte-identical"
