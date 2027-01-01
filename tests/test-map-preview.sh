@@ -564,6 +564,8 @@ def parse_workflow(path):
         elif in_jobs and cur_job and indent == 4:
             if s.startswith("if:"):
                 jobs[cur_job]["if"] = s.split(":", 1)[1].strip()
+            elif s.startswith("continue-on-error:"):
+                jobs[cur_job]["continue-on-error"] = s.split(":", 1)[1].strip().strip("\x27\"")
             elif s.startswith("timeout-minutes:"):
                 jobs[cur_job]["timeout-minutes"] = int(s.split(":", 1)[1].strip())
             elif s == "steps:":
@@ -723,9 +725,39 @@ for s in steps:
   assert_file_contains "$WF_SIM/bad_val/summary.md" "snapshot-compare" "failure summary names snapshot-compare stage"
   assert_file_absent "$WF_SIM/bad_val/rt/preview-out/index.html" "validation failure produces no preview-out"
 
-  begin_case "pages: map.yml evaluates parsed job guard, enforces step order, and skips upload on failure"
+  # 6. Independent artifact-gate negative tests with already-generated invalid preview-out
+  run_tampered_gate() {
+    local case_name="$1" inject_py="$2"
+    reset_ws "$case_name"
+    cp "$WF_SIM/$case_name/ws/candidate/scripts/map_preview.py" "$WF_SIM/$case_name/ws/candidate/scripts/_real_map_preview.py"
+    cat > "$WF_SIM/$case_name/ws/candidate/scripts/map_preview.py" <<PY
+import os, pathlib, subprocess, sys
+if "--out" not in sys.argv or sys.argv[sys.argv.index("--out") + 1].rstrip("/").rsplit("/", 1)[-1] != "preview-out":
+    real = str(pathlib.Path(__file__).with_name("_real_map_preview.py"))
+    raise SystemExit(subprocess.call([sys.executable, real, *sys.argv[1:]]))
+out = pathlib.Path(sys.argv[sys.argv.index("--out") + 1])
+(out / "site").mkdir(parents=True, exist_ok=True)
+for rel, text in (("summary.md", "ok\\n"), ("diff.json", "{}\\n"), ("index.html", "<html></html>\\n"), ("site/index.html", "<html></html>\\n"), ("site/map-data.json", "{}\\n")):
+    (out / rel).write_text(text, encoding="utf-8")
+$inject_py
+PY
+    run_wf_step "$case_name" "build_snapshots_and_generate_preview.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+    assert_exit 1 "artifact-gate($case_name): Build step fails when preview-out violates gate"
+    run_wf_step "$case_name" "publish_failure_summary.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+    assert_file_contains "$WF_SIM/$case_name/summary.md" "artifact-gate" "artifact-gate($case_name): failure summary names artifact-gate stage"
+    assert_file_contains "$WF_SIM/$case_name/summary.md" "Preview upload skipped" "artifact-gate($case_name): failure summary notes upload skipped"
+    assert_file_absent "$WF_SIM/$case_name/rt/preview-out/index.html" "artifact-gate($case_name): removes invalid preview-out"
+  }
+
+  run_tampered_gate "gate_symlink" 'os.symlink("/etc/passwd", out / "leak")'
+  run_tampered_gate "gate_fifo" 'os.mkfifo(out / "pipe")'
+  run_tampered_gate "gate_oversized" '(out / "site" / "huge.bin").write_bytes(b"x" * (15 * 1024 * 1024 + 1))'
+  run_tampered_gate "gate_missing_req" '(out / "site" / "index.html").unlink()'
+
+  begin_case "pages: map.yml evaluates parsed job guard, enforces step propagation, and skips upload on failure"
   assert_file_exists "$PAGES_WF" "map.yml exists"
   assert_eq "True" "$("$TEST_PYTHON" -c "$WF_PARSER_PY"'
+import subprocess
 wf_text = open(sys.argv[1], encoding="utf-8").read()
 job = parse_workflow(sys.argv[1])["deploy"]
 if_expr = job["if"]
@@ -756,33 +788,68 @@ val_idx = runs.index("python3 scripts/map_preview.py --validate-site _site")
 up_idx = uses.index("actions/upload-pages-artifact@v3")
 dep_idx = uses.index("actions/deploy-pages@v4")
 
-# Verify upload and deploy have no if: override (so any failure skips both)
-no_override = ("if" not in steps[up_idx]) and ("if" not in steps[dep_idx])
+assert job.get("continue-on-error", "false").lower() != "true"
 order_ok = build_idx < val_idx < up_idx < dep_idx
 keeps_conc = "group: map" in wf_text and "cancel-in-progress: true" in wf_text
 no_pr_artifacts = "download-artifact" not in wf_text and "preview-out" not in wf_text
-print(all([guard_ok, no_override, order_ok, keeps_conc, no_pr_artifacts]))' "$PAGES_WF")" \
-    "map.yml parsed if-condition and step gating enforce master-only dispatch/Pages rules and skip upload on failure"
 
-  # Execute extracted build + validate steps against simulated master checkout
-  PAGES_SIM="$TMP/pages-sim"
-  mkdir -p "$PAGES_SIM"
-  cp -R "$WF_SIM/ok/ws/candidate/." "$PAGES_SIM/"
-  run bash -c 'cd "$1" && python3 scripts/build-map.py _site && python3 scripts/map_preview.py --validate-site _site' _ "$PAGES_SIM"
-  assert_exit 0 "trusted Pages build + validate-site passes on clean master tree"
+def simulate_deploy_job(repo_dir, mutate_after_build=None):
+    job_failed = False
+    scheduled_uses = []
+    for idx, step in enumerate(steps):
+        cond = step.get("if", "success()").strip()
+        if cond in ("success()", "${{ success() }}"):
+            should_step = not job_failed
+        elif cond in ("always()", "${{ always() }}"):
+            should_step = True
+        elif cond in ("failure()", "${{ failure() }}"):
+            should_step = job_failed
+        else:
+            should_step = False
+        if not should_step:
+            continue
+        if "uses" in step:
+            scheduled_uses.append(step["uses"])
+        if "run" in step:
+            res = subprocess.run(["bash", "-c", step["run"]], cwd=repo_dir, capture_output=True, text=True)
+            if idx == build_idx and res.returncode == 0 and mutate_after_build is not None:
+                mutate_after_build(repo_dir)
+            coe = step.get("continue-on-error", "false").strip().lower() == "true"
+            if res.returncode != 0 and not coe:
+                job_failed = True
+    return job_failed, scheduled_uses
 
-  # Simulate failure cases (missing index.html, duplicate placement) gating upload/deploy
-  rm "$PAGES_SIM/_site/index.html"
-  run "$TEST_PYTHON" "$PAGES_SIM/scripts/map_preview.py" --validate-site "$PAGES_SIM/_site"
-  assert_exit 1 "trusted validate-site rejects _site missing index.html before Pages upload"
+import shutil, json, pathlib
+sim_base = pathlib.Path(sys.argv[2])
 
-  "$TEST_PYTHON" -c 'import json, sys
-p = sys.argv[1]; d = json.load(open(p))
-d["phases"][0]["skills"].append(d["core"]["skills"][0])
-json.dump(d, open(p, "w"))' "$PAGES_SIM/_site/map-data.json"
-  printf '<!doctype html><html></html>\n' > "$PAGES_SIM/_site/index.html"
-  run "$TEST_PYTHON" "$PAGES_SIM/scripts/map_preview.py" --validate-site "$PAGES_SIM/_site"
-  assert_exit 1 "trusted validate-site fails closed on duplicate placement before Pages upload"
+# 1. Clean master run schedules upload and deploy
+ok_dir = sim_base / "ok"
+shutil.copytree(sys.argv[3], ok_dir)
+failed_ok, uses_ok = simulate_deploy_job(str(ok_dir))
+assert not failed_ok
+assert "actions/upload-pages-artifact@v3" in uses_ok and "actions/deploy-pages@v4" in uses_ok
+
+# 2. Missing index.html stops validate step and prevents upload/deploy scheduling
+bad_idx_dir = sim_base / "bad_idx"
+shutil.copytree(sys.argv[3], bad_idx_dir)
+failed_idx, uses_idx = simulate_deploy_job(str(bad_idx_dir), lambda d: (pathlib.Path(d) / "_site" / "index.html").unlink())
+assert failed_idx, "validate-site must fail the job when index.html is missing"
+assert "actions/upload-pages-artifact@v3" not in uses_idx and "actions/deploy-pages@v4" not in uses_idx
+
+# 3. Duplicate skill placement stops validate step and prevents upload/deploy scheduling
+bad_dup_dir = sim_base / "bad_dup"
+shutil.copytree(sys.argv[3], bad_dup_dir)
+def add_dup(d):
+    p = pathlib.Path(d) / "_site" / "map-data.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    data["phases"][0]["skills"].append(data["core"]["skills"][0])
+    p.write_text(json.dumps(data), encoding="utf-8")
+failed_dup, uses_dup = simulate_deploy_job(str(bad_dup_dir), add_dup)
+assert failed_dup, "validate-site must fail the job on duplicate placement"
+assert "actions/upload-pages-artifact@v3" not in uses_dup and "actions/deploy-pages@v4" not in uses_dup
+
+print(all([guard_ok, order_ok, keeps_conc, no_pr_artifacts]))' "$PAGES_WF" "$TMP/pages-sim-runs" "$WF_SIM/ok/ws/candidate")" \
+    "map.yml parsed guard and job scheduler enforce master rules and prevent upload/deploy on validation failure"
 fi
 
 finish
