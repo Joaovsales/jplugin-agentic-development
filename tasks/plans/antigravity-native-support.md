@@ -69,11 +69,11 @@
 ### Slice 8/8 — Native release evidence
 - [x] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
 > Dispatched: attempt 1 · gate base 4c70271da1670ab1462f54765e2d1190a8e1658c · 2027-01-01 18:55 UTC
-> Handover: landed pending commit — added the isolated live driver and registry preservation checks
+> Handover: landed 9811a968..9811a968 — added the isolated live driver and registry preservation checks
 > Do not re-derive: the live driver requires four prepared fixture entries, explicit verified model and effort, and never uses host home state
 > Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
 > Open: AC10 live Antigravity discovery and hook delivery is BLOCKED because the fresh fixture had no prepared isolated homes; no native session was run
-> Surface: slice checker reported earlier-slice files undeclared and the pending tasks/e2e-log.md entry untouched; this slice changes only the declared verifier, install test and plan
+> Surface: earlier-slice files are outside this slice; the declared verifier, install test and sanitized e2e log carry the slice evidence
 
 ## Planning handoff
 

@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T19:03:00Z
+# Checkpoint — 2027-01-01T19:05:13Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -6,9 +6,8 @@
 - Branch: feat/antigravity-native-support
 
 ```
-A  scripts/verify-antigravity.sh
-MM tasks/plans/antigravity-native-support.md
-M  tests/test-antigravity-install.sh
+ M tasks/e2e-log.md
+ M tasks/plans/antigravity-native-support.md
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)

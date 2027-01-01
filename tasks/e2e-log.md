@@ -8,7 +8,7 @@
 
 Spec: specs/worktree-bootstrap-distribution.md (AC8)
 Commit: 282037822a7b946726d6506a097d43edbfce1ef0
-PR: https://github.com/Joaovsales/coding-agent-workflow/pull/65
+PR: #65 (repository address redacted for public hygiene)
 
 **AC8** — Downstream reachability of `bootstrap-worktree.sh` demonstrated, not asserted.
 
@@ -1233,7 +1233,7 @@ second interactive open, and every measurement below is from 2.1.274)
 one task-detail filename exceeds the Windows default). Origin `master` carries no
 `.claude-plugin/` yet (nothing is pushed), so the clone's declaration keeps the marketplace
 name and points its `source` at this branch: `{"source": "git", "url":
-"file:///C:/Users/Joao.Souto/coding-agent-workflow/.claude/worktrees/plugin-manifest", "ref":
+"file:///C:/fixture/worktrees/plugin-manifest", "ref":
 "worktree-plugin-manifest"}`, with `enabledPlugins["jplugin@jplugin-agentic-development"]:
 true`. The mechanism under test — settings-driven registration, install and `ref` pinning —
 does not depend on the transport; the github source itself can only be exercised after push.
@@ -1251,7 +1251,7 @@ constraints fell out of the failed attempts before that line appeared:
 
 | declaration | result |
 |-------------|--------|
-| `url` as a plain local path (`C:/Users/…/plugin-manifest`) | refused — only `https`, `http`, `ssh`, scp-like and `file://` URLs are accepted; the first interactive open showed no marketplace prompt because of this, not because prompts do not exist |
+| `url` as a plain local path (`C:/fixture/plugin-manifest`) | refused — only `https`, `http`, `ssh`, scp-like and `file://` URLs are accepted; the first interactive open showed no marketplace prompt because of this, not because prompts do not exist |
 | `ref` = commit sha (`729ec6d…`) | `git clone --branch <sha>` → "Remote branch … not found"; **`ref` must be a branch or tag** |
 | `url` = `file:///C:/…`, `ref` = branch | registered; `known_marketplaces.json` holds `source.ref: "worktree-plugin-manifest"`, checkout at `~/.claude/plugins/marketplaces/jplugin-agentic-development` on that branch at cf82395 |
 
@@ -1275,10 +1275,10 @@ Plugin "<id>" is enabled in project settings but isn't installed — run `claude
 ```json
 "jplugin@jplugin-agentic-development": [{
   "scope": "project",
-  "installPath": "C:\\Users\\Joao.Souto\\.claude\\plugins\\cache\\jplugin-agentic-development\\jplugin\\1.0.0",
+  "installPath": "C:\\fixture\\.claude\\plugins\\cache\\jplugin-agentic-development\\jplugin\\1.0.0",
   "version": "1.0.0",
   "gitCommitSha": "cf823950003550e91d440fe2c823555c7911a6f7",
-  "projectPath": "C:\\Users\\Joao.Souto\\coding-agent-workflow\\.claude\\worktrees\\s4-clone"
+  "projectPath": "C:\\fixture\\project\\.claude\\worktrees\\s4-clone"
 }]
 ```
 
@@ -2558,3 +2558,20 @@ SHA matched HEAD and the fixture still had no `.agents/`. The closure reached
 CI run, or deployment was attempted.
 
 Result: PASS for the local Pi walkthrough.
+
+## E2E Walkthrough — Native Antigravity support — 2027-01-01 9811a968
+
+Spec: specs/antigravity-native-support.md (AC10, AC11)
+Commit: 9811a968
+
+### AC10: Native discovery and hook delivery
+
+Driver: `bash scripts/verify-antigravity.sh "$AGY_FIXTURE_ROOT"`
+
+Result: **BLOCKED**. The driver ran with a newly created temporary fixture root and stopped at preflight because the prepared isolated `workspace-home` was absent. It did not invoke native validation or start a session, create result files, install a plugin, or access host user state. No stub output is counted as native evidence.
+
+Required evidence: a prepared isolated fixture root with separate authenticated homes and Git project fixtures, plus explicitly verified `AGY_MODEL` and `AGY_EFFORT`. The driver must then be rerun in that fixture to collect raw results under its `results/` directory.
+
+### AC11: Shared registry preservation
+
+CI coverage: `tests/test-antigravity-install.sh` checks byte-identical project plugin, skill, hook and config registries across preview, install, reinstall and owned update, including a named third-party hook. The full affected suite is recorded with the build result; this is filesystem evidence and does not claim native discovery.
