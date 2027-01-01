@@ -330,15 +330,22 @@ JPLUGIN_ID="jplugin@jplugin-agentic-development"
 BLOCK_BEGIN="<!-- jplugin-agentic-development:begin -->"
 BLOCK_END="<!-- jplugin-agentic-development:end -->"
 ADOPTING=0
-[ -d .agents/skills ] && ADOPTING=1
 # plugin_enabled_here — .claude/settings.json enables the plugin in this project.
 # The one reading of enabledPlugins; the Plugin Declaration Check below uses it too.
 plugin_enabled_here() {
   [ -f ".claude/settings.json" ] \
     && tr -d '[:space:]' < .claude/settings.json | grep -o '"enabledPlugins":{[^}]*}' | grep -q "\"$JPLUGIN_ID\":true"
 }
-if [ "$ADOPTING" = "0" ] && plugin_enabled_here; then
-  ADOPTING=1
+if [ "${JPLUGIN_HARNESS:-}" = "antigravity" ]; then
+  if grep -qF -- "$BLOCK_BEGIN" AGENTS.md 2>/dev/null \
+      || [ "${JPLUGIN_AGY_WORKSPACE_OWNED:-0}" = "1" ]; then
+    ADOPTING=1
+  fi
+else
+  [ -d .agents/skills ] && ADOPTING=1
+  if [ "$ADOPTING" = "0" ] && plugin_enabled_here; then
+    ADOPTING=1
+  fi
 fi
 if [ "$ADOPTING" = "1" ] && ! grep -qF -- "$BLOCK_BEGIN" AGENTS.md 2>/dev/null; then
   echo ""

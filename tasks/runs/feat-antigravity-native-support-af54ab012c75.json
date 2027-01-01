@@ -1,0 +1,19 @@
+{
+  "base_sha": "af54ab012c753e5d04716e9adabaaaf55f3217d8",
+  "branch": "feat/antigravity-native-support",
+  "decisions": [],
+  "human_result": null,
+  "models": {},
+  "parent_run_id": null,
+  "pr": 703,
+  "recorded_at": "2027-01-01T19:39:34Z",
+  "run_id": "feat-antigravity-native-support-af54ab012c75",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "01a2d2be-cf90-71a0-8a0d-ba8a9a1ae9dd"
+    }
+  ],
+  "slices": [],
+  "spec": null
+}

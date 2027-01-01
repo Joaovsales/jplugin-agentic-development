@@ -167,8 +167,13 @@ or global reasoning-effort default to route them: it can silently cap a Ceiling 
 the parent model. Check the effective route and report project or personal
 configuration that shadows a managed role before relying on its tier.
 
+### Antigravity dispatch
+
+Use native clean-context tools only when the current Antigravity session actually exposes them. Otherwise start a fresh process with the verified effective model and effort carried explicitly, for example `agy --no-server -p "$PROMPT" --mode plan --model "$MODEL" --effort "$EFFORT"`. A new process does not inherit its parent's model, effort or context. If those settings cannot be verified, permissions are unavailable, or the required model-tier floor cannot be proved from an actual capability mapping and route, return `BLOCKED` before dispatch. Do not guess a model alias or use an unverified per-child flag.
+
 ## Rules
 
+- **Antigravity**: prefer a native clean-context tool only when the current session exposes it; otherwise pass the verified model and effort to a fresh `agy` process. Return `BLOCKED` when settings, permissions or a required model-tier floor cannot be proved.
 - Never dispatch a Planner-tier agent for routine code writing; never use the scout tier for
   coding or planning. Two exceptions write code at Planner tier on purpose: `/build` building a
   slice in the session, which runs on whatever model the session runs (§ *Tiers* is about what

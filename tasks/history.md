@@ -1712,3 +1712,8 @@ check failure and the clean retry, plus the GitHub-only steps the local fixture 
 ### [2026-12-29] — Prose-dependency record removed
 - Key changes: deleted the prose-dependency regex, its three helpers and both `Task.extra` writes from the task registry (#686); no output changes.
 - Learnings captured: none
+
+### [2027-01-01] — Native Antigravity support
+- Key changes: built eight slices covering the native bundle, hook adapter, scoped installer, workspace bootstrap, conservative dispatch, setup guidance and isolated release driver; fixed the eight fresh-review findings.
+- Evidence: strict real package validation passed with zero errors and warnings; live isolated-home discovery and hook delivery remain blocked by missing prepared authenticated fixture homes.
+- Learnings captured: [native runtime projection](solutions/architecture/project-native-antigravity-from-the-shared-runtime.md), [workspace snapshot](solutions/architecture/install-workspace-antigravity-as-a-contained-snapshot.md), [single active scope](solutions/architecture/choose-one-active-antigravity-scope-per-session.md).

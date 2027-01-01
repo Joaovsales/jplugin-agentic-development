@@ -110,7 +110,7 @@ Hand a large artifact (logs, command output, generated files, long diffs) to a s
 
 ## Skills
 
-Skills are discovered from `SKILL.md` frontmatter; the README skills table is the one human catalog. On Claude Code they are the `jplugin` plugin: `/name` here is typed `/jplugin:name`; Pi and Codex use `/name`. Harness files come from the install: `<this skill>` is a skill's loaded directory, `<jplugin root>` two levels up (every dispatch brief states it); commands use absolute paths.
+Skills are discovered from `SKILL.md` frontmatter; the README skills table is the one human catalog. On Claude Code they are the `jplugin` plugin: `/name` here is typed `/jplugin:name`; Pi and Codex use `/name`. In Antigravity, use the effective native skill names shown by `/skills`, including any host-provided disambiguation for built-in collisions. Harness files come from the install: `<this skill>` is a skill's loaded directory, `<jplugin root>` two levels up (every dispatch brief states it); commands use absolute paths.
 <!-- jplugin-agentic-development:end -->
 
 ## Project-Specific Rules

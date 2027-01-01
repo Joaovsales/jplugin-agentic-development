@@ -1,25 +1,23 @@
-# Checkpoint — 2026-12-23T20:27:03Z
+# Checkpoint — 2027-01-01T19:05:13Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
 ## Git
-- Branch: claude/project-thread-3md8ny
+- Branch: feat/antigravity-native-support
 
 ```
-(working tree clean)
+ M tasks/e2e-log.md
+ M tasks/plans/antigravity-native-support.md
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
 (no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)
 
 ## Active Plan
-- tasks/plans/routine-agnostic.md
-- [ ] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
-- [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
-- [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
+(unknown: slice: 5 open plans share the newest commit, so none is active: github-rest-in-sandboxes.md, helix-checkpoint-loop.md, plan-slices-and-handover.md, review-load-and-failure-cases.md, single-instruction-file.md; commit to the one being worked on, close the others, or name it with --spec)
 
 ## Active Spec
-- specs/routine-agnostic.md
+(none discovered)
 
 ## How to Resume
 1. Read this file, `tasks/todo.md` and the active plan file
