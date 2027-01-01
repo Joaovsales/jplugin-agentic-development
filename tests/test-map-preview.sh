@@ -644,7 +644,8 @@ print(all([
 
   # Extract real step scripts from map-preview.yml into $WF_SIM/scripts/
   WF_SIM="$TMP/wf-sim"
-  mkdir -p "$WF_SIM/origin" "$WF_SIM/scripts"
+  WF_ORIGIN="$(fixture_repo)"
+  mkdir -p "$WF_SIM/scripts"
   "$TEST_PYTHON" -c "$WF_PARSER_PY"'
 import pathlib, sys
 steps = parse_workflow(sys.argv[1])["preview"]["steps"]
@@ -655,40 +656,37 @@ for s in steps:
         (out / f"{slug}.sh").write_text(s["run"], encoding="utf-8")
 ' "$PREVIEW_WF" "$WF_SIM/scripts"
 
-  git -C "$WF_SIM/origin" init -q
-  git -C "$WF_SIM/origin" config user.email "test@example.com"
-  git -C "$WF_SIM/origin" config user.name "Test"
-  mkdir -p "$WF_SIM/origin/docs/map" "$WF_SIM/origin/.agents/skills" "$WF_SIM/origin/.claude-plugin" "$WF_SIM/origin/scripts" "$WF_SIM/origin/tests"
-  cp -R "$REPO_ROOT/docs/map/." "$WF_SIM/origin/docs/map/"
-  cp -R "$REPO_ROOT/.agents/skills/." "$WF_SIM/origin/.agents/skills/"
-  cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_SIM/origin/.claude-plugin/plugin.json"
-  cp "$REPO_ROOT/scripts/build-map.py" "$WF_SIM/origin/scripts/build-map.py"
-  printf '# Agent\n' > "$WF_SIM/origin/AGENTS.md"
-  git -C "$WF_SIM/origin" checkout -qb base-branch
-  git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm base
-  SIM_BASE="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  mkdir -p "$WF_ORIGIN/docs/map" "$WF_ORIGIN/.agents/skills" "$WF_ORIGIN/.claude-plugin" "$WF_ORIGIN/scripts" "$WF_ORIGIN/tests"
+  cp -R "$REPO_ROOT/docs/map/." "$WF_ORIGIN/docs/map/"
+  cp -R "$REPO_ROOT/.agents/skills/." "$WF_ORIGIN/.agents/skills/"
+  cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_ORIGIN/.claude-plugin/plugin.json"
+  cp "$REPO_ROOT/scripts/build-map.py" "$WF_ORIGIN/scripts/build-map.py"
+  printf '# Agent\n' > "$WF_ORIGIN/AGENTS.md"
+  git -C "$WF_ORIGIN" checkout -qb base-branch
+  git -C "$WF_ORIGIN" add -A && git -C "$WF_ORIGIN" commit -qm base
+  SIM_BASE="$(git -C "$WF_ORIGIN" rev-parse HEAD)"
 
-  git -C "$WF_SIM/origin" checkout -qb pr-branch
-  mkdir -p "$WF_SIM/origin/.agents/skills/extra-skill"
-  printf -- '---\nname: extra-skill\ndescription: Added in PR\n---\n' > "$WF_SIM/origin/.agents/skills/extra-skill/SKILL.md"
-  cp "$PREVIEW" "$WF_SIM/origin/scripts/map_preview.py"
-  cp "$REPO_ROOT/tests/lib.sh" "$WF_SIM/origin/tests/lib.sh"
-  cp "$REPO_ROOT/tests/test-map-preview.sh" "$WF_SIM/origin/tests/test-map-preview.sh"
-  cp "$PREVIEW_WF" "$WF_SIM/origin/.github/workflows/map-preview.yml" 2>/dev/null || { mkdir -p "$WF_SIM/origin/.github/workflows"; cp "$PREVIEW_WF" "$WF_SIM/origin/.github/workflows/map-preview.yml"; }
-  cp "$PAGES_WF" "$WF_SIM/origin/.github/workflows/map.yml"
-  git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm head
-  SIM_HEAD="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  git -C "$WF_ORIGIN" checkout -qb pr-branch
+  mkdir -p "$WF_ORIGIN/.agents/skills/extra-skill"
+  printf -- '---\nname: extra-skill\ndescription: Added in PR\n---\n' > "$WF_ORIGIN/.agents/skills/extra-skill/SKILL.md"
+  cp "$PREVIEW" "$WF_ORIGIN/scripts/map_preview.py"
+  cp "$REPO_ROOT/tests/lib.sh" "$WF_ORIGIN/tests/lib.sh"
+  cp "$REPO_ROOT/tests/test-map-preview.sh" "$WF_ORIGIN/tests/test-map-preview.sh"
+  cp "$PREVIEW_WF" "$WF_ORIGIN/.github/workflows/map-preview.yml" 2>/dev/null || { mkdir -p "$WF_ORIGIN/.github/workflows"; cp "$PREVIEW_WF" "$WF_ORIGIN/.github/workflows/map-preview.yml"; }
+  cp "$PAGES_WF" "$WF_ORIGIN/.github/workflows/map.yml"
+  git -C "$WF_ORIGIN" add -A && git -C "$WF_ORIGIN" commit -qm head
+  SIM_HEAD="$(git -C "$WF_ORIGIN" rev-parse HEAD)"
 
-  git -C "$WF_SIM/origin" checkout -q -b pr-merge "$SIM_BASE"
-  git -C "$WF_SIM/origin" merge --no-ff -qm "merge PR" "$SIM_HEAD"
-  SIM_CAND="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  git -C "$WF_ORIGIN" checkout -q -b pr-merge "$SIM_BASE"
+  git -C "$WF_ORIGIN" merge --no-ff -qm "merge PR" "$SIM_HEAD"
+  SIM_CAND="$(git -C "$WF_ORIGIN" rev-parse HEAD)"
 
   reset_ws() {
     local name="$1"
     rm -rf "$WF_SIM/$name"
     mkdir -p "$WF_SIM/$name/ws" "$WF_SIM/$name/rt"
-    git clone -q --depth 1 --branch base-branch "file://$WF_SIM/origin" "$WF_SIM/$name/ws/base"
-    git clone -q --depth 2 --branch pr-merge "file://$WF_SIM/origin" "$WF_SIM/$name/ws/candidate"
+    git clone -q --depth 1 --branch base-branch "file://$WF_ORIGIN" "$WF_SIM/$name/ws/base"
+    git clone -q --depth 2 --branch pr-merge "file://$WF_ORIGIN" "$WF_SIM/$name/ws/candidate"
     : > "$WF_SIM/$name/summary.md"
   }
 
