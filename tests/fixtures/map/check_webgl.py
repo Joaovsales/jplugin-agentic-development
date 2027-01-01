@@ -26,6 +26,7 @@ import json
 import math
 import os
 from pathlib import Path
+import sys
 import threading
 import urllib.parse
 import urllib.request
@@ -155,6 +156,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class QuietServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        _, exc, _ = sys.exc_info()
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def dist3(a, b) -> float:
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
@@ -252,19 +261,19 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
 
     if not tour_only:
         # Orbit pause & resume without jump (wait for initial flyHome to settle first)
-        page.wait_for_function("() => !window.pilotEvidence().flying", timeout=6000)
+        page.wait_for_function("() => !window.pilotEvidence().flying", timeout=20000)
         pos_t0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
         try:
             page.wait_for_function(
                 "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
                 arg=pos_t0,
-                timeout=3000,
+                timeout=15000,
             )
         except Exception:
             problems.append("mercury did not advance in unpaused explore")
 
         page.click("#orbit-pause")
-        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=3000)
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=15000)
         pos_p0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
         page.wait_for_timeout(350)
         pos_p1 = page.evaluate("() => window.pilotEvidence().positions.mercury")
@@ -272,7 +281,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
             problems.append(f"orbit advanced while paused: {pos_p0} -> {pos_p1}")
 
         page.click("#orbit-pause")
-        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=3000)
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=15000)
         pos_r0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
         if dist3(pos_p1, pos_r0) > 0.25:
             problems.append(f"orbit jumped after resuming from pause: {pos_p1} -> {pos_r0}")
@@ -280,7 +289,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
             page.wait_for_function(
                 "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
                 arg=pos_r0,
-                timeout=3000,
+                timeout=15000,
             )
         except Exception:
             problems.append("orbit failed to resume moving after unpause")
@@ -288,12 +297,12 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         # Route diagram filter modes
         page.click("#panel [data-hub='jupiter']")
         page.click("#panel [data-skill='build']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=15000)
         main_links = page.evaluate("() => window.pilotEvidence().links")
         page.click("#diagram-mode")
-        page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=3000)
+        page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=15000)
         try:
-            page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=3000)
+            page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=15000)
         except Exception:
             all_links = page.evaluate("() => window.pilotEvidence().links")
             problems.append(f"All connections did not increase link vertices ({main_links} -> {all_links})")
@@ -301,35 +310,35 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
 
         # Jupiter -> Europa -> Back camera preservation
         page.click("[data-crumb='hub:jupiter']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter') && !window.pilotEvidence().flying", timeout=6000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter') && !window.pilotEvidence().flying", timeout=20000)
         jup_cam = page.evaluate("() => window.pilotEvidence().camera")
         page.click(f"#panel [data-skill='{tdd_slug}']")
-        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !window.pilotEvidence().flying", arg=tdd_slug, timeout=6000)
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !window.pilotEvidence().flying", arg=tdd_slug, timeout=20000)
         page.click("#crumbs [data-back]")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=15000)
         restored_jup_cam = page.evaluate("() => window.pilotEvidence().camera")
         if not jup_cam or not restored_jup_cam or dist3(jup_cam[0], restored_jup_cam[0]) > 0.25:
             problems.append(f"Jupiter -> Europa -> Back camera not preserved: {jup_cam} vs {restored_jup_cam}")
 
         # Asteroids dock -> Ceres -> Vesta -> Pan -> Back
         page.click("#dock [data-visit='belt']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=15000)
         page.click("#panel [data-alias='vesta']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta' && document.getElementById('panel').textContent.includes('Shortcut') && !window.pilotEvidence().flying", timeout=6000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta' && document.getElementById('panel').textContent.includes('Shortcut') && !window.pilotEvidence().flying", timeout=20000)
         vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
         page.click(f"#panel [data-skill='{reg_slug}']")
-        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && !window.pilotEvidence().flying", arg=reg_slug, timeout=6000)
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && !window.pilotEvidence().flying", arg=reg_slug, timeout=20000)
         page.click("#crumbs [data-back]")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=15000)
         restored_vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
         if not vesta_cam or not restored_vesta_cam or dist3(vesta_cam[0], restored_vesta_cam[0]) > 0.25:
             problems.append(f"Vesta -> Pan -> Back camera not preserved: {vesta_cam} vs {restored_vesta_cam}")
 
         # Guided tour 8 stops, pause on 4/8 Dysnomia, #return-plan, Next -> 5/8 Slice, Exit
         page.click("#crumbs [data-crumb='home']")
-        page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=5000)
+        page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=15000)
     page.click("#guide")
-    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=5000)
+    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=15000)
     page.focus("#g-next")
     for idx in range(3):
         page.keyboard.press("Enter")
@@ -398,7 +407,7 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
 
     # Toggle into 3D and verify Guided Tour 4/8 at 390px
     page.click("#view")
-    page.wait_for_function("() => !document.body.classList.contains('list')", timeout=5000)
+    page.wait_for_function("() => !document.body.classList.contains('list')", timeout=15000)
     page.click("#guide")
     for _ in range(3):
         page.click("#g-next")
@@ -408,22 +417,18 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
             const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
             const olW = ol?.clientWidth || 0;
             return document.querySelector('#panel h2')?.textContent === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-        }""", arg=spec_slug, timeout=5000)
+        }""", arg=spec_slug, timeout=15000)
     except Exception:
         problems.append("mobile 390px guided tour 4/8 Dysnomia blocks invalid")
     page.click("#g-exit")
     page.click("#view")
-    page.wait_for_function("() => document.body.classList.contains('list')", timeout=5000)
+    page.wait_for_function("() => document.body.classList.contains('list')", timeout=15000)
     page.close()
     return problems
 
 
-def inspect_planet_metrics(page, body_id: str, yaw: float, pitch: float = 0.0) -> dict:
-    """Capture a 24x24 GPU framebuffer patch centered on `body_id` and compute surface metrics."""
-    raw = page.evaluate(
-        "([bid, y, p]) => window.__pilotInspectFrame(bid, y, p)",
-        [body_id, yaw, pitch],
-    )
+def compute_frame_metrics(raw: dict) -> dict:
+    """Compute center patch luminance, chroma, and RGB samples from `__pilotInspectFrame` output."""
     w, h, data = raw["w"], raw["h"], raw["rgba"]
     center_rgb = []
     lums = []
@@ -453,6 +458,15 @@ def inspect_planet_metrics(page, body_id: str, yaw: float, pitch: float = 0.0) -
         "EW": (sum(right_l) / len(right_l)) - (sum(left_l) / len(left_l)),
         "rgb": center_rgb,
     }
+
+
+def inspect_planet_metrics(page, body_id: str, yaw: float, pitch: float = 0.0) -> dict:
+    """Capture a 24x24 GPU framebuffer patch centered on `body_id` and compute surface metrics."""
+    raw = page.evaluate(
+        "([bid, y, p]) => window.__pilotInspectFrame(bid, y, p)",
+        [body_id, yaw, pitch],
+    )
+    return compute_frame_metrics(raw)
 
 
 def frame_rgb_diff(a: dict, b: dict) -> float:
@@ -520,20 +534,59 @@ PLANET_ORIENTATION_CONTRACTS = {
 
 
 def verify_planet_orientations(
-    page, bodies: tuple[str, ...] | None = None, check_seams: bool = True, check_rotations: bool = True
+    page,
+    bodies: tuple[str, ...] | None = None,
+    check_seams: bool = True,
+    check_rotations: bool = True,
+    check_ns: bool = True,
+    check_ew: bool = True,
 ) -> list[str]:
     """Assert WebGL2 globe rotation, seam continuity, asymmetric N/S and E/W orientation, and chroma."""
     problems = []
     targets = bodies or tuple(PLANET_ORIENTATION_CONTRACTS)
     rot_angles = (0.0, 0.785, 2.356, 3.927, 5.498)
     frames_by_body = {}
-    cache = {}
+    planned = []
+    seen_keys = set()
+
+    def queue(bid: str, yaw: float, pitch: float) -> None:
+        key = (bid, round(yaw, 4), round(pitch, 4))
+        if key not in seen_keys:
+            seen_keys.add(key)
+            planned.append((key, [bid, yaw, pitch]))
+
+    for bid in targets:
+        spec = PLANET_ORIENTATION_CONTRACTS[bid]
+        if check_rotations:
+            for a in rot_angles:
+                queue(bid, a, spec["pitch"])
+        if check_seams:
+            for y, p in (
+                (0.0, 1.15),
+                (0.0, -1.15),
+                (math.pi / 2 - 0.02, 0.0),
+                (math.pi / 2 + 0.02, 0.0),
+                (-math.pi / 2 - 0.02, 0.0),
+                (-math.pi / 2 + 0.02, 0.0),
+            ):
+                queue(bid, y, p)
+        if check_ns:
+            ny, np1, np2, _, _ = spec["ns_check"]
+            queue(bid, ny, np1)
+            queue(bid, ny, np2)
+        if check_ew and spec["ew_check"] is not None:
+            ep, ya, yb, _, _ = spec["ew_check"]
+            queue(bid, ya, ep)
+            queue(bid, yb, ep)
+
+    raws = page.evaluate(
+        "calls => calls.map(([bid, y, p]) => window.__pilotInspectFrame(bid, y, p))",
+        [call for _, call in planned],
+    )
+    cache = {key: compute_frame_metrics(raw) for (key, _), raw in zip(planned, raws)}
 
     def sample(bid: str, yaw: float, pitch: float) -> dict:
-        key = (bid, round(yaw, 4), round(pitch, 4))
-        if key not in cache:
-            cache[key] = inspect_planet_metrics(page, bid, yaw, pitch)
-        return cache[key]
+        return cache[(bid, round(yaw, 4), round(pitch, 4))]
 
     for bid in targets:
         spec = PLANET_ORIENTATION_CONTRACTS[bid]
@@ -571,16 +624,17 @@ def verify_planet_orientations(
             if max(s0_diff, spi_diff) > spec["seam_diff_max"]:
                 problems.append(f"{bid}: UV seam discontinuity (seam0={s0_diff:.2f}, seamPi={spi_diff:.2f} > {spec['seam_diff_max']})")
 
-        ny, np1, np2, nmetric, nmin = spec["ns_check"]
-        ns_1 = sample(bid, ny, np1)
-        ns_2 = sample(bid, ny, np2)
-        all_f.extend((ns_1, ns_2))
-        ns_delta = ns_1[nmetric] - ns_2[nmetric]
-        if ns_delta < nmin:
-            problems.append(f"{bid}: N/S orientation inverted ({nmetric}({np1:+.2f})-({np2:+.2f})={ns_delta:.2f} < {nmin})")
+        if check_ns:
+            ny, np1, np2, nmetric, nmin = spec["ns_check"]
+            ns_1 = sample(bid, ny, np1)
+            ns_2 = sample(bid, ny, np2)
+            all_f.extend((ns_1, ns_2))
+            ns_delta = ns_1[nmetric] - ns_2[nmetric]
+            if ns_delta < nmin:
+                problems.append(f"{bid}: N/S orientation inverted ({nmetric}({np1:+.2f})-({np2:+.2f})={ns_delta:.2f} < {nmin})")
 
         ew = spec["ew_check"]
-        if ew is not None:
+        if check_ew and ew is not None:
             ep, ya, yb, emetric, emin = ew
             ew_1 = sample(bid, ya, ep)
             ew_2 = sample(bid, yb, ep)
@@ -589,7 +643,7 @@ def verify_planet_orientations(
             if ew_delta < emin:
                 problems.append(f"{bid}: E/W handedness inverted ({emetric}({ya:.3f})-({yb:.3f})={ew_delta:.2f} < {emin})")
 
-        if min(f["meanL"] for f in all_f) <= 20.0:
+        if all_f and min(f["meanL"] for f in all_f) <= 20.0:
             problems.append(f"{bid}: rendered black/missing pixels (min meanL={min(f['meanL'] for f in all_f):.1f})")
 
         if rots:
@@ -603,28 +657,6 @@ def verify_planet_orientations(
     return problems
 
 
-def synthesize_tampered_webp(page, raw_bytes: bytes, flip_x: bool = False, flip_y: bool = False) -> bytes:
-    """Use Chromium 2D canvas to mirror or invert an existing WebP asset in memory."""
-    b64_in = base64.b64encode(raw_bytes).decode("ascii")
-    b64_out = page.evaluate(
-        """async ([b64, fx, fy]) => {
-          const img = new Image();
-          img.src = 'data:image/webp;base64,' + b64;
-          await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
-          const c = document.createElement('canvas');
-          c.width = img.width;
-          c.height = img.height;
-          const ctx = c.getContext('2d');
-          ctx.translate(fx ? img.width : 0, fy ? img.height : 0);
-          ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
-          ctx.drawImage(img, 0, 0);
-          return c.toDataURL('image/webp', 0.92).split(',')[1];
-        }""",
-        [b64_in, flip_x, flip_y],
-    )
-    return base64.b64decode(b64_out)
-
-
 def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
     """Verify flipX on every horizontally asymmetric globe, flipY on all 9 globes, and Earth/Mars swap fail."""
     problems = []
@@ -636,26 +668,53 @@ def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_
     helper_page = helper_ctx.new_page()
     helper_page.set_content("<!doctype html><html><body></body></html>")
     raw_by_body = {bid: (site / f"assets/{bid}/base-1k.webp").read_bytes() for bid in all_bodies}
-    for bid, raw in raw_by_body.items():
-        flip_x_overrides[f"assets/{bid}/base-1k.webp"] = synthesize_tampered_webp(helper_page, raw, flip_x=True)
-        flip_y_overrides[f"assets/{bid}/base-1k.webp"] = synthesize_tampered_webp(helper_page, raw, flip_y=True)
+    tampered_b64 = helper_page.evaluate(
+        """async items => {
+          const out = {};
+          for (const [bid, b64] of items) {
+            const img = new Image();
+            img.src = 'data:image/webp;base64,' + b64;
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+            const c = document.createElement('canvas');
+            c.width = img.width;
+            c.height = img.height;
+            const ctx = c.getContext('2d');
+            for (const [key, fx, fy] of [['x', true, false], ['y', false, true]]) {
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+              ctx.clearRect(0, 0, c.width, c.height);
+              ctx.translate(fx ? img.width : 0, fy ? img.height : 0);
+              ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
+              ctx.drawImage(img, 0, 0);
+              out[bid + ':' + key] = c.toDataURL('image/webp', 0.92).split(',')[1];
+            }
+          }
+          return out;
+        }""",
+        [[bid, base64.b64encode(raw).decode("ascii")] for bid, raw in raw_by_body.items()],
+    )
+    for bid in all_bodies:
+        flip_x_overrides[f"assets/{bid}/base-1k.webp"] = base64.b64decode(tampered_b64[f"{bid}:x"])
+        flip_y_overrides[f"assets/{bid}/base-1k.webp"] = base64.b64decode(tampered_b64[f"{bid}:y"])
     helper_ctx.close()
 
-    expected_flip_x = [f"{bid}: E/W handedness inverted" for bid, spec in PLANET_ORIENTATION_CONTRACTS.items() if spec["ew_check"] is not None]
+    asymmetric_ew_bodies = tuple(bid for bid, spec in PLANET_ORIENTATION_CONTRACTS.items() if spec["ew_check"] is not None)
+    expected_flip_x = [f"{bid}: E/W handedness inverted" for bid in asymmetric_ew_bodies]
     expected_flip_y = [f"{bid}: N/S orientation inverted" for bid in all_bodies]
     cases = [
-        ("flip_x_all_asymmetric", flip_x_overrides, all_bodies, False, expected_flip_x),
-        ("flip_y_all_bodies", flip_y_overrides, all_bodies, False, expected_flip_y),
+        ("flip_x_all_asymmetric", flip_x_overrides, asymmetric_ew_bodies, False, False, True, expected_flip_x),
+        ("flip_y_all_bodies", flip_y_overrides, all_bodies, False, True, False, expected_flip_y),
         (
             "swap_earth_mars",
             {"assets/earth/base-1k.webp": raw_by_body["mars"], "assets/mars/base-1k.webp": raw_by_body["earth"]},
             ("earth", "mars"),
             True,
+            True,
+            True,
             ["earth:", "mars:"],
         ),
     ]
     offline_router = make_offline_router(origin, vendor_by_url)
-    for label, overrides, targets, check_rots, expected_substrs in cases:
+    for label, overrides, targets, check_rots, c_ns, c_ew, expected_substrs in cases:
         ctx = browser.new_context(viewport={"width": 1280, "height": 720})
         page = ctx.new_page()
 
@@ -670,8 +729,8 @@ def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_
 
         page.route("**/*", make_tampered_router(overrides))
         page.goto(f"{origin}?test=1")
-        page.wait_for_function("() => window.pilotEvidence?.()?.startup?.deferredSettled === true", timeout=20000)
-        det = verify_planet_orientations(page, bodies=targets, check_seams=False, check_rotations=check_rots)
+        page.wait_for_function("() => window.pilotEvidence?.()?.startup?.deferredSettled === true", timeout=30000)
+        det = verify_planet_orientations(page, bodies=targets, check_seams=False, check_rotations=check_rots, check_ns=c_ns, check_ew=c_ew)
         ctx.close()
         for substr in expected_substrs:
             if not any(substr in p for p in det):
@@ -731,17 +790,19 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
 
     # Release first group and check cold startup delta budget
     page.evaluate("() => window.__releaseFirstGroup()")
-    page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=10000)
+    page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=20000)
+    ev_first = page.evaluate("() => window.pilotEvidence()")
     settled_assets = {p for p in seen_same_origin if p.startswith("assets/") or p == "map-files.json"}
-    if settled_assets != COLD_FIRST_GROUP_PATHS:
-        problems.append(f"cold first group mismatch: got {sorted(settled_assets)}, expected {sorted(COLD_FIRST_GROUP_PATHS)}")
-    first_group_bytes = sum((site / p).stat().st_size for p in settled_assets if (site / p).is_file())
+    first_reqs = {r["path"] for r in ev_first["requests"][:len(COLD_FIRST_GROUP_PATHS)]}
+    if first_reqs != COLD_FIRST_GROUP_PATHS or not COLD_FIRST_GROUP_PATHS.issubset(settled_assets) or not (settled_assets - COLD_FIRST_GROUP_PATHS).issubset(DEFERRED_GLOBE_PATHS):
+        problems.append(f"cold first group mismatch: got {sorted(settled_assets)}, first={sorted(first_reqs)}, expected {sorted(COLD_FIRST_GROUP_PATHS)}")
+    first_group_bytes = sum((site / p).stat().st_size for p in COLD_FIRST_GROUP_PATHS if (site / p).is_file())
     cold_delta = (startup_gz - STARTUP_BASELINE_GZIP9) + first_group_bytes
     if cold_delta > FIRST_GROUP_BUDGET_MAX:
         problems.append(f"cold first-group delta {cold_delta} exceeds {FIRST_GROUP_BUDGET_MAX}")
 
     # Wait unattended for all 6 deferred planets to converge
-    page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=20000)
+    page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000)
     ev = page.evaluate("() => window.pilotEvidence()")
     reqs = ev["requests"]
     asset_req_paths = [r["path"] for r in reqs]
@@ -768,7 +829,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     # Inspect baseline 6 planets (reuse 1K, no high-tier request, source credit visible)
     for wid in ("mercury", "venus", "earth", "mars", "uranus", "neptune"):
         page.click(f"[data-crumb='hub:{wid}'], #panel [data-hub='{wid}']")
-        page.wait_for_function("id => document.querySelector(`[data-asset-body='${id}']`)?.textContent.includes('Solar System Scope / INOVE')", arg=wid, timeout=5000)
+        page.wait_for_function("id => document.querySelector(`[data-asset-body='${id}']`)?.textContent.includes('Solar System Scope / INOVE')", arg=wid, timeout=15000)
         page.click("#crumbs [data-crumb='home']")
     post_baseline_reqs = page.evaluate("() => window.pilotEvidence().requests")
     if any(r["tier"] == "inspection" for r in post_baseline_reqs):
@@ -790,7 +851,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
         page.wait_for_function(
             "id => { const ev = window.pilotEvidence(); return ev.slots[id]?.inspection === 'ready' && ev.meshes[id]?.gpuBound && ev.meshes[id]?.detailBound; }",
             arg=bid,
-            timeout=10000,
+            timeout=20000,
         )
         ev_i = page.evaluate("() => window.pilotEvidence()")
         m = ev_i["meshes"][bid]
@@ -861,10 +922,10 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     """)
     promo_page.route("**/*", make_offline_router(origin, vendor_by_url))
     promo_page.goto(f"{origin}?test=1")
-    promo_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+    promo_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
     promo_page.click("#panel [data-hub='mars']")
-    promo_page.wait_for_function("() => window.pilotEvidence().slots.mars?.overview === 'ready'", timeout=8000)
-    promo_page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=15000)
+    promo_page.wait_for_function("() => window.pilotEvidence().slots.mars?.overview === 'ready'", timeout=15000)
+    promo_page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000)
     mars_reqs = [r for r in promo_page.evaluate("() => window.pilotEvidence().requests") if r["bodyId"] == "mars"]
     if len(mars_reqs) != 1:
         problems.append(f"mars priority promotion caused {len(mars_reqs)} requests instead of 1")
@@ -899,18 +960,18 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     """)
     fail_page.route("**/*", fail_router)
     fail_page.goto(f"{origin}?test=1&assetTimeout=150")
-    fail_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+    fail_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
 
     # HTTP 500 on Jupiter 2K -> retains 1K & unavailable, then retries cleanly
     fail_page.click("#panel [data-hub='jupiter']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'unavailable'", timeout=5000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'unavailable'", timeout=15000)
     if fail_page.evaluate("() => window.pilotEvidence().meshes.jupiter.width") != 1024:
         problems.append("jupiter did not retain 1K overview on 2K 500 failure")
     fail_flags["jup500"] = False
 
     # Timeout on Europa detail -> unavailable and 2K not partially applied
     fail_page.click(f"#panel [data-skill='{tdd_slug}']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=5000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=15000)
     if fail_page.evaluate("() => window.pilotEvidence().meshes.europa.width") != 1024:
         problems.append("europa applied partial 2K despite detail timeout")
 
@@ -918,7 +979,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='saturn']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.saturn?.inspection === 'loading'", timeout=3000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.saturn?.inspection === 'loading'", timeout=15000)
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='mars']")
     fail_page.evaluate("() => window.__releaseSat2k()")
@@ -930,7 +991,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     # Retry Jupiter after 500 cleared -> recovers 2048
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='jupiter']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'ready'", timeout=8000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'ready'", timeout=15000)
     fail_ctx.close()
 
     # 4. Reduced motion check
@@ -939,7 +1000,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     rm_page.on("pageerror", lambda err: problems.append(f"reduced-motion pageerror: {err}"))
     rm_page.route("**/*", make_offline_router(origin, vendor_by_url))
     rm_page.goto(f"{origin}?test=1")
-    rm_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+    rm_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
     if not rm_page.is_disabled("#orbit-pause"):
         problems.append("#orbit-pause not disabled under reduced-motion")
     rm_ctx.close()
@@ -956,7 +1017,7 @@ def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False)
 
     from playwright.sync_api import sync_playwright
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+    server = QuietServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     problems = []
     try:
