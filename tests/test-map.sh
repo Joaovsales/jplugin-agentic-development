@@ -38,10 +38,14 @@ assert_eq "$(find "$REPO_ROOT/.agents/skills/task-registry/lanes" -name '*.md' !
   "$(ask "$TMP/site" 'len(d["lanes"])')" "build: every lane is on the map"
 assert_eq "[]" "$(ask "$TMP/site" '[p for p in f if p.startswith("tasks/")]')" "build: no task, run or usage record is embedded"
 assert_not_contains "$output" "no longer exists" "build: no placed skill is stale"
-for name in index.html map.css map.js; do assert_file_exists "$TMP/site/$name" "build: the site has $name"; done
+for name in index.html map.css map.js pilot-materials.js; do assert_file_exists "$TMP/site/$name" "build: the site has $name"; done
 for raw in celestial.json moon-catalog.json assets/manifest.json; do
   assert_file_absent "$TMP/site/$raw" "build: raw authoring manifest $raw is excluded"
 done
+assert_eq "True" "$("$TEST_PYTHON" -c 'import gzip, pathlib, sys
+s = pathlib.Path(sys.argv[1])
+tot = sum(len(gzip.compress((s / n).read_bytes(), compresslevel=9, mtime=0)) for n in ("index.html", "map.css", "map.js", "pilot-materials.js", "map-data.json"))
+print(tot <= 75204)' "$TMP/site")" "build: startup gzip-9 payload within 75204 byte ceiling"
 assert_eq "1" "$(ask "$TMP/site" 'd["celestial"]["schema_version"]')" "build: celestial schema_version 1 emitted"
 assert_eq "1" "$(ask "$TMP/site" 'd["pilotAssets"]["schema_version"]')" "build: pilotAssets schema_version 1 emitted"
 assert_eq "12" "$(ask "$TMP/site" 'len(d["celestial"]["worlds"])')" "build: 12 named celestial worlds"

@@ -1,3 +1,5 @@
+import { loadPilotMaterial, configureTexture, createBodyMaterial, applyRadialRing, updatePilotShaders } from './pilot-materials.js';
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -107,6 +109,280 @@ function stepList(l, on) {
   return `<p class="note">Read top to bottom: each step starts when the one above it finishes. Click a skill to open it.</p><ol class="steps" style="--c:${laneColor[l.name]}">${rows.map(([sk, say], i) => `<li class="${on === sk ? 'on' : ''}"><em>${i + 1}</em><div>${sk ? `<button data-skill="${esc(sk)}">${esc(moonTitle(sk))}</button>` : ''}<p>${esc(say)}</p></div></li>`).join('')}</ol>`;
 }
 
+/* ---------- pilot materials ---------- */
+let pilotGen = 0, pilotStarted = false, pilotFirstSettled = false, pilotDeferredSettled = false, pilotDeferredPaused = false, pilotAbortedCount = 0;
+let pilotResetCtrl = new AbortController(), pilotWakeResolve = null, residentInspection = null;
+const texCache = new Map(), texPromiseCache = new Map(), bodyTargets = {}, bodySlots = {}, inspCtrls = {}, pilotRequests = [];
+
+function pilotTimeoutMs() {
+  if (location.search.includes('test')) {
+    const m = /[?&]assetTimeout=(\d+)/.exec(location.search);
+    if (m) return Math.max(50, Math.min(10000, +m[1]));
+  }
+  return 10000;
+}
+function activeSelectedBody() {
+  const f = state.focus;
+  if (!f) return null;
+  if (f.t === 'hub') return D.pilotAssets?.bodies?.[f.h.id] ? f.h.id : null;
+  return f.t === 'skill' && f.s === 'tdd' && D.pilotAssets?.bodies?.europa ? 'europa' : null;
+}
+function bodyStatusText(id) {
+  const sl = bodySlots[id];
+  if (!R || document.body.classList.contains('list') || !sl) return '';
+  if (sl.inspection === 'ready') return ' Globe map: ready (inspection 2K).';
+  if (sl.inspection === 'loading') return ' Globe map: loading inspection tier…';
+  if (sl.inspection === 'unavailable') return ' Globe map: inspection unavailable (retaining overview/fallback).';
+  if (sl.overview === 'ready') return ' Globe map: ready (overview).';
+  if (sl.overview === 'loading') return ' Globe map: loading overview…';
+  if (sl.overview === 'unavailable') return ' Globe map: unavailable (procedural fallback).';
+  return '';
+}
+function refreshBodyStatus(id) {
+  const el = document.querySelector(`[data-asset-status="${id}"]`);
+  if (el) el.textContent = bodyStatusText(id);
+}
+function assetMetaHtml(id) {
+  const desc = D.pilotAssets?.bodies?.[id];
+  if (!desc) return '';
+  const active = bodySlots[id]?.inspection === 'ready' && desc.inspection ? desc.inspection.color : desc.overview;
+  const proc = (active.transformations || []).join('; ');
+  return `<p class="note surface-meta" data-asset-body="${esc(id)}">Surface data: <a href="${esc(active.source_url)}" target="_blank" rel="noopener">${esc(active.credit)}</a> · ${esc(active.depiction)} (${esc(active.license)}). ${esc(active.coverage_note)}${proc ? ' Processing: ' + esc(proc) + '.' : ''}<span data-asset-status="${esc(id)}">${esc(bodyStatusText(id))}</span></p>`;
+}
+function is3DVisible() { return !!R && !document.body.classList.contains('list') && !document.hidden; }
+function wakePilotQueue() {
+  if (!is3DVisible()) { pilotDeferredPaused = true; return; }
+  pilotDeferredPaused = false;
+  if (pilotWakeResolve) { const r = pilotWakeResolve; pilotWakeResolve = null; r(); }
+  if (R && !pilotStarted && D?.pilotAssets?.bodies) startPilotPipeline();
+}
+function waitVisible3D(gen) {
+  if (gen !== pilotGen) return Promise.resolve(false);
+  if (is3DVisible()) { pilotDeferredPaused = false; return Promise.resolve(true); }
+  pilotDeferredPaused = true;
+  return new Promise(resolve => { pilotWakeResolve = () => resolve(gen === pilotGen); });
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+
+function fetchDecodedTexture(bodyId, tier, asset, signal, shared) {
+  const rec = { bodyId, tier, path: asset.path, status: 'loading', t0: Math.round(performance.now()) };
+  pilotRequests.push(rec);
+  return (async () => {
+    const resp = await fetch(asset.path, { signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+        if (signal?.aborted) return abort();
+        signal?.addEventListener('abort', abort, { once: true });
+        im.onload = () => { signal?.removeEventListener('abort', abort); resolve(im); };
+        im.onerror = () => { signal?.removeEventListener('abort', abort); reject(new Error('decode failed')); };
+        im.src = url;
+      });
+      if (asset.width && img.naturalWidth !== asset.width) throw new Error(`width ${img.naturalWidth}`);
+      if (asset.height && img.naturalHeight !== asset.height) throw new Error(`height ${img.naturalHeight}`);
+      const tex = new THREE.Texture(img);
+      configureTexture(tex, asset, { three: THREE, anisotropy: Math.min(8, R?.capabilities?.getMaxAnisotropy?.() || 4) });
+      if (shared) tex.__pilotShared = true;
+      rec.status = 'ready';
+      return tex;
+    } catch (e) {
+      rec.status = signal?.aborted ? 'canceled' : 'unavailable';
+      throw e;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  })();
+}
+
+function loadOverviewAsset(bodyId, asset) {
+  if (texCache.has(asset.path)) return Promise.resolve(texCache.get(asset.path));
+  if (texPromiseCache.has(asset.path)) return texPromiseCache.get(asset.path);
+  const p = fetchDecodedTexture(bodyId, 'overview', asset, pilotResetCtrl.signal, true)
+    .then(tex => { texCache.set(asset.path, tex); texPromiseCache.delete(asset.path); return tex; })
+    .catch(e => { texPromiseCache.delete(asset.path); throw e; });
+  texPromiseCache.set(asset.path, p);
+  return p;
+}
+
+function applyMeshMaterial(target, profile, textures) {
+  const prev = target.mesh.material;
+  target.mesh.material = createBodyMaterial(profile, textures, { three: THREE, anisotropy: Math.min(8, R?.capabilities?.getMaxAnisotropy?.() || 4) });
+  if (prev && prev !== target.fallbackMat) prev.dispose?.();
+}
+
+function evictResidentInspection(exceptId) {
+  if (!residentInspection || residentInspection.bodyId === exceptId) return;
+  const { bodyId, colorTex, detailTex } = residentInspection;
+  residentInspection = null;
+  const desc = D.pilotAssets?.bodies?.[bodyId], tgt = bodyTargets[bodyId], sl = bodySlots[bodyId];
+  if (tgt && desc && sl) {
+    if (sl.overviewTexs?.color) {
+      applyMeshMaterial(tgt, desc.profile, { color: sl.overviewTexs.color });
+      sl.resident = 'overview';
+    } else if (tgt.fallbackMat) {
+      const prev = tgt.mesh.material;
+      tgt.mesh.material = tgt.fallbackMat;
+      if (prev && prev !== tgt.fallbackMat) prev.dispose?.();
+      sl.resident = 'procedural';
+    }
+    sl.inspection = 'idle';
+    refreshBodyStatus(bodyId);
+  }
+  colorTex?.dispose?.();
+  detailTex?.dispose?.();
+}
+
+async function ensureOverview(id, gen = pilotGen) {
+  const desc = D.pilotAssets?.bodies?.[id], tgt = bodyTargets[id], sl = bodySlots[id];
+  if (!desc || !tgt || !sl || sl.overview === 'ready' || sl.overview === 'loading') return sl?.overview;
+  sl.overview = 'loading';
+  refreshBodyStatus(id);
+  const out = await loadPilotMaterial(desc, 'overview', {
+    loadTexture: asset => loadOverviewAsset(id, asset),
+    signal: pilotResetCtrl.signal,
+    timeoutMs: pilotTimeoutMs(),
+  });
+  if (gen !== pilotGen || out.status === 'canceled') { sl.overview = 'idle'; return 'canceled'; }
+  if (out.status !== 'ready') { sl.overview = 'unavailable'; sl.reason = out.reason || ''; refreshBodyStatus(id); return 'unavailable'; }
+  sl.overview = 'ready'; sl.overviewTexs = out.textures;
+  if (sl.inspection !== 'ready') {
+    applyMeshMaterial(tgt, desc.profile, { color: out.textures.color });
+    sl.resident = 'overview';
+  }
+  if (out.textures.ring && tgt.ringMesh) applyRadialRing(tgt.ringMesh, tgt.ringInner, tgt.ringOuter, out.textures.ring, { three: THREE });
+  refreshBodyStatus(id);
+  return 'ready';
+}
+
+async function requestInspection(id, gen = pilotGen) {
+  const desc = D.pilotAssets?.bodies?.[id], tgt = bodyTargets[id], sl = bodySlots[id];
+  if (!desc?.inspection || !tgt || !sl) return;
+  if (sl.inspection === 'ready' || sl.inspection === 'loading') return;
+  inspCtrls[id]?.abort();
+  const ctrl = new AbortController();
+  inspCtrls[id] = ctrl;
+  const onReset = () => ctrl.abort();
+  pilotResetCtrl.signal.addEventListener('abort', onReset, { once: true });
+  sl.inspection = 'loading';
+  refreshBodyStatus(id);
+  const out = await loadPilotMaterial(desc, 'inspection', {
+    loadTexture: (asset, sig) => fetchDecodedTexture(id, 'inspection', asset, sig, false),
+    signal: ctrl.signal,
+    timeoutMs: pilotTimeoutMs(),
+  });
+  pilotResetCtrl.signal.removeEventListener('abort', onReset);
+  if (inspCtrls[id] === ctrl) delete inspCtrls[id];
+  if (gen !== pilotGen || out.status === 'canceled' || activeSelectedBody() !== id) {
+    if (out.status === 'ready') { pilotAbortedCount++; out.textures.color?.dispose?.(); out.textures.detail?.dispose?.(); }
+    else if (out.status === 'canceled') pilotAbortedCount++;
+    if (sl.inspection === 'loading') { sl.inspection = 'idle'; refreshBodyStatus(id); }
+    return;
+  }
+  if (out.status !== 'ready') { sl.inspection = 'unavailable'; sl.reason = out.reason || ''; refreshBodyStatus(id); return; }
+  evictResidentInspection(id);
+  applyMeshMaterial(tgt, desc.profile, out.textures);
+  residentInspection = { bodyId: id, colorTex: out.textures.color, detailTex: out.textures.detail };
+  sl.inspection = 'ready'; sl.resident = 'inspection';
+  refreshBodyStatus(id);
+}
+
+function syncPilotSelection() {
+  const sel = activeSelectedBody();
+  for (const [id, ctrl] of Object.entries(inspCtrls)) {
+    if (id !== sel) { ctrl.abort(); delete inspCtrls[id]; if (bodySlots[id]?.inspection === 'loading') { bodySlots[id].inspection = 'idle'; refreshBodyStatus(id); } }
+  }
+  if (!sel || !is3DVisible()) return;
+  if (bodySlots[sel]?.overview !== 'ready') ensureOverview(sel, pilotGen);
+  if (D.pilotAssets?.bodies?.[sel]?.inspection) requestInspection(sel, pilotGen);
+}
+
+function initPilotTargets() {
+  const bodies = D?.pilotAssets?.bodies;
+  if (!bodies) return;
+  for (const [id, desc] of Object.entries(bodies)) {
+    const mesh = id === 'europa' ? nodes.tdd?.core : byId[id]?.mesh;
+    if (!mesh) continue;
+    const satRing = id === 'saturn' ? byId.saturn?.orbit?.satRing : null;
+    const r = WORLD_RADII.saturn ?? 4.6;
+    bodyTargets[id] = { mesh, fallbackMat: mesh.material, ringMesh: satRing, ringInner: r * 1.32, ringOuter: r * 2.15 };
+    bodySlots[id] = { overview: 'idle', inspection: desc.inspection ? 'idle' : null, resident: 'procedural', overviewTexs: null, reason: '' };
+  }
+}
+
+async function startPilotPipeline() {
+  const bodies = D?.pilotAssets?.bodies;
+  if (!bodies || pilotStarted || !is3DVisible()) return;
+  pilotStarted = true;
+  const gen = pilotGen;
+  const firstIds = Object.entries(bodies).filter(([, d]) => d.inspection || d.ring).map(([id]) => id);
+  const deferredIds = Object.entries(bodies).filter(([, d]) => !d.inspection && !d.ring).map(([id]) => id);
+  await Promise.all(firstIds.map(id => ensureOverview(id, gen)));
+  if (gen !== pilotGen) return;
+  pilotFirstSettled = true;
+  syncPilotSelection();
+  for (const id of deferredIds) {
+    if (!(await waitVisible3D(gen))) return;
+    await nextFrame();
+    if (gen !== pilotGen) return;
+    await ensureOverview(id, gen);
+  }
+  if (gen === pilotGen) pilotDeferredSettled = true;
+}
+
+function resetPilotPipeline() {
+  pilotGen++;
+  pilotResetCtrl.abort();
+  pilotResetCtrl = new AbortController();
+  for (const ctrl of Object.values(inspCtrls)) ctrl.abort();
+  for (const k of Object.keys(inspCtrls)) delete inspCtrls[k];
+  if (pilotWakeResolve) { const r = pilotWakeResolve; pilotWakeResolve = null; r(); }
+  evictResidentInspection(null);
+  for (const tex of texCache.values()) tex?.dispose?.();
+  texCache.clear(); texPromiseCache.clear();
+  for (const k of Object.keys(bodyTargets)) delete bodyTargets[k];
+  for (const k of Object.keys(bodySlots)) delete bodySlots[k];
+  pilotStarted = pilotFirstSettled = pilotDeferredSettled = pilotDeferredPaused = false;
+  pilotRequests.length = 0;
+}
+
+function pilotTelemetry() {
+  const gpuReady = t => !!(t && R?.properties?.get(t)?.__webglTexture);
+  const meshes = Object.fromEntries(Object.entries(bodyTargets).map(([id, tgt]) => {
+    const m = tgt.mesh?.material, map = m?.map || null, det = m?.userData?.pilotDetailTex || null;
+    return [id, {
+      hasMap: !!map,
+      name: map?.name || null,
+      width: map?.image?.width || 0,
+      height: map?.image?.height || 0,
+      gpuBound: gpuReady(map),
+      detailBound: gpuReady(det),
+      profile: m?.userData?.pilotProfile || null,
+      resident: bodySlots[id]?.resident || 'procedural',
+    }];
+  }));
+  const satRing = bodyTargets.saturn?.ringMesh;
+  const ringUv = satRing?.geometry?.attributes?.uv;
+  return {
+    startup: { firstGroupSettled: pilotFirstSettled, deferredSettled: pilotDeferredSettled, deferredPaused: pilotDeferredPaused, abortedCount: pilotAbortedCount },
+    requests: pilotRequests.map(r => ({ ...r })),
+    slots: Object.fromEntries(Object.entries(bodySlots).map(([id, s]) => [id, { overview: s.overview, inspection: s.inspection, resident: s.resident, reason: s.reason }])),
+    meshes,
+    residentInspection: residentInspection?.bodyId || null,
+    ring: satRing ? {
+      hasMap: !!satRing.material?.map,
+      width: satRing.material?.map?.image?.width || 0,
+      height: satRing.material?.map?.image?.height || 0,
+      transparent: !!satRing.material?.transparent,
+      gpuBound: gpuReady(satRing.material?.map),
+      uvSample: ringUv ? [ringUv.getX(0), ringUv.getX(ringUv.count - 1)] : null,
+    } : null,
+  };
+}
+
 /* ---------- panel ---------- */
 const P = $('panel');
 function skillBadge(m) {
@@ -162,7 +438,7 @@ function hubPanel(h) {
   const w = h.world;
   const worldMeta = w ? `<p>${esc(w.rationale)}</p><p class="note">Astronomy source: <a href="${esc(w.source_url)}" target="_blank" rel="noopener">${esc(w.name)} (${esc(kindText(w.kind))})</a></p>` : '';
   const hostAliases = CEL ? Object.entries(CEL.aliases || {}).filter(([, a]) => a.host === h.id) : [];
-  P.innerHTML = `<p class="kicker">${h.kind === 'phase' ? 'Phase ' + (h.i + 1) + ' of ' + D.phases.length : 'Outer ring'}</p><h2>${esc(h.display)}</h2><p>${esc(h.blurb)}</p>${worldMeta}${meas}
+  P.innerHTML = `<p class="kicker">${h.kind === 'phase' ? 'Phase ' + (h.i + 1) + ' of ' + D.phases.length : 'Outer ring'}</p><h2>${esc(h.display)}</h2><p>${esc(h.blurb)}</p>${worldMeta}${assetMetaHtml(h.id)}${meas}
   ${hostAliases.length ? `<div class="chips" style="margin:8px 0">${hostAliases.map(([id, a]) => aliasChipHtml(id, a)).join('')}</div>` : ''}
   ${h.group === 'routines' ? ROUTINE_NOTE : ''}
   <h3>Skills</h3><div class="rows">${h.skills.map(skillRow).join('')}</div>
@@ -194,7 +470,7 @@ function moonPanel(s) {
   }
   const parentLine = `Orbits ${m.parent.name} · ${kindText(m.parent.kind)}`;
   const hostLine = `Shown at ${h?.display || m.host}`;
-  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>`;
+  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>${s === 'tdd' ? assetMetaHtml('europa') : ''}`;
   if (s === 'spec-review') {
     html += `<div class="dysnomia-card"><h3>Elephant &amp; Goldfish review</h3>
     <ol class="review-blocks">
@@ -483,6 +759,7 @@ function init3D() {
   R.domElement.addEventListener('click', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; click(e); });
 }
 function reset3D() {
+  resetPilotPipeline();
   scene?.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); });
   $('labels').innerHTML = ''; pick = []; nodes = {}; laneObjs = {}; moons = []; ships = []; spin.length = 0; orbitLabels = [];
   vestaState = null; vestaLabel = null; routes3D = null;
@@ -627,6 +904,7 @@ function build3D() {
 
   setupDiagram();
   (state.deco === 'simple' ? setPieces : setPiecesV2)();
+  initPilotTargets();
   if (!started) { started = true; frame(); }
 }
 
@@ -1003,6 +1281,7 @@ function frame() {
   ctl.update();
   if (!RM) for (const m of spin) m.rotation.y += dt * .02;
   { const tt = RM ? 0 : now / 1000; for (const f of deco) f(RM ? 0 : dt, tt); }
+  updatePilotShaders(Object.values(bodyTargets).map(t => t.mesh?.material), (RM || orbitPaused) ? 0 : now / 1000);
   if (!RM) for (const s of ships) { s.t = (s.t + dt * .03) % 1; s.s.position.copy(s.curve.getPointAt(s.t)); }
   else for (const s of ships) s.s.position.copy(s.curve.getPointAt(s.t));
   for (const m of moons) { if (!RM) { m.a += dt * .08; m.pos.set(m.c.x + Math.cos(m.a) * m.ring, m.pos.y, m.c.z + Math.sin(m.a) * m.ring); m.mesh.position.copy(m.pos); m.hit.position.copy(m.pos); m.mesh.rotation.y += dt * .4; } place(m.lb, m.pos, true); }
@@ -1060,7 +1339,7 @@ function go(a, fromBack) {
   else if (t === 'hub') { const h = findHub(v); if (h) { state.focus = { t: 'hub', h }; if (h.pos) flyTo(h.pos, h.kind === 'core' ? 40 : 24); } }
   else if (t === 'skill') { state.focus = { t: 'skill', s: v }; if (nodes[v]) flyTo(nodes[v].pos, v === 'tdd' ? 10 : 24, 1300, nodes[v].hub.pos); }
   else if (t === 'lane') { state.lane = state.lane === v && !state.focus ? null : v; state.focus = null; if (state.lane && laneObjs[v]) flyTo(laneObjs[v].curve.getPointAt(.5), 150); }
-  render(); paint();
+  render(); paint(); syncPilotSelection();
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-back]')) { back(); return; }
@@ -1108,7 +1387,9 @@ $('view').onclick = () => {
   if (on) listView();
   if (guide) { if (on) guide.paused = true; scheduleGuide(); render(); }
   last = performance.now();
+  wakePilotQueue(); syncPilotSelection();
 };
+document.addEventListener('visibilitychange', () => wakePilotQueue());
 $('orbit-pause').onclick = () => {
   orbitPaused = !orbitPaused;
   $('orbit-pause').setAttribute('aria-pressed', String(orbitPaused));
@@ -1216,6 +1497,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
   if (gl) { try { build3D(); paint(); flyHome(1200); } catch (e) { console.error(e); gl = false; } }
   $('load').remove();
   if (!gl || innerWidth < 600) { $('view').click(); if (!gl) $('view').disabled = true; }
+  if (gl) requestAnimationFrame(() => startPilotPipeline());
   if (location.search.includes('test')) {
     window.pilotEvidence = () => ({
       worldCount: hubs.length,
@@ -1232,6 +1514,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
       flying: !!fly,
       links: routes3D?.geometry?.drawRange?.count || 0,
       guide: guide ? { step: guide.step, paused: guide.paused, returned: guide.returned } : null,
+      ...pilotTelemetry(),
     });
   }
 })();

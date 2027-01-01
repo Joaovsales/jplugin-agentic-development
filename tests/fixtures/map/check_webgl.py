@@ -18,6 +18,7 @@ Guided Tour 4/8 Dysnomia layout, Improve Tour, Simplify, and mobile 390px List.
 import argparse
 import base64
 import functools
+import gzip
 import hashlib
 import html.parser
 import http.server
@@ -28,6 +29,27 @@ from pathlib import Path
 import threading
 import urllib.parse
 import urllib.request
+
+
+STARTUP_BASELINE_GZIP9 = 46532
+STARTUP_GZIP9_MAX = 75204
+FIRST_GROUP_BUDGET_MAX = 327680
+DEFERRED_BUDGET_MAX = 245760
+CUMULATIVE_BUDGET_MAX = 573440
+COLD_FIRST_GROUP_PATHS = {
+    "assets/jupiter/base-1k.webp",
+    "assets/europa/base-1k.webp",
+    "assets/saturn/base-1k.webp",
+    "assets/saturn/rings.png",
+}
+DEFERRED_GLOBE_PATHS = {
+    "assets/mercury/base-1k.webp",
+    "assets/venus/base-1k.webp",
+    "assets/earth/base-1k.webp",
+    "assets/mars/base-1k.webp",
+    "assets/uranus/base-1k.webp",
+    "assets/neptune/base-1k.webp",
+}
 
 
 ALLOWED_HOSTS = {"cdn.jsdelivr.net", "cdnjs.cloudflare.com"}
@@ -350,6 +372,269 @@ def run_mobile_check(browser, origin: str, vendor_by_url: dict[str, bytes]) -> l
     return problems
 
 
+def startup_gzip9_bytes(site: Path) -> int:
+    files = ("index.html", "map.css", "map.js", "pilot-materials.js", "map-data.json")
+    return sum(len(gzip.compress((site / name).read_bytes(), compresslevel=9, mtime=0)) for name in files if (site / name).is_file())
+
+
+def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
+    problems = []
+    startup_gz = startup_gzip9_bytes(site)
+    if startup_gz > STARTUP_GZIP9_MAX:
+        problems.append(f"startup gzip-9 bytes {startup_gz} exceed ceiling {STARTUP_GZIP9_MAX}")
+
+    # 1. Cold load with delayed first group, progressive convergence, credits & all-8 bindings
+    ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    page = ctx.new_page()
+    page.on("pageerror", lambda err: problems.append(f"materials cold pageerror: {err}"))
+    seen_same_origin = []
+
+    def track_request(req):
+        if req.url.startswith(origin):
+            seen_same_origin.append(urllib.parse.urlparse(req.url).path.lstrip("/"))
+
+    page.on("request", track_request)
+    page.add_init_script("""
+      (() => {
+        const realFetch = window.fetch.bind(window);
+        let releaseFirst;
+        window.__firstGroupGate = new Promise(r => { releaseFirst = r; });
+        window.__releaseFirstGroup = () => releaseFirst();
+        window.fetch = async (input, init) => {
+          const url = typeof input === 'string' ? input : input.url;
+          if (url.includes('assets/jupiter/base-1k.webp')) await window.__firstGroupGate;
+          return realFetch(input, init);
+        };
+      })();
+    """)
+    page.route("**/*", make_offline_router(origin, vendor_by_url))
+    page.goto(f"{origin}?test=1")
+    page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000)
+
+    # Navigation remains interactive while first group is delayed
+    page.click("#orbit-pause")
+    page.wait_for_function("() => window.pilotEvidence().paused === true", timeout=3000)
+    page.click("#orbit-pause")
+    page.wait_for_function("() => window.pilotEvidence().paused === false", timeout=3000)
+    if page.evaluate("() => window.pilotEvidence().startup.firstGroupSettled"):
+        problems.append("firstGroupSettled became true before jupiter 1k released")
+    early_assets = {p for p in seen_same_origin if p.startswith("assets/") or p == "map-files.json"}
+    if not early_assets.issubset(COLD_FIRST_GROUP_PATHS):
+        problems.append(f"unexpected early same-origin requests before first group settled: {sorted(early_assets - COLD_FIRST_GROUP_PATHS)}")
+
+    # Release first group and check cold startup delta budget
+    page.evaluate("() => window.__releaseFirstGroup()")
+    page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=10000)
+    settled_assets = {p for p in seen_same_origin if p.startswith("assets/") or p == "map-files.json"}
+    if settled_assets != COLD_FIRST_GROUP_PATHS:
+        problems.append(f"cold first group mismatch: got {sorted(settled_assets)}, expected {sorted(COLD_FIRST_GROUP_PATHS)}")
+    first_group_bytes = sum((site / p).stat().st_size for p in settled_assets if (site / p).is_file())
+    cold_delta = (startup_gz - STARTUP_BASELINE_GZIP9) + first_group_bytes
+    if cold_delta > FIRST_GROUP_BUDGET_MAX:
+        problems.append(f"cold first-group delta {cold_delta} exceeds {FIRST_GROUP_BUDGET_MAX}")
+
+    # Wait unattended for all 6 deferred planets to converge
+    page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=20000)
+    ev = page.evaluate("() => window.pilotEvidence()")
+    reqs = ev["requests"]
+    asset_req_paths = [r["path"] for r in reqs]
+    if len(asset_req_paths) != len(set(asset_req_paths)):
+        problems.append(f"duplicate asset requests in unattended overview: {asset_req_paths}")
+    deferred_bytes = sum((site / p).stat().st_size for p in DEFERRED_GLOBE_PATHS if (site / p).is_file())
+    if deferred_bytes > DEFERRED_BUDGET_MAX:
+        problems.append(f"deferred bytes {deferred_bytes} exceed {DEFERRED_BUDGET_MAX}")
+    if cold_delta + deferred_bytes > CUMULATIVE_BUDGET_MAX:
+        problems.append(f"cumulative bytes {cold_delta + deferred_bytes} exceed {CUMULATIVE_BUDGET_MAX}")
+
+    all_expected_overview = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune", "europa"]
+    for bid in all_expected_overview:
+        m = ev["meshes"].get(bid, {})
+        if not (m.get("hasMap") and m.get("gpuBound") and m.get("width") == 1024 and m.get("height") == 512):
+            problems.append(f"overview mesh {bid} invalid GPU/map state: {m}")
+    ring = ev.get("ring") or {}
+    if not (ring.get("hasMap") and ring.get("gpuBound") and ring.get("transparent") and ring.get("width") == 2048 and ring.get("height") == 16):
+        problems.append(f"saturn ring GPU binding invalid: {ring}")
+    uv_s = ring.get("uvSample") or [1, 0]
+    if not (abs(uv_s[0]) < 0.05 and abs(uv_s[1] - 1.0) < 0.05):
+        problems.append(f"saturn ring radial UVs unexpected: {uv_s}")
+
+    # Inspect baseline 6 planets (reuse 1K, no high-tier request, source credit visible)
+    for wid in ("mercury", "venus", "earth", "mars", "uranus", "neptune"):
+        page.click(f"[data-crumb='hub:{wid}'], #panel [data-hub='{wid}']")
+        page.wait_for_function("id => document.querySelector(`[data-asset-body='${id}']`)?.textContent.includes('Solar System Scope / INOVE')", arg=wid, timeout=5000)
+        page.click("#crumbs [data-crumb='home']")
+    post_baseline_reqs = page.evaluate("() => window.pilotEvidence().requests")
+    if any(r["tier"] == "inspection" for r in post_baseline_reqs):
+        problems.append("baseline planet inspection triggered unexpected high-tier request")
+
+    # Inspect pilot trio & verify max-1 high-res residency + eviction
+    for target_type, sel, bid in (
+        ("hub", "#panel [data-hub='jupiter']", "jupiter"),
+        ("skill", "#panel [data-skill='tdd']", "europa"),
+        ("hub", "#panel [data-hub='saturn']", "saturn"),
+    ):
+        if target_type == "skill":
+            page.click("#panel [data-hub='jupiter']")
+        page.click(sel)
+        page.wait_for_function(
+            "id => { const ev = window.pilotEvidence(); return ev.slots[id]?.inspection === 'ready' && ev.meshes[id]?.gpuBound && ev.meshes[id]?.detailBound; }",
+            arg=bid,
+            timeout=10000,
+        )
+        ev_i = page.evaluate("() => window.pilotEvidence()")
+        m = ev_i["meshes"][bid]
+        if not (m["width"] == 2048 and m["height"] == 1024 and m["gpuBound"] and m["detailBound"]):
+            problems.append(f"pilot inspection {bid} did not bind 2K + detail on GPU: {m}")
+        if ev_i.get("residentInspection") != bid:
+            problems.append(f"expected residentInspection={bid}, got {ev_i.get('residentInspection')}")
+        other_pilots = [p for p in ("jupiter", "europa", "saturn") if p != bid]
+        for ob in other_pilots:
+            om = ev_i["meshes"][ob]
+            if ev_i["slots"][ob]["inspection"] != "idle" or om["width"] != 1024 or om["detailBound"]:
+                problems.append(f"eviction failed for {ob} after selecting {bid}: slot={ev_i['slots'][ob]} mesh={om}")
+        page.click("#crumbs [data-crumb='home']")
+        if target_type == "skill":
+            page.click("#crumbs [data-crumb='home']")
+
+    # Exercise module unit contract loadPilotMaterial directly
+    unit_ok = page.evaluate("""async () => {
+      const mod = await import('./pilot-materials.js');
+      const ac = new AbortController(); ac.abort();
+      const canceled = await mod.loadPilotMaterial({ overview: { path: 'a' } }, 'overview', { loadTexture: async () => ({}), signal: ac.signal });
+      if (canceled.status !== 'canceled') return 'expected canceled pre-abort';
+      let disposed = 0;
+      const partialFail = await mod.loadPilotMaterial(
+        { inspection: { color: { path: 'ok' }, detail: { path: 'bad' } } },
+        'inspection',
+        {
+          loadTexture: async a => {
+            if (a.path === 'ok') return { dispose: () => { disposed++; } };
+            throw new Error('boom');
+          },
+        },
+      );
+      if (partialFail.status !== 'unavailable' || disposed !== 1) return 'expected unit dispose on partial failure';
+      return 'ok';
+    }""")
+    if unit_ok != "ok":
+        problems.append(f"loadPilotMaterial unit check failed: {unit_ok}")
+    ctx.close()
+
+    # 2. Priority promotion without duplicate fetch & List-only zero globe requests
+    mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    mob_page = mob_ctx.new_page()
+    mob_reqs = []
+    mob_page.on("request", lambda req: mob_reqs.append(req.url) if "assets/" in req.url else None)
+    mob_page.route("**/*", make_offline_router(origin, vendor_by_url))
+    mob_page.goto(f"{origin}?test=1")
+    mob_page.wait_for_function("() => document.body.classList.contains('list')", timeout=10000)
+    mob_page.wait_for_timeout(400)
+    if mob_reqs:
+        problems.append(f"mobile list view requested globe assets unexpectedly: {mob_reqs}")
+    mob_ctx.close()
+
+    # Priority promotion on Mars before deferred finishes
+    promo_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    promo_page = promo_ctx.new_page()
+    promo_page.add_init_script("""
+      (() => {
+        const realFetch = window.fetch.bind(window);
+        window.fetch = async (input, init) => {
+          const url = typeof input === 'string' ? input : input.url;
+          if (url.includes('assets/mercury/base-1k.webp') || url.includes('assets/venus/base-1k.webp')) {
+            await new Promise(r => setTimeout(r, 250));
+          }
+          return realFetch(input, init);
+        };
+      })();
+    """)
+    promo_page.route("**/*", make_offline_router(origin, vendor_by_url))
+    promo_page.goto(f"{origin}?test=1")
+    promo_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+    promo_page.click("#panel [data-hub='mars']")
+    promo_page.wait_for_function("() => window.pilotEvidence().slots.mars?.overview === 'ready'", timeout=8000)
+    promo_page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=15000)
+    mars_reqs = [r for r in promo_page.evaluate("() => window.pilotEvidence().requests") if r["bodyId"] == "mars"]
+    if len(mars_reqs) != 1:
+        problems.append(f"mars priority promotion caused {len(mars_reqs)} requests instead of 1")
+    promo_ctx.close()
+
+    # 3. Failure modes: HTTP 500 fallback + retry, timeout rollback, out-of-order deselection, reduced motion
+    fail_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    fail_page = fail_ctx.new_page()
+    fail_page.on("pageerror", lambda err: problems.append(f"failure test pageerror: {err}"))
+    fail_flags = {"jup500": True}
+
+    def fail_router(route):
+        url = route.request.url
+        if url.endswith("assets/jupiter/base-2k.webp") and fail_flags["jup500"]:
+            route.fulfill(status=500, body=b"bad")
+            return
+        make_offline_router(origin, vendor_by_url)(route)
+
+    fail_page.add_init_script("""
+      (() => {
+        const realFetch = window.fetch.bind(window);
+        let releaseSat;
+        window.__sat2kGate = new Promise(r => { releaseSat = r; });
+        window.__releaseSat2k = () => releaseSat();
+        window.fetch = async (input, init) => {
+          const url = typeof input === 'string' ? input : input.url;
+          if (url.includes('assets/europa/detail-1k.png')) await new Promise(r => setTimeout(r, 350));
+          if (url.includes('assets/saturn/base-2k.webp')) await window.__sat2kGate;
+          return realFetch(input, init);
+        };
+      })();
+    """)
+    fail_page.route("**/*", fail_router)
+    fail_page.goto(f"{origin}?test=1&assetTimeout=150")
+    fail_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+
+    # HTTP 500 on Jupiter 2K -> retains 1K & unavailable, then retries cleanly
+    fail_page.click("#panel [data-hub='jupiter']")
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'unavailable'", timeout=5000)
+    if fail_page.evaluate("() => window.pilotEvidence().meshes.jupiter.width") != 1024:
+        problems.append("jupiter did not retain 1K overview on 2K 500 failure")
+    fail_flags["jup500"] = False
+
+    # Timeout on Europa detail -> unavailable and 2K not partially applied
+    fail_page.click("#panel [data-skill='tdd']")
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=5000)
+    if fail_page.evaluate("() => window.pilotEvidence().meshes.europa.width") != 1024:
+        problems.append("europa applied partial 2K despite detail timeout")
+
+    # Out-of-order deselection on Saturn 2K
+    fail_page.click("#crumbs [data-crumb='home']")
+    fail_page.click("#crumbs [data-crumb='home']")
+    fail_page.click("#panel [data-hub='saturn']")
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.saturn?.inspection === 'loading'", timeout=3000)
+    fail_page.click("#crumbs [data-crumb='home']")
+    fail_page.click("#panel [data-hub='mars']")
+    fail_page.evaluate("() => window.__releaseSat2k()")
+    fail_page.wait_for_timeout(150)
+    ev_f = fail_page.evaluate("() => window.pilotEvidence()")
+    if ev_f["slots"]["saturn"]["inspection"] != "idle" or ev_f["meshes"]["saturn"]["width"] != 1024 or ev_f["startup"]["abortedCount"] < 1:
+        problems.append(f"late saturn inspection mutated deselected state: slots={ev_f['slots']['saturn']} aborted={ev_f['startup']['abortedCount']}")
+
+    # Retry Jupiter after 500 cleared -> recovers 2048
+    fail_page.click("#crumbs [data-crumb='home']")
+    fail_page.click("#panel [data-hub='jupiter']")
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'ready'", timeout=8000)
+    fail_ctx.close()
+
+    # 4. Reduced motion check
+    rm_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
+    rm_page = rm_ctx.new_page()
+    rm_page.on("pageerror", lambda err: problems.append(f"reduced-motion pageerror: {err}"))
+    rm_page.route("**/*", make_offline_router(origin, vendor_by_url))
+    rm_page.goto(f"{origin}?test=1")
+    rm_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=15000)
+    if not rm_page.is_disabled("#orbit-pause"):
+        problems.append("#orbit-pause not disabled under reduced-motion")
+    rm_ctx.close()
+    return problems
+
+
 def run_webgl_smoke(site: Path, executable: str | None) -> int:
     html_path = site / "index.html"
     if not html_path.is_file():
@@ -376,6 +661,7 @@ def run_webgl_smoke(site: Path, executable: str | None) -> int:
             origin = f"http://127.0.0.1:{server.server_port}/"
             problems += run_desktop_check(browser, origin, data, vendor_by_url)
             problems += run_mobile_check(browser, origin, vendor_by_url)
+            problems += run_materials_check(browser, origin, site, vendor_by_url)
             browser.close()
     finally:
         server.shutdown()
