@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+. "$(dirname "$0")/lib.sh"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+under_test antigravity/antigravity.py >/dev/null
+
+BOX="$(fixture_dir)"
+ROOT="$BOX/bundle"
+PROJECT="$BOX/project"
+mkdir -p "$ROOT/hooks" "$PROJECT/nested"
+git -C "$PROJECT" init -q
+git -C "$PROJECT" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+cp antigravity/antigravity.py "$ROOT/hooks/antigravity.py"
+cat > "$ROOT/hooks/session-start.sh" <<'CHILD'
+#!/usr/bin/env bash
+input="$(cat)"
+printf '%s\n%s\n%s\n%s\n%s\n' "$PWD" "$JPLUGIN_ROOT" "$JPLUGIN_HARNESS" "$JPLUGIN_AGY_WORKSPACE_OWNED" "$input" > "$JPLUGIN_TEST_LOG"
+printf 'shared banner'
+CHILD
+cat > "$ROOT/hooks/session-stop.sh" <<'CHILD'
+#!/usr/bin/env bash
+printf '%s\n%s\n%s\n' "$PWD" "$JPLUGIN_ROOT" "$JPLUGIN_HARNESS" > "$JPLUGIN_TEST_LOG"
+printf 'advisory warning\n' >&2
+CHILD
+chmod +x "$ROOT/hooks/session-start.sh" "$ROOT/hooks/session-stop.sh"
+export JPLUGIN_TEST_LOG="$BOX/child.log"
+python3 -c 'import json; h=json.load(open("antigravity/hooks.json")); assert set(h)=={"jplugin"} and set(h["jplugin"])=={"SessionStart","Stop"} and all(v==[{"type":"command","command":"python3 hooks/antigravity.py","timeout":20}] for v in h["jplugin"].values())'
+assert_eq 0 "$?" "hook: plugin-root declarations register only SessionStart and Stop"
+
+run_event() { printf '%s' "$1" | JPLUGIN_ROOT=wrong JPLUGIN_HARNESS=wrong JPLUGIN_AGY_WORKSPACE_OWNED=1 python3 "$ROOT/hooks/antigravity.py"; }
+OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"conversation-123\",\"cwd\":\"$PROJECT/nested\",\"futureKey\":true}")"; RC=$?
+assert_eq 0 "$RC" "hook: valid SessionStart succeeds"
+assert_eq '{"injectSteps":[{"systemMessage":{"systemMessage":"shared banner"}}]}' "$OUT" "hook: SessionStart emits only the exact native envelope"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" "$PROJECT" "hook: nested CWD resolves to project root"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" '"session_id":"conversation-123"' "hook: conversation ID is normalized for the shared guard"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" "$ROOT" "hook: plugin root overrides ambient value"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" 'antigravity' "hook: harness is set explicitly"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" $'antigravity\n0' "hook: ownership hint defaults to zero"
+
+OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c2\",\"workspacePaths\":[\"$PROJECT\"]}")"; RC=$?
+assert_eq 0 "$RC" "hook: one workspace path supplies absent CWD"
+assert_eq '{"injectSteps":[{"systemMessage":{"systemMessage":"shared banner"}}]}' "$OUT" "hook: fallback workspace invokes shared hook"
+
+OUT="$(run_event "{\"hookEventName\":\"Stop\",\"conversationId\":\"c3\",\"cwd\":\"$PROJECT\"}" 2>"$BOX/stop.err")"; RC=$?
+assert_eq 0 "$RC" "hook: Stop succeeds"
+assert_eq '{"decision":""}' "$OUT" "hook: Stop returns an empty decision"
+assert_file_contains "$BOX/stop.err" 'advisory warning' "hook: Stop advisory goes to stderr"
+
+for payload in '{' '{"hookEventName":"Other","conversationId":"c"}' \
+               '{"hookEventName":"SessionStart","conversationId":""}' \
+               "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c\",\"cwd\":\"$BOX/missing\"}" \
+               "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c\",\"workspacePaths\":[\"$PROJECT\",\"$BOX\"]}"; do
+  OUT="$(run_event "$payload" 2>"$BOX/error")"; RC=$?
+  assert_eq 1 "$RC" "hook: invalid or ambiguous event fails"
+  assert_eq '' "$OUT" "hook: invalid event emits no successful JSON"
+  assert_file_contains "$BOX/error" 'antigravity hook:' "hook: invalid event has actionable stderr"
+done
+
+python3 - "$ROOT/hooks/antigravity.py" "$PROJECT" <<'TIMEOUT_PY'
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("agy_adapter", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original = module.subprocess.run
+def timed_out(*args, **kwargs):
+    raise subprocess.TimeoutExpired("child", 10)
+module.subprocess.run = timed_out
+try:
+    module.run_shared("SessionStart", "c", Path(sys.argv[2]))
+except RuntimeError as exc:
+    assert "timed out" in str(exc)
+else:
+    raise AssertionError("timeout was not rejected")
+finally:
+    module.subprocess.run = original
+TIMEOUT_PY
+assert_eq 0 "$?" "hook: timed-out child is a visible non-success"
+finish

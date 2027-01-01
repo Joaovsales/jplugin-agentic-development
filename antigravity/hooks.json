@@ -1,0 +1,6 @@
+{
+  "jplugin": {
+    "SessionStart": [{"type":"command","command":"python3 hooks/antigravity.py","timeout":20}],
+    "Stop": [{"type":"command","command":"python3 hooks/antigravity.py","timeout":20}]
+  }
+}
