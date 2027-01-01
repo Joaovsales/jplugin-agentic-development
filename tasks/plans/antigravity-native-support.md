@@ -58,10 +58,17 @@
 > Surface: none; gate integrity: clean
 
 ### Slice 7/8 — Public native setup guide
-- [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
+- [x] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
+> Dispatched: attempt 1 · gate base 39c1308d3bff608b65fccf428bf222d20d0cdfdf · 2027-01-01 18:48 UTC · returned 2027-01-01 18:53 UTC
+> Tried: the affected suite found a PATH export and new Git fixture tests outside its explicit Git allowlist | change used a scoped PATH assignment and registered Git-subject fixture tests | proof tests/test-lib.sh and the full affected suite | showed new test conventions were part of the affected file surface | owner verifier
+> Handover: landed pending commit — documented setup and rollback for user and workspace scopes
+> Do not re-derive: trust and enablement remain Antigravity-owned; use native effective names and enable one scope per session
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: slice check reported prior slice files undeclared and README.md/AGENTS.md untouched due stale patterns; repaired test convention allowlist in tests/test-lib.sh and PATH setup in tests/test-antigravity-install.sh after affected suite exposed them
 
 ### Slice 8/8 — Native release evidence
 - [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
+> Dispatched: attempt 1 · gate base 4c70271da1670ab1462f54765e2d1190a8e1658c · 2027-01-01 18:55 UTC
 
 ## Planning handoff
 

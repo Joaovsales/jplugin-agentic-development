@@ -229,6 +229,54 @@ root with the same shape:
 | Codex, Pi | `~/.agents`, filled by `scripts/install-codex.sh` |
 | this template repository | its own `.agents` |
 
+### Antigravity Setup
+
+From a checkout of this repository, preview the default user-scope install or
+install it after reviewing the target:
+
+```bash
+python3 scripts/install-antigravity.py --preview
+python3 scripts/install-antigravity.py
+```
+
+For a project-scoped snapshot, run from the repository root you want to install
+into. The destination is `.agents/plugins/jplugin`; workspace installation does
+not replace or merge that project's own skills, plugin manifests or hooks.
+
+```bash
+python3 scripts/install-antigravity.py --workspace "$PWD" --preview
+python3 scripts/install-antigravity.py --workspace "$PWD"
+```
+
+Use one enabled jplugin source per Antigravity session: choose the user install
+or the workspace snapshot in Antigravity's own plugin controls. The installer
+does not change enablement or trust settings. Review and trust the bundle and
+workspace hooks in Antigravity, then inspect the effective skill names shown by
+Antigravity's `/skills` command. Invoke the exact names it lists; built-in name
+collisions use Antigravity's displayed disambiguation. Do not add a `jplugin:`
+prefix unless Antigravity itself displays one.
+
+To update, pull the desired template revision and rerun the same scoped command.
+The installer replaces only an owned, unedited snapshot. If promotion fails it
+restores the prior snapshot. A leftover sibling `.jplugin.jplugin-backup` means
+recovery needs attention: preserve both directories, move the current target
+aside if present, rename the backup back to `jplugin`, and retry the installer.
+
+The native bundle declares only `SessionStart` and `Stop`. Stop is advisory;
+Antigravity owns scheduling, permissions and plugin management. It does not
+provide native `PreCompact` or `SessionEnd` delivery for these hooks. Maintainers
+can run the isolated live release check with a disposable fixture root:
+
+```bash
+AGY_FIXTURE_ROOT="$(mktemp -d)"
+bash scripts/verify-antigravity.sh "$AGY_FIXTURE_ROOT"
+rm -rf "$AGY_FIXTURE_ROOT"
+```
+
+The live check requires a working `agy` environment and records a blocker when
+native loading or execution cannot be established; a stubbed validator is not
+live evidence.
+
 A skill names its files from the directory it was loaded from — `<this skill>/scripts/x.py`,
 `<this skill>/../<other>/…`, `<jplugin root>/references/…` — and the model writes the resolved
 absolute path, so the skill text and the scripts it runs always come from one release. A

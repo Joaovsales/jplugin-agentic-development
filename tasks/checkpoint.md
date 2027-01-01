@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T18:46:05Z
+# Checkpoint — 2027-01-01T18:56:37Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -6,7 +6,13 @@
 - Branch: feat/antigravity-native-support
 
 ```
+ M AGENTS.md
+ M README.md
+ M tasks/checkpoint.md
  M tasks/plans/antigravity-native-support.md
+ M tests/test-antigravity-install.sh
+ M tests/test-antigravity-routing.sh
+ M tests/test-lib.sh
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
@@ -15,7 +21,6 @@
 ## Active Plan
 - tasks/plans/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
-- [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
 - [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
 
 ## Active Spec

@@ -22,7 +22,7 @@ esac
 STUB
 chmod +x "$BOX/bin/agy"
 export AGY_CALLS="$BOX/calls"
-export PATH="$BOX/bin:$PATH"
+PATH="$BOX/bin:$PATH"
 TARGET="$BOX/output-parent/package with spaces"
 python3 scripts/install-antigravity.py --package "$TARGET"
 RC=$?
