@@ -48,8 +48,14 @@
 > Surface: none; gate integrity: clean
 
 ### Slice 6/8 — Conservative native dispatch
-- [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
-> Dispatched: attempt 1 · gate base 14a5edf6c6a417f4e49c7f86a2a82405c40bc1ed · 2027-01-01 18:38 UTC
+- [x] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
+> Dispatched: attempt 1 · gate base 14a5edf6c6a417f4e49c7f86a2a82405c40bc1ed · 2027-01-01 18:38 UTC · returned 2027-01-01 18:45 UTC
+> Tried: Antigravity routing and ledger guidance were absent | change added anchored dispatch policy and session identity paragraph | proof `REQUIRE_ALL=1 bash tests/test-antigravity-routing.sh` | showed all three native anchors and their contracts were missing | owner product
+> Tried: routing test expected regex markers through a literal ordering helper | change used literal heading text and matched the documented phrase `fresh CLI process` | proof `REQUIRE_ALL=1 bash tests/test-antigravity-routing.sh` | showed three test needles did not match the actual guidance | owner verifier
+> Handover: landed 7210a74..7210a74 — added model-floor-safe dispatch instructions and ledger session identity rules
+> Do not re-derive: the existing four-column tier mapping and fixed H2 set remain intact; unprovable model floors return BLOCKED
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: clean
 
 ### Slice 7/8 — Public native setup guide
 - [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
