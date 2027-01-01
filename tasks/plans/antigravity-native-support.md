@@ -3,37 +3,33 @@
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md -->
 
 ### Slice 1/8 — Complete native skill bodies
-- [ ] Complete native skill bodies — Exposes a canonical payload with a fully accessible sync workflow and unchanged parsed sections
+- [ ] Complete native skill bodies — Moves the complete sync tail into its reference, preserves parsed early blocks and updates every affected existing reader
 
-### Slice 2/8 — Native hook boundary
-- [ ] Native hook boundary — Exposes exact native event results while running shared logic in the right project
+### Slice 2/8 — Native hook transport
+- [ ] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
 
 ### Slice 3/8 — Relocatable native package
-- [ ] Relocatable native package — Exposes package mode with derived version, complete runtime siblings and strict native validation
+- [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
 
-### Slice 4/8 — Safe scoped installation
-- [ ] Safe scoped installation — Adds explicit user and workspace targets, preview, ownership-safe update and recovery to the package entry point
+### Slice 4/8 — Safe scoped adoption
+- [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
 
 ### Slice 5/8 — Workspace bootstrap
-- [ ] Workspace bootstrap — Integrates native instruction discovery with scaffold and sync while preserving project customizations
+- [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
 
 ### Slice 6/8 — Conservative native dispatch
-- [ ] Conservative native dispatch — States executable clean-context routing and session identity without inventing a provider policy
+- [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
 
 ### Slice 7/8 — Public native setup guide
-- [ ] Public native setup guide — Documents both scopes and the chosen coexistence contract in shared instructions with existing-harness regression evidence
+- [ ] Public native setup guide — Documents native effective names, both scopes and the selected D8 policy while retaining instruction budgets
 
-### Slice 8/8 — Native walkthrough evidence
-- [ ] Native walkthrough evidence — Proves both scopes on real agy sessions and preserves third-party registries, including the settled D8 behavior
+### Slice 8/8 — Native release evidence
+- [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
 
 ## Planning handoff
 
-The feature ID comes from one dry-run registry upsert. No issue is filed. D8 needs an owner choice, and the coordinator dispatches a separate cross-family spec review before a fresh build.
+Goldfish Run 1: 13 findings applied, none declined and none left open; the verbatim report and answer bases are in `specs/antigravity-native-support.review.md`. Paraphrase: matches.
 
-Exact `review-trigger` stdout:
+The feature ID remains the one minted by the original dry run; no issue is filed. D8 remains open for the owner; no build, push or PR occurs in this planning revision.
 
-```text
-review: required — from /system-design-planning, 8 slices, surfaces span 6 components: .agents, antigravity, build, project-template, scripts, sync, contract change: § Data models, contract change: § Component contracts
-```
-
-Exit code: 1.
+Readiness: `not ready: D8` (exit 1); no build prompt is emitted.
