@@ -462,9 +462,31 @@ assert_exit 1 "oversized output (>15 MiB) fails nonzero"
 assert_contains "$output" "15 MiB" "oversized error names 15 MiB cap"
 assert_file_absent "$TMP/out-big/index.html" "oversized run writes no preview artifact"
 
-# Helper: extract jobs and steps from a GitHub Actions workflow using Python stdlib only.
+# Helper: parse GitHub Actions workflow using PyYAML safe_load when available, else stdlib fallback.
 WF_PARSER_PY='
-import json, re, sys, textwrap
+import json, re, sys
+
+def _strip_yaml_comment(val):
+    in_sq = False
+    in_dq = False
+    i = 0
+    while i < len(val):
+        ch = val[i]
+        if ch == "\x27" and not in_dq:
+            in_sq = not in_sq
+        elif ch == "\"" and not in_sq:
+            if not (i > 0 and val[i - 1] == "\\"):
+                in_dq = not in_dq
+        elif ch == "#" and not in_sq and not in_dq and (i == 0 or val[i - 1].isspace()):
+            return val[:i].rstrip()
+        i += 1
+    return val.rstrip()
+
+def _clean_scalar(val):
+    val = _strip_yaml_comment(val.strip())
+    if len(val) >= 2 and ((val[0] == "\x27" and val[-1] == "\x27") or (val[0] == "\"" and val[-1] == "\"")):
+        return val[1:-1]
+    return val
 
 def parse_steps(lines, start_idx, base_indent):
     steps = []
@@ -482,7 +504,7 @@ def parse_steps(lines, start_idx, base_indent):
             rest = raw.lstrip(" ")[2:].strip()
             if ":" in rest:
                 k, v = rest.split(":", 1)
-                step[k.strip()] = v.strip().strip("\x27\"")
+                step[k.strip()] = _clean_scalar(v)
             i += 1
             item_indent = base_indent + 2
             while i < len(lines):
@@ -494,7 +516,7 @@ def parse_steps(lines, start_idx, base_indent):
                 if in2 < item_indent or (in2 == base_indent and r2.lstrip(" ").startswith("- ")):
                     break
                 s2 = r2.strip()
-                if s2.startswith("run: |"):
+                if re.match(r"run:\s*\|", s2):
                     i += 1
                     block = []
                     block_indent = None
@@ -516,7 +538,7 @@ def parse_steps(lines, start_idx, base_indent):
                 if ":" in s2:
                     k, v = s2.split(":", 1)
                     k = k.strip()
-                    v = v.strip()
+                    v = _strip_yaml_comment(v.strip())
                     if v == "" or v == ">":
                         i += 1
                         sub = {}
@@ -531,11 +553,11 @@ def parse_steps(lines, start_idx, base_indent):
                             ss = rs.strip()
                             if ":" in ss:
                                 sk, sv = ss.split(":", 1)
-                                sub[sk.strip()] = sv.strip().strip("\x27\"")
+                                sub[sk.strip()] = _clean_scalar(sv)
                             i += 1
                         step[k] = sub
                         continue
-                    step[k] = v.strip("\x27\"")
+                    step[k] = _clean_scalar(v)
                 i += 1
             steps.append(step)
             continue
@@ -543,7 +565,15 @@ def parse_steps(lines, start_idx, base_indent):
     return steps
 
 def parse_workflow(path):
-    lines = open(path, encoding="utf-8").read().splitlines()
+    text = open(path, encoding="utf-8").read()
+    try:
+        import yaml
+        doc = yaml.safe_load(text)
+        if isinstance(doc, dict) and isinstance(doc.get("jobs"), dict):
+            return doc["jobs"]
+    except ImportError:
+        pass
+    lines = text.splitlines()
     jobs = {}
     in_jobs = False
     cur_job = None
@@ -563,11 +593,11 @@ def parse_workflow(path):
             jobs[cur_job] = {"steps": []}
         elif in_jobs and cur_job and indent == 4:
             if s.startswith("if:"):
-                jobs[cur_job]["if"] = s.split(":", 1)[1].strip()
+                jobs[cur_job]["if"] = _clean_scalar(s.split(":", 1)[1])
             elif s.startswith("continue-on-error:"):
-                jobs[cur_job]["continue-on-error"] = s.split(":", 1)[1].strip().strip("\x27\"")
+                jobs[cur_job]["continue-on-error"] = _clean_scalar(s.split(":", 1)[1])
             elif s.startswith("timeout-minutes:"):
-                jobs[cur_job]["timeout-minutes"] = int(s.split(":", 1)[1].strip())
+                jobs[cur_job]["timeout-minutes"] = int(_clean_scalar(s.split(":", 1)[1]))
             elif s == "steps:":
                 jobs[cur_job]["steps"] = parse_steps(lines, i + 1, 6)
         i += 1
@@ -598,15 +628,15 @@ pub_ok = by_name["Publish job summary"]
 pub_fail = by_name["Publish failure summary"]
 print(all([
     has_pr_types, no_path_filter, no_priv, read_only, no_writes, no_env,
-    job["timeout-minutes"] == 5, per_pr_cancel,
-    base_co["fetch-depth"] == "1", base_co["persist-credentials"] == "false",
+    int(job["timeout-minutes"]) == 5, per_pr_cancel,
+    str(base_co["fetch-depth"]) == "1", str(base_co["persist-credentials"]).lower() == "false",
     base_co["ref"] == "${{ github.event.pull_request.base.sha }}",
-    cand_co["fetch-depth"] == "2", cand_co["persist-credentials"] == "false",
+    str(cand_co["fetch-depth"]) == "2", str(cand_co["persist-credentials"]).lower() == "false",
     cand_co["ref"] == "${{ github.sha }}",
     pub_ok.get("if") == "success()",
     pub_fail.get("if") == "failure()",
     upload.get("if") == "success()",
-    upload["with"]["retention-days"] == "7",
+    str(upload["with"]["retention-days"]) == "7",
     upload["with"]["path"] == "${{ runner.temp }}/preview-out",
     all(x not in wf_text for x in ("playwright", "gh pr comment", "git push", "github-script")),
 ]))' "$PREVIEW_WF")" \
@@ -788,7 +818,10 @@ val_idx = runs.index("python3 scripts/map_preview.py --validate-site _site")
 up_idx = uses.index("actions/upload-pages-artifact@v3")
 dep_idx = uses.index("actions/deploy-pages@v4")
 
-assert job.get("continue-on-error", "false").lower() != "true"
+assert "continue-on-error" not in job, "deploy job must not set continue-on-error"
+for idx, step in enumerate(steps):
+    assert "continue-on-error" not in step, f"deploy step {idx} must omit continue-on-error"
+assert "if" not in steps[up_idx] and "if" not in steps[dep_idx], "upload/deploy must keep default success() gating"
 order_ok = build_idx < val_idx < up_idx < dep_idx
 keeps_conc = "group: map" in wf_text and "cancel-in-progress: true" in wf_text
 no_pr_artifacts = "download-artifact" not in wf_text and "preview-out" not in wf_text
@@ -814,8 +847,7 @@ def simulate_deploy_job(repo_dir, mutate_after_build=None):
             res = subprocess.run(["bash", "-c", step["run"]], cwd=repo_dir, capture_output=True, text=True)
             if idx == build_idx and res.returncode == 0 and mutate_after_build is not None:
                 mutate_after_build(repo_dir)
-            coe = step.get("continue-on-error", "false").strip().lower() == "true"
-            if res.returncode != 0 and not coe:
+            if res.returncode != 0:
                 job_failed = True
     return job_failed, scheduled_uses
 
