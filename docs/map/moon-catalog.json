@@ -1,0 +1,916 @@
+{
+  "schema_version": 1,
+  "roles": {
+    "registry": {
+      "host": "sun",
+      "description": "Canonical task and lane registry",
+      "tags": [
+        "registry"
+      ]
+    },
+    "routing": {
+      "host": "mercury",
+      "description": "Front-door intent classification and lane routing",
+      "tags": [
+        "routing"
+      ]
+    },
+    "discovery": {
+      "host": "venus",
+      "description": "Structured interviewing to settle requirements",
+      "tags": [
+        "discovery"
+      ]
+    },
+    "specification": {
+      "host": "earth",
+      "description": "Feature and system specification authoring",
+      "tags": [
+        "specification"
+      ]
+    },
+    "spec-review": {
+      "host": "earth",
+      "description": "Fresh-context independent specification review",
+      "tags": [
+        "spec-review"
+      ]
+    },
+    "handoff": {
+      "host": "mars",
+      "description": "Slicing and visual approval before execution",
+      "tags": [
+        "handoff"
+      ]
+    },
+    "routine": {
+      "host": "ceres",
+      "description": "Scheduled maintenance, simplification and recaps",
+      "tags": [
+        "routine"
+      ]
+    },
+    "implementation": {
+      "host": "jupiter",
+      "description": "Autonomous slice building, debugging and checkpoints",
+      "tags": [
+        "implementation"
+      ]
+    },
+    "test": {
+      "host": "jupiter",
+      "description": "Test-first verification and red-green cycles",
+      "tags": [
+        "test"
+      ]
+    },
+    "review": {
+      "host": "saturn",
+      "description": "Multi-lens code, design and PR review",
+      "tags": [
+        "review"
+      ]
+    },
+    "verification": {
+      "host": "saturn",
+      "description": "Security scanning and evidence verification",
+      "tags": [
+        "verification"
+      ]
+    },
+    "delivery": {
+      "host": "uranus",
+      "description": "Session wrap-up, push and deployment verification",
+      "tags": [
+        "delivery"
+      ]
+    },
+    "learning": {
+      "host": "neptune",
+      "description": "Extracting durable learnings and branch recaps",
+      "tags": [
+        "learning"
+      ]
+    },
+    "maintenance": {
+      "host": "neptune",
+      "description": "Periodic pruning and synthesis of stored memory",
+      "tags": [
+        "maintenance"
+      ]
+    },
+    "investigation": {
+      "host": "pluto",
+      "description": "Read-only code walkthroughs, rationale and profiling",
+      "tags": [
+        "investigation"
+      ]
+    },
+    "tooling": {
+      "host": "haumea",
+      "description": "Verification tooling, sync, visuals and skill authoring",
+      "tags": [
+        "tooling"
+      ]
+    }
+  },
+  "parents": {
+    "eris": {
+      "name": "Eris",
+      "kind": "dwarf planet",
+      "source_url": "https://science.nasa.gov/resource/hubble-view-of-eris-and-dysnomia/"
+    },
+    "243-ida": {
+      "name": "243 Ida",
+      "kind": "main-belt asteroid",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/243-ida/"
+    },
+    "65803-didymos": {
+      "name": "65803 Didymos",
+      "kind": "near-Earth asteroid",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/didymos/"
+    },
+    "152830-dinkinesh": {
+      "name": "152830 Dinkinesh",
+      "kind": "main-belt asteroid",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/dinkinesh/"
+    },
+    "3548-eurybates": {
+      "name": "3548 Eurybates",
+      "kind": "Jupiter Trojan asteroid",
+      "source_url": "https://science.nasa.gov/mission/lucy/"
+    }
+  },
+  "moons": {
+    "pan": {
+      "name": "Pan",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/pan/",
+      "fact": "Saturn's Pan travels in the Encke Gap and helps maintain its boundaries.",
+      "priority": 10,
+      "analogies": {
+        "registry": "Saturn's Pan travels in the Encke Gap and helps maintain its boundaries. The registry gives tasks a defined place and visible status."
+      }
+    },
+    "metis": {
+      "name": "Metis",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/",
+      "fact": "Jupiter's innermost moon circles quickly.",
+      "priority": 20,
+      "analogies": {
+        "routing": "Jupiter's innermost moon circles quickly. The front door rapidly chooses a lane near the center of work."
+      }
+    },
+    "janus": {
+      "name": "Janus",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/resource/20-20-hindsight/",
+      "fact": "Saturn's Janus exchanges orbital positions with Epimetheus on repeated encounters.",
+      "priority": 30,
+      "analogies": {
+        "discovery": "Saturn's Janus exchanges orbital positions with Epimetheus on repeated encounters. Sustained questioning revisits the design as answers change."
+      }
+    },
+    "epimetheus": {
+      "name": "Epimetheus",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/resource/20-20-hindsight/",
+      "fact": "Janus's co-orbital companion makes a related but lighter, stand-alone interview memorable.",
+      "priority": 40,
+      "analogies": {
+        "discovery": "Janus's co-orbital companion makes a related but lighter, stand-alone interview memorable."
+      }
+    },
+    "moon": {
+      "name": "Moon",
+      "parent": "earth",
+      "source_url": "https://science.nasa.gov/moon/",
+      "fact": "The Moon is Earth's natural local reference and a stable starting landmark for a plan.",
+      "priority": 50,
+      "analogies": {
+        "specification": "The Moon is Earth's natural local reference and a stable starting landmark for a plan."
+      }
+    },
+    "charon": {
+      "name": "Charon",
+      "parent": "pluto",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/moons/",
+      "fact": "Pluto and Charon orbit a center outside Pluto.",
+      "priority": 60,
+      "analogies": {
+        "specification": "Pluto and Charon orbit a center outside Pluto. Architecture planning makes the relationship between two components explicit."
+      }
+    },
+    "dysnomia": {
+      "name": "Dysnomia",
+      "parent": "eris",
+      "source_url": "https://science.nasa.gov/resource/hubble-view-of-eris-and-dysnomia/",
+      "fact": "Dysnomia’s orbit gave observers an independent way to estimate Eris’s mass.",
+      "priority": 70,
+      "analogies": {
+        "spec-review": "Dysnomia’s orbit gave observers an independent way to estimate Eris’s mass. A fresh-context spec review tests whether the plan stands on its own."
+      }
+    },
+    "phobos": {
+      "name": "Phobos",
+      "parent": "mars",
+      "source_url": "https://science.nasa.gov/mars/moons/phobos/",
+      "fact": "Phobos makes several short circuits per Martian day.",
+      "priority": 80,
+      "analogies": {
+        "handoff": "Phobos makes several short circuits per Martian day. Slices split a large plan into short, repeatable passes."
+      }
+    },
+    "deimos": {
+      "name": "Deimos",
+      "parent": "mars",
+      "source_url": "https://science.nasa.gov/mars/moons/deimos/",
+      "fact": "Mars's farther moon provides a wider vantage point for reviewing the whole plan before handoff.",
+      "priority": 90,
+      "analogies": {
+        "handoff": "Mars's farther moon provides a wider vantage point for reviewing the whole plan before handoff."
+      }
+    },
+    "dactyl": {
+      "name": "Dactyl",
+      "parent": "243-ida",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/243-ida/",
+      "fact": "Galileo's Ida images revealed a small, initially overlooked companion.",
+      "priority": 100,
+      "analogies": {
+        "routine": "Galileo's Ida images revealed a small, initially overlooked companion. Sweeps find work hidden in a larger field."
+      }
+    },
+    "dimorphos": {
+      "name": "Dimorphos",
+      "parent": "65803-didymos",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/didymos/",
+      "fact": "DART's targeted impact changed the small moon's orbit around Didymos.",
+      "priority": 110,
+      "analogies": {
+        "routine": "DART's targeted impact changed the small moon's orbit around Didymos. A focused intervention can simplify a larger system's behavior."
+      }
+    },
+    "selam": {
+      "name": "Selam",
+      "parent": "152830-dinkinesh",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/dinkinesh/",
+      "fact": "Lucy needed another viewing angle to reveal Dinkinesh's moon as a contact binary.",
+      "priority": 120,
+      "analogies": {
+        "routine": "Lucy needed another viewing angle to reveal Dinkinesh's moon as a contact binary. A recap resolves a misleading first impression into a record."
+      }
+    },
+    "queta": {
+      "name": "Queta",
+      "parent": "3548-eurybates",
+      "source_url": "https://science.nasa.gov/mission/lucy/",
+      "fact": "Queta was found when Lucy’s team examined images for companions to a Trojan target.",
+      "priority": 130,
+      "analogies": {
+        "routine": "Queta was found when Lucy’s team examined images for companions to a Trojan target. It cues an unattended lane that produces findings for later review."
+      }
+    },
+    "ganymede": {
+      "name": "Ganymede",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/ganymede/",
+      "fact": "Jupiter's largest moon has its own magnetosphere.",
+      "priority": 140,
+      "analogies": {
+        "implementation": "Jupiter's largest moon has its own magnetosphere. It represents the major execution skill with its own verification loop."
+      }
+    },
+    "europa": {
+      "name": "Europa",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/europa/",
+      "fact": "Fractures through Europa's ice point to hidden structure.",
+      "priority": 150,
+      "analogies": {
+        "test": "Fractures through Europa's ice point to hidden structure. A failing test exposes a hidden problem before implementation."
+      }
+    },
+    "io": {
+      "name": "Io",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/io/",
+      "fact": "Tidal heating drives Io's visible eruptions.",
+      "priority": 160,
+      "analogies": {
+        "implementation": "Tidal heating drives Io's visible eruptions. Debugging follows symptoms to an underlying cause."
+      }
+    },
+    "callisto": {
+      "name": "Callisto",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/callisto/",
+      "fact": "Old impact scars preserve the context of earlier events.",
+      "priority": 170,
+      "analogies": {
+        "implementation": "Old impact scars preserve the context of earlier events. Refresh reads the record to resume with relevant history."
+      }
+    },
+    "amalthea": {
+      "name": "Amalthea",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/",
+      "fact": "A small inner moon orbits close to Jupiter.",
+      "priority": 180,
+      "analogies": {
+        "implementation": "A small inner moon orbits close to Jupiter. Checkpoints store small snapshots close to active work."
+      }
+    },
+    "titan": {
+      "name": "Titan",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/titan/",
+      "fact": "Titan's dense atmosphere requires several observing methods.",
+      "priority": 190,
+      "analogies": {
+        "review": "Titan's dense atmosphere requires several observing methods. The quality gate applies multiple review lenses."
+      }
+    },
+    "mimas": {
+      "name": "Mimas",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/mimas/",
+      "fact": "Herschel crater makes one consequential impact recognizable.",
+      "priority": 200,
+      "analogies": {
+        "verification": "Herschel crater makes one consequential impact recognizable. A scan surfaces high-impact security findings."
+      }
+    },
+    "enceladus": {
+      "name": "Enceladus",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/enceladus/",
+      "fact": "Cassini observed material in Enceladus's plumes directly.",
+      "priority": 210,
+      "analogies": {
+        "verification": "Cassini observed material in Enceladus's plumes directly. Evidence verification looks for observable traces."
+      }
+    },
+    "iapetus": {
+      "name": "Iapetus",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/iapetus/",
+      "fact": "Strongly contrasting hemispheres reward inspection from both sides.",
+      "priority": 220,
+      "analogies": {
+        "review": "Strongly contrasting hemispheres reward inspection from both sides. Design review examines alternate views of the same structure."
+      }
+    },
+    "dione": {
+      "name": "Dione",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/dione/",
+      "fact": "Dione's icy fault faces record how stresses changed its crust.",
+      "priority": 230,
+      "analogies": {
+        "review": "Dione's icy fault faces record how stresses changed its crust. This skill reads review findings and turns them into targeted changes."
+      }
+    },
+    "titania": {
+      "name": "Titania",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Uranus's largest moon anchors the ship cluster, as wrap-up gathers all delivery steps.",
+      "priority": 240,
+      "analogies": {
+        "delivery": "Uranus's largest moon anchors the ship cluster, as wrap-up gathers all delivery steps."
+      }
+    },
+    "ariel": {
+      "name": "Ariel",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Ariel’s relatively bright surface cues the visible result of the skill: a branch pushed to the remote.",
+      "priority": 250,
+      "analogies": {
+        "delivery": "Ariel’s relatively bright surface cues the visible result of the skill: a branch pushed to the remote."
+      }
+    },
+    "miranda": {
+      "name": "Miranda",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Voyager's close view resolved sharply different terrains.",
+      "priority": 260,
+      "analogies": {
+        "delivery": "Voyager's close view resolved sharply different terrains. Deployment is verified from the actual target."
+      }
+    },
+    "triton": {
+      "name": "Triton",
+      "parent": "neptune",
+      "source_url": "https://science.nasa.gov/neptune/moons/triton/",
+      "fact": "Triton travels retrograde, a cue to look back and extract a useful finding.",
+      "priority": 270,
+      "analogies": {
+        "learning": "Triton travels retrograde, a cue to look back and extract a useful finding."
+      }
+    },
+    "nereid": {
+      "name": "Nereid",
+      "parent": "neptune",
+      "source_url": "https://science.nasa.gov/neptune/moons/",
+      "fact": "An eccentric orbit makes long revisits memorable.",
+      "priority": 280,
+      "analogies": {
+        "maintenance": "An eccentric orbit makes long revisits memorable. Maintenance periodically revisits and prunes memory."
+      }
+    },
+    "hippocamp": {
+      "name": "Hippocamp",
+      "parent": "neptune",
+      "source_url": "https://science.nasa.gov/neptune/moons/",
+      "fact": "A small moon resolved from multiple Hubble images cues an illustrated synthesis assembled from the session's record.",
+      "priority": 290,
+      "analogies": {
+        "learning": "A small moon resolved from multiple Hubble images cues an illustrated synthesis assembled from the session's record."
+      }
+    },
+    "nix": {
+      "name": "Nix",
+      "parent": "pluto",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/moons/",
+      "fact": "Nix was resolved beyond a Pluto–Charon-only view.",
+      "priority": 300,
+      "analogies": {
+        "investigation": "Nix was resolved beyond a Pluto–Charon-only view. A how-answer brings otherwise hard-to-see steps into view."
+      }
+    },
+    "kerberos": {
+      "name": "Kerberos",
+      "parent": "pluto",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/moons/",
+      "fact": "Kerberos's unexpectedly bright, double-lobed appearance challenged earlier expectations.",
+      "priority": 310,
+      "analogies": {
+        "investigation": "Kerberos's unexpectedly bright, double-lobed appearance challenged earlier expectations. A why-answer follows evidence beneath assumptions."
+      }
+    },
+    "styx": {
+      "name": "Styx",
+      "parent": "pluto",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/moons/",
+      "fact": "Styx is part of the nearby resonant small-moon system.",
+      "priority": 320,
+      "analogies": {
+        "investigation": "Styx is part of the nearby resonant small-moon system. The skill looks for a governing pattern behind coordinated events."
+      }
+    },
+    "hydra": {
+      "name": "Hydra",
+      "parent": "pluto",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/moons/",
+      "fact": "Hydra spins many times per orbit.",
+      "priority": 330,
+      "analogies": {
+        "investigation": "Hydra spins many times per orbit. The contrast between rates cues measuring where time goes."
+      }
+    },
+    "cordelia": {
+      "name": "Cordelia",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "An inner shepherd of Uranus's epsilon ring supplies a mnemonic for defining an executable boundary.",
+      "priority": 340,
+      "analogies": {
+        "tooling": "An inner shepherd of Uranus's epsilon ring supplies a mnemonic for defining an executable boundary."
+      }
+    },
+    "puck": {
+      "name": "Puck",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Voyager 2's discovery of Puck expanded the known inner Uranian moon system.",
+      "priority": 350,
+      "analogies": {
+        "tooling": "Voyager 2's discovery of Puck expanded the known inner Uranian moon system. The stack brings design tools together in one system."
+      }
+    },
+    "hiiaka": {
+      "name": "Hiʻiaka",
+      "parent": "haumea",
+      "source_url": "https://science.nasa.gov/dwarf-planets/haumea/",
+      "fact": "Haumea's outer moon is separately resolved from its elongated host.",
+      "priority": 360,
+      "analogies": {
+        "tooling": "Haumea's outer moon is separately resolved from its elongated host. Diagramming makes component relationships distinguishable."
+      }
+    },
+    "namaka": {
+      "name": "Namaka",
+      "parent": "haumea",
+      "source_url": "https://science.nasa.gov/dwarf-planets/haumea/",
+      "fact": "Haumea's inner moon has a perturbed orbit.",
+      "priority": 370,
+      "analogies": {
+        "tooling": "Haumea's inner moon has a perturbed orbit. Evaluation probes behavior under interference."
+      }
+    },
+    "rosalind": {
+      "name": "Rosalind",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "A small moon of Uranus in a crowded region cues selecting what belongs in a tightly packed context.",
+      "priority": 380,
+      "analogies": {
+        "tooling": "A small moon of Uranus in a crowded region cues selecting what belongs in a tightly packed context."
+      }
+    },
+    "mab": {
+      "name": "Mab",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Uranus's Mab may supply dust to its outer mu ring.",
+      "priority": 390,
+      "analogies": {
+        "tooling": "Uranus's Mab may supply dust to its outer mu ring. A small source becomes a larger visible presentation."
+      }
+    },
+    "ophelia": {
+      "name": "Ophelia",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "The second shepherd on the other side of the epsilon ring cues maintaining the boundary after creation.",
+      "priority": 400,
+      "analogies": {
+        "tooling": "The second shepherd on the other side of the epsilon ring cues maintaining the boundary after creation."
+      }
+    },
+    "portia": {
+      "name": "Portia",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Portia anchors a compact group of Uranian moons.",
+      "priority": 410,
+      "analogies": {
+        "tooling": "Portia anchors a compact group of Uranian moons. Deployment setup gives related release jobs one destination."
+      }
+    },
+    "bianca": {
+      "name": "Bianca",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Voyager imagery revealed a previously unseen small member of a complex system.",
+      "priority": 420,
+      "analogies": {
+        "tooling": "Voyager imagery revealed a previously unseen small member of a complex system. Design learning records durable findings from close inspection."
+      }
+    },
+    "juliet": {
+      "name": "Juliet",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "A moon in the close-in Portia group cues the nearby first stop before deeper quality inspection.",
+      "priority": 430,
+      "analogies": {
+        "tooling": "A moon in the close-in Portia group cues the nearby first stop before deeper quality inspection."
+      }
+    },
+    "belinda": {
+      "name": "Belinda",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Belinda and Perdita travel on neighboring orbits around Uranus.",
+      "priority": 440,
+      "analogies": {
+        "tooling": "Belinda and Perdita travel on neighboring orbits around Uranus. The paired orbits cue reconciling nearby versions."
+      }
+    },
+    "perdita": {
+      "name": "Perdita",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Perdita was first recognized in archived Voyager images.",
+      "priority": 450,
+      "analogies": {
+        "tooling": "Perdita was first recognized in archived Voyager images. A written skill turns archived work into a reusable method."
+      }
+    },
+    "thebe": {
+      "name": "Thebe",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/",
+      "fact": "Thebe orbits near the outer edge of Jupiter's gossamer ring.",
+      "priority": 500,
+      "analogies": {
+        "implementation": "An inner satellite near the edge of the Jovian ring cues bounded implementation helpers."
+      }
+    },
+    "adrastea": {
+      "name": "Adrastea",
+      "parent": "jupiter",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/",
+      "fact": "Adrastea orbits inside Jupiter's main ring and completes an orbit faster than Jupiter rotates.",
+      "priority": 510,
+      "analogies": {
+        "test": "Rapid inner-ring transits cue fast feedback checks during implementation."
+      }
+    },
+    "tethys": {
+      "name": "Tethys",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/tethys/",
+      "fact": "Tethys exhibits a bright icy crust marked by the giant Odysseus crater and Ithaca Chasma.",
+      "priority": 520,
+      "analogies": {
+        "review": "A global canyon and impact basin reveal structural stresses under inspection."
+      }
+    },
+    "rhea": {
+      "name": "Rhea",
+      "parent": "saturn",
+      "source_url": "https://science.nasa.gov/saturn/moons/rhea/",
+      "fact": "Rhea is Saturn's second-largest moon with bright wispy terrain fractures.",
+      "priority": 530,
+      "analogies": {
+        "verification": "Fractured trailing terrain records verifiable evidence of past activity."
+      }
+    },
+    "umbriel": {
+      "name": "Umbriel",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/umbriel/",
+      "fact": "Umbriel is the darkest of Uranus's major moons with a bright Wunda crater ring.",
+      "priority": 540,
+      "analogies": {
+        "delivery": "A stark ring landmark stands out on an otherwise uniform surface at delivery."
+      }
+    },
+    "oberon": {
+      "name": "Oberon",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/oberon/",
+      "fact": "Oberon is the outermost major moon of Uranus with ancient cratered dark floors.",
+      "priority": 550,
+      "analogies": {
+        "delivery": "The outermost major moon anchors final boundary checks before shipment."
+      }
+    },
+    "proteus": {
+      "name": "Proteus",
+      "parent": "neptune",
+      "source_url": "https://science.nasa.gov/neptune/moons/",
+      "fact": "Proteus is Neptune's largest inner irregular-shaped satellite.",
+      "priority": 560,
+      "analogies": {
+        "learning": "Irregular facets record accumulated collisions over time."
+      }
+    },
+    "cressida": {
+      "name": "Cressida",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Cressida travels within the densely packed Portia group of inner Uranian moons.",
+      "priority": 570,
+      "analogies": {
+        "tooling": "Tight orbital spacing in the Portia group cues disciplined helper tooling."
+      }
+    },
+    "desdemona": {
+      "name": "Desdemona",
+      "parent": "uranus",
+      "source_url": "https://science.nasa.gov/uranus/moons/",
+      "fact": "Desdemona shares the crowded inner Uranian ring-moon region with nearby companions.",
+      "priority": 580,
+      "analogies": {
+        "tooling": "Close neighbors in a compact system cue shared tool contracts."
+      }
+    }
+  },
+  "seed": {
+    "task-registry": {
+      "role": "registry",
+      "moon": "pan",
+      "rationale": "Saturn's Pan travels in the Encke Gap and helps maintain its boundaries. The registry gives tasks a defined place and visible status."
+    },
+    "go": {
+      "role": "routing",
+      "moon": "metis",
+      "rationale": "Jupiter's innermost moon circles quickly. The front door rapidly chooses a lane near the center of work."
+    },
+    "grilling": {
+      "role": "discovery",
+      "moon": "janus",
+      "rationale": "Saturn's Janus exchanges orbital positions with Epimetheus on repeated encounters. Sustained questioning revisits the design as answers change."
+    },
+    "grill-me": {
+      "role": "discovery",
+      "moon": "epimetheus",
+      "rationale": "Janus's co-orbital companion makes a related but lighter, stand-alone interview memorable."
+    },
+    "plan": {
+      "role": "specification",
+      "moon": "moon",
+      "rationale": "The Moon is Earth's natural local reference and a stable starting landmark for a plan."
+    },
+    "system-design-planning": {
+      "role": "specification",
+      "moon": "charon",
+      "rationale": "Pluto and Charon orbit a center outside Pluto. Architecture planning makes the relationship between two components explicit."
+    },
+    "spec-review": {
+      "role": "spec-review",
+      "moon": "dysnomia",
+      "rationale": "Dysnomia’s orbit gave observers an independent way to estimate Eris’s mass. A fresh-context spec review tests whether the plan stands on its own."
+    },
+    "slice": {
+      "role": "handoff",
+      "moon": "phobos",
+      "rationale": "Phobos makes several short circuits per Martian day. Slices split a large plan into short, repeatable passes."
+    },
+    "visual-plan": {
+      "role": "handoff",
+      "moon": "deimos",
+      "rationale": "Mars's farther moon provides a wider vantage point for reviewing the whole plan before handoff."
+    },
+    "sweep": {
+      "role": "routine",
+      "moon": "dactyl",
+      "rationale": "Galileo's Ida images revealed a small, initially overlooked companion. Sweeps find work hidden in a larger field."
+    },
+    "make-it-simpler": {
+      "role": "routine",
+      "moon": "dimorphos",
+      "rationale": "DART's targeted impact changed the small moon's orbit around Didymos. A focused intervention can simplify a larger system's behavior."
+    },
+    "session-recap": {
+      "role": "routine",
+      "moon": "selam",
+      "rationale": "Lucy needed another viewing angle to reveal Dinkinesh's moon as a contact binary. A recap resolves a misleading first impression into a record."
+    },
+    "yolo": {
+      "role": "routine",
+      "moon": "queta",
+      "rationale": "Queta was found when Lucy’s team examined images for companions to a Trojan target. It cues an unattended lane that produces findings for later review."
+    },
+    "build": {
+      "role": "implementation",
+      "moon": "ganymede",
+      "rationale": "Jupiter's largest moon has its own magnetosphere. It represents the major execution skill with its own verification loop."
+    },
+    "tdd": {
+      "role": "test",
+      "moon": "europa",
+      "rationale": "Fractures through Europa's ice point to hidden structure. A failing test exposes a hidden problem before implementation."
+    },
+    "debug": {
+      "role": "implementation",
+      "moon": "io",
+      "rationale": "Tidal heating drives Io's visible eruptions. Debugging follows symptoms to an underlying cause."
+    },
+    "refresh": {
+      "role": "implementation",
+      "moon": "callisto",
+      "rationale": "Old impact scars preserve the context of earlier events. Refresh reads the record to resume with relevant history."
+    },
+    "checkpoint": {
+      "role": "implementation",
+      "moon": "amalthea",
+      "rationale": "A small inner moon orbits close to Jupiter. Checkpoints store small snapshots close to active work."
+    },
+    "quality-gate": {
+      "role": "review",
+      "moon": "titan",
+      "rationale": "Titan's dense atmosphere requires several observing methods. The quality gate applies multiple review lenses."
+    },
+    "security-scan": {
+      "role": "verification",
+      "moon": "mimas",
+      "rationale": "Herschel crater makes one consequential impact recognizable. A scan surfaces high-impact security findings."
+    },
+    "verify-evidence": {
+      "role": "verification",
+      "moon": "enceladus",
+      "rationale": "Cassini observed material in Enceladus's plumes directly. Evidence verification looks for observable traces."
+    },
+    "software-design-expert-review": {
+      "role": "review",
+      "moon": "iapetus",
+      "rationale": "Strongly contrasting hemispheres reward inspection from both sides. Design review examines alternate views of the same structure."
+    },
+    "receive-review": {
+      "role": "review",
+      "moon": "dione",
+      "rationale": "Dione's icy fault faces record how stresses changed its crust. This skill reads review findings and turns them into targeted changes."
+    },
+    "wrap-up-session": {
+      "role": "delivery",
+      "moon": "titania",
+      "rationale": "Uranus's largest moon anchors the ship cluster, as wrap-up gathers all delivery steps."
+    },
+    "auto-push": {
+      "role": "delivery",
+      "moon": "ariel",
+      "rationale": "Ariel’s relatively bright surface cues the visible result of the skill: a branch pushed to the remote."
+    },
+    "verify-deployment": {
+      "role": "delivery",
+      "moon": "miranda",
+      "rationale": "Voyager's close view resolved sharply different terrains. Deployment is verified from the actual target."
+    },
+    "learn": {
+      "role": "learning",
+      "moon": "triton",
+      "rationale": "Triton travels retrograde, a cue to look back and extract a useful finding."
+    },
+    "memory-maintain": {
+      "role": "maintenance",
+      "moon": "nereid",
+      "rationale": "An eccentric orbit makes long revisits memorable. Maintenance periodically revisits and prunes memory."
+    },
+    "visual-recap": {
+      "role": "learning",
+      "moon": "hippocamp",
+      "rationale": "A small moon resolved from multiple Hubble images cues an illustrated synthesis assembled from the session's record."
+    },
+    "how": {
+      "role": "investigation",
+      "moon": "nix",
+      "rationale": "Nix was resolved beyond a Pluto–Charon-only view. A how-answer brings otherwise hard-to-see steps into view."
+    },
+    "why": {
+      "role": "investigation",
+      "moon": "kerberos",
+      "rationale": "Kerberos's unexpectedly bright, double-lobed appearance challenged earlier expectations. A why-answer follows evidence beneath assumptions."
+    },
+    "find-implicit-state-machines": {
+      "role": "investigation",
+      "moon": "styx",
+      "rationale": "Styx is part of the nearby resonant small-moon system. The skill looks for a governing pattern behind coordinated events."
+    },
+    "perf": {
+      "role": "investigation",
+      "moon": "hydra",
+      "rationale": "Hydra spins many times per orbit. The contrast between rates cues measuring where time goes."
+    },
+    "create-verification-skill": {
+      "role": "tooling",
+      "moon": "cordelia",
+      "rationale": "An inner shepherd of Uranus's epsilon ring supplies a mnemonic for defining an executable boundary."
+    },
+    "design-stack": {
+      "role": "tooling",
+      "moon": "puck",
+      "rationale": "Voyager 2's discovery of Puck expanded the known inner Uranian moon system. The stack brings design tools together in one system."
+    },
+    "diagram": {
+      "role": "tooling",
+      "moon": "hiiaka",
+      "rationale": "Haumea's outer moon is separately resolved from its elongated host. Diagramming makes component relationships distinguishable."
+    },
+    "eval": {
+      "role": "tooling",
+      "moon": "namaka",
+      "rationale": "Haumea's inner moon has a perturbed orbit. Evaluation probes behavior under interference."
+    },
+    "folder-context-optimization": {
+      "role": "tooling",
+      "moon": "rosalind",
+      "rationale": "A small moon of Uranus in a crowded region cues selecting what belongs in a tightly packed context."
+    },
+    "html-presentation": {
+      "role": "tooling",
+      "moon": "mab",
+      "rationale": "Uranus's Mab may supply dust to its outer mu ring. A small source becomes a larger visible presentation."
+    },
+    "maintain-verification-skill": {
+      "role": "tooling",
+      "moon": "ophelia",
+      "rationale": "The second shepherd on the other side of the epsilon ring cues maintaining the boundary after creation."
+    },
+    "setup-deployment": {
+      "role": "tooling",
+      "moon": "portia",
+      "rationale": "Portia anchors a compact group of Uranian moons. Deployment setup gives related release jobs one destination."
+    },
+    "software-design-expert-learn": {
+      "role": "tooling",
+      "moon": "bianca",
+      "rationale": "Voyager imagery revealed a previously unseen small member of a complex system. Design learning records durable findings from close inspection."
+    },
+    "start-qa": {
+      "role": "tooling",
+      "moon": "juliet",
+      "rationale": "A moon in the close-in Portia group cues the nearby first stop before deeper quality inspection."
+    },
+    "sync": {
+      "role": "tooling",
+      "moon": "belinda",
+      "rationale": "Belinda and Perdita travel on neighboring orbits around Uranus. The paired orbits cue reconciling nearby versions."
+    },
+    "writing-skills": {
+      "role": "tooling",
+      "moon": "perdita",
+      "rationale": "Perdita was first recognized in archived Voyager images. A written skill turns archived work into a reusable method."
+    }
+  },
+  "retired": {},
+  "replacements": {},
+  "command_aliases": {}
+}
