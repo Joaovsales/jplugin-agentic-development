@@ -105,22 +105,34 @@ def check(page, origin, data, embedded):
             expected_al = {aid: a["target"] for aid, a in cel.get("aliases", {}).items()}
             if list_parity["aliases"] != expected_al:
                 problems.append(f"list alias target parity mismatch: {list_parity['aliases']} != {expected_al}")
+        def slug_of(sid):
+            if inv and sid in inv.get("skills", {}):
+                return inv["skills"][sid]["slug"]
+            return sid
+
+        tdd_slug = slug_of("tdd")
+        sweep_slug = slug_of("sweep")
+        spec_slug = slug_of("spec-review")
+        reg_slug = slug_of("task-registry")
+        plan_slug = slug_of("plan")
+        slice_slug = slug_of("slice")
+
         if any(m.get("status") == "provisional" for m in cel.get("moons", {}).values()):
             prov = next(s for s, m in cel["moons"].items() if m.get("status") == "provisional")
             click("[data-crumb='home']")
             click(f"#list [data-skill='{prov}'] >> nth=0")
             expect("document.getElementById('panel').textContent.includes('Provisional satellite')", f"{prov} missing provisional label")
-        if "tdd" in data["skills"]:
+        if tdd_slug in data["skills"]:
             click("[data-crumb='home']")
-            click("#list [data-skill='tdd'] >> nth=0")
+            click(f"#list [data-skill='{tdd_slug}'] >> nth=0")
             expect("document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !document.getElementById('panel').textContent.includes('Borrowed moon')", "tdd missing natural moon details")
-        if "sweep" in data["skills"]:
+        if sweep_slug in data["skills"]:
             click("[data-crumb='home']")
-            click("#list [data-skill='sweep'] >> nth=0")
+            click(f"#list [data-skill='{sweep_slug}'] >> nth=0")
             expect("document.getElementById('panel').textContent.includes('Borrowed moon') && document.getElementById('panel').textContent.includes('Orbits 243 Ida') && document.getElementById('panel').textContent.includes('Shown at Ceres')", "sweep missing borrowed asteroid details")
-        if "spec-review" in data["skills"]:
+        if spec_slug in data["skills"]:
             click("[data-crumb='home']")
-            click("#list [data-skill='spec-review'] >> nth=0")
+            click(f"#list [data-skill='{spec_slug}'] >> nth=0")
             expect("""() => {
                 const card = document.querySelector('#panel .dysnomia-card');
                 const ol = card?.querySelector('ol.review-blocks');
@@ -130,33 +142,44 @@ def check(page, origin, data, embedded):
                 if (!text.includes('Borrowed moon') || !text.includes('Orbits Eris') || !text.includes('Shown at Earth')) return false;
                 const olW = ol.clientWidth;
                 return olW > 0 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-            }""", "spec-review Dysnomia card/block layout invalid")
-        if "vesta" in cel.get("aliases", {}) and "task-registry" in data["skills"]:
+            }""", f"{spec_slug} Dysnomia card/block layout invalid")
+        if "vesta" in cel.get("aliases", {}) and reg_slug in data["skills"]:
             click("[data-crumb='home']")
-            expect("document.querySelectorAll(\"#list [data-skill='task-registry']\").length === 1", "vesta duplicated task-registry in list")
-            expect("document.querySelector(\"#list [data-alias='vesta']\")?.getAttribute('aria-label')?.includes('Opens Pan · /task-registry · Core') && document.querySelector(\"#list [data-alias='vesta']\")?.textContent?.includes('Shortcut')", "vesta list accessibility label invalid")
+            expect(f"document.querySelectorAll(\"#list [data-skill='{reg_slug}']\").length === 1", "vesta duplicated task-registry in list")
+            expect(f"document.querySelector(\"#list [data-alias='vesta']\")?.getAttribute('aria-label')?.includes('Opens Pan · /{reg_slug} · Core') && document.querySelector(\"#list [data-alias='vesta']\")?.textContent?.includes('Shortcut')", "vesta list accessibility label invalid")
             click("#list [data-alias='vesta']")
             expect(PANEL_SAYS, "vesta shortcut panel did not open", "Vesta")
-            click("#panel [data-skill='task-registry']")
-            expect(PANEL_SAYS, "vesta did not open /task-registry", "/task-registry")
-        guided_stops = ["go", "grilling", "plan", "spec-review", "slice", "build", "quality-gate", "wrap-up-session"]
+            click(f"#panel [data-skill='{reg_slug}']")
+            expect(PANEL_SAYS, f"vesta did not open /{reg_slug}", "/" + reg_slug)
+        guided_stops = [slug_of(s) for s in ("go", "grilling", "plan", "spec-review", "slice", "build", "quality-gate", "wrap-up-session")]
         if all(s in data["skills"] for s in guided_stops):
             click("[data-crumb='home']")
             click("#guide")
             expect("document.getElementById('guide-bar')?.textContent.includes('1 / 8') && document.getElementById('g-pause')?.textContent === 'Resume'", "guided tour did not open paused at 1 / 8 in list")
-            for _ in range(3):
-                click("#g-next")
-            expect("document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/spec-review'", "guided tour did not reach 4 / 8 /spec-review")
+            page.focus("#g-next")
+            for step_idx in range(3):
+                page.keyboard.press("Enter")
+                focused = page.evaluate("() => document.activeElement?.id || ''")
+                if focused != "g-next":
+                    problems.append(f"guided tour lost focus from #g-next on advance {step_idx + 1} (focused={focused!r})")
+            expect(f"document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/{spec_slug}'", f"guided tour did not reach 4 / 8 /{spec_slug}")
             expect("""() => {
                 const ol = document.querySelector('#panel ol.review-blocks');
                 const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
                 const olW = ol?.clientWidth || 0;
                 return olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
             }""", "guided tour 4/8 Dysnomia blocks narrower than 85%")
+            page.focus("#g-prev")
+            page.keyboard.press("Enter")
+            if page.evaluate("() => document.activeElement?.id || ''") != "g-prev":
+                problems.append("guided tour lost focus from #g-prev on step back")
+            page.focus("#g-next")
+            page.keyboard.press("Enter")
+            expect("document.getElementById('guide-bar')?.textContent.includes('4 / 8')", "guided tour did not return to 4 / 8")
             click("#return-plan")
-            expect("document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('guide-bar')?.textContent.includes('Planning restored') && document.getElementById('panel').querySelector('h2')?.textContent === '/plan'", "return to planning did not preserve 4 / 8")
+            expect(f"document.getElementById('guide-bar')?.textContent.includes('4 / 8') && document.getElementById('guide-bar')?.textContent.includes('Planning restored') && document.getElementById('panel').querySelector('h2')?.textContent === '/{plan_slug}'", "return to planning did not preserve 4 / 8")
             click("#g-next")
-            expect("document.getElementById('guide-bar')?.textContent.includes('5 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/slice'", "guided next after return did not advance to 5 / 8 /slice")
+            expect(f"document.getElementById('guide-bar')?.textContent.includes('5 / 8') && document.getElementById('panel').querySelector('h2')?.textContent === '/{slice_slug}'", f"guided next after return did not advance to 5 / 8 /{slice_slug}")
             click("#g-exit")
             expect("!document.getElementById('guide-bar')", "guided tour did not exit")
     return problems

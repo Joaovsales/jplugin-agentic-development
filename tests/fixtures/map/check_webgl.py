@@ -159,6 +159,11 @@ def dist3(a, b) -> float:
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
 
+def slug_of(data: dict, stable_id: str) -> str:
+    """Resolve current skill slug from immutable stable ID in snapshot."""
+    return data.get("inventory", {}).get("skills", {}).get(stable_id, {}).get("slug", stable_id)
+
+
 def make_offline_router(origin: str, vendor_by_url: dict[str, bytes]):
     """Serve same-origin files and SHA-384-verified vendor scripts offline."""
 
@@ -179,8 +184,14 @@ def make_offline_router(origin: str, vendor_by_url: dict[str, bytes]):
     return handle_route
 
 
-def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str, bytes]) -> list[str]:
+def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str, bytes], tour_only: bool = False) -> list[str]:
     problems = []
+    tdd_slug = slug_of(data, "tdd")
+    reg_slug = slug_of(data, "task-registry")
+    spec_slug = slug_of(data, "spec-review")
+    plan_slug = slug_of(data, "plan")
+    slice_slug = slug_of(data, "slice")
+    go_slug = slug_of(data, "go")
     page = browser.new_page(viewport={"width": 1280, "height": 720})
     page.on("pageerror", lambda err: problems.append(f"desktop pageerror: {err}"))
     page.route("**/*", make_offline_router(origin, vendor_by_url))
@@ -239,125 +250,139 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
     if tracks.get("pluto", {}).get("orbit") != "auxiliary" or tracks.get("haumea", {}).get("orbit") != "auxiliary":
         problems.append(f"pluto/haumea must share auxiliary track: {tracks.get('pluto')} / {tracks.get('haumea')}")
 
-    # Orbit pause & resume without jump (wait for initial flyHome to settle first)
-    page.wait_for_function("() => !window.pilotEvidence().flying", timeout=6000)
-    pos_t0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
-    try:
-        page.wait_for_function(
-            "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
-            arg=pos_t0,
-            timeout=3000,
-        )
-    except Exception:
-        problems.append("mercury did not advance in unpaused explore")
+    if not tour_only:
+        # Orbit pause & resume without jump (wait for initial flyHome to settle first)
+        page.wait_for_function("() => !window.pilotEvidence().flying", timeout=6000)
+        pos_t0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
+        try:
+            page.wait_for_function(
+                "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
+                arg=pos_t0,
+                timeout=3000,
+            )
+        except Exception:
+            problems.append("mercury did not advance in unpaused explore")
 
-    page.click("#orbit-pause")
-    page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=3000)
-    pos_p0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
-    page.wait_for_timeout(350)
-    pos_p1 = page.evaluate("() => window.pilotEvidence().positions.mercury")
-    if dist3(pos_p0, pos_p1) > 1e-6:
-        problems.append(f"orbit advanced while paused: {pos_p0} -> {pos_p1}")
+        page.click("#orbit-pause")
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=3000)
+        pos_p0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
+        page.wait_for_timeout(350)
+        pos_p1 = page.evaluate("() => window.pilotEvidence().positions.mercury")
+        if dist3(pos_p0, pos_p1) > 1e-6:
+            problems.append(f"orbit advanced while paused: {pos_p0} -> {pos_p1}")
 
-    page.click("#orbit-pause")
-    page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=3000)
-    pos_r0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
-    if dist3(pos_p1, pos_r0) > 0.25:
-        problems.append(f"orbit jumped after resuming from pause: {pos_p1} -> {pos_r0}")
-    try:
-        page.wait_for_function(
-            "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
-            arg=pos_r0,
-            timeout=3000,
-        )
-    except Exception:
-        problems.append("orbit failed to resume moving after unpause")
+        page.click("#orbit-pause")
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=3000)
+        pos_r0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
+        if dist3(pos_p1, pos_r0) > 0.25:
+            problems.append(f"orbit jumped after resuming from pause: {pos_p1} -> {pos_r0}")
+        try:
+            page.wait_for_function(
+                "([x, y, z]) => { const p = window.pilotEvidence().positions.mercury; return Math.hypot(p[0]-x, p[1]-y, p[2]-z) > 1e-4; }",
+                arg=pos_r0,
+                timeout=3000,
+            )
+        except Exception:
+            problems.append("orbit failed to resume moving after unpause")
 
-    # Route diagram filter modes
-    page.click("#panel [data-hub='jupiter']")
-    page.click("#panel [data-skill='build']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=5000)
-    main_links = page.evaluate("() => window.pilotEvidence().links")
-    page.click("#diagram-mode")
-    page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=3000)
-    try:
-        page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=3000)
-    except Exception:
-        all_links = page.evaluate("() => window.pilotEvidence().links")
-        problems.append(f"All connections did not increase link vertices ({main_links} -> {all_links})")
-    page.click("#diagram-mode")
+        # Route diagram filter modes
+        page.click("#panel [data-hub='jupiter']")
+        page.click("#panel [data-skill='build']")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=5000)
+        main_links = page.evaluate("() => window.pilotEvidence().links")
+        page.click("#diagram-mode")
+        page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=3000)
+        try:
+            page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=3000)
+        except Exception:
+            all_links = page.evaluate("() => window.pilotEvidence().links")
+            problems.append(f"All connections did not increase link vertices ({main_links} -> {all_links})")
+        page.click("#diagram-mode")
 
-    # Jupiter -> Europa -> Back camera preservation
-    page.click("[data-crumb='hub:jupiter']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter') && !window.pilotEvidence().flying", timeout=6000)
-    jup_cam = page.evaluate("() => window.pilotEvidence().camera")
-    page.click("#panel [data-skill='tdd']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/tdd' && document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !window.pilotEvidence().flying", timeout=6000)
-    page.click("#crumbs [data-back]")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=5000)
-    restored_jup_cam = page.evaluate("() => window.pilotEvidence().camera")
-    if not jup_cam or not restored_jup_cam or dist3(jup_cam[0], restored_jup_cam[0]) > 0.25:
-        problems.append(f"Jupiter -> Europa -> Back camera not preserved: {jup_cam} vs {restored_jup_cam}")
+        # Jupiter -> Europa -> Back camera preservation
+        page.click("[data-crumb='hub:jupiter']")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter') && !window.pilotEvidence().flying", timeout=6000)
+        jup_cam = page.evaluate("() => window.pilotEvidence().camera")
+        page.click(f"#panel [data-skill='{tdd_slug}']")
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !window.pilotEvidence().flying", arg=tdd_slug, timeout=6000)
+        page.click("#crumbs [data-back]")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=5000)
+        restored_jup_cam = page.evaluate("() => window.pilotEvidence().camera")
+        if not jup_cam or not restored_jup_cam or dist3(jup_cam[0], restored_jup_cam[0]) > 0.25:
+            problems.append(f"Jupiter -> Europa -> Back camera not preserved: {jup_cam} vs {restored_jup_cam}")
 
-    # Asteroids dock -> Ceres -> Vesta -> Pan -> Back
-    page.click("#dock [data-visit='belt']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=5000)
-    page.click("#panel [data-alias='vesta']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta' && document.getElementById('panel').textContent.includes('Shortcut') && !window.pilotEvidence().flying", timeout=6000)
-    vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
-    page.click("#panel [data-skill='task-registry']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/task-registry' && !window.pilotEvidence().flying", timeout=6000)
-    page.click("#crumbs [data-back]")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=5000)
-    restored_vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
-    if not vesta_cam or not restored_vesta_cam or dist3(vesta_cam[0], restored_vesta_cam[0]) > 0.25:
-        problems.append(f"Vesta -> Pan -> Back camera not preserved: {vesta_cam} vs {restored_vesta_cam}")
+        # Asteroids dock -> Ceres -> Vesta -> Pan -> Back
+        page.click("#dock [data-visit='belt']")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=5000)
+        page.click("#panel [data-alias='vesta']")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta' && document.getElementById('panel').textContent.includes('Shortcut') && !window.pilotEvidence().flying", timeout=6000)
+        vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
+        page.click(f"#panel [data-skill='{reg_slug}']")
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && !window.pilotEvidence().flying", arg=reg_slug, timeout=6000)
+        page.click("#crumbs [data-back]")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=5000)
+        restored_vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
+        if not vesta_cam or not restored_vesta_cam or dist3(vesta_cam[0], restored_vesta_cam[0]) > 0.25:
+            problems.append(f"Vesta -> Pan -> Back camera not preserved: {vesta_cam} vs {restored_vesta_cam}")
 
-    # Guided tour 8 stops, pause on 4/8 Dysnomia, #return-plan, Next -> 5/8 Slice, Exit
-    page.click("#crumbs [data-crumb='home']")
-    page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=5000)
+        # Guided tour 8 stops, pause on 4/8 Dysnomia, #return-plan, Next -> 5/8 Slice, Exit
+        page.click("#crumbs [data-crumb='home']")
+        page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=5000)
     page.click("#guide")
-    page.wait_for_function("() => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/go'", timeout=5000)
-    for _ in range(3):
-        page.click("#g-next")
-    page.wait_for_function("""() => {
+    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=5000)
+    page.focus("#g-next")
+    for idx in range(3):
+        page.keyboard.press("Enter")
+        focused = page.evaluate("() => document.activeElement?.id || ''")
+        if focused != "g-next":
+            problems.append(f"desktop guided tour lost focus from #g-next at step {idx + 1} (focused={focused!r})")
+    page.wait_for_function("""slug => {
         const g = window.pilotEvidence().guide;
         const h2 = document.querySelector('#panel h2')?.textContent;
         const ol = document.querySelector('#panel ol.review-blocks');
         const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
         const olW = ol?.clientWidth || 0;
-        return g?.step === 3 && g?.paused === true && h2 === '/spec-review' && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-    }""", timeout=5000)
+        return g?.step === 3 && g?.paused === true && h2 === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
+    }""", arg=spec_slug, timeout=5000)
+    page.focus("#g-prev")
+    page.keyboard.press("Enter")
+    if page.evaluate("() => document.activeElement?.id || ''") != "g-prev":
+        problems.append("desktop guided tour lost focus from #g-prev on step back")
+    page.focus("#g-next")
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => window.pilotEvidence().guide?.step === 3", timeout=5000)
     page.click("#return-plan")
-    page.wait_for_function("""() => {
+    page.wait_for_function("""slug => {
         const g = window.pilotEvidence().guide;
         const h2 = document.querySelector('#panel h2')?.textContent;
-        return g?.step === 3 && g?.paused === true && g?.returned === true && h2 === '/plan' && document.getElementById('guide-bar')?.textContent.includes('Planning restored');
-    }""", timeout=5000)
+        return g?.step === 3 && g?.paused === true && g?.returned === true && h2 === '/' + slug && document.getElementById('guide-bar')?.textContent.includes('Planning restored');
+    }""", arg=plan_slug, timeout=5000)
     page.click("#g-next")
-    page.wait_for_function("() => window.pilotEvidence().guide?.step === 4 && document.querySelector('#panel h2')?.textContent === '/slice'", timeout=5000)
+    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 4 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=slice_slug, timeout=5000)
     page.click("#g-exit")
     page.wait_for_function("() => window.pilotEvidence().guide === null", timeout=5000)
 
-    # Improve tour, Simplify, File terminal
-    page.click("#tour")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/go'", timeout=5000)
-    page.click("#tour")
-    page.click("#simp")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Where to unhobble'", timeout=5000)
-    page.click("#simp")
-    page.click("#panel [data-hub='sun']")
-    page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Sun')", timeout=5000)
-    page.eval_on_selector("#panel [data-file='AGENTS.md']", "node => node.click()")
-    page.wait_for_function("() => document.getElementById('term').classList.contains('on') && document.getElementById('tbody').textContent.includes('Agent Instructions')", timeout=5000)
-    page.click("#tclose")
+    if not tour_only:
+        # Improve tour, Simplify, File terminal
+        page.click("#tour")
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=5000)
+        page.click("#tour")
+        page.click("#simp")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Where to unhobble'", timeout=5000)
+        page.click("#simp")
+        page.click("#panel [data-hub='sun']")
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Sun')", timeout=5000)
+        page.eval_on_selector("#panel [data-file='AGENTS.md']", "node => node.click()")
+        page.wait_for_function("() => document.getElementById('term').classList.contains('on') && document.getElementById('tbody').textContent.includes('Agent Instructions')", timeout=5000)
+        page.click("#tclose")
 
     page.close()
     return problems
 
 
-def run_mobile_check(browser, origin: str, vendor_by_url: dict[str, bytes]) -> list[str]:
+def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, bytes]) -> list[str]:
     problems = []
+    spec_slug = slug_of(data, "spec-review")
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.on("pageerror", lambda err: problems.append(f"mobile pageerror: {err}"))
     page.route("**/*", make_offline_router(origin, vendor_by_url))
@@ -378,18 +403,279 @@ def run_mobile_check(browser, origin: str, vendor_by_url: dict[str, bytes]) -> l
     for _ in range(3):
         page.click("#g-next")
     try:
-        page.wait_for_function("""() => {
+        page.wait_for_function("""slug => {
             const ol = document.querySelector('#panel ol.review-blocks');
             const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
             const olW = ol?.clientWidth || 0;
-            return document.querySelector('#panel h2')?.textContent === '/spec-review' && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-        }""", timeout=5000)
+            return document.querySelector('#panel h2')?.textContent === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
+        }""", arg=spec_slug, timeout=5000)
     except Exception:
         problems.append("mobile 390px guided tour 4/8 Dysnomia blocks invalid")
     page.click("#g-exit")
     page.click("#view")
     page.wait_for_function("() => document.body.classList.contains('list')", timeout=5000)
     page.close()
+    return problems
+
+
+def inspect_planet_metrics(page, body_id: str, yaw: float, pitch: float = 0.0) -> dict:
+    """Capture a 24x24 GPU framebuffer patch centered on `body_id` and compute surface metrics."""
+    raw = page.evaluate(
+        "([bid, y, p]) => window.__pilotInspectFrame(bid, y, p)",
+        [body_id, yaw, pitch],
+    )
+    w, h, data = raw["w"], raw["h"], raw["rgba"]
+    center_rgb = []
+    lums = []
+    rb_vals = []
+    left_l = []
+    right_l = []
+    for y in range(6, h - 6):
+        for x in range(6, w - 6):
+            idx = (y * w + x) * 4
+            r, g, b = data[idx], data[idx + 1], data[idx + 2]
+            lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            center_rgb.append((r, g, b))
+            lums.append(lum)
+            rb_vals.append(r - b)
+            if 7 <= y < h - 7:
+                if x < w // 2:
+                    left_l.append(lum)
+                else:
+                    right_l.append(lum)
+    n = len(lums)
+    mean_l = sum(lums) / n
+    std_l = math.sqrt(sum((v - mean_l) ** 2 for v in lums) / n)
+    return {
+        "meanL": mean_l,
+        "std": std_l,
+        "RB": sum(rb_vals) / n,
+        "EW": (sum(right_l) / len(right_l)) - (sum(left_l) / len(left_l)),
+        "rgb": center_rgb,
+    }
+
+
+def frame_rgb_diff(a: dict, b: dict) -> float:
+    """Mean per-channel absolute RGB difference across two captured center patches."""
+    pairs = zip(a["rgb"], b["rgb"])
+    return sum(abs(c1 - c2) for p1, p2 in pairs for c1, c2 in zip(p1, p2)) / (len(a["rgb"]) * 3)
+
+
+# Per-planet real-WebGL2 invariance checks across all 8 planets + Europa:
+# - lon_diff_min: minimum pairwise RGB diff across longitudes (surface feature rotation)
+# - pole_diff_min: minimum RGB diff between North (+1.15) and South (-1.15) poles
+# - seam_diff_max: maximum RGB diff across u=0 / u=0.5 seams (-0.06 vs +0.06 radians)
+# - rb_range: expected average (R - B) chromaticity envelope across sampled frames
+# Asymmetric N/S and E/W orientation contracts across all 9 GPU-bound globes:
+# - ns_check: (yaw, pitch_north_or_a, pitch_south_or_b, metric, min_diff) whose sign/margin fails under flip_y
+# - ew_check: (pitch, yaw_a, yaw_b, metric, min_diff) reflected across u=0/0.5 (yaw_b = pi - yaw_a), failing under flip_x
+#   (Uranus is zonally symmetric horizontally: raw flipX mean diff = 0.21; N/S polar orientation still verified.)
+PLANET_ORIENTATION_CONTRACTS = {
+    "mercury": {
+        "pitch": 0.0, "lon_diff_min": 12.0, "pole_diff_min": 20.0, "seam_diff_max": 18.0, "rb_range": (-10.0, 20.0),
+        "ns_check": (3.142, 0.4, -0.4, "meanL", 22.0),
+        "ew_check": (0.0, 0.0, 3.142, "meanL", 12.0),
+    },
+    "venus": {
+        "pitch": 0.0, "lon_diff_min": 10.0, "pole_diff_min": 20.0, "seam_diff_max": 10.0, "rb_range": (90.0, 135.0),
+        "ns_check": (1.571, 0.85, -0.85, "meanL", 28.0),
+        "ew_check": (0.4, 2.356, 0.785, "meanL", 4.5),
+    },
+    "earth": {
+        "pitch": 0.4, "lon_diff_min": 60.0, "pole_diff_min": 80.0, "seam_diff_max": 15.0, "rb_range": (-100.0, 75.0),
+        "ns_check": (0.0, 1.15, -1.15, "meanL", 60.0),
+        "ew_check": (0.4, 3.927, 5.498, "RB", 60.0),
+    },
+    "mars": {
+        "pitch": 0.0, "lon_diff_min": 25.0, "pole_diff_min": 5.0, "seam_diff_max": 15.0, "rb_range": (55.0, 195.0),
+        "ns_check": (1.571, 0.85, -0.85, "meanL", 18.0),
+        "ew_check": (0.0, 0.785, 2.356, "RB", 35.0),
+    },
+    "jupiter": {
+        "pitch": -0.4, "lon_diff_min": 25.0, "pole_diff_min": 6.0, "seam_diff_max": 12.0, "rb_range": (-30.0, 100.0),
+        "ns_check": (0.785, -0.4, 0.4, "meanL", 30.0),
+        "ew_check": (-0.4, 5.498, 3.927, "RB", 45.0),
+    },
+    "saturn": {
+        "pitch": 0.0, "lon_diff_min": 1.0, "pole_diff_min": 5.0, "seam_diff_max": 8.0, "rb_range": (15.0, 40.0),
+        "ns_check": (2.356, -0.4, 0.4, "meanL", 5.0),
+        "ew_check": (-0.491, 3.485, 5.940, "meanL", 5.0),
+    },
+    "uranus": {
+        "pitch": 0.0, "lon_diff_min": 0.0, "pole_diff_min": 40.0, "seam_diff_max": 8.0, "rb_range": (-75.0, -35.0),
+        "ns_check": (0.0, 1.15, -1.15, "meanL", 40.0),
+        "ew_check": None,
+    },
+    "neptune": {
+        "pitch": 0.0, "lon_diff_min": 4.0, "pole_diff_min": 6.0, "seam_diff_max": 8.0, "rb_range": (-175.0, -125.0),
+        "ns_check": (1.571, 0.85, -0.85, "meanL", 12.0),
+        "ew_check": (-0.393, 4.565, 4.860, "meanL", 30.0),
+    },
+    "europa": {
+        "pitch": 0.0, "lon_diff_min": 20.0, "pole_diff_min": 25.0, "seam_diff_max": 16.0, "rb_range": (20.0, 110.0),
+        "ns_check": (0.0, -0.4, 0.4, "meanL", 7.0),
+        "ew_check": (0.4, 2.356, 0.785, "meanL", 22.0),
+    },
+}
+
+
+def verify_planet_orientations(
+    page, bodies: tuple[str, ...] | None = None, check_seams: bool = True, check_rotations: bool = True
+) -> list[str]:
+    """Assert WebGL2 globe rotation, seam continuity, asymmetric N/S and E/W orientation, and chroma."""
+    problems = []
+    targets = bodies or tuple(PLANET_ORIENTATION_CONTRACTS)
+    rot_angles = (0.0, 0.785, 2.356, 3.927, 5.498)
+    frames_by_body = {}
+    cache = {}
+
+    def sample(bid: str, yaw: float, pitch: float) -> dict:
+        key = (bid, round(yaw, 4), round(pitch, 4))
+        if key not in cache:
+            cache[key] = inspect_planet_metrics(page, bid, yaw, pitch)
+        return cache[key]
+
+    for bid in targets:
+        spec = PLANET_ORIENTATION_CONTRACTS[bid]
+        all_f = []
+        rots = {}
+        if check_rotations:
+            rots = {a: sample(bid, a, spec["pitch"]) for a in rot_angles}
+            all_f.extend(rots.values())
+            max_rot_diff = max(
+                frame_rgb_diff(rots[a1], rots[a2])
+                for i, a1 in enumerate(rot_angles)
+                for a2 in rot_angles[i + 1 :]
+            )
+            if spec["lon_diff_min"] > 0.0 and max_rot_diff < spec["lon_diff_min"]:
+                problems.append(f"{bid}: insufficient longitudinal rotation contrast ({max_rot_diff:.2f} < {spec['lon_diff_min']})")
+            rb_lo, rb_hi = spec["rb_range"]
+            rbs = [f["RB"] for f in rots.values()]
+            if min(rbs) < rb_lo or max(rbs) > rb_hi:
+                problems.append(f"{bid}: chromaticity (R-B) out of range {rb_lo}..{rb_hi}: got {min(rbs):.1f}..{max(rbs):.1f}")
+
+        if check_seams:
+            north = sample(bid, 0.0, 1.15)
+            south = sample(bid, 0.0, -1.15)
+            seam0_a = sample(bid, math.pi / 2 - 0.02, 0.0)
+            seam0_b = sample(bid, math.pi / 2 + 0.02, 0.0)
+            seam_pi_a = sample(bid, -math.pi / 2 - 0.02, 0.0)
+            seam_pi_b = sample(bid, -math.pi / 2 + 0.02, 0.0)
+            all_f.extend((north, south, seam0_a, seam0_b, seam_pi_a, seam_pi_b))
+
+            pole_diff = frame_rgb_diff(north, south)
+            if pole_diff < spec["pole_diff_min"]:
+                problems.append(f"{bid}: N/S poles collapsed ({pole_diff:.2f} < {spec['pole_diff_min']})")
+            s0_diff = frame_rgb_diff(seam0_a, seam0_b)
+            spi_diff = frame_rgb_diff(seam_pi_a, seam_pi_b)
+            if max(s0_diff, spi_diff) > spec["seam_diff_max"]:
+                problems.append(f"{bid}: UV seam discontinuity (seam0={s0_diff:.2f}, seamPi={spi_diff:.2f} > {spec['seam_diff_max']})")
+
+        ny, np1, np2, nmetric, nmin = spec["ns_check"]
+        ns_1 = sample(bid, ny, np1)
+        ns_2 = sample(bid, ny, np2)
+        all_f.extend((ns_1, ns_2))
+        ns_delta = ns_1[nmetric] - ns_2[nmetric]
+        if ns_delta < nmin:
+            problems.append(f"{bid}: N/S orientation inverted ({nmetric}({np1:+.2f})-({np2:+.2f})={ns_delta:.2f} < {nmin})")
+
+        ew = spec["ew_check"]
+        if ew is not None:
+            ep, ya, yb, emetric, emin = ew
+            ew_1 = sample(bid, ya, ep)
+            ew_2 = sample(bid, yb, ep)
+            all_f.extend((ew_1, ew_2))
+            ew_delta = ew_1[emetric] - ew_2[emetric]
+            if ew_delta < emin:
+                problems.append(f"{bid}: E/W handedness inverted ({emetric}({ya:.3f})-({yb:.3f})={ew_delta:.2f} < {emin})")
+
+        if min(f["meanL"] for f in all_f) <= 20.0:
+            problems.append(f"{bid}: rendered black/missing pixels (min meanL={min(f['meanL'] for f in all_f):.1f})")
+
+        if rots:
+            frames_by_body[bid] = {"rots": rots}
+
+    if "earth" in frames_by_body and "mars" in frames_by_body:
+        diff_em = frame_rgb_diff(frames_by_body["earth"]["rots"][0.785], frames_by_body["mars"]["rots"][0.785])
+        if diff_em < 40.0:
+            problems.append(f"earth vs mars too similar ({diff_em:.2f})")
+
+    return problems
+
+
+def synthesize_tampered_webp(page, raw_bytes: bytes, flip_x: bool = False, flip_y: bool = False) -> bytes:
+    """Use Chromium 2D canvas to mirror or invert an existing WebP asset in memory."""
+    b64_in = base64.b64encode(raw_bytes).decode("ascii")
+    b64_out = page.evaluate(
+        """async ([b64, fx, fy]) => {
+          const img = new Image();
+          img.src = 'data:image/webp;base64,' + b64;
+          await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const ctx = c.getContext('2d');
+          ctx.translate(fx ? img.width : 0, fy ? img.height : 0);
+          ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
+          ctx.drawImage(img, 0, 0);
+          return c.toDataURL('image/webp', 0.92).split(',')[1];
+        }""",
+        [b64_in, flip_x, flip_y],
+    )
+    return base64.b64decode(b64_out)
+
+
+def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
+    """Verify flipX on every horizontally asymmetric globe, flipY on all 9 globes, and Earth/Mars swap fail."""
+    problems = []
+    all_bodies = tuple(PLANET_ORIENTATION_CONTRACTS)
+    flip_x_overrides = {}
+    flip_y_overrides = {}
+
+    helper_ctx = browser.new_context(viewport={"width": 64, "height": 64})
+    helper_page = helper_ctx.new_page()
+    helper_page.set_content("<!doctype html><html><body></body></html>")
+    raw_by_body = {bid: (site / f"assets/{bid}/base-1k.webp").read_bytes() for bid in all_bodies}
+    for bid, raw in raw_by_body.items():
+        flip_x_overrides[f"assets/{bid}/base-1k.webp"] = synthesize_tampered_webp(helper_page, raw, flip_x=True)
+        flip_y_overrides[f"assets/{bid}/base-1k.webp"] = synthesize_tampered_webp(helper_page, raw, flip_y=True)
+    helper_ctx.close()
+
+    expected_flip_x = [f"{bid}: E/W handedness inverted" for bid, spec in PLANET_ORIENTATION_CONTRACTS.items() if spec["ew_check"] is not None]
+    expected_flip_y = [f"{bid}: N/S orientation inverted" for bid in all_bodies]
+    cases = [
+        ("flip_x_all_asymmetric", flip_x_overrides, all_bodies, False, expected_flip_x),
+        ("flip_y_all_bodies", flip_y_overrides, all_bodies, False, expected_flip_y),
+        (
+            "swap_earth_mars",
+            {"assets/earth/base-1k.webp": raw_by_body["mars"], "assets/mars/base-1k.webp": raw_by_body["earth"]},
+            ("earth", "mars"),
+            True,
+            ["earth:", "mars:"],
+        ),
+    ]
+    offline_router = make_offline_router(origin, vendor_by_url)
+    for label, overrides, targets, check_rots, expected_substrs in cases:
+        ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+        page = ctx.new_page()
+
+        def make_tampered_router(ov):
+            def route_tampered(route):
+                path = urllib.parse.urlparse(route.request.url).path.lstrip("/")
+                if route.request.url.startswith(origin) and path in ov:
+                    route.fulfill(status=200, content_type="image/webp", body=ov[path])
+                    return
+                offline_router(route)
+            return route_tampered
+
+        page.route("**/*", make_tampered_router(overrides))
+        page.goto(f"{origin}?test=1")
+        page.wait_for_function("() => window.pilotEvidence?.()?.startup?.deferredSettled === true", timeout=20000)
+        det = verify_planet_orientations(page, bodies=targets, check_seams=False, check_rotations=check_rots)
+        ctx.close()
+        for substr in expected_substrs:
+            if not any(substr in p for p in det):
+                problems.append(f"negative WebGL regression '{label}' missing failure '{substr}': got {det}")
     return problems
 
 
@@ -488,10 +774,14 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     if any(r["tier"] == "inspection" for r in post_baseline_reqs):
         problems.append("baseline planet inspection triggered unexpected high-tier request")
 
+    # Verify per-planet WebGL2 rotation, seams, poles, handedness & chromaticity across all 9 globes
+    problems += verify_planet_orientations(page)
+
     # Inspect pilot trio & verify max-1 high-res residency + eviction
+    tdd_slug = slug_of(json.loads((site / "map-data.json").read_text(encoding="utf-8")), "tdd")
     for target_type, sel, bid in (
         ("hub", "#panel [data-hub='jupiter']", "jupiter"),
-        ("skill", "#panel [data-skill='tdd']", "europa"),
+        ("skill", f"#panel [data-skill='{tdd_slug}']", "europa"),
         ("hub", "#panel [data-hub='saturn']", "saturn"),
     ):
         if target_type == "skill":
@@ -619,7 +909,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     fail_flags["jup500"] = False
 
     # Timeout on Europa detail -> unavailable and 2K not partially applied
-    fail_page.click("#panel [data-skill='tdd']")
+    fail_page.click(f"#panel [data-skill='{tdd_slug}']")
     fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=5000)
     if fail_page.evaluate("() => window.pilotEvidence().meshes.europa.width") != 1024:
         problems.append("europa applied partial 2K despite detail timeout")
@@ -653,10 +943,11 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     if not rm_page.is_disabled("#orbit-pause"):
         problems.append("#orbit-pause not disabled under reduced-motion")
     rm_ctx.close()
+    problems += run_orientation_negative_checks(browser, origin, site, vendor_by_url)
     return problems
 
 
-def run_webgl_smoke(site: Path, executable: str | None) -> int:
+def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False) -> int:
     html_path = site / "index.html"
     if not html_path.is_file():
         raise RuntimeError(f"missing site index.html: {html_path}")
@@ -680,9 +971,10 @@ def run_webgl_smoke(site: Path, executable: str | None) -> int:
                 ],
             )
             origin = f"http://127.0.0.1:{server.server_port}/"
-            problems += run_desktop_check(browser, origin, data, vendor_by_url)
-            problems += run_mobile_check(browser, origin, vendor_by_url)
-            problems += run_materials_check(browser, origin, site, vendor_by_url)
+            problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=tour_only)
+            problems += run_mobile_check(browser, origin, data, vendor_by_url)
+            if not tour_only:
+                problems += run_materials_check(browser, origin, site, vendor_by_url)
             browser.close()
     finally:
         server.shutdown()
@@ -697,6 +989,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("site", nargs="?", type=Path)
     parser.add_argument("--provision-vendor", action="store_true")
+    parser.add_argument("--tour-only", action="store_true")
     parser.add_argument("--html", type=Path, default=Path("docs/map/index.html"))
     parser.add_argument("--executable")
     args = parser.parse_args()
@@ -707,7 +1000,7 @@ def main() -> int:
 
     if not args.site:
         parser.error("SITE directory is required unless --provision-vendor is passed")
-    return run_webgl_smoke(args.site, args.executable)
+    return run_webgl_smoke(args.site, args.executable, tour_only=args.tour_only)
 
 
 if __name__ == "__main__":

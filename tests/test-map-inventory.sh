@@ -26,8 +26,8 @@ run "$TEST_PYTHON" "$BUILD" "$TMP/site-a" --repo "$REPO_ROOT"
 assert_exit 0 "repo build A exits 0"
 run "$TEST_PYTHON" "$BUILD" "$TMP/site-b" --repo "$REPO_ROOT"
 assert_exit 0 "repo build B exits 0"
-assert_eq "$(cmp -s "$TMP/site-a/map-data.json" "$TMP/site-b/map-data.json" && echo equal || echo diff)" "equal" \
-  "repeated builds produce byte-identical map-data.json"
+run cmp -s "$TMP/site-a/map-data.json" "$TMP/site-b/map-data.json"
+assert_exit 0 "repeated builds produce byte-identical map-data.json"
 run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/site-a"
 assert_exit 0 "v2 site passes preview validator"
 assert_eq "(2, 45, 45, 0)" "$("$TEST_PYTHON" -c 'import json, sys

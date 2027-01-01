@@ -11,6 +11,7 @@ set -u
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAP_ASSETS="$(under_test scripts/map_assets.py)"
+BUILD="$(under_test scripts/build-map.py)"
 ASSETS_DIR="$(under_test docs/map/assets)"
 
 begin_case "public release pack: repository offline validation"
@@ -159,23 +160,127 @@ FX_PRIV="$(make_fixture)"
 "$TEST_PYTHON" -c 'import json, pathlib, sys
 p = pathlib.Path(sys.argv[1]) / "docs/map/assets/manifest.json"
 m = json.loads(p.read_text(encoding="utf-8"))
-m["assets"]["mars-base-1k"]["transformations"] = ["From /home/joaosouto/AssetsLibrary/local.jpg"]
+m["assets"]["mars-base-1k"]["transformations"] = ["From /home/example/AssetsLibrary/local.jpg"]
 p.write_text(json.dumps(m, indent=2), encoding="utf-8")' "$FX_PRIV"
 git -C "$FX_PRIV" add docs/map/assets/manifest.json
 run "$TEST_PYTHON" "$MAP_ASSETS" --repo "$FX_PRIV"
 assert_exit 1 "private path in manifest fails"
 
-# 12. Prohibited EXIF/text metadata embedded in binary image
+# 12. Prohibited EXIF/text metadata embedded in binary image (pure stdlib PNG tEXt chunk)
 FX_EXIF="$(make_fixture)"
-"$TEST_PYTHON" -c 'import sys
-from PIL import Image, PngImagePlugin
-p = sys.argv[1] + "/docs/map/assets/jupiter/detail-1k.png"
-with Image.open(p) as im:
-    info = PngImagePlugin.PngInfo()
-    info.add_text("Source", "/home/joaosouto/private")
-    im.save(p, format="PNG", pnginfo=info)' "$FX_EXIF"
+"$TEST_PYTHON" -c 'import pathlib, struct, sys, zlib
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/jupiter/detail-1k.png"
+raw = p.read_bytes()
+payload = b"Source\x00/home/example/private"
+chunk = struct.pack(">I", len(payload)) + b"tEXt" + payload + struct.pack(">I", zlib.crc32(b"tEXt" + payload) & 0xFFFFFFFF)
+p.write_bytes(raw[:-12] + chunk + raw[-12:])' "$FX_EXIF"
 git -C "$FX_EXIF" add docs/map/assets/jupiter/detail-1k.png
 run "$TEST_PYTHON" "$MAP_ASSETS" --repo "$FX_EXIF"
 assert_exit 1 "prohibited metadata inside image binary fails"
+
+# 13. Swapped globe asset IDs or credits across planets fail validation
+FX_SWAP="$(make_fixture)"
+"$TEST_PYTHON" -c 'import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/manifest.json"
+m = json.loads(p.read_text(encoding="utf-8"))
+m["bodies"]["earth"]["overview"], m["bodies"]["mars"]["overview"] = m["bodies"]["mars"]["overview"], m["bodies"]["earth"]["overview"]
+p.write_text(json.dumps(m, indent=2), encoding="utf-8")' "$FX_SWAP"
+git -C "$FX_SWAP" add docs/map/assets/manifest.json
+run "$TEST_PYTHON" "$MAP_ASSETS" --repo "$FX_SWAP"
+assert_exit 1 "swapped Earth/Mars overview asset IDs fail nonzero"
+
+# 14. Generator and validator run with python3 -S (zero site-packages / Pillow dependency)
+STDLIB_OUT="$(fixture_dir)/stdlib-site"
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$REPO_ROOT"
+assert_exit 0 "map_assets runs without site-packages (python3 -S)"
+run "$TEST_PYTHON" -S "$BUILD" "$STDLIB_OUT" --repo "$REPO_ROOT"
+assert_exit 0 "build-map.py runs without site-packages (python3 -S)"
+
+make_site_fixture() {
+  local dst
+  dst="$(fixture_repo)"
+  cp -R "$REPO_ROOT/docs" "$dst/docs"
+  cp -R "$REPO_ROOT/.agents" "$dst/.agents"
+  cp -R "$REPO_ROOT/.claude-plugin" "$dst/.claude-plugin"
+  cp "$REPO_ROOT/AGENTS.md" "$dst/AGENTS.md"
+  git -C "$dst" add -A
+  git -C "$dst" commit -qm "full site fixture"
+  printf '%s\n' "$dst"
+}
+
+# 15. Frame-less WebP VP8X fails validator and build-map -S before publishing
+FX_NOFRAME="$(make_site_fixture)"
+"$TEST_PYTHON" -c 'import pathlib, struct, sys
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/earth/base-1k.webp"
+vp8x = b"VP8X" + struct.pack("<I", 10) + b"\x00\x00\x00\x00" + (1023).to_bytes(3, "little") + (511).to_bytes(3, "little")
+p.write_bytes(b"RIFF" + struct.pack("<I", 4 + len(vp8x)) + b"WEBP" + vp8x)' "$FX_NOFRAME"
+git -C "$FX_NOFRAME" add docs/map/assets/earth/base-1k.webp
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$FX_NOFRAME"
+assert_exit 1 "frame-less WebP VP8X fails validator"
+assert_contains "$output" "missing image frame" "frame-less WebP names missing frame"
+OUT_NOFRAME="$(fixture_dir)/out-noframe"
+run "$TEST_PYTHON" -S "$BUILD" "$OUT_NOFRAME" --repo "$FX_NOFRAME"
+assert_exit 1 "frame-less WebP fails build-map -S"
+assert_file_absent "$OUT_NOFRAME/index.html" "frame-less WebP publishes nothing"
+
+# 16. PNG with valid CRC but invalid IDAT zlib stream fails validator and build-map -S before publishing
+FX_BADPNG="$(make_site_fixture)"
+"$TEST_PYTHON" -c 'import pathlib, struct, sys, zlib
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/jupiter/detail-1k.png"
+def chunk(ct, body):
+    return struct.pack(">I", len(body)) + ct + body + struct.pack(">I", zlib.crc32(ct + body) & 0xFFFFFFFF)
+ihdr = struct.pack(">IIBBBBB", 1024, 512, 8, 2, 0, 0, 0)
+p.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", b"not-zlib") + chunk(b"IEND", b""))' "$FX_BADPNG"
+git -C "$FX_BADPNG" add docs/map/assets/jupiter/detail-1k.png
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$FX_BADPNG"
+assert_exit 1 "invalid PNG IDAT fails validator"
+assert_contains "$output" "invalid PNG IDAT" "invalid PNG names IDAT decode failure"
+OUT_BADPNG="$(fixture_dir)/out-badpng"
+run "$TEST_PYTHON" -S "$BUILD" "$OUT_BADPNG" --repo "$FX_BADPNG"
+assert_exit 1 "invalid PNG fails build-map -S"
+assert_file_absent "$OUT_BADPNG/index.html" "invalid PNG publishes nothing"
+
+# 17. Swapping genuine decoded Earth/Mars file bytes fails content digest check before publishing
+FX_SWAPBYTES="$(make_site_fixture)"
+cp "$FX_SWAPBYTES/docs/map/assets/earth/base-1k.webp" "$FX_SWAPBYTES/docs/map/assets/mars/base-1k.webp.tmp"
+cp "$FX_SWAPBYTES/docs/map/assets/mars/base-1k.webp" "$FX_SWAPBYTES/docs/map/assets/earth/base-1k.webp"
+mv "$FX_SWAPBYTES/docs/map/assets/mars/base-1k.webp.tmp" "$FX_SWAPBYTES/docs/map/assets/mars/base-1k.webp"
+git -C "$FX_SWAPBYTES" add docs/map/assets/earth/base-1k.webp docs/map/assets/mars/base-1k.webp
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$FX_SWAPBYTES"
+assert_exit 1 "swapped Earth/Mars binary bytes fail validator"
+assert_contains "$output" "content digest" "swapped bytes error names content digest mismatch"
+OUT_SWAPBYTES="$(fixture_dir)/out-swapbytes"
+run "$TEST_PYTHON" -S "$BUILD" "$OUT_SWAPBYTES" --repo "$FX_SWAPBYTES"
+assert_exit 1 "swapped Earth/Mars bytes fail build-map -S"
+assert_file_absent "$OUT_SWAPBYTES/index.html" "swapped bytes publish nothing"
+
+# 18. Spoofed source_url and spoofed credit with substring match fail before publishing
+FX_BADURL="$(make_site_fixture)"
+"$TEST_PYTHON" -c 'import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/manifest.json"
+m = json.loads(p.read_text(encoding="utf-8"))
+m["assets"]["earth-base-1k"]["source_url"] = "https://example.com/unrelated/2k_earth_daymap.jpg"
+p.write_text(json.dumps(m, indent=2), encoding="utf-8")' "$FX_BADURL"
+git -C "$FX_BADURL" add docs/map/assets/manifest.json
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$FX_BADURL"
+assert_exit 1 "spoofed source_url fails validator"
+OUT_BADURL="$(fixture_dir)/out-badurl"
+run "$TEST_PYTHON" -S "$BUILD" "$OUT_BADURL" --repo "$FX_BADURL"
+assert_exit 1 "spoofed source_url fails build-map -S"
+assert_file_absent "$OUT_BADURL/index.html" "spoofed source_url publishes nothing"
+
+FX_BADCREDIT="$(make_site_fixture)"
+"$TEST_PYTHON" -c 'import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]) / "docs/map/assets/manifest.json"
+m = json.loads(p.read_text(encoding="utf-8"))
+m["assets"]["earth-base-1k"]["credit"] = "Unrelated author, Solar System Scope / INOVE"
+p.write_text(json.dumps(m, indent=2), encoding="utf-8")' "$FX_BADCREDIT"
+git -C "$FX_BADCREDIT" add docs/map/assets/manifest.json
+run "$TEST_PYTHON" -S "$MAP_ASSETS" --repo "$FX_BADCREDIT"
+assert_exit 1 "spoofed credit fails validator"
+OUT_BADCREDIT="$(fixture_dir)/out-badcredit"
+run "$TEST_PYTHON" -S "$BUILD" "$OUT_BADCREDIT" --repo "$FX_BADCREDIT"
+assert_exit 1 "spoofed credit fails build-map -S"
+assert_file_absent "$OUT_BADCREDIT/index.html" "spoofed credit publishes nothing"
 
 finish

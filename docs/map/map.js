@@ -45,7 +45,8 @@ const ROUTE_ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', '
 
 let lanesVia = {}, hubs = [], byId = {}, hubOf = {}, lanesThrough = {}, laneColor = {}, stableIdOf = {}, slugOfId = {};
 const slugOf = id => slugOfId[id] || id;
-const moonOf = s => CEL?.moons?.[stableIdOf[s] || s] || null;
+const idOf = s => stableIdOf[s] || s;
+const moonOf = s => CEL?.moons?.[idOf(s)] || null;
 const isBorrowed = m => !!(m && m.status === 'named' && m.parent && m.parent.id !== m.host);
 const moonGlyph = m => !m ? '' : m.status === 'provisional' ? '◇ ' : isBorrowed(m) ? '◌ ' : '● ';
 const moonTitle = s => {
@@ -102,10 +103,10 @@ function model() {
   for (const [p, outs] of Object.entries(D.links)) for (const o of outs) (inbound[o] ||= []).push(p);
 }
 
-const laneStart = l => l.cues && D.skills.go ? 'go' : null;
+const laneStart = l => { const s = slugOf('go'); return l.cues && D.skills[s] ? s : null; };
 function stepList(l, on) {
   const st = laneStart(l), rows = [];
-  if (st === 'go') rows.push(['go', "Reads your goal, matches it to this lane's cues and starts the route."]);
+  if (st) rows.push([st, "Reads your goal, matches it to this lane's cues and starts the route."]);
   for (const t of l.steps) { const m = t.match(/^`\/([\w-]+)/); rows.push([m && D.skills[m[1]] ? m[1] : null, stepText(t)]); }
   rows.push([null, 'Ends with: ' + l.ends]);
   return `<p class="note">Read top to bottom: each step starts when the one above it finishes. Click a skill to open it.</p><ol class="steps" style="--c:${laneColor[l.name]}">${rows.map(([sk, say], i) => `<li class="${on === sk ? 'on' : ''}"><em>${i + 1}</em><div>${sk ? `<button data-skill="${esc(sk)}">${esc(moonTitle(sk))}</button>` : ''}<p>${esc(say)}</p></div></li>`).join('')}</ol>`;
@@ -127,7 +128,7 @@ function activeSelectedBody() {
   const f = state.focus;
   if (!f) return null;
   if (f.t === 'hub') return D.pilotAssets?.bodies?.[f.h.id] ? f.h.id : null;
-  return f.t === 'skill' && f.s === 'tdd' && D.pilotAssets?.bodies?.europa ? 'europa' : null;
+  return f.t === 'skill' && idOf(f.s) === 'tdd' && D.pilotAssets?.bodies?.europa ? 'europa' : null;
 }
 function bodyStatusText(id) {
   const sl = bodySlots[id];
@@ -468,7 +469,7 @@ function initPilotTargets() {
   const bodies = D?.pilotAssets?.bodies;
   if (!bodies) return;
   for (const [id, desc] of Object.entries(bodies)) {
-    const mesh = id === 'europa' ? nodes.tdd?.core : byId[id]?.mesh;
+    const mesh = id === 'europa' ? nodes[slugOf('tdd')]?.core : byId[id]?.mesh;
     if (!mesh) continue;
     const satRing = id === 'saturn' ? byId.saturn?.orbit?.satRing : null;
     const r = WORLD_RADII.saturn ?? 4.6;
@@ -636,8 +637,8 @@ function moonPanel(s) {
   }
   const parentLine = `Orbits ${m.parent.name} · ${kindText(m.parent.kind)}`;
   const hostLine = `Shown at ${h?.display || m.host}`;
-  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>${s === 'tdd' ? assetMetaHtml('europa') + photoSectionHtml('europa') : ''}`;
-  if (s === 'spec-review') {
+  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>${idOf(s) === 'tdd' ? assetMetaHtml('europa') + photoSectionHtml('europa') : ''}`;
+  if (idOf(s) === 'spec-review') {
     html += `<div class="dysnomia-card"><h3>Elephant &amp; Goldfish review</h3>
     <ol class="review-blocks">
       <li><div><b>1. Elephant · author with context</b><p>Write the spec from the repository and decisions, then start a review run when the trigger calls for one.</p></div></li>
@@ -645,7 +646,7 @@ function moonPanel(s) {
       <li><div><b>3. Elephant · answer and record</b><p>Compare the paraphrases, edit for applied findings and record one answer per finding. An applied answer does not itself start another review.</p></div></li>
       <li><div><b>4. Return and continue</b><p>An open finding or unrun review goes back to planning and its decision table. A material change can warrant a new independent run. Refresh /slice after recording so blockers stay visible. Readiness unlocks the fresh build handoff.</p></div></li>
     </ol>
-    <p class="note">Workflow source: <button class="lk" data-file="${SK}spec-review/SKILL.md">spec-review/SKILL.md</button></p>
+    <p class="note">Workflow source: <button class="lk" data-file="${SK}${esc(s)}/SKILL.md">${esc(s)}/SKILL.md</button></p>
     <button class="act" id="return-plan" type="button">Return to planning</button></div>`;
   }
   return html;
@@ -1031,7 +1032,7 @@ function build3D() {
       const a = i / n * 6.283 + h.pos.x * .01, p = h.pos.clone().add(V(Math.cos(a) * r, (i % 2 ? 1 : -1) * (2 + (i % 3) * 1.6), Math.sin(a) * r));
       if (h.kind === 'core') p.y += 8;
       const lanes = (lanesThrough[s] || []).length;
-      const radius = s === 'tdd' ? 1.15 : .55 + lanes * .07;
+      const radius = idOf(s) === 'tdd' ? 1.15 : .55 + lanes * .07;
       const hue = h.kind === 'core' ? '#f1d49c' : PHASE_HUES[h.i % PHASE_HUES.length] || '#bdd9b0';
       const core = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 20), bead(hue));
       core.position.copy(p); scene.add(core);
@@ -1231,7 +1232,7 @@ function hover(e) {
   if (!u) { hoverRoute = ''; tipEl.style.display = 'none'; return; }
   let t = '';
   if (u.skill) t = `<b>${esc(moonTitle(u.skill))}</b><br>${esc(short(D.skills[u.skill].description))}`;
-  else if (u.alias) t = `<b>↗ ${esc(CEL.aliases[u.alias]?.name || u.alias)} · Shortcut</b><br>Opens /${esc(CEL.aliases[u.alias]?.target || 'task-registry')}`;
+  else if (u.alias) t = `<b>↗ ${esc(CEL.aliases[u.alias]?.name || u.alias)} · Shortcut</b><br>Opens /${esc(slugOf(CEL.aliases[u.alias]?.target || 'task-registry'))}`;
   else if (u.lane) t = `<b>Lane ${esc(u.lane)}</b><br>${esc(D.lanes.find(l => l.name === u.lane).ends)}`;
   else if (u.hub) { const hb = findHub(u.hub); t = `<b>${esc(hb.display)}</b><br>${esc(hb.blurb)}`; }
   else if (u.file) t = `<b>${esc(rel(u.file))}</b>`;
@@ -1508,7 +1509,7 @@ function go(a, fromBack) {
     if (v === 'alias:vesta' && vestaState) flyTo(vestaState.pos, 14);
   } else if (t === 'home') { state.focus = null; state.lane = null; flyHome(); }
   else if (t === 'hub') { const h = findHub(v); if (h) { state.focus = { t: 'hub', h }; if (h.pos) flyTo(h.pos, h.kind === 'core' ? 40 : 24); } }
-  else if (t === 'skill') { state.focus = { t: 'skill', s: v }; if (nodes[v]) flyTo(nodes[v].pos, v === 'tdd' ? 10 : 24, 1300, nodes[v].hub.pos); }
+  else if (t === 'skill') { state.focus = { t: 'skill', s: v }; if (nodes[v]) flyTo(nodes[v].pos, idOf(v) === 'tdd' ? 10 : 24, 1300, nodes[v].hub.pos); }
   else if (t === 'lane') { state.lane = state.lane === v && !state.focus ? null : v; state.focus = null; if (state.lane && laneObjs[v]) flyTo(laneObjs[v].curve.getPointAt(.5), 150); }
   render(); paint(); syncPilotSelection();
 }
@@ -1519,7 +1520,8 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-back]')) { back(); return; }
   if (e.target.closest('#return-plan')) {
     if (guide) { guide.returned = true; guide.paused = true; scheduleGuide(); }
-    go('skill:plan', !!guide);
+    go('skill:' + slugOf('plan'), !!guide);
+    if (guide) $('g-next')?.focus();
     return;
   }
   const dc = e.target.closest('[data-deco]');
@@ -1589,17 +1591,22 @@ function scheduleGuide() {
   clearTimeout(guideTimer);
   if (guide && !guide.paused && !RM) guideTimer = setTimeout(() => guideStep(1), 13000);
 }
-function guideStep(delta) {
+function guideStep(delta, restoreFocusId) {
   if (!guide || !guidedStops.length) return;
-  if (guide.step + delta >= guidedStops.length) { exitGuide(); return; }
+  if (guide.step + delta >= guidedStops.length) { exitGuide(!!restoreFocusId); return; }
   guide.step = Math.max(0, guide.step + delta);
   guide.returned = false;
   const skill = guidedStops[guide.step];
-  if (skill === 'spec-review') guide.paused = true;
+  if (idOf(skill) === 'spec-review') guide.paused = true;
   go('skill:' + skill, true);
   scheduleGuide();
+  if (restoreFocusId) {
+    const t = $(restoreFocusId);
+    if (t && !t.disabled) t.focus();
+    else $('g-next')?.focus();
+  }
 }
-function exitGuide() {
+function exitGuide(restoreBtn) {
   const prev = guide;
   guide = null;
   clearTimeout(guideTimer);
@@ -1608,6 +1615,7 @@ function exitGuide() {
     go(prev.route, true);
     restoreCamera(prev.camera);
   }
+  if (restoreBtn) $('guide')?.focus();
 }
 function drawGuide() {
   if (!guide) return;
@@ -1618,15 +1626,15 @@ function drawGuide() {
   <p>${guide.returned ? 'Planning restored. Advance after the decision.' : 'Active step: /' + esc(st) + ' · ' + esc(moonOf(st)?.name || '')}</p>
   <div class="chips"><button class="act" id="g-prev" type="button" ${guide.step ? '' : 'disabled'}>Previous</button><button class="act" id="g-pause" type="button">${guide.paused ? 'Resume' : 'Pause'}</button><button class="act" id="g-next" type="button">${guide.step + 1 === guidedStops.length ? 'Finish' : 'Next'}</button><button class="act" id="g-exit" type="button">Exit</button></div>`;
   P.prepend(head);
-  $('g-prev').onclick = () => guideStep(-1);
+  $('g-prev').onclick = () => guideStep(-1, 'g-prev');
   $('g-pause').onclick = () => { guide.paused = !guide.paused; render(); scheduleGuide(); $('g-pause')?.focus(); };
-  $('g-next').onclick = () => guideStep(1);
-  $('g-exit').onclick = exitGuide;
+  $('g-next').onclick = () => guideStep(1, 'g-next');
+  $('g-exit').onclick = () => exitGuide(true);
 }
 $('guide').onclick = () => {
-  if (guide) { exitGuide(); return; }
+  if (guide) { exitGuide(true); return; }
   if (state.tour) leaveTour();
-  guidedStops = GUIDED_STOPS.filter(s => D.skills[s]);
+  guidedStops = GUIDED_STOPS.map(slugOf).filter(s => D.skills[s]);
   if (!guidedStops.length) return;
   guide = { route: here(), camera: takeCamera(), step: 0, paused: RM || document.body.classList.contains('list'), returned: false };
   $('guide').setAttribute('aria-pressed', 'true');
@@ -1634,9 +1642,9 @@ $('guide').onclick = () => {
 };
 
 function tourStops() {
-  const l = D.lanes.find(x => x.name === 'improve');
+  const l = D.lanes.find(x => x.name === 'improve'), goSlug = slugOf('go');
   if (!l) return [];
-  return [{ s: 'go', say: 'You give /go a goal in plain words. It matches the cues "add, change, support" and picks the improve lane.' }]
+  return [{ s: goSlug, say: 'You give /go a goal in plain words. It matches the cues "add, change, support" and picks the improve lane.' }]
     .concat(l.chain.map((s, i) => ({ s, say: stepText(l.steps[i + (l.steps.length - l.chain.length)]) }))).filter(x => D.skills[x.s]);
 }
 function startTour() {
@@ -1666,7 +1674,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
   catch (e) { $('load').textContent = 'Could not load the map data: ' + e.message; return; }
   model(); render();
   if (!tourStops().length) $('tour').style.display = 'none';
-  if (!GUIDED_STOPS.some(s => D.skills[s])) $('guide').style.display = 'none';
+  if (!GUIDED_STOPS.some(sid => D.skills[slugOf(sid)])) $('guide').style.display = 'none';
   let gl = false;
   try { gl = !!document.createElement('canvas').getContext('webgl2') && typeof THREE !== 'undefined'; } catch (e) {}
   if (gl) { try { build3D(); paint(); flyHome(1200); } catch (e) { console.error(e); gl = false; } }
@@ -1675,6 +1683,37 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
   if (gl) requestAnimationFrame(() => startPilotPipeline());
   if (location.search.includes('test')) {
     window.pilotRenderPhoto = renderPhoto;
+    window.__pilotInspectFrame = (bodyId, yaw, pitch = 0) => {
+      const tgt = bodyTargets[bodyId];
+      if (!tgt?.mesh || !R || !scene || !cam) return null;
+      const m = tgt.mesh, savedCam = takeCamera(), savedRot = m.rotation.clone(), savedUp = cam.up.clone(), savedFly = fly;
+      fly = null;
+      const pos = m.getWorldPosition(new THREE.Vector3());
+      const r = bodyId === 'europa' ? (nodes[slugOf('tdd')]?.r || 1.15) : (WORLD_RADII[bodyId] || 3.2);
+      const toSun = pos.lengthSq() > 1e-4 ? pos.clone().negate().normalize() : V(0, 0, 1);
+      const dir = V(toSun.x * Math.cos(pitch), Math.sin(pitch), toSun.z * Math.cos(pitch)).normalize();
+      m.rotation.set(0, Math.atan2(toSun.x, toSun.z) + yaw, 0);
+      m.updateMatrixWorld(true);
+      cam.up.copy(Math.abs(Math.cos(pitch)) < 0.15 ? toSun.clone().negate() : V(0, 1, 0));
+      cam.clearViewOffset(); cam.aspect = (R.domElement.width || innerWidth) / Math.max(1, R.domElement.height || innerHeight);
+      cam.position.copy(pos).addScaledVector(dir, r * 2.7);
+      cam.lookAt(pos); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+      const pr = R.getPixelRatio ? R.getPixelRatio() : 1;
+      const cw = Math.max(1, (R.domElement.width || innerWidth) / pr), ch = Math.max(1, (R.domElement.height || innerHeight) / pr);
+      const sz = 24, pad = Math.ceil(sz / pr) + 8;
+      R.setScissorTest(true);
+      R.setScissor(Math.max(0, Math.floor(cw / 2 - pad / 2)), Math.max(0, Math.floor(ch / 2 - pad / 2)), pad, pad);
+      R.render(scene, cam);
+      R.setScissorTest(false);
+      const glCtx = R.getContext();
+      const dw = glCtx.drawingBufferWidth, dh = glCtx.drawingBufferHeight;
+      const x0 = Math.max(0, Math.floor(dw / 2 - sz / 2)), y0 = Math.max(0, Math.floor(dh / 2 - sz / 2));
+      const buf = new Uint8Array(sz * sz * 4);
+      glCtx.readPixels(x0, y0, sz, sz, glCtx.RGBA, glCtx.UNSIGNED_BYTE, buf);
+      m.rotation.copy(savedRot); m.updateMatrixWorld(true);
+      cam.up.copy(savedUp); size(); restoreCamera(savedCam); fly = savedFly;
+      return { w: sz, h: sz, rgba: Array.from(buf) };
+    };
     window.pilotEvidence = () => ({
       worldCount: hubs.length,
       tracks: Object.fromEntries(hubs.filter(h => h.orbitId).map(h => [h.id, { orbit: h.orbitId, radius: trackRadii[h.orbitId] }])),
