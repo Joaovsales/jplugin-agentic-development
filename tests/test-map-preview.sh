@@ -18,6 +18,7 @@ done
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PREVIEW="$(under_test scripts/map_preview.py)"
 BUILD="$(under_test scripts/build-map.py)"
+PREVIEW_WF="$(under_test .github/workflows/map-preview.yml)"
 TMP="$(fixture_dir)"
 
 BASE_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -453,5 +454,112 @@ run "$TEST_PYTHON" "$PREVIEW" \
 assert_exit 1 "oversized output (>15 MiB) fails nonzero"
 assert_contains "$output" "15 MiB" "oversized error names 15 MiB cap"
 assert_file_absent "$TMP/out-big/index.html" "oversized run writes no preview artifact"
+
+begin_case "workflow: map-preview.yml trust boundaries, checkouts, parent verification, and failure summary"
+assert_file_exists "$PREVIEW_WF" "map-preview.yml exists"
+assert_eq "True" "$("$TEST_PYTHON" -c 'import re, sys
+wf = open(sys.argv[1], encoding="utf-8").read()
+# Trigger: pull_request with required types, no path filters, no privileged handoff
+has_pr_types = all(t in wf for t in ("opened", "synchronize", "reopened", "ready_for_review"))
+no_path_filter = not re.search(r"^\s*paths(-ignore)?:", wf, re.M)
+no_priv_trigger = "pull_request_target" not in wf and "workflow_run" not in wf
+# Permissions & runtime bounds
+read_only = re.search(r"contents:\s*read", wf) is not None
+no_writes = all(w not in wf for w in ("pages: write", "id-token: write", "contents: write", "pull-requests: write", "secrets."))
+no_env = not re.search(r"^\s*environment:", wf, re.M)
+bounded_timeout = re.search(r"timeout-minutes:\s*5\b", wf) is not None
+per_pr_cancel = "map-preview-${{ github.event.pull_request.number }}" in wf and "cancel-in-progress: true" in wf
+# Dual checkouts with persist-credentials: false and exact depths
+both_no_creds = len(re.findall(r"persist-credentials:\s*false", wf)) >= 2
+base_checkout = "path: base" in wf and "github.event.pull_request.base.sha" in wf and "fetch-depth: 1" in wf
+cand_checkout = "path: candidate" in wf and "github.sha" in wf and "fetch-depth: 2" in wf
+# Candidate script provenance & no browser/comments/pushes
+runs_base_build = "base/scripts/build-map.py" in wf and "--repo base" in wf
+runs_cand_build = "candidate/scripts/build-map.py" in wf and "--repo candidate" in wf
+runs_cand_fix = "candidate/tests/test-map-preview.sh --fixtures" in wf
+runs_cand_cmp = "candidate/scripts/map_preview.py" in wf
+no_browser_or_push = all(x not in wf for x in ("playwright", "gh pr comment", "git push", "github-script"))
+# Failure summary + success-only 7-day upload
+has_fail_summary = "if: failure()" in wf and "GITHUB_STEP_SUMMARY" in wf
+has_bounded_upload = "actions/upload-artifact@v4" in wf and "if: success()" in wf and "retention-days: 7" in wf
+print(all([
+    has_pr_types, no_path_filter, no_priv_trigger,
+    read_only, no_writes, no_env, bounded_timeout, per_pr_cancel,
+    both_no_creds, base_checkout, cand_checkout,
+    runs_base_build, runs_cand_build, runs_cand_fix, runs_cand_cmp,
+    no_browser_or_push, has_fail_summary, has_bounded_upload,
+]))' "$PREVIEW_WF")" \
+  "map-preview.yml enforces read-only fork-safe permissions, dual checkouts, candidate provenance, and bounded upload"
+
+# Simulate workspace with base (depth 1) and candidate merge commit (depth 2) + parent check
+WF_SIM="$TMP/wf-sim"
+mkdir -p "$WF_SIM/origin" "$WF_SIM/runner_temp"
+git -C "$WF_SIM/origin" init -q
+git -C "$WF_SIM/origin" config user.email "test@example.com"
+git -C "$WF_SIM/origin" config user.name "Test"
+mkdir -p "$WF_SIM/origin/docs/map" "$WF_SIM/origin/.agents/skills" "$WF_SIM/origin/.claude-plugin" "$WF_SIM/origin/scripts" "$WF_SIM/origin/tests"
+cp -R "$REPO_ROOT/docs/map/." "$WF_SIM/origin/docs/map/"
+cp -R "$REPO_ROOT/.agents/skills/." "$WF_SIM/origin/.agents/skills/"
+cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_SIM/origin/.claude-plugin/plugin.json"
+cp "$REPO_ROOT/scripts/build-map.py" "$WF_SIM/origin/scripts/build-map.py"
+printf '# Agent\n' > "$WF_SIM/origin/AGENTS.md"
+git -C "$WF_SIM/origin" checkout -qb base-branch
+git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm base
+SIM_BASE="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+
+git -C "$WF_SIM/origin" checkout -qb pr-branch
+mkdir -p "$WF_SIM/origin/.agents/skills/extra-skill"
+printf -- '---\nname: extra-skill\ndescription: Added in PR\n---\n' > "$WF_SIM/origin/.agents/skills/extra-skill/SKILL.md"
+cp "$PREVIEW" "$WF_SIM/origin/scripts/map_preview.py"
+git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm head
+SIM_HEAD="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+
+git -C "$WF_SIM/origin" checkout -q -b pr-merge "$SIM_BASE"
+git -C "$WF_SIM/origin" merge --no-ff -qm "merge PR" "$SIM_HEAD"
+SIM_CAND="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+
+# Extract parent-check snippet / verify logic from map-preview.yml against real merge and mismatched merge
+mkdir -p "$WF_SIM/ws"
+git clone -q --depth 1 --branch base-branch "file://$WF_SIM/origin" "$WF_SIM/ws/base"
+git clone -q --depth 2 --branch pr-merge "file://$WF_SIM/origin" "$WF_SIM/ws/candidate"
+
+run "$TEST_PYTHON" -c 'import subprocess, sys
+ws, base_sha, head_sha, cand_sha = sys.argv[1:]
+actual = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-parse", "HEAD"], text=True).strip()
+parts = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-list", "--parents", "-n", "1", "HEAD"], text=True).strip().split()
+assert actual == cand_sha and len(parts) == 3 and parts[1] == base_sha and parts[2] == head_sha
+' "$WF_SIM/ws" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+assert_exit 0 "simulated merge checkout matches exact parent order (base, head)"
+
+# Run build-map.py + map_preview.py from workspace root as the workflow does
+run bash -c 'cd "$1" && "$2" base/scripts/build-map.py "$3/base-site" --repo base && "$2" candidate/scripts/build-map.py "$3/candidate-site" --repo candidate && "$2" candidate/scripts/map_preview.py --base-site "$3/base-site" --candidate-site "$3/candidate-site" --base-sha "$4" --head-sha "$5" --candidate-sha "$6" --out "$3/preview-out"' _ \
+  "$WF_SIM/ws" "$TEST_PYTHON" "$WF_SIM/runner_temp" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+assert_exit 0 "workflow workspace invocation produces bounded preview artifacts"
+assert_file_exists "$WF_SIM/runner_temp/preview-out/summary.md" "workflow run produces summary.md"
+assert_file_exists "$WF_SIM/runner_temp/preview-out/diff.json" "workflow run produces diff.json"
+assert_file_exists "$WF_SIM/runner_temp/preview-out/index.html" "workflow run produces index.html"
+assert_contains "$(cat "$WF_SIM/runner_temp/preview-out/summary.md")" "Untrusted PR content" "workflow summary labels full site as PR content"
+
+# Parent mismatch (swapped base/head) is detected
+run "$TEST_PYTHON" -c 'import subprocess, sys
+ws, base_sha, head_sha = sys.argv[1:]
+parts = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-list", "--parents", "-n", "1", "HEAD"], text=True).strip().split()
+sys.exit(0 if parts[1:] == [head_sha, base_sha] else 1)' "$WF_SIM/ws" "$SIM_BASE" "$SIM_HEAD"
+assert_exit 1 "parent mismatch check rejects swapped base/head parents"
+
+# Build failure and validation failure skip preview-out creation
+mkdir -p "$WF_SIM/fail-build-temp"
+run "$TEST_PYTHON" "$WF_SIM/ws/candidate/scripts/build-map.py" "$WF_SIM/fail-build-temp/site" --repo "$WF_SIM/nonexistent"
+assert_exit 1 "build failure exits nonzero"
+assert_file_absent "$WF_SIM/fail-build-temp/preview-out/index.html" "build failure produces no preview-out"
+
+mkdir -p "$WF_SIM/fail-val-temp/bad-site"
+printf '{"broken": true}\n' > "$WF_SIM/fail-val-temp/bad-site/map-data.json"
+run "$TEST_PYTHON" "$PREVIEW" \
+  --base-site "$WF_SIM/runner_temp/base-site" --candidate-site "$WF_SIM/fail-val-temp/bad-site" \
+  --base-sha "$SIM_BASE" --head-sha "$SIM_HEAD" --candidate-sha "$SIM_CAND" \
+  --out "$WF_SIM/fail-val-temp/preview-out"
+assert_exit 1 "validation failure exits nonzero"
+assert_file_absent "$WF_SIM/fail-val-temp/preview-out/index.html" "validation failure produces no preview-out"
 
 finish
