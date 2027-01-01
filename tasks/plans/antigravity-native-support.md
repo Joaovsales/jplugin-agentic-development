@@ -1,12 +1,19 @@
 ## Plan: Native Antigravity support
 > Spec: specs/antigravity-native-support.md
-- [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md -->
+- [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
 
 ### Slice 1/8 — Complete native skill bodies
-- [ ] Complete native skill bodies — Moves the complete sync tail into its reference, preserves parsed early blocks and updates every affected existing reader
+- [x] Complete native skill bodies — Moves the complete sync tail into its reference, preserves parsed early blocks and updates every affected existing reader
+> Dispatched: attempt 1 · gate base 0f2c4e0e479c0e0ae36b5f6900bd131f73602c36 · 2027-01-01 18:09 UTC · returned 2027-01-01 18:09 UTC
+> Tried: assertion trailer was missing | change added finish calls to the two new test files | proof slice_outcome.py with cached affected suite | showed the tests lacked required result summaries | owner verifier
+> Handover: landed 23c6485..88b2351 — extracted the complete post-sync tail and added native payload checks
+> Do not re-derive: Step 6 through EOF stays fully available in references/post-sync.md; heading stubs remain in SKILL.md for existing section links
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: undeclared: specs/antigravity-native-support.md, specs/antigravity-native-support.plan.html, specs/antigravity-native-support.review.md, tasks/plans/antigravity-native-support.md; gate integrity: ASSERTION_DELETED in tests/test-sync-managed-block.sh and tests/test-task-files-migration.sh (retargeted readers)
 
 ### Slice 2/8 — Native hook transport
 - [ ] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
+> Dispatched: attempt 1 · gate base 0f2c4e0e479c0e0ae36b5f6900bd131f73602c36 · 2027-01-01 18:09 UTC
 
 ### Slice 3/8 — Relocatable native package
 - [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract

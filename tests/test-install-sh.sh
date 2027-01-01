@@ -889,12 +889,15 @@ fi
 
 # ── graphify: pinned, person-only installation and safe project wiring ──────
 assert_file_exists ".agents/graphify.pin" "graphify: one version pin exists"
-for path in README.md install.sh .agents/skills/sync/SKILL.md; do
+for path in README.md install.sh; do
   assert_file_contains "$path" '.agents/graphify.pin' "graphify: $path reads the pin"
   assert_file_contains "$path" 'graphifyy' "graphify: $path names the canonical package"
   assert_file_not_matches "$path" 'pip install graphify\b' "graphify: $path has no nonexistent package command"
 done
-sync_graphify="$(sed -n '/^### Step 7 — Optional: Re-wire graphify/,/^## Edge Cases/p' .agents/skills/sync/SKILL.md)"
+assert_file_contains .agents/skills/sync/references/post-sync.md '.agents/graphify.pin' 'graphify: post-sync reference reads the pin'
+assert_file_contains .agents/skills/sync/references/post-sync.md 'graphifyy' 'graphify: post-sync reference names the canonical package'
+assert_file_not_matches .agents/skills/sync/references/post-sync.md 'pip install graphify\b' 'graphify: post-sync reference has no nonexistent package command'
+sync_graphify="$(sed -n '/^### Step 7 — Optional: Re-wire graphify/,/^## Edge Cases/p' .agents/skills/sync/references/post-sync.md)"
 assert_contains "$sync_graphify" 'git show "workflow/$WORKFLOW_BRANCH:.agents/graphify.pin"' "graphify: remote sync reads the template source pin"
 assert_contains "$sync_graphify" 'cat "$WORKFLOW_CLONE/.agents/graphify.pin"' "graphify: manual sync reads the template source pin"
 assert_not_contains "$sync_graphify" '.agents/references/code-navigation.md' "graphify: Phase A has no unshipped treatment reference"

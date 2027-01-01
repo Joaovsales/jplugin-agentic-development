@@ -1,25 +1,40 @@
-# Checkpoint — 2026-12-23T20:27:03Z
+# Checkpoint — 2027-01-01T18:19:29Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
 ## Git
-- Branch: claude/project-thread-3md8ny
+- Branch: feat/antigravity-native-support
 
 ```
-(working tree clean)
+M  .agents/skills/sync/SKILL.md
+A  .agents/skills/sync/references/post-sync.md
+ M tasks/plans/antigravity-native-support.md
+A  tests/test-antigravity-payload.sh
+M  tests/test-install-sh.sh
+M  tests/test-instruction-budget.sh
+M  tests/test-sync-managed-block.sh
+M  tests/test-task-files-migration.sh
+?? antigravity/
+?? tasks/details/plan.specs-antigravity-native-support-md.md
+?? tests/test-antigravity-hooks.sh
 ```
 
 ## In-Progress & Pending Tasks (tasks/todo.md)
 (no tasks/todo.md — read open work as docs/task-tracking.md § Reading work says)
 
 ## Active Plan
-- tasks/plans/routine-agnostic.md
-- [ ] routine-agnostic <!-- task-id: plan.specs-routine-agnostic-md --> ([plan.specs-routine-agnostic-md](tasks/details/plan.specs-routine-agnostic-md.md))
-- [ ] No routine branches or prompts — `routine_branch.py`, the `routine/` namespace and `routine-prompts/` are gone; lanes carry only `cues` and `ends`; earlier runs are found by PR title; the pre-push scan keys on `UNATTENDED_SCAN=1` alone
-- [ ] Retire routines.md — `routines.md` split into `/sweep`, `/go` and `references/unattended.md`; living specs, `AGENTS.md`, the glossary and the `.claude` skills match; suite green
+- tasks/plans/antigravity-native-support.md
+- [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
+- [ ] Native hook transport — Exposes exact event JSON, validated project CWD and normalized shared input without consuming an ownership record
+- [ ] Relocatable native package — Exposes package mode with projected metadata, exact ownership record, correct hook-sibling pin and stubbed validator contract
+- [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
+- [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
+- [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
+- [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
+- [ ] Native release evidence — Runs the explicit real-harness gate separately from CI and records sanitized results plus shared-registry preservation assertions
 
 ## Active Spec
-- specs/routine-agnostic.md
+- specs/antigravity-native-support.md
 
 ## How to Resume
 1. Read this file, `tasks/todo.md` and the active plan file

@@ -13,6 +13,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$TEST_PYTHON"   # resolved once in tests/lib.sh
 MIGRATE="$(under_test .agents/skills/slice/scripts)/migrate_task_files.py"
 SYNC_SKILL="$REPO/.agents/skills/sync/SKILL.md"
+SYNC_POST="$REPO/.agents/skills/sync/references/post-sync.md"
 TIDY_SKILL="$REPO/.claude/skills/tidy/SKILL.md"
 REGISTRY="$REPO/.agents/skills/task-registry/scripts"
 
@@ -21,9 +22,9 @@ migrate() {  # <repo> [args...]
   run "$PY" "$MIGRATE" --repo "$repo" "$@"
 }
 
-# The detection /sync Step 6.5.1 runs, read from the skill itself so the test and
-# the skill cannot drift apart.
-SYNC_CHECK="$(awk '/^### Step 6.5.1/{f=1} f&&/^```bash$/{g=1;next} g&&/^```$/{exit} g' "$SYNC_SKILL")"
+# The detection /sync Step 6.5.1 runs, read from its canonical reference so the
+# test and the skill cannot drift apart.
+SYNC_CHECK="$(awk '/^### Step 6.5.1/{f=1} f&&/^```bash$/{g=1;next} g&&/^```$/{exit} g' "$SYNC_POST")"
 sync_check() { run bash -c "cd \"\$1\" && $SYNC_CHECK" _ "$1"; }
 
 # open_rows_survive <repo> <old todo text file> — every open row of the old file is
@@ -97,9 +98,9 @@ printf '\n--- /sync reports the old layout ---\n'
 assert_contains "$SYNC_CHECK" "tasks/todo.md" "sync: Step 6.5.1 carries a detection command"
 sync_check "$R"
 assert_contains "$output" "old layout: tasks/todo.md" "sync: the old layout is reported"
-assert_prose_contains "$SYNC_SKILL" 'python3 <this skill>/../slice/scripts/migrate_task_files.py' \
+assert_prose_contains "$SYNC_POST" 'python3 <this skill>/../slice/scripts/migrate_task_files.py' \
   "sync: the report prints the migration command"
-assert_prose_contains "$SYNC_SKILL" 'never run it' "sync: the migration is never run for the user"
+assert_prose_contains "$SYNC_POST" 'never run it' "sync: the migration is never run for the user"
 
 printf '\n--- uncommitted changes refuse ---\n'
 printf -- '- [ ] an uncommitted row\n' >> "$R/tasks/todo.md"
