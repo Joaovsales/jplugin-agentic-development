@@ -2561,42 +2561,41 @@ Result: PASS for the local Pi walkthrough.
 
 ---
 
-## E2E Walkthrough — Star Map PR Previews — 2027-01-01 9926c6cc
+## E2E Walkthrough — Star Map PR Previews — 2027-01-01 aa646da7
 
 Spec: `specs/star-map-pr-preview.md` (AC1, AC2, AC3)
-Commit: 9926c6ccdc9f2b5fc0ecfe8f4e50ed83370737d1
+Commit: aa646da7d0311540c0343b3da1ada9eabdc3e9ef
 Browser: playwright-cli 0.1.22 (Chromium, full-fidelity)
 
 ### AC-3.1: PR summary provenance and untrusted PR content label
 
 Tier: CLI-FUNCTIONAL
-Journey: Built base and candidate Star Map snapshots with `scripts/build-map.py` and ran `scripts/map_preview.py` with full 40-character base, head, and candidate SHAs.
+Journey: Built base and candidate Star Map snapshots with `scripts/build-map.py`, ran `scripts/map_preview.py`, and executed the real `Verify candidate merge commit`, `Build snapshots and generate preview`, `Publish job summary`, and `Publish failure summary` steps extracted from `.github/workflows/map-preview.yml`.
 Steps executed:
-  ✓ `summary.md` first line contains all three 40-character lowercase SHAs
-  ✓ `summary.md` and `index.html` label `site/` as untrusted PR content
-  ✓ `diff.json` matches v1 schema with `schema_version: 1`, provenance, counts, and deterministic ordering
-Negative: mismatched SHA prefix, symlink in candidate tree, and >15 MiB output exited 1 before writing preview artifacts ✓
+  ✓ `summary.md` first line and workflow `Publish job summary` carry all three 40-character lowercase SHAs
+  ✓ Workflow job summary, `summary.md`, and `index.html` classify the entire preview artifact (`index.html`, `diff.json`, and `site/`) as untrusted PR content
+  ✓ `diff.json` matches v1 schema (`schema_version: 1`, provenance, counts, deterministic ordering, and explicit `moon: null` enrichment fields)
+Negative: mismatched merge parents, base/candidate build failures, missing `index.html`, symlink in candidate tree, and >15 MiB output exited 1, wrote stage-specific failure summaries, and produced no `preview-out` artifact; `::stop-commands::` and `[cmd] ::` neutralization blocked runner command injection ✓
 Result: PASS
 
 ### AC-3.2: Static offline List HTML preview
 
 Tier: VISUAL (references standalone rendered preview layout and group/lane sections)
-Journey: Served generated `index.html` over loopback HTTP (`http://127.0.0.1:18766/index.html`) in headless Chromium via `playwright-cli` and inspected DOM, script count, links, and layout.
+Journey: Served generated `index.html` over loopback HTTP (`http://127.0.0.1:18767/index.html`) in headless Chromium via `playwright-cli` and inspected DOM, script count, links, and layout.
 Steps executed:
   ✓ Single `<h1>` (`Star Map PR Preview`), 9 canonical group sections (Core, 5 phases, 3 rings), and 12 ordered lane chains rendered
   ✓ Local link `diff.json` present and zero `<script>` tags in document
-  ✓ Untrusted PR content warning banner visible above Inventory Diff and Canonical Groups
+  ✓ Entire-artifact untrusted PR content warning banner visible above Inventory Diff and Canonical Groups
 Negative: HTML/script/URL payloads in snapshot fields (`<script>`, `onerror=`, `javascript:`) rendered escaped as literal text with zero executable markup ✓
 Result: PASS
-Screenshot: tasks/e2e-artifacts/9926c6cc/AC-3.2.png
+Screenshot: tasks/e2e-artifacts/aa646da7/AC-3.2.png
 
 ### AC-3.3: Trusted master build, validation, and Pages guards
 
 Tier: CLI-FUNCTIONAL
-Journey: Verified `.github/workflows/map.yml` dispatch/Pages condition across master/non-master and `has_pages` combinations, and ran `scripts/build-map.py` followed by `scripts/map_preview.py --validate-site` on valid and sabotaged `_site` outputs.
+Journey: Parsed and evaluated the real `jobs.deploy.if` guard and step sequence in `.github/workflows/map.yml`, and executed `scripts/build-map.py _site` followed by `scripts/map_preview.py --validate-site _site`.
 Steps executed:
-  ✓ `map.yml` runs `build-map.py _site` then `map_preview.py --validate-site _site` before `upload-pages-artifact` and `deploy-pages`
-  ✓ Guard permits `master` push with `has_pages=true`, skips `master` push with `has_pages=false`, permits `master` `workflow_dispatch` bootstrap, and rejects non-`master` `workflow_dispatch`
-Negative: duplicate skill placement in `_site/map-data.json` caused `--validate-site` to exit 1 before upload ✓
+  ✓ `map.yml` runs `build-map.py _site` then `map_preview.py --validate-site _site` before `upload-pages-artifact` and `deploy-pages` (with no `if:` override bypassing step failure)
+  ✓ Parsed `if` expression allows `master` push with `has_pages=true`, skips `master` push with `has_pages=false`, allows `master` `workflow_dispatch` bootstrap, and rejects non-`master` `workflow_dispatch`
+Negative: missing `index.html` or duplicate skill placement in `_site` caused `--validate-site` to exit 1 before upload/deploy ✓
 Result: PASS
-
