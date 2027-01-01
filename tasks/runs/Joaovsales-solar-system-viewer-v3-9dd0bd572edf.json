@@ -1,8 +1,10 @@
 {
   "base_sha": "9dd0bd572edf7dfcb18864e4fc26bb7241fe2330",
   "branch": "Joaovsales/solar-system-viewer-v3",
-  "decisions": [],
-  "human_result": null,
+  "decisions": [
+    "changes_requested"
+  ],
+  "human_result": "changes_requested",
   "models": {
     "builder": "gemini-4-hydrogen",
     "planner": "codex-gpt-6.2-sol",

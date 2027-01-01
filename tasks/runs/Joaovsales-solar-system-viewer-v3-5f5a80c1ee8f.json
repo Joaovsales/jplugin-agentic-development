@@ -1,0 +1,23 @@
+{
+  "base_sha": "5f5a80c1ee8fb462dc6c24b8cff6ada66db90e16",
+  "branch": "Joaovsales/solar-system-viewer-v3",
+  "decisions": [],
+  "human_result": null,
+  "models": {
+    "builder": "gemini-4-hydrogen",
+    "planner": "codex-gpt-6.2-sol",
+    "reviewer": "codex-gpt-6.2-sol"
+  },
+  "parent_run_id": "Joaovsales-solar-system-viewer-v3-9dd0bd572edf",
+  "pr": 704,
+  "recorded_at": "2027-01-01T23:01:02Z",
+  "run_id": "Joaovsales-solar-system-viewer-v3-5f5a80c1ee8f",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "8689daeb-99b9-4825-86e2-e60e8a64a082"
+    }
+  ],
+  "slices": [],
+  "spec": "specs/solar-system-viewer.md"
+}
