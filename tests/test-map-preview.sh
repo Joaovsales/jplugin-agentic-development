@@ -428,22 +428,28 @@ print(ok)' "$TMP/out-inj/index.html")" \
 
 make_site "$TMP/sym-cand" "$V1_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["commit"][0]="cccccccc"; json.dump(d,open(p,"w"))' "$TMP/sym-cand/map-data.json"
-ln -s /etc/passwd "$TMP/sym-cand/leak"
-run "$TEST_PYTHON" "$PREVIEW" \
-  --base-site "$TMP/v1-base" --candidate-site "$TMP/sym-cand" \
-  --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
-  --out "$TMP/out-sym"
-assert_exit 1 "symlink in candidate site is rejected"
-assert_file_absent "$TMP/out-sym/site/leak" "rejected symlink is not copied"
+if "$TEST_PYTHON" -c 'import os, sys; os.symlink(sys.argv[1], sys.argv[2])' "$TMP/v1-base/index.html" "$TMP/sym-cand/leak" 2>/dev/null && [ -L "$TMP/sym-cand/leak" ]; then
+  run "$TEST_PYTHON" "$PREVIEW" \
+    --base-site "$TMP/v1-base" --candidate-site "$TMP/sym-cand" \
+    --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
+    --out "$TMP/out-sym"
+  assert_exit 1 "symlink in candidate site is rejected"
+  assert_file_absent "$TMP/out-sym/site/leak" "rejected symlink is not copied"
+else
+  skip "symlinks are unavailable on this host"
+fi
 
 make_site "$TMP/fifo-cand" "$V1_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["commit"][0]="cccccccc"; json.dump(d,open(p,"w"))' "$TMP/fifo-cand/map-data.json"
-mkfifo "$TMP/fifo-cand/pipe"
-run "$TEST_PYTHON" "$PREVIEW" \
-  --base-site "$TMP/v1-base" --candidate-site "$TMP/fifo-cand" \
-  --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
-  --out "$TMP/out-fifo"
-assert_exit 1 "non-regular file in candidate site is rejected"
+if "$TEST_PYTHON" -c 'import os, sys; os.mkfifo(sys.argv[1])' "$TMP/fifo-cand/pipe" 2>/dev/null; then
+  run "$TEST_PYTHON" "$PREVIEW" \
+    --base-site "$TMP/v1-base" --candidate-site "$TMP/fifo-cand" \
+    --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
+    --out "$TMP/out-fifo"
+  assert_exit 1 "non-regular file in candidate site is rejected"
+else
+  skip "FIFOs (mkfifo) are unavailable on this platform"
+fi
 
 run "$TEST_PYTHON" "$PREVIEW" \
   --base-site "$TMP/v1-base" --candidate-site "$TMP/v1-same" \
@@ -760,7 +766,7 @@ for s in steps:
     cp "$WF_SIM/$case_name/ws/candidate/scripts/map_preview.py" "$WF_SIM/$case_name/ws/candidate/scripts/_real_map_preview.py"
     cat > "$WF_SIM/$case_name/ws/candidate/scripts/map_preview.py" <<PY
 import os, pathlib, subprocess, sys
-if "--out" not in sys.argv or sys.argv[sys.argv.index("--out") + 1].rstrip("/").rsplit("/", 1)[-1] != "preview-out":
+if "--out" not in sys.argv or pathlib.Path(sys.argv[sys.argv.index("--out") + 1]).name != "preview-out":
     real = str(pathlib.Path(__file__).with_name("_real_map_preview.py"))
     raise SystemExit(subprocess.call([sys.executable, real, *sys.argv[1:]]))
 out = pathlib.Path(sys.argv[sys.argv.index("--out") + 1])
@@ -777,8 +783,18 @@ PY
     assert_file_absent "$WF_SIM/$case_name/rt/preview-out/index.html" "artifact-gate($case_name): removes invalid preview-out"
   }
 
-  run_tampered_gate "gate_symlink" 'os.symlink("/etc/passwd", out / "leak")'
-  run_tampered_gate "gate_fifo" 'os.mkfifo(out / "pipe")'
+  if "$TEST_PYTHON" -c 'import os, sys; os.symlink(sys.argv[1], sys.argv[2])' "$TMP/v1-base/index.html" "$TMP/probe-gate-link" 2>/dev/null && [ -L "$TMP/probe-gate-link" ]; then
+    rm -f "$TMP/probe-gate-link"
+    run_tampered_gate "gate_symlink" 'os.symlink("index.html", out / "leak")'
+  else
+    rm -f "$TMP/probe-gate-link"
+    skip "artifact-gate(gate_symlink): symlinks are unavailable on this host"
+  fi
+  if "$TEST_PYTHON" -c 'import os, sys; sys.exit(0 if hasattr(os, "mkfifo") else 1)'; then
+    run_tampered_gate "gate_fifo" 'os.mkfifo(out / "pipe")'
+  else
+    skip "artifact-gate(gate_fifo): FIFOs (mkfifo) are unavailable on this platform"
+  fi
   run_tampered_gate "gate_oversized" '(out / "site" / "huge.bin").write_bytes(b"x" * (15 * 1024 * 1024 + 1))'
   run_tampered_gate "gate_missing_req" '(out / "site" / "index.html").unlink()'
 
@@ -824,9 +840,13 @@ order_ok = build_idx < val_idx < up_idx < dep_idx
 keeps_conc = "group: map" in wf_text and "cancel-in-progress: true" in wf_text
 no_pr_artifacts = "download-artifact" not in wf_text and "preview-out" not in wf_text
 
+import shutil, json, pathlib
+bash_bin = shutil.which("bash") or "bash"
+
 def simulate_deploy_job(repo_dir, mutate_after_build=None):
     job_failed = False
     scheduled_uses = []
+    failures = []
     for idx, step in enumerate(steps):
         cond = step.get("if", "success()").strip()
         if cond in ("success()", "${{ success() }}"):
@@ -842,27 +862,27 @@ def simulate_deploy_job(repo_dir, mutate_after_build=None):
         if "uses" in step:
             scheduled_uses.append(step["uses"])
         if "run" in step:
-            res = subprocess.run(["bash", "-c", step["run"]], cwd=repo_dir, capture_output=True, text=True)
+            res = subprocess.run([bash_bin, "-c", step["run"]], cwd=repo_dir, capture_output=True, text=True)
             if idx == build_idx and res.returncode == 0 and mutate_after_build is not None:
                 mutate_after_build(repo_dir)
             if res.returncode != 0:
                 job_failed = True
-    return job_failed, scheduled_uses
+                failures.append((idx, step["run"].strip(), res.returncode, res.stderr.strip(), res.stdout.strip()))
+    return job_failed, scheduled_uses, failures
 
-import shutil, json, pathlib
 sim_base = pathlib.Path(sys.argv[2])
 
 # 1. Clean master run schedules upload and deploy
 ok_dir = sim_base / "ok"
 shutil.copytree(sys.argv[3], ok_dir)
-failed_ok, uses_ok = simulate_deploy_job(str(ok_dir))
-assert not failed_ok
+failed_ok, uses_ok, failures_ok = simulate_deploy_job(str(ok_dir))
+assert not failed_ok, f"deploy job failed unexpectedly: {failures_ok}"
 assert "actions/upload-pages-artifact@v3" in uses_ok and "actions/deploy-pages@v4" in uses_ok
 
 # 2. Missing index.html stops validate step and prevents upload/deploy scheduling
 bad_idx_dir = sim_base / "bad_idx"
 shutil.copytree(sys.argv[3], bad_idx_dir)
-failed_idx, uses_idx = simulate_deploy_job(str(bad_idx_dir), lambda d: (pathlib.Path(d) / "_site" / "index.html").unlink())
+failed_idx, uses_idx, _ = simulate_deploy_job(str(bad_idx_dir), lambda d: (pathlib.Path(d) / "_site" / "index.html").unlink())
 assert failed_idx, "validate-site must fail the job when index.html is missing"
 assert "actions/upload-pages-artifact@v3" not in uses_idx and "actions/deploy-pages@v4" not in uses_idx
 
@@ -874,7 +894,7 @@ def add_dup(d):
     data = json.loads(p.read_text(encoding="utf-8"))
     data["phases"][0]["skills"].append(data["core"]["skills"][0])
     p.write_text(json.dumps(data), encoding="utf-8")
-failed_dup, uses_dup = simulate_deploy_job(str(bad_dup_dir), add_dup)
+failed_dup, uses_dup, _ = simulate_deploy_job(str(bad_dup_dir), add_dup)
 assert failed_dup, "validate-site must fail the job on duplicate placement"
 assert "actions/upload-pages-artifact@v3" not in uses_dup and "actions/deploy-pages@v4" not in uses_dup
 
