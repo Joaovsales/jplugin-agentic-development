@@ -2661,3 +2661,40 @@ Steps executed:
   ✓ Renames preserving `map_id`, role moves preserving moon claims, legacy-to-v2 bootstrap, and `3D/List` `stable-ID`/status/alias parity all passed
 Negative: ID-changing `git mv`, missing retirement, unrecorded ambiguous delete+add, duplicate moon claim, conflicting seeded `map_moon`, and missing checkout all exited 1; depleted catalog emitted `moon-catalog-exhausted` ✓
 Result: PASS
+
+---
+
+## E2E Walkthrough — Star Map Solar System Viewer (Post-Review Re-Capture) — 2027-01-01 64c67f5b
+
+Spec: specs/solar-system-viewer.md (AC1–AC10)
+Commit: 64c67f5b1484a4cedac911563696392cc9f6efd7
+Browser: Chromium 1259 / Playwright 1.48.0 (software WebGL2 via ANGLE SwiftShader, full-fidelity)
+
+### AC-3: Guided Tour, Dysnomia card focus, and offline 390 px List
+Tier: VISUAL (verified rendered 1280×720 3D WebGL2 and 390×844 mobile List PNGs)
+Journey: Built the viewer cleanly with `python3 -S scripts/build-map.py` (`71,330` B startup gzip-9 payload), loaded it in offline Chromium WebGL2 (`?test=1`), advanced Guided Tour via `#g-next` to `4 / 8` (`/spec-review` · Dysnomia · `◌ Borrowed moon`), and verified 390×844 offline mobile List view.
+Steps executed:
+  ✓ `overview-1280.png` and `AC-3.png` show upright textured Earth, all 8 distinct planetary tracks + Main Belt + Pluto/Haumea, `Next` retaining visible keyboard focus ring, `4 / 8`, and full-width Elephant & Goldfish review blocks
+  ✓ `list-mobile-390.png` renders 390 px mobile List and Guided Tour `4 / 8` Dysnomia card with zero horizontal overflow
+Negative: Renamed `spec-review` -> `spec-audit` preserving `map_id: spec-review` builds, passes `validate-transition`, and completes Guided Tour `4 / 8` -> `Return to planning` -> `5 / 8` in both List and WebGL2 (`tests/test-map.sh` 52/52 passed) ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/64c67f5b/AC-3.png
+
+### AC-5: Saturn 2K inspection, radial ring bands, and 9-body orientation checks
+Tier: VISUAL (verified rendered 1280×720 Saturn 2K inspection PNG and per-planet WebGL2 pixel invariance)
+Journey: Opened Saturn in WebGL2 (`#panel [data-hub='saturn']`) after deferred convergence across all 8 planets + Europa, inspected cloud bands and radial rings, and ran per-planet asymmetric orientation + negative checks (`tests/fixtures/map/check_webgl.py`).
+Steps executed:
+  ✓ `AC-5.png` confirms Saturn 2K equirectangular bands, polar vortex, radial transparent rings (`2048×16`), Solar System Scope attribution, and `Globe map: ready (inspection 2K)` status
+  ✓ Asymmetric N/S and E/W orientation checks pass across all 9 GPU-bound bodies (`tests/test-map-assets.sh` 38/38 passed under `env -u TMP` and `TMP=/tmp`)
+Negative: Horizontal/vertical mirroring (`flip_x` on all 8 asymmetric maps including Mars and Neptune, `flip_y` on all 9 maps) and Earth/Mars texture swap fail `check_webgl.py` negative regressions; frame-less WebP VP8X, invalid IDAT PNG, swapped binary bytes, and spoofed source/credit fail `build-map.py -S` before publishing ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/64c67f5b/AC-5.png
+
+### AC-7: Credited high-resolution Juno-Io lightbox inspection
+Tier: VISUAL (verified rendered 1280×720 lightbox PNG with clean public credits)
+Journey: Opened Jupiter panel and activated `[data-inspect-photo='jupiter-juno-io']` to inspect the 3072 px derivative in `#lightbox`.
+Steps executed:
+  ✓ `AC-7.png` renders high-resolution Juno-Io imagery with `NASA/JPL-Caltech/SwRI/MSSS; processing by Alain Mirón Velázquez (CC BY 3.0)` credit, source link, and `Close` button with zero private paths
+Negative: `tests/fixtures/map/check_photos.py` 404 preview/inspection fallback preserves alt text, caption, credit, and source link cleanly ✓
+Result: PASS
+Screenshot: tasks/e2e-artifacts/64c67f5b/AC-7.png
