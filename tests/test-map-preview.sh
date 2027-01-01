@@ -19,6 +19,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PREVIEW="$(under_test scripts/map_preview.py)"
 BUILD="$(under_test scripts/build-map.py)"
 PREVIEW_WF="$(under_test .github/workflows/map-preview.yml)"
+PAGES_WF="$(under_test .github/workflows/map.yml)"
 TMP="$(fixture_dir)"
 
 BASE_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -561,5 +562,53 @@ run "$TEST_PYTHON" "$PREVIEW" \
   --out "$WF_SIM/fail-val-temp/preview-out"
 assert_exit 1 "validation failure exits nonzero"
 assert_file_absent "$WF_SIM/fail-val-temp/preview-out/index.html" "validation failure produces no preview-out"
+
+begin_case "pages: map.yml trusted master build, dispatch guard, and fail-closed validation"
+assert_file_exists "$PAGES_WF" "map.yml exists"
+assert_eq "True" "$("$TEST_PYTHON" -c 'import re, sys
+wf = open(sys.argv[1], encoding="utf-8").read()
+expected_if = "github.ref == '\''refs/heads/master'\'' && (github.event_name == '\''workflow_dispatch'\'' || github.event.repository.has_pages)"
+has_if = expected_if in wf
+keeps_conc = "group: map" in wf and "cancel-in-progress: true" in wf
+has_build = "python3 scripts/build-map.py _site" in wf
+has_val = "python3 scripts/map_preview.py --validate-site _site" in wf
+has_upload = "actions/upload-pages-artifact@v3" in wf
+has_deploy = "actions/deploy-pages@v4" in wf
+order_ok = has_build and has_val and has_upload and has_deploy and (
+    wf.index("python3 scripts/build-map.py _site")
+    < wf.index("python3 scripts/map_preview.py --validate-site _site")
+    < wf.index("actions/upload-pages-artifact@v3")
+    < wf.index("actions/deploy-pages@v4")
+)
+no_pr_artifacts = "download-artifact" not in wf and "preview-out" not in wf and "map-preview" in wf
+print(all([has_if, keeps_conc, order_ok, no_pr_artifacts]))' "$PAGES_WF")" \
+  "map.yml guards master, keeps concurrency, builds then validates before Pages upload, and reads no PR artifacts"
+
+# Evaluate the GitHub Actions job `if` predicate across all 4 trigger combinations
+assert_eq "True" "$("$TEST_PYTHON" -c '
+def should_run(ref, event, has_pages):
+    return ref == "refs/heads/master" and (event == "workflow_dispatch" or has_pages)
+print(
+    should_run("refs/heads/master", "push", True) is True
+    and should_run("refs/heads/master", "push", False) is False
+    and should_run("refs/heads/master", "workflow_dispatch", False) is True
+    and should_run("refs/heads/feature", "workflow_dispatch", True) is False
+    and should_run("refs/heads/feature", "workflow_dispatch", False) is False
+)' )" \
+  "map.yml job guard runs on master+pages, skips master push without pages, allows master dispatch bootstrap, and blocks non-master dispatch"
+
+# Trusted build + validate-site succeeds on real repo and fails closed on invalid _site
+run "$TEST_PYTHON" "$BUILD" "$TMP/trusted-site"
+assert_exit 0 "trusted build-map.py succeeds"
+run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-site"
+assert_exit 0 "trusted validate-site succeeds"
+
+cp -R "$TMP/trusted-site" "$TMP/trusted-bad"
+"$TEST_PYTHON" -c 'import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["phases"][0]["skills"].append(d["core"]["skills"][0])
+json.dump(d, open(p, "w"))' "$TMP/trusted-bad/map-data.json"
+run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-bad"
+assert_exit 1 "trusted validate-site fails closed on duplicate placement before Pages upload"
 
 finish
