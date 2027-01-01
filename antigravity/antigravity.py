@@ -68,15 +68,46 @@ def parse_event(raw: str) -> tuple[str, str, Path]:
     return event, conversation_id, select_project(payload)
 
 
+
+def workspace_owned(project: Path) -> tuple[bool, str | None]:
+    bundle = project / ".agents" / "plugins" / "jplugin"
+    try:
+        record = json.loads((bundle / ".jplugin-install.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False, None
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, f"invalid ownership record JSON: {exc}"
+    try:
+        manifest = json.loads((bundle / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False, None
+    if (not isinstance(record, dict) or set(record) != {"schema", "plugin", "version", "files"}
+            or record.get("schema") != "jplugin-antigravity/1" or record.get("plugin") != "jplugin"
+            or not isinstance(record.get("version"), str) or not isinstance(record.get("files"), dict)
+            or not isinstance(manifest, dict) or manifest.get("name") != "jplugin"
+            or manifest.get("version") != record.get("version")):
+        return False, None
+    for relative, digest in record["files"].items():
+        if (not isinstance(relative, str) or relative.startswith("/") or "\\" in relative or "\x00" in relative
+                or any(part in {"", ".", ".."} for part in relative.split("/"))
+                or not isinstance(digest, str) or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)):
+            return False, None
+    return True, None
+
+
 def run_shared(event: str, conversation_id: str, project: Path) -> str:
     root = plugin_root()
     hook_name = "session-start.sh" if event == "SessionStart" else "session-stop.sh"
     hook = root / "hooks" / hook_name
+    owned, record_error = workspace_owned(project)
+    if record_error:
+        print(f"antigravity hook: ignoring workspace ownership record: {record_error}", file=sys.stderr)
     env = os.environ.copy()
     env.update({
         "JPLUGIN_ROOT": str(root),
         "JPLUGIN_HARNESS": "antigravity",
-        "JPLUGIN_AGY_WORKSPACE_OWNED": "0",
+        "JPLUGIN_AGY_WORKSPACE_OWNED": "1" if owned else "0",
     })
     input_text = (json.dumps({"source": "startup", "session_id": conversation_id}, separators=(",", ":"))
                   if event == "SessionStart" else "{}")

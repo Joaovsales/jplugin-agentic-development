@@ -8,6 +8,10 @@ mkdir -p "$BOX/bin" "$BOX/output-parent"
 cat > "$BOX/bin/agy" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$AGY_CALLS"
+if [ "$1" = plugin ] && [ "$2" = list ]; then
+  printf '%s\n' "${AGY_INVENTORY:-[]}"
+  exit 0
+fi
 case "${AGY_MODE:-clean}" in
   warning) printf '{"findings":[{"severity":"warning","message":"fixture warning"}]}\n' ;;
   error) printf '{"findings":[{"severity":"error","message":"fixture error"}]}\n' ;;
@@ -85,4 +89,152 @@ else:
     raise AssertionError("validator timeout was not rejected")
 TIMEOUT_PY
 assert_eq 0 "$?" "package: validator timeout rejects without hanging"
+
+AGY_MODE=clean; export AGY_MODE
+WORKSPACE="$BOX/workspace"
+mkdir -p "$WORKSPACE/.agents" "$WORKSPACE/subdir"
+git -C "$WORKSPACE" init -q
+git -C "$WORKSPACE" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+printf 'personal skill\n' > "$WORKSPACE/.agents/skills-mine"
+printf '{"thirdParty":true}\n' > "$WORKSPACE/.agents/plugins.json"
+printf '{"hooks":{"other":[]}}\n' > "$WORKSPACE/.agents/hooks.json"
+printf 'project instructions\n' > "$WORKSPACE/AGENTS.md"
+cp -a "$WORKSPACE/.agents" "$BOX/agents-before"
+cp "$WORKSPACE/AGENTS.md" "$BOX/agents-md-before"
+AGY_INVENTORY='[]'; export AGY_INVENTORY
+python3 scripts/install-antigravity.py --workspace "$WORKSPACE"
+assert_eq 0 "$?" "scope: explicit Git workspace installs successfully"
+assert_file_exists "$WORKSPACE/.agents/plugins/jplugin/plugin.json" "scope: bundle is rooted under .agents/plugins/jplugin"
+assert_file_contains "$WORKSPACE/.agents/skills-mine" 'personal skill' "scope: neighboring project skill survives"
+assert_file_contains "$WORKSPACE/.agents/plugins.json" 'thirdParty' "scope: project plugin registry survives"
+assert_file_contains "$WORKSPACE/.agents/hooks.json" 'other' "scope: project hook registry survives"
+assert_eq "$(cat "$BOX/agents-md-before")" "$(cat "$WORKSPACE/AGENTS.md")" "scope: installation leaves instructions unchanged"
+BEFORE_RECORD="$(sha256sum "$WORKSPACE/.agents/plugins/jplugin/.jplugin-install.json" | cut -d' ' -f1)"
+python3 scripts/install-antigravity.py --workspace "$WORKSPACE" >/dev/null
+assert_eq 0 "$?" "scope: identical reinstall succeeds"
+assert_eq "$BEFORE_RECORD" "$(sha256sum "$WORKSPACE/.agents/plugins/jplugin/.jplugin-install.json" | cut -d' ' -f1)" "scope: identical reinstall writes no changed record"
+python3 scripts/install-antigravity.py --workspace "$WORKSPACE/subdir" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: nested workspace argument is refused"
+HOME="$BOX/user-home" python3 scripts/install-antigravity.py >/dev/null
+assert_eq 0 "$?" "scope: no scope flag installs in user scope"
+assert_file_exists "$BOX/user-home/.gemini/config/plugins/jplugin/plugin.json" "scope: default target is user plugin directory"
+
+PREVIEW="$BOX/preview-workspace"
+mkdir -p "$PREVIEW"
+git -C "$PREVIEW" init -q
+OUT="$(python3 scripts/install-antigravity.py --workspace "$PREVIEW" --preview 2>&1)"; RC=$?
+assert_eq 0 "$RC" "scope: preview succeeds"
+assert_contains "$OUT" 'preview: create' "scope: preview reports create without validation claim"
+assert_file_absent "$PREVIEW/.agents/plugins" "scope: preview creates no target or parent"
+
+python3 scripts/install-antigravity.py --unknown >/dev/null 2>&1
+assert_eq 2 "$?" "scope: unknown CLI option exits 2"
+python3 scripts/install-antigravity.py --package "$BOX/output-parent/conflict" --workspace "$WORKSPACE" >/dev/null 2>&1
+assert_eq 2 "$?" "scope: package and workspace conflict exits 2"
+NON_GIT="$BOX/non-git"; mkdir -p "$NON_GIT"
+python3 scripts/install-antigravity.py --workspace "$NON_GIT" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: non-Git workspace is refused"
+
+AGY_INVENTORY='malformed'; export AGY_INVENTORY
+BAD_INVENTORY="$BOX/bad-inventory"
+mkdir -p "$BAD_INVENTORY"; git -C "$BAD_INVENTORY" init -q
+python3 scripts/install-antigravity.py --workspace "$BAD_INVENTORY" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: malformed inventory is a hard error"
+assert_file_absent "$BAD_INVENTORY/.agents/plugins" "scope: bad inventory fails before target mutation"
+AGY_INVENTORY='[]'; export AGY_INVENTORY
+
+COLLISION="$BOX/collision"; mkdir -p "$COLLISION/.agents/plugins/jplugin"
+printf 'keep me\n' > "$COLLISION/.agents/plugins/jplugin/personal"
+git -C "$COLLISION" init -q
+python3 scripts/install-antigravity.py --workspace "$COLLISION" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: unowned target collision is refused"
+assert_file_contains "$COLLISION/.agents/plugins/jplugin/personal" 'keep me' "scope: collision leaves personal target data unchanged"
+
+printf 'edited\n' >> "$WORKSPACE/.agents/plugins/jplugin/plugin.json"
+python3 scripts/install-antigravity.py --workspace "$WORKSPACE" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: edited owned snapshot is refused"
+assert_file_contains "$WORKSPACE/.agents/plugins/jplugin/plugin.json" 'edited' "scope: refusal preserves edited user data"
+BACKUP_WS="$BOX/backup-workspace"; mkdir -p "$BACKUP_WS/.agents/plugins"
+git -C "$BACKUP_WS" init -q
+mkdir "$BACKUP_WS/.agents/plugins/.jplugin.jplugin-backup"
+printf 'backup data\n' > "$BACKUP_WS/.agents/plugins/.jplugin.jplugin-backup/keep"
+python3 scripts/install-antigravity.py --workspace "$BACKUP_WS" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: pending recovery backup refuses install"
+assert_file_contains "$BACKUP_WS/.agents/plugins/.jplugin.jplugin-backup/keep" 'backup data' "scope: recovery backup remains untouched"
+
+WARNING_WS="$BOX/warning-workspace"; mkdir -p "$WARNING_WS"; git -C "$WARNING_WS" init -q
+AGY_INVENTORY='[{"name":"jplugin","path":"/unmanaged/jplugin","enabled":true}]'; export AGY_INVENTORY
+OUT="$(python3 scripts/install-antigravity.py --workspace "$WARNING_WS" 2>&1)"; RC=$?
+assert_eq 0 "$RC" "scope: possible imported copy warning does not fail install"
+assert_contains "$OUT" 'possible Claude-import or unmanaged jplugin' "scope: inventory warns without asserting provenance"
+AGY_INVENTORY='[]'; export AGY_INVENTORY
+
+ORIGIN="$BOX/worktree-origin"; mkdir -p "$ORIGIN"; git -C "$ORIGIN" init -q
+ git -C "$ORIGIN" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+LINKED="$BOX/linked-worktree"; git -C "$ORIGIN" worktree add -qb linked "$LINKED"
+python3 scripts/install-antigravity.py --workspace "$LINKED" >/dev/null
+assert_eq 0 "$?" "scope: linked Git worktree root is accepted"
+assert_file_exists "$LINKED/.agents/plugins/jplugin/plugin.json" "scope: linked worktree receives project snapshot"
+
+RUNTIME="$BOX/runtime-paths"; mkdir -p "$RUNTIME"
+ln -s "$(command -v bash)" "$RUNTIME/bash"
+ln -s "$(command -v git)" "$RUNTIME/git"
+PYTHON_REAL="$(command -v "$TEST_PYTHON")"
+PREREQ_WS="$BOX/prereq-workspace"; mkdir -p "$PREREQ_WS"; git -C "$PREREQ_WS" init -q
+OUT="$(PATH="$RUNTIME" HOME="$BOX/home" "$PYTHON_REAL" scripts/install-antigravity.py --workspace "$PREREQ_WS" --preview 2>&1)"; RC=$?
+assert_eq 0 "$RC" "scope: missing optional agy is allowed in preview"
+assert_contains "$OUT" 'agy unavailable' "scope: preview names missing agy without validation claim"
+assert_file_absent "$PREREQ_WS/.agents/plugins" "scope: preview with missing agy writes nothing"
+PATH="$RUNTIME" "$PYTHON_REAL" scripts/install-antigravity.py --workspace "$PREREQ_WS" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: actual install refuses missing agy"
+assert_file_absent "$PREREQ_WS/.agents/plugins" "scope: missing agy fails before staging"
+NO_BASH="$BOX/no-bash-path"; mkdir -p "$NO_BASH"
+ln -s "$(command -v git)" "$NO_BASH/git"
+ln -s "$BOX/bin/agy" "$NO_BASH/agy"
+PATH="$NO_BASH" "$PYTHON_REAL" scripts/install-antigravity.py --workspace "$PREREQ_WS" >/dev/null 2>&1
+assert_eq 1 "$?" "scope: actual install refuses missing Bash"
+assert_file_absent "$PREREQ_WS/.agents/plugins" "scope: missing Bash fails before staging"
+
+python3 - "$REPO" "$BOX/transaction-source" "$BOX/transaction-target" <<'TRANSACTION_PY'
+import importlib.util, json, os, shutil, sys
+from pathlib import Path
+repo, source, target = map(Path, sys.argv[1:])
+source.mkdir()
+shutil.copytree(repo/'.agents', source/'.agents')
+shutil.copytree(repo/'antigravity', source/'antigravity')
+(source/'.claude-plugin').mkdir()
+shutil.copyfile(repo/'.claude-plugin/plugin.json', source/'.claude-plugin/plugin.json')
+spec=importlib.util.spec_from_file_location('installer', repo/'scripts/install-antigravity.py')
+module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+module.inventory=lambda: []
+module.validate=lambda root: None
+module.install_scoped(source, target)
+pin=source/'.agents/graphify.pin'
+old_pin=pin.read_bytes()
+pin.write_text('9.9.1\n')
+real_rename=os.rename
+failed=False
+def fail_promotion(src, dst):
+    global failed
+    if Path(dst)==target and Path(src).name.startswith('.transaction-target.jplugin-stage-') and not failed:
+        failed=True
+        raise OSError('injected promotion failure')
+    return real_rename(src,dst)
+module.os.rename=fail_promotion
+try:
+    module.install_scoped(source,target)
+except module.InstallError as exc:
+    assert 'promotion failed' in str(exc)
+else:
+    raise AssertionError('promotion failure was not returned')
+finally:
+    module.os.rename=real_rename
+assert (target/'graphify.pin').read_bytes()==old_pin
+assert not (target.parent/'.transaction-target.jplugin-backup').exists()
+# A subsequent retry performs the exact owned update.
+module.install_scoped(source,target)
+assert (target/'graphify.pin').read_text()=='9.9.1\n'
+assert json.loads((target/'.jplugin-install.json').read_text())['files']['graphify.pin']==module.hashlib.sha256(b'9.9.1\n').hexdigest()
+TRANSACTION_PY
+assert_eq 0 "$?" "scope: owned update rolls back a failed promotion then updates cleanly"
 finish

@@ -41,6 +41,36 @@ OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c2\",
 assert_eq 0 "$RC" "hook: one workspace path supplies absent CWD"
 assert_eq '{"injectSteps":[{"systemMessage":{"systemMessage":"shared banner"}}]}' "$OUT" "hook: fallback workspace invokes shared hook"
 
+OWNED="$PROJECT/.agents/plugins/jplugin"
+mkdir -p "$OWNED"
+printf '{"name":"jplugin","version":"1.0.0"}\n' > "$OWNED/plugin.json"
+printf '{"schema":"jplugin-antigravity/1","plugin":"jplugin","version":"1.0.0","files":{"file":"%064d"}}\n' 0 > "$OWNED/.jplugin-install.json"
+OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"owned\",\"cwd\":\"$PROJECT\"}")"
+assert_eq 0 "$?" "hook: valid workspace ownership record succeeds"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" $'antigravity\n1' "hook: valid record projects the owned hint"
+printf '{' > "$OWNED/.jplugin-install.json"
+OUT="$(run_event "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"bad-record\",\"cwd\":\"$PROJECT\"}" 2>"$BOX/record-error")"
+assert_eq 0 "$?" "hook: malformed record stays advisory"
+assert_contains "$(cat "$JPLUGIN_TEST_LOG")" $'antigravity\n0' "hook: malformed record cannot enable adoption"
+assert_file_contains "$BOX/record-error" 'invalid ownership record JSON' "hook: malformed record is diagnosed"
+
+ACTUAL="$BOX/shared-hook-project"
+mkdir -p "$ACTUAL/.agents/skills/personal"
+git -C "$ACTUAL" init -q
+printf 'Project rules\n' > "$ACTUAL/AGENTS.md"
+printf 'personal skill\n' > "$ACTUAL/.agents/skills/personal/SKILL.md"
+run_shared_hook() { (cd "$ACTUAL" && HOME="$BOX/shared-home" JPLUGIN_ROOT="$REPO/.agents" JPLUGIN_HARNESS="$1" JPLUGIN_AGY_WORKSPACE_OWNED="$2" CCW_SESSION_GUARD=0 bash "$REPO/.agents/hooks/session-start.sh" <<< '{"source":"startup","session_id":"shared-hook"}'); }
+SHARED_OUT="$(run_shared_hook antigravity 0)"
+assert_not_contains "$SHARED_OUT" 'AGENTS.md has no jplugin-agentic-development managed block' "adoption: personal native skills alone do not adopt jplugin"
+SHARED_OUT="$(run_shared_hook antigravity 1)"
+assert_contains "$SHARED_OUT" 'AGENTS.md has no jplugin-agentic-development managed block' "adoption: owned workspace bundle enables managed-block warning"
+printf '<!-- jplugin-agentic-development:begin -->\n' > "$ACTUAL/AGENTS.md"
+SHARED_OUT="$(run_shared_hook antigravity 0)"
+assert_not_contains "$SHARED_OUT" 'AGENTS.md has no jplugin-agentic-development managed block' "adoption: managed block enables adoption without ownership hint"
+printf 'Project rules\n' > "$ACTUAL/AGENTS.md"
+SHARED_OUT="$(run_shared_hook codex 0)"
+assert_contains "$SHARED_OUT" 'AGENTS.md has no jplugin-agentic-development managed block' "adoption: non-Antigravity skills path remains adopting"
+
 OUT="$(run_event "{\"hookEventName\":\"Stop\",\"conversationId\":\"c3\",\"cwd\":\"$PROJECT\"}" 2>"$BOX/stop.err")"; RC=$?
 assert_eq 0 "$RC" "hook: Stop succeeds"
 assert_eq '{"decision":""}' "$OUT" "hook: Stop returns an empty decision"
@@ -49,6 +79,7 @@ assert_file_contains "$BOX/stop.err" 'advisory warning' "hook: Stop advisory goe
 for payload in '{' '{"hookEventName":"Other","conversationId":"c"}' \
                '{"hookEventName":"SessionStart","conversationId":""}' \
                "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c\",\"cwd\":\"$BOX/missing\"}" \
+               "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c\",\"cwd\":\"$BOX/missing\",\"workspacePaths\":[\"$PROJECT\"]}" \
                "{\"hookEventName\":\"SessionStart\",\"conversationId\":\"c\",\"workspacePaths\":[\"$PROJECT\",\"$BOX\"]}"; do
   OUT="$(run_event "$payload" 2>"$BOX/error")"; RC=$?
   assert_eq 1 "$RC" "hook: invalid or ambiguous event fails"
