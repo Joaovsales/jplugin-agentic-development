@@ -149,6 +149,168 @@ function assetMetaHtml(id) {
   const proc = (active.transformations || []).join('; ');
   return `<p class="note surface-meta" data-asset-body="${esc(id)}">Surface data: <a href="${esc(active.source_url)}" target="_blank" rel="noopener">${esc(active.credit)}</a> · ${esc(active.depiction)} (${esc(active.license)}). ${esc(active.coverage_note)}${proc ? ' Processing: ' + esc(proc) + '.' : ''}<span data-asset-status="${esc(id)}">${esc(bodyStatusText(id))}</span></p>`;
 }
+
+/* ---------- photo inspection ---------- */
+let photoPanelCtrl = null, lightboxCtrl = null, lightboxTrigger = null;
+function revokeContainerBlobs(root) {
+  root?.querySelectorAll('img[data-blob-url]').forEach(im => {
+    try { URL.revokeObjectURL(im.dataset.blobUrl); } catch (x) {}
+    delete im.dataset.blobUrl;
+  });
+}
+async function defaultLoadImage(img, asset, signal) {
+  if (!asset?.path) throw new Error('missing photo path');
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const resp = await fetch(asset.path, { signal });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const blob = await resp.blob();
+  const objUrl = URL.createObjectURL(blob);
+  img.src = objUrl;
+  try {
+    await new Promise((resolve, reject) => {
+      const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+      if (signal?.aborted) return onAbort();
+      signal?.addEventListener('abort', onAbort, { once: true });
+      img.onload = () => { signal?.removeEventListener('abort', onAbort); resolve(); };
+      img.onerror = () => { signal?.removeEventListener('abort', onAbort); reject(new Error('image decode failed')); };
+    });
+    if (asset.width && img.naturalWidth !== asset.width) throw new Error(`width ${img.naturalWidth}`);
+    if (asset.height && img.naturalHeight !== asset.height) throw new Error(`height ${img.naturalHeight}`);
+  } catch (err) {
+    URL.revokeObjectURL(objUrl);
+    img.removeAttribute('src');
+    throw err;
+  }
+  img.dataset.blobUrl = objUrl;
+}
+export function renderPhoto(card, intent, { document: doc = globalThis.document, loadImage = defaultLoadImage, signal } = {}) {
+  const mode = intent === 'inspection' ? 'inspection' : 'preview';
+  const asset = card?.[mode];
+  const fig = doc.createElement('figure');
+  fig.className = 'photo-card';
+  fig.dataset.photoIntent = mode;
+  fig.dataset.photoStatus = 'loading';
+  const frame = doc.createElement('div');
+  frame.className = 'photo-frame';
+  const img = doc.createElement('img');
+  img.alt = card?.alt || '';
+  img.loading = 'lazy';
+  frame.appendChild(img);
+  const fallback = doc.createElement('div');
+  fallback.className = 'photo-fallback';
+  fallback.hidden = true;
+  const fbHead = doc.createElement('b');
+  fbHead.textContent = 'Photo unavailable';
+  const fbAlt = doc.createElement('span');
+  fbAlt.textContent = card?.alt || '';
+  fallback.append(fbHead, fbAlt);
+  frame.appendChild(fallback);
+  const cap = doc.createElement('figcaption');
+  cap.className = 'note';
+  cap.textContent = `${card?.caption || ''} `;
+  if (asset?.source_url) {
+    const a = doc.createElement('a');
+    a.href = asset.source_url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = asset.license ? `Source (${asset.license})` : 'Photo source';
+    cap.appendChild(a);
+  }
+  fig.append(frame, cap);
+
+  const outcome = (async () => {
+    if (signal?.aborted) {
+      fig.dataset.photoStatus = 'canceled';
+      img.hidden = true; fallback.hidden = false;
+      return { status: 'canceled' };
+    }
+    if (!asset || typeof loadImage !== 'function') {
+      fig.dataset.photoStatus = 'unavailable';
+      img.hidden = true; fallback.hidden = false;
+      return { status: 'unavailable', reason: 'missing asset or loader' };
+    }
+    try {
+      await loadImage(img, asset, signal);
+      if (signal?.aborted) {
+        fig.dataset.photoStatus = 'canceled';
+        img.hidden = true; fallback.hidden = false;
+        return { status: 'canceled' };
+      }
+      fig.dataset.photoStatus = 'ready';
+      return { status: 'ready' };
+    } catch (err) {
+      if (signal?.aborted) {
+        fig.dataset.photoStatus = 'canceled';
+        img.hidden = true; fallback.hidden = false;
+        return { status: 'canceled' };
+      }
+      fig.dataset.photoStatus = 'unavailable';
+      img.hidden = true;
+      fallback.hidden = false;
+      return { status: 'unavailable', reason: err?.message || 'load failed' };
+    }
+  })();
+  return { element: fig, outcome };
+}
+function photoSectionHtml(bodyId) {
+  const entries = Object.entries(D.pilotAssets?.photos || {}).filter(([, c]) => c.body === bodyId);
+  if (!entries.length) return '';
+  return `<h3>Mission imagery</h3><div class="photo-cards" data-photo-body="${esc(bodyId)}">${entries.map(([cid]) => `<div class="photo-slot" data-photo-id="${esc(cid)}"></div>`).join('')}</div>`;
+}
+function clearPhotoSlots() {
+  photoPanelCtrl?.abort();
+  photoPanelCtrl = null;
+  revokeContainerBlobs(P);
+}
+function mountPanelPhotos() {
+  const wrap = P.querySelector('[data-photo-body]');
+  if (!wrap) return;
+  if (document.body.classList.contains('list') && !document.body.classList.contains('detail')) return;
+  photoPanelCtrl = new AbortController();
+  const sig = photoPanelCtrl.signal;
+  wrap.querySelectorAll('[data-photo-id]').forEach(slot => {
+    const cid = slot.dataset.photoId, card = D.pilotAssets?.photos?.[cid];
+    if (!card) return;
+    const { element } = renderPhoto(card, 'preview', { document, signal: sig });
+    element.dataset.cardId = cid;
+    if (card.inspection) {
+      const actions = document.createElement('div');
+      actions.className = 'photo-actions';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'act photo-inspect';
+      btn.dataset.inspectPhoto = cid;
+      btn.textContent = `Inspect high-res (${card.inspection.width}×${card.inspection.height})`;
+      actions.appendChild(btn);
+      element.appendChild(actions);
+    }
+    slot.replaceWith(element);
+  });
+}
+function closeLightbox() {
+  const lb = $('lightbox');
+  if (!lb || lb.hidden) return;
+  lightboxCtrl?.abort();
+  lightboxCtrl = null;
+  revokeContainerBlobs($('lb-body'));
+  $('lb-body').innerHTML = '';
+  lb.hidden = true;
+  if (lightboxTrigger && document.contains(lightboxTrigger)) lightboxTrigger.focus();
+  lightboxTrigger = null;
+}
+function openPhotoInspection(cid, trigger) {
+  const card = D.pilotAssets?.photos?.[cid];
+  if (!card) return;
+  closeLightbox();
+  lightboxTrigger = trigger || document.activeElement;
+  $('lb-title').textContent = card.caption || cid;
+  const lb = $('lightbox');
+  lb.hidden = false;
+  lightboxCtrl = new AbortController();
+  const { element } = renderPhoto(card, 'inspection', { document, signal: lightboxCtrl.signal });
+  $('lb-body').innerHTML = '';
+  $('lb-body').appendChild(element);
+  $('lb-close')?.focus();
+}
 function is3DVisible() { return !!R && !document.body.classList.contains('list') && !document.hidden; }
 function wakePilotQueue() {
   if (!is3DVisible()) { pilotDeferredPaused = true; return; }
@@ -441,6 +603,7 @@ function hubPanel(h) {
   P.innerHTML = `<p class="kicker">${h.kind === 'phase' ? 'Phase ' + (h.i + 1) + ' of ' + D.phases.length : 'Outer ring'}</p><h2>${esc(h.display)}</h2><p>${esc(h.blurb)}</p>${worldMeta}${assetMetaHtml(h.id)}${meas}
   ${hostAliases.length ? `<div class="chips" style="margin:8px 0">${hostAliases.map(([id, a]) => aliasChipHtml(id, a)).join('')}</div>` : ''}
   ${h.group === 'routines' ? ROUTINE_NOTE : ''}
+  ${photoSectionHtml(h.id)}
   <h3>Skills</h3><div class="rows">${h.skills.map(skillRow).join('')}</div>
   ${lanes.length ? `<h3>Lanes that pass through</h3><div class="chips">${lanes.map(laneChip).join('')}</div>` : ''}`;
 }
@@ -470,7 +633,7 @@ function moonPanel(s) {
   }
   const parentLine = `Orbits ${m.parent.name} · ${kindText(m.parent.kind)}`;
   const hostLine = `Shown at ${h?.display || m.host}`;
-  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>${s === 'tdd' ? assetMetaHtml('europa') : ''}`;
+  let html = `<div class="moon-card"><p>${skillBadge(m)} <strong>${esc(m.name)}</strong><br>${esc(parentLine)}<br>${esc(hostLine)}</p><p>${esc(m.rationale)}</p><p class="note">Astronomy source: <a href="${esc(m.source_url)}" target="_blank" rel="noopener">${esc(m.name)}</a> · <a href="${esc(m.parent.source_url)}" target="_blank" rel="noopener">${esc(m.parent.name)}</a></p></div>${s === 'tdd' ? assetMetaHtml('europa') + photoSectionHtml('europa') : ''}`;
   if (s === 'spec-review') {
     html += `<div class="dysnomia-card"><h3>Elephant &amp; Goldfish review</h3>
     <ol class="review-blocks">
@@ -530,6 +693,7 @@ function simpPanel() {
 }
 function render() {
   if (state.tour) return;
+  clearPhotoSlots();
   if (state.simp && !state.focus && !state.lane) simpPanel();
   else if (state.lane && !state.focus) lanePanel(state.lane);
   else if (!state.focus && state.view) {
@@ -538,7 +702,7 @@ function render() {
   } else if (!state.focus) overview();
   else if (state.focus.t === 'hub') hubPanel(state.focus.h);
   else skillPanel(state.focus.s);
-  P.scrollTop = 0; crumbs(); laneBar(); decoBar(); drawGuide();
+  P.scrollTop = 0; crumbs(); laneBar(); decoBar(); drawGuide(); mountPanelPhotos();
 }
 function crumbs() {
   document.body.classList.toggle('detail', !!(state.focus || state.lane || state.view || state.simp || state.tour));
@@ -1342,6 +1506,9 @@ function go(a, fromBack) {
   render(); paint(); syncPilotSelection();
 }
 document.addEventListener('click', e => {
+  const ins = e.target.closest('[data-inspect-photo]');
+  if (ins) { openPhotoInspection(ins.dataset.inspectPhoto, ins); return; }
+  if (e.target.closest('#lb-close')) { closeLightbox(); return; }
   if (e.target.closest('[data-back]')) { back(); return; }
   if (e.target.closest('#return-plan')) {
     if (guide) { guide.returned = true; guide.paused = true; scheduleGuide(); }
@@ -1373,6 +1540,7 @@ document.addEventListener('click', e => {
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if ($('lightbox') && !$('lightbox').hidden) { closeLightbox(); return; }
   if ($('term').classList.contains('on')) { $('term').classList.remove('on'); last = performance.now(); return; }
   if (state.tour) return endTour();
   if (guide) return exitGuide();
@@ -1499,6 +1667,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
   if (!gl || innerWidth < 600) { $('view').click(); if (!gl) $('view').disabled = true; }
   if (gl) requestAnimationFrame(() => startPilotPipeline());
   if (location.search.includes('test')) {
+    window.pilotRenderPhoto = renderPhoto;
     window.pilotEvidence = () => ({
       worldCount: hubs.length,
       tracks: Object.fromEntries(hubs.filter(h => h.orbitId).map(h => [h.id, { orbit: h.orbitId, radius: trackRadii[h.orbitId] }])),

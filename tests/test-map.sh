@@ -208,4 +208,9 @@ fi
 run "$PY" "$FIX/check_webgl.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "webgl: symbolic navigation smoke passes"
 assert_contains "$output" " 0 problems" "webgl: WebGL2 navigation checked"
+
+begin_case "browser: prefixed photo cards, inspection and fallback"
+run "$PY" "$FIX/check_photos.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
+assert_exit 0 "photos: credited cards, keyboard inspection and fallback pass"
+assert_contains "$output" " 0 problems" "photos: all 4 photo cards checked"
 finish

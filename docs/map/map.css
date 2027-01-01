@@ -74,6 +74,21 @@ ol.review-blocks>li{display:block;width:100%;border-left:2px solid #ad946e;margi
 ol.review-blocks>li>div{display:block;width:100%;min-width:0}
 ol.review-blocks>li b{display:block;color:#eed7aa}
 ol.review-blocks>li p{margin:2px 0 0;overflow-wrap:break-word}
+.photo-cards{display:grid;gap:12px;margin:12px 0}
+.photo-card{margin:0;background:#161e26;border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;min-width:0}
+.photo-frame{background:#04060d;border-radius:6px;overflow:hidden;display:grid;place-items:center;min-height:110px}
+.photo-frame img{display:block;max-width:100%;max-height:220px;width:auto;height:auto;object-fit:contain}
+.photo-fallback{padding:12px;font-size:13px;color:var(--dim);text-align:left;width:100%}
+.photo-fallback b{display:block;color:var(--hot);margin-bottom:4px}
+.photo-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#lightbox{position:fixed;inset:max(16px,4vh) max(16px,4vw);display:none;grid-template-rows:auto minmax(0,1fr);background:#121920;border:1px solid #76917a;border-radius:12px;box-shadow:0 0 0 1px #232c2a,0 0 40px rgba(0,0,0,.6);z-index:12;overflow:hidden}
+#lightbox:not([hidden]){display:grid}
+#lightbox .top{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #2b3c37;background:#1b2429}
+#lightbox .top b{flex:1;color:#f3d7a3;font-size:14px;overflow-wrap:anywhere}
+#lightbox .top button{background:transparent;border:1px solid #59725d;border-radius:6px;padding:6px 10px;color:#d3e3c3;min-height:36px}
+#lb-body{overflow:auto;padding:16px;display:grid;place-items:center}
+#lb-body .photo-card{max-width:min(1080px,100%);width:100%}
+#lb-body .photo-frame img{max-height:calc(100vh - 260px)}
 details.grp{border-top:1px solid var(--line)}details.grp summary{display:flex;justify-content:space-between;align-items:center;min-height:48px;cursor:pointer;font:600 17px "Chakra Petch",sans-serif}details.grp summary i{font:400 14px Inter,sans-serif;color:var(--dim);font-style:normal;margin-left:auto;margin-right:8px}details.grp .rows{padding-bottom:12px}
 .note{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
 .act{flex:none;border:1px solid #6b7c6b;background:transparent;color:var(--acc);border-radius:10px;padding:10px 14px;font:600 15px "Chakra Petch",sans-serif;min-height:44px}
