@@ -743,8 +743,19 @@ def startup_gzip9_bytes(site: Path) -> int:
     return sum(len(gzip.compress((site / name).read_bytes(), compresslevel=9, mtime=0)) for name in files if (site / name).is_file())
 
 
-def verify_startup_asset_order(log_events: list[dict], cold_paths: set[str]) -> list[str]:
-    """Verify every first-group asset completes before firstGroupSettled and deferred assets start strictly after."""
+def tracked_startup_paths(seen_same_origin: list[str]) -> set[str]:
+    """Return same-origin asset and on-demand file-index paths observed on the network."""
+    return {p for p in seen_same_origin if p.startswith("assets/") or p == "map-files.json"}
+
+
+def verify_startup_asset_order(
+    log_events: list[dict],
+    seen_paths: set[str],
+    cold_paths: set[str],
+    deferred_paths: set[str],
+    require_all_deferred: bool = False,
+) -> list[str]:
+    """Verify first-group completion precedes deferred starts, and reconcile listener vs event stream without map-files.json."""
     problems = []
     settled_indices = [i for i, e in enumerate(log_events) if e.get("type") == "firstGroupSettled"]
     if not settled_indices:
@@ -762,19 +773,33 @@ def verify_startup_asset_order(log_events: list[dict], cold_paths: set[str]) -> 
     if premature_paths:
         problems.append(f"deferred or unexpected assets observed before firstGroupSettled: {sorted(premature_paths)}")
 
+    logged_paths = set()
     for idx, ev in enumerate(log_events):
         if ev.get("type") != "start":
             continue
         path = ev.get("path", "")
+        logged_paths.add(path)
         if path in cold_paths:
             if idx > settled_idx or ev.get("firstGroupSettledAtStart"):
                 problems.append(f"cold asset {path} started after firstGroupSettled boundary (idx={idx}, settled={settled_idx})")
-        else:
+        elif path in deferred_paths:
             if idx <= settled_idx or not ev.get("firstGroupSettledAtStart") or not ev.get("firstGroupReadyAtStart"):
                 problems.append(
                     f"deferred asset {path} started before first group settled "
                     f"(idx={idx}, settled={settled_idx}, flag={ev.get('firstGroupSettledAtStart')}, ready={ev.get('firstGroupReadyAtStart')})"
                 )
+        else:
+            problems.append(f"unexpected non-overview startup resource requested: {path}")
+
+    allowed = cold_paths | deferred_paths
+    extra_seen = seen_paths - allowed
+    if extra_seen:
+        problems.append(f"unexpected network startup requests: {sorted(extra_seen)}")
+    unlogged_seen = seen_paths - logged_paths
+    if unlogged_seen:
+        problems.append(f"network requests missing from startup event log: {sorted(unlogged_seen)}")
+    if require_all_deferred and seen_paths != allowed:
+        problems.append(f"unattended overview startup requests mismatch: got={sorted(seen_paths)}, expected={sorted(allowed)}")
     return problems
 
 
@@ -817,26 +842,33 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
         }});
         window.__firstGroupGate = new Promise(r => {{ releaseFirst = r; }});
         window.__releaseFirstGroup = () => releaseFirst();
+        const trackedPath = input => {{
+          const rawUrl = typeof input === 'string' ? input : input.url;
+          const parsed = new URL(rawUrl, location.href);
+          if (parsed.origin !== location.origin) return null;
+          const p = parsed.pathname.replace(/^\\/+/, '');
+          return (p.startsWith('assets/') || p === 'map-files.json') ? p : null;
+        }};
         window.fetch = async (input, init) => {{
           const url = typeof input === 'string' ? input : input.url;
-          const m = /assets\\/[^?#]+/.exec(url);
-          if (m) {{
+          const p = trackedPath(input);
+          if (p) {{
             markBoundaryIfSettled();
             const ev = window.pilotEvidence?.();
             const reqs = ev?.requests || [];
             window.__assetLog.push({{
               type: 'start',
-              path: m[0],
+              path: p,
               firstGroupSettledAtStart: !!ev?.startup?.firstGroupSettled,
-              firstGroupReadyAtStart: COLD_PATHS.every(p => reqs.some(r => r.path === p && r.status === 'ready')),
+              firstGroupReadyAtStart: COLD_PATHS.every(cp => reqs.some(r => r.path === cp && r.status === 'ready')),
             }});
           }}
           if (url.includes('assets/jupiter/base-1k.webp')) await window.__firstGroupGate;
           const res = await realFetch(input, init);
-          if (m) {{
+          if (p) {{
             window.__assetLog.push({{
               type: 'fetchResolved',
-              path: m[0],
+              path: p,
               firstGroupSettledAtEnd: !!window.pilotEvidence?.().startup?.firstGroupSettled,
             }});
           }}
@@ -855,7 +887,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     page.wait_for_function("() => window.pilotEvidence().paused === false", timeout=15000)
     if page.evaluate("() => window.pilotEvidence().startup.firstGroupSettled"):
         problems.append("firstGroupSettled became true before jupiter 1k released")
-    early_assets = {p for p in seen_same_origin if p.startswith("assets/") or p == "map-files.json"}
+    early_assets = tracked_startup_paths(seen_same_origin)
     if not early_assets.issubset(COLD_FIRST_GROUP_PATHS):
         problems.append(f"unexpected early same-origin requests before first group settled: {sorted(early_assets - COLD_FIRST_GROUP_PATHS)}")
 
@@ -863,8 +895,10 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     page.evaluate("() => window.__releaseFirstGroup()")
     page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=20000)
     asset_log_first = page.evaluate("() => { window.__markAssetBoundary?.(); return window.__assetLog; }")
-    problems += verify_startup_asset_order(asset_log_first, COLD_FIRST_GROUP_PATHS)
-    first_group_bytes = sum((site / p).stat().st_size for p in COLD_FIRST_GROUP_PATHS if (site / p).is_file())
+    settled_seen = tracked_startup_paths(seen_same_origin)
+    problems += verify_startup_asset_order(asset_log_first, settled_seen, COLD_FIRST_GROUP_PATHS, DEFERRED_GLOBE_PATHS)
+    first_budget_paths = COLD_FIRST_GROUP_PATHS | (settled_seen - DEFERRED_GLOBE_PATHS)
+    first_group_bytes = sum((site / p).stat().st_size for p in first_budget_paths if (site / p).is_file())
     cold_delta = (startup_gz - STARTUP_BASELINE_GZIP9) + first_group_bytes
     if cold_delta > FIRST_GROUP_BUDGET_MAX:
         problems.append(f"cold first-group delta {cold_delta} exceeds {FIRST_GROUP_BUDGET_MAX}")
@@ -872,7 +906,10 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     # Wait unattended for all 6 deferred planets to converge
     page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000)
     asset_log_all = page.evaluate("() => { window.__markAssetBoundary?.(); return window.__assetLog; }")
-    problems += verify_startup_asset_order(asset_log_all, COLD_FIRST_GROUP_PATHS)
+    unattended_seen = tracked_startup_paths(seen_same_origin)
+    problems += verify_startup_asset_order(
+        asset_log_all, unattended_seen, COLD_FIRST_GROUP_PATHS, DEFERRED_GLOBE_PATHS, require_all_deferred=True
+    )
     ev = page.evaluate("() => window.pilotEvidence()")
     reqs = ev["requests"]
     asset_req_paths = [r["path"] for r in reqs]
