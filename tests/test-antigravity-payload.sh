@@ -29,10 +29,11 @@ cat > "$BOX/bin/agy" <<'STUB'
 printf '{\"findings\":[]}\n'
 STUB
 chmod +x "$BOX/bin/agy"
+exe_shim "$BOX/bin/agy"
 PACKAGE="$BOX/package-parent/payload"
-PATH="$BOX/bin:$PATH" python3 scripts/install-antigravity.py --package "$PACKAGE" >/dev/null
+PATH="$BOX/bin:$PATH" "$TEST_PYTHON" scripts/install-antigravity.py --package "$PACKAGE" >/dev/null
 assert_eq 0 "$?" "payload: generated native package succeeds with validator stub"
-python3 - "$PACKAGE" <<'PAYLOAD_PY'
+"$TEST_PYTHON" - "$PACKAGE" <<'PAYLOAD_PY'
 from pathlib import Path
 import sys
 root=Path(sys.argv[1])

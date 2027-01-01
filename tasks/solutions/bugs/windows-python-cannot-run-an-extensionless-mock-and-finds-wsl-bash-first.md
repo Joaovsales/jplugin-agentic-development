@@ -22,3 +22,12 @@ the file URI).
 
 Related: git-show-ref-colon-path-is-rewritten-by-msys-in-git-bash-hooks.md,
 design-stack-setup-cannot-launch-npx-on-windows.md.
+
+The native Antigravity tests repeated these integration failures in PR #703.
+The follow-up uses `exe_shim` for validator and graphify stubs, `native_path`
+for event JSON, `TEST_PYTHON` for interpreter selection and `USERPROFILE`
+for isolated native Windows homes. The adapter resolves Bash through PATH
+(`antigravity/antigravity.py:117`) and uses a slash-form runtime root for shell
+consumers. Fixture pin writes use bytes so Windows newline translation cannot
+change ownership hashes. Prerequisite checks inject executable discovery instead
+of relying on POSIX executable symlinks or copied binaries with missing DLLs.

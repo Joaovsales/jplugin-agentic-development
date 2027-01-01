@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -105,7 +106,7 @@ def run_shared(event: str, conversation_id: str, project: Path) -> str:
         print(f"antigravity hook: ignoring workspace ownership record: {record_error}", file=sys.stderr)
     env = os.environ.copy()
     env.update({
-        "JPLUGIN_ROOT": str(root),
+        "JPLUGIN_ROOT": root.as_posix(),
         "JPLUGIN_HARNESS": "antigravity",
         "JPLUGIN_AGY_WORKSPACE_OWNED": "1" if owned else "0",
     })
@@ -113,7 +114,7 @@ def run_shared(event: str, conversation_id: str, project: Path) -> str:
                   if event == "SessionStart" else "{}")
     try:
         result = subprocess.run(
-            ["bash", str(hook)], input=input_text.encode("utf-8"), cwd=project,
+            [shutil.which("bash") or "bash", str(hook)], input=input_text.encode("utf-8"), cwd=project,
             env=env, capture_output=True, timeout=CHILD_TIMEOUT_SECONDS, check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -137,7 +138,7 @@ def main() -> int:
                 sys.stderr.buffer.write(output.rstrip().encode("utf-8") + b"\n")
             result = {"decision": ""}
         else:
-            result = {"injectSteps": [{"systemMessage": {"systemMessage": output.rstrip("\n")}}]} if output else {"injectSteps": []}
+            result = {"injectSteps": [{"systemMessage": {"systemMessage": output.rstrip("\r\n")}}]} if output else {"injectSteps": []}
         sys.stdout.buffer.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
         return 0
     except (ValueError, RuntimeError) as exc:

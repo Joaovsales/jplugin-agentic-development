@@ -10,6 +10,7 @@ cat > "$BOX/bin/agy" <<'STUB'
 if [ "$1" = plugin ] && [ "$2" = list ]; then printf '[]\n'; else printf '{"findings":[]}\n'; fi
 STUB
 chmod +x "$BOX/bin/agy"
+exe_shim "$BOX/bin/agy"
 PROJECT="$BOX/workspace"
 git -C "$PROJECT" init -q
 printf 'owned skill\n' > "$PROJECT/.agents/skills/personal/SKILL.md"
@@ -21,7 +22,7 @@ printf 'Project-specific rules\n' > "$PROJECT/AGENTS.md"
 cp -a "$PROJECT/.agents" "$BOX/agents-before"
 cp "$PROJECT/GEMINI.md" "$BOX/gemini-before"
 cp "$PROJECT/AGENTS.md" "$BOX/agents-md-before"
-PATH="$BOX/bin:$PATH" python3 scripts/install-antigravity.py --workspace "$PROJECT" >/dev/null
+PATH="$BOX/bin:$PATH" "$TEST_PYTHON" scripts/install-antigravity.py --workspace "$PROJECT" >/dev/null
 assert_eq 0 "$?" "workspace: explicit bundle install succeeds"
 BUNDLE="$PROJECT/.agents/plugins/jplugin"
 for path in skills/slice/scripts/slice.py skills/visual-plan/scripts/plan_render.py \
@@ -29,23 +30,23 @@ for path in skills/slice/scripts/slice.py skills/visual-plan/scripts/plan_render
             hooks/graphify.pin graphify.pin hooks/antigravity.py hooks.json; do
   assert_file_exists "$BUNDLE/$path" "workspace: relocated runtime contains $path"
 done
-(cd "$PROJECT" && python3 "$BUNDLE/skills/slice/scripts/slice.py" --help >/dev/null)
+(cd "$PROJECT" && "$TEST_PYTHON" "$BUNDLE/skills/slice/scripts/slice.py" --help >/dev/null)
 assert_eq 0 "$?" "workspace: relocated /slice executes at project root"
-(cd "$PROJECT/nested" 2>/dev/null || mkdir -p "$PROJECT/nested" && cd "$PROJECT/nested" && python3 "$BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
+(cd "$PROJECT/nested" 2>/dev/null || mkdir -p "$PROJECT/nested" && cd "$PROJECT/nested" && "$TEST_PYTHON" "$BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
 assert_eq 0 "$?" "workspace: relocated plan renderer executes from nested CWD"
 
 USER_HOME="$BOX/user-home"
 mkdir -p "$USER_HOME" "$BOX/independent-project/nested"
 INDEPENDENT="$BOX/independent-project"
 git -C "$INDEPENDENT" init -q
-HOME="$USER_HOME" PATH="$BOX/bin:$PATH" python3 scripts/install-antigravity.py >/dev/null
+USERPROFILE="$(native_path "$USER_HOME")" HOME="$USER_HOME" PATH="$BOX/bin:$PATH" "$TEST_PYTHON" scripts/install-antigravity.py >/dev/null
 assert_eq 0 "$?" "workspace: isolated user-scope install succeeds"
 USER_BUNDLE="$USER_HOME/.gemini/config/plugins/jplugin"
 assert_file_exists "$USER_BUNDLE/plugin.json" "workspace: user bundle uses native user-scope target"
 assert_file_absent "$INDEPENDENT/.agents" "workspace: independent project has no .agents before runtime check"
-(cd "$INDEPENDENT" && python3 "$USER_BUNDLE/skills/slice/scripts/slice.py" --help >/dev/null)
+(cd "$INDEPENDENT" && "$TEST_PYTHON" "$USER_BUNDLE/skills/slice/scripts/slice.py" --help >/dev/null)
 assert_eq 0 "$?" "workspace: user-scope /slice runs without project .agents"
-(cd "$INDEPENDENT/nested" && python3 "$USER_BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
+(cd "$INDEPENDENT/nested" && "$TEST_PYTHON" "$USER_BUNDLE/skills/visual-plan/scripts/plan_render.py" --help >/dev/null)
 assert_eq 0 "$?" "workspace: user-scope plan renderer runs without project .agents"
 assert_file_absent "$INDEPENDENT/.agents" "workspace: user runtime creates no project .agents"
 assert_file_contains "$PROJECT/.agents/skills/personal/SKILL.md" 'owned skill' "workspace: project skill survives"
