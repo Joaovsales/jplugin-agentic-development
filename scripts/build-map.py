@@ -214,10 +214,12 @@ def build(repo, *, _state=None):
     lanes = read_lanes(repo, tracked)
 
     celestial_data = None
+    inventory_data = None
     if manifests_present(repo, tracked_set):
         inv = resolve_inventory(repo, tracked_set, skills, lanes, frontmatters)
         phases, rings, core_skills = _place_from_groups(inv["groups"])
         celestial_data = inv["celestial"]
+        inventory_data = inv["inventory"]
     else:
         phases, rings = place(skill_names)
         core_skills = [name for name in CORE_SKILLS if name in skills]
@@ -238,7 +240,9 @@ def build(repo, *, _state=None):
         "links": links, "sizes": sizes,
     }
     if celestial_data is not None:
+        data["snapshot_schema"] = 2
         data["celestial"] = celestial_data
+        data["inventory"] = inventory_data
     if validated_assets is not None:
         data["pilotAssets"] = build_pilot_assets(validated_assets)
     if _state is not None:

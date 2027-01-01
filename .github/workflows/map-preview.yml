@@ -83,6 +83,12 @@ jobs:
             python3 base/scripts/build-map.py "$RUNNER_TEMP/base-site" --repo base
           run_untrusted candidate-build "$RUNNER_TEMP/logs/candidate-build.log" \
             python3 candidate/scripts/build-map.py "$RUNNER_TEMP/candidate-site" --repo candidate
+          run_untrusted inventory-transition "$RUNNER_TEMP/logs/transition.log" \
+            python3 candidate/scripts/map_inventory.py validate-transition \
+              --base-repo base \
+              --candidate-repo candidate \
+              --base-site "$RUNNER_TEMP/base-site" \
+              --candidate-site "$RUNNER_TEMP/candidate-site"
           run_untrusted preview-fixtures "$RUNNER_TEMP/logs/fixtures.log" \
             bash candidate/tests/test-map-preview.sh --fixtures
           run_untrusted snapshot-compare "$RUNNER_TEMP/logs/compare.log" \

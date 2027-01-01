@@ -86,6 +86,25 @@ def check(page, origin, data, embedded):
     if data.get("celestial", {}).get("schema_version") == 1 and not (set(data["skills"]) - shown):
         expect("document.documentElement.scrollWidth <= window.innerWidth", "list overflows horizontally")
         cel = data["celestial"]
+        inv = data.get("inventory")
+        if inv:
+            list_parity = page.evaluate("""() => {
+              const skills = {};
+              for (const b of document.querySelectorAll('#list [data-skill][data-stable-id]')) {
+                skills[b.dataset.stableId] = { slug: b.dataset.skill, status: b.dataset.moonStatus || null };
+              }
+              const aliases = {};
+              for (const b of document.querySelectorAll('#list [data-alias][data-target]')) {
+                aliases[b.dataset.alias] = b.dataset.target;
+              }
+              return { skills, aliases };
+            }""")
+            expected_sk = {sid: {"slug": rec["slug"], "status": rec["status"]} for sid, rec in inv["skills"].items()}
+            if list_parity["skills"] != expected_sk:
+                problems.append(f"list skill stable-ID parity mismatch: {list_parity['skills']} != {expected_sk}")
+            expected_al = {aid: a["target"] for aid, a in cel.get("aliases", {}).items()}
+            if list_parity["aliases"] != expected_al:
+                problems.append(f"list alias target parity mismatch: {list_parity['aliases']} != {expected_al}")
         if any(m.get("status") == "provisional" for m in cel.get("moons", {}).values()):
             prov = next(s for s, m in cel["moons"].items() if m.get("status") == "provisional")
             click("[data-crumb='home']")

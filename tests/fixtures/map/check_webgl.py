@@ -205,6 +205,27 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         problems.append(f"expected THREE.REVISION 147, got {ev.get('revision')}")
     if ev.get("skills") != len(data["skills"]) or ev.get("lanes") != len(data["lanes"]):
         problems.append(f"counts mismatch: {ev.get('skills')}/{ev.get('lanes')} vs {len(data['skills'])}/{len(data['lanes'])}")
+    if data.get("inventory"):
+        parity = ev.get("inventoryParity", {})
+        inv = data["inventory"]
+        expected_sk = {sid: {"slug": rec["slug"], "status": rec["status"], "host": rec["host"]} for sid, rec in inv["skills"].items()}
+        if parity.get("skills") != expected_sk:
+            problems.append(f"3D inventory skill parity mismatch")
+        dom_3d = page.evaluate("""() => {
+          const skills = {};
+          for (const b of document.querySelectorAll('#labels [data-skill][data-stable-id]')) {
+            skills[b.dataset.stableId] = { slug: b.dataset.skill, status: b.dataset.moonStatus || null };
+          }
+          const aliases = {};
+          for (const b of document.querySelectorAll('#labels [data-alias][data-target]')) {
+            aliases[b.dataset.alias] = b.dataset.target;
+          }
+          return { skills, aliases };
+        }""")
+        if dom_3d["skills"] != {sid: {"slug": rec["slug"], "status": rec["status"]} for sid, rec in inv["skills"].items()}:
+            problems.append("3D DOM label stable-ID/status mismatch against inventory")
+        if dom_3d["aliases"] != {aid: a["target"] for aid, a in data["celestial"].get("aliases", {}).items()}:
+            problems.append("3D alias target mismatch against celestial aliases")
 
     tracks = ev.get("tracks", {})
     planet_keys = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"]

@@ -43,8 +43,9 @@ const WORLD_ANGLES = { mercury: -139, venus: -52, earth: -102, mars: -24, ceres:
 const WORLD_RADII = { mercury: 2.3, venus: 3.2, earth: 3.3, mars: 2.7, ceres: 2.15, jupiter: 5.8, saturn: 4.8, uranus: 3.4, neptune: 3.45, pluto: 2.1, haumea: 2.05 };
 const ROUTE_ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 
-let lanesVia = {}, hubs = [], byId = {}, hubOf = {}, lanesThrough = {}, laneColor = {};
-const moonOf = s => CEL?.moons?.[s] || null;
+let lanesVia = {}, hubs = [], byId = {}, hubOf = {}, lanesThrough = {}, laneColor = {}, stableIdOf = {}, slugOfId = {};
+const slugOf = id => slugOfId[id] || id;
+const moonOf = s => CEL?.moons?.[stableIdOf[s] || s] || null;
 const isBorrowed = m => !!(m && m.status === 'named' && m.parent && m.parent.id !== m.host);
 const moonGlyph = m => !m ? '' : m.status === 'provisional' ? '◇ ' : isBorrowed(m) ? '◌ ' : '● ';
 const moonTitle = s => {
@@ -57,7 +58,8 @@ const findHub = id => byId[id] || hubs.find(h => h.group === id) || hubs.find(h 
 
 function model() {
   CEL = D.celestial?.schema_version === 1 ? D.celestial : null;
-  byId = {}; hubOf = {}; lanesThrough = {}; lanesVia = {}; laneColor = {}; inbound = {};
+  byId = {}; hubOf = {}; lanesThrough = {}; lanesVia = {}; laneColor = {}; inbound = {}; stableIdOf = {}; slugOfId = {};
+  if (D.inventory?.skills) for (const [sid, rec] of Object.entries(D.inventory.skills)) { stableIdOf[rec.slug] = sid; slugOfId[sid] = rec.slug; }
   const ph = D.phases.map((p, i) => ({ ...p, kind: 'phase', i }));
   const rg = D.rings.map((p, i) => ({ ...p, kind: 'ring', i }));
   const coreMeta = { id: 'core', name: 'Core', blurb: 'AGENTS.md, shared references, hooks, the task registry and the stores', kind: 'core', skills: D.core.skills };
@@ -68,7 +70,7 @@ function model() {
     const byHost = {};
     for (const s of Object.keys(D.skills)) {
       if (!placed.has(s)) continue;
-      const m = CEL.moons?.[s];
+      const m = moonOf(s);
       const host = m && CEL.worlds[m.host] ? m.host : (D.core.skills.includes(s) ? 'sun' : 'haumea');
       (byHost[host] ||= []).push(s);
     }
@@ -553,20 +555,21 @@ function skillBadge(m) {
   return isBorrowed(m) ? '<span class="moon-tag badge-borrowed">◌ Borrowed moon</span>' : '<span class="moon-tag badge-natural">● Natural moon</span>';
 }
 function skillRow(s) {
-  const k = D.skills[s], m = moonOf(s);
+  const k = D.skills[s], m = moonOf(s), sid = stableIdOf[s] || s;
   const n = (lanesThrough[s] || []).length, by = k.calledBy.length;
   const use = n ? (n === 1 ? '1 lane' : n + ' lanes') : by ? `used by ${by} skill${by === 1 ? '' : 's'}` : 'on request only';
   const kind = m ? (m.status === 'provisional' ? 'Provisional satellite' : isBorrowed(m) ? `Borrowed moon · Orbits ${m.parent.name}` : `Natural moon · Orbits ${m.parent.name}`) : use;
   const aria = m ? `${moonTitle(s)} (${kind}, shown at ${hubOf[s]?.display || ''})` : `/${s}`;
-  return `<button class="row" data-skill="${esc(s)}" aria-label="${esc(aria)}"><b>${esc(moonTitle(s))}</b><i>${esc(m ? (m.status === 'provisional' ? 'Provisional' : isBorrowed(m) ? 'Borrowed moon' : 'Natural moon') : use)}</i><small>${esc(short(k.description))}</small></button>`;
+  return `<button class="row" data-skill="${esc(s)}" data-stable-id="${esc(sid)}" data-moon-status="${esc(m?.status || '')}" aria-label="${esc(aria)}"><b>${esc(moonTitle(s))}</b><i>${esc(m ? (m.status === 'provisional' ? 'Provisional' : isBorrowed(m) ? 'Borrowed moon' : 'Natural moon') : use)}</i><small>${esc(short(k.description))}</small></button>`;
 }
 function fileRow(p, strip) {
   const sz = D.sizes[p] || 0;
   return `<button class="row" data-file="${esc(p)}"><b>${esc(strip ? p.replace(strip, '') : rel(p))}</b><i>${(sz / 1024).toFixed(1)} KB</i></button>`;
 }
 function aliasChipHtml(id, a) {
-  const aria = `${a.name} shortcut: Opens ${moonOf(a.target)?.name || a.target} · /${a.target} · ${hubOf[a.target]?.name || 'Core'}`;
-  return `<button class="chip badge-shortcut" data-alias="${esc(id)}" aria-label="${esc(aria)}">↗ ${esc(a.name)} · Shortcut</button>`;
+  const tSlug = slugOf(a.target);
+  const aria = `${a.name} shortcut: Opens ${moonOf(tSlug)?.name || tSlug} · /${tSlug} · ${hubOf[tSlug]?.name || 'Core'}`;
+  return `<button class="chip badge-shortcut" data-alias="${esc(id)}" data-target="${esc(a.target)}" aria-label="${esc(aria)}">↗ ${esc(a.name)} · Shortcut</button>`;
 }
 
 function overview() {
@@ -663,12 +666,12 @@ function skillPanel(s) {
 function aliasPanel(id) {
   const a = CEL?.aliases?.[id];
   if (!a) return overview();
-  const targetMoon = moonOf(a.target);
-  const labelText = `Opens ${targetMoon?.name || a.target} · /${a.target} · ${hubOf[a.target]?.name || 'Core'}`;
+  const tSlug = slugOf(a.target), targetMoon = moonOf(tSlug);
+  const labelText = `Opens ${targetMoon?.name || tSlug} · /${tSlug} · ${hubOf[tSlug]?.name || 'Core'}`;
   P.innerHTML = `<p class="kicker">Main Asteroid Belt · <span class="moon-tag badge-shortcut">↗ Shortcut</span></p><h2>${esc(a.name)}</h2>
   <p><b>${esc(labelText)}</b></p><p>${esc(a.rationale)}</p>
   <p class="note">Astronomy source: <a href="${esc(a.source_url)}" target="_blank" rel="noopener">${esc(a.name)}</a></p>
-  <div class="rows"><button class="row" data-skill="${esc(a.target)}" aria-label="${esc(a.name + ' shortcut: ' + labelText)}"><b>${esc(moonTitle(a.target))}</b><i>Go to Core</i><small>${esc(labelText)}</small></button></div>`;
+  <div class="rows"><button class="row" data-skill="${esc(tSlug)}" data-target="${esc(a.target)}" aria-label="${esc(a.name + ' shortcut: ' + labelText)}"><b>${esc(moonTitle(tSlug))}</b><i>Go to Core</i><small>${esc(labelText)}</small></button></div>`;
 }
 function lanePanel(n) {
   const l = D.lanes.find(x => x.name === n), c = laneColor[n];
@@ -754,8 +757,9 @@ function listView() {
   const coreHub = hubs[0];
   const aliasHtml = CEL && Object.keys(CEL.aliases || {}).length
     ? `<h2 style="margin:24px 0 12px">Shortcuts</h2><div class="rows">${Object.entries(CEL.aliases).map(([id, a]) => {
-      const text = `Opens ${moonOf(a.target)?.name || a.target} · /${a.target} · ${hubOf[a.target]?.name || 'Core'}`;
-      return `<button class="row" data-alias="${esc(id)}" aria-label="${esc(a.name + ' shortcut: ' + text)}"><b>↗ ${esc(a.name)} → ${esc(moonOf(a.target)?.name || a.target)} · /${esc(a.target)}</b><i>Shortcut</i><small>${esc(text)}</small></button>`;
+      const tSlug = slugOf(a.target);
+      const text = `Opens ${moonOf(tSlug)?.name || tSlug} · /${tSlug} · ${hubOf[tSlug]?.name || 'Core'}`;
+      return `<button class="row" data-alias="${esc(id)}" data-target="${esc(a.target)}" aria-label="${esc(a.name + ' shortcut: ' + text)}"><b>↗ ${esc(a.name)} → ${esc(moonOf(tSlug)?.name || tSlug)} · /${esc(tSlug)}</b><i>Shortcut</i><small>${esc(text)}</small></button>`;
     }).join('')}</div>` : '';
   const legendHtml = `<section style="margin-top:24px"><h2>Legend and scale</h2><p class="note">Orbits advance outward from Ideation through Wrap up; gaps scale with folder word counts. <span class="moon-tag badge-natural">● Natural moon</span> orbits its displayed world; <span class="moon-tag badge-borrowed">◌ Borrowed moon</span> preserves its real astronomical parent alongside its workflow host; <span class="moon-tag badge-shortcut">↗ Shortcut</span> opens its target without adding a duplicate skill.</p></section>`;
   $('list').innerHTML = `<h2 style="margin:8px 0 12px">Phases</h2><div class="grid">${phaseHubs.map(sec).join('')}</div>
@@ -1036,6 +1040,8 @@ function build3D() {
       hit.position.copy(p); hit.userData = { skill: s }; scene.add(hit); pick.push(hit);
       const lb = label(moonTitle(s)); lb.dataset.skill = s;
       const mInfo = moonOf(s);
+      lb.dataset.stableId = stableIdOf[s] || s;
+      lb.dataset.moonStatus = mInfo?.status || '';
       if (mInfo?.status === 'provisional') lb.classList.add('badge-provisional');
       nodes[s] = { pos: p, core, g, lb, hit, base: 6 + lanes * 2.6, size: 6, r: radius, hue, hub: h };
     });
@@ -1082,6 +1088,7 @@ function addVesta(beltHalf) {
   hit.position.copy(pos); hit.userData = { alias: 'vesta' }; scene.add(hit); pick.push(hit);
   vestaLabel = label('↗ Vesta · Shortcut', 'lb');
   vestaLabel.dataset.alias = 'vesta';
+  vestaLabel.dataset.target = CEL.aliases.vesta.target;
   vestaLabel.setAttribute('aria-label', 'Vesta shortcut: Opens Pan · /task-registry · Core');
   vestaState = { range, angle, rate, pos, mesh, hit };
 }
@@ -1683,6 +1690,10 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head',
       flying: !!fly,
       links: routes3D?.geometry?.drawRange?.count || 0,
       guide: guide ? { step: guide.step, paused: guide.paused, returned: guide.returned } : null,
+      inventoryParity: {
+        skills: Object.fromEntries(Object.entries(nodes).map(([s]) => [stableIdOf[s] || s, { slug: s, status: moonOf(s)?.status || null, host: hubOf[s]?.id || null }])),
+        aliases: Object.fromEntries(Object.entries(CEL?.aliases || {}).map(([id, a]) => [id, { target: a.target, host: a.host }])),
+      },
       ...pilotTelemetry(),
     });
   }

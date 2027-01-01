@@ -3,9 +3,14 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -423,6 +428,7 @@ def resolve_inventory(
     seen_ids: dict[str, str] = {}
     resolved_skills: dict[str, dict[str, Any]] = {}
     claimed_moons: dict[str, str] = {}
+    warnings: list[dict[str, Any]] = []
 
     for slug in sorted(skills):
         fm = frontmatters.get(slug, {})
@@ -442,20 +448,19 @@ def resolve_inventory(
 
         seed_entry = cat["seed"].get(stable_id)
         raw_role = fm.get("map_role")
+        unresolved_reason: str | None = None
         if raw_role is not None:
             _req_slug(raw_role, f".agents/skills/{slug}/SKILL.md map_role")
             if raw_role in cat["roles"]:
                 role_id = raw_role
-                role_unresolved = False
             else:
                 role_id = "tooling"
-                role_unresolved = True
+                unresolved_reason = f"Unknown map_role {raw_role!r}; defaulted to tooling."
         elif seed_entry is not None:
             role_id = seed_entry["role"]
-            role_unresolved = False
         else:
             role_id = "tooling"
-            role_unresolved = False
+            unresolved_reason = "Omitted map_role in SKILL.md frontmatter; defaulted to tooling."
 
         role = cat["roles"][role_id]
         host_id = role["host"]
@@ -508,13 +513,46 @@ def resolve_inventory(
             "stable_id": stable_id,
             "slug": slug,
             "role": role_id,
-            "role_unresolved": role_unresolved,
+            "role_unresolved": unresolved_reason is not None,
+            "unresolved_reason": unresolved_reason,
             "host": host_id,
             "group": group_id,
             "moon_id": moon_id,
             "status": status,
             "rationale": rationale,
         }
+
+    taken_moons = set(claimed_moons) | set(cat["reserved_moons"]) | {
+        s["moon"] for s in cat["seed"].values() if s["moon"]
+    }
+    for slug in sorted(resolved_skills):
+        info = resolved_skills[slug]
+        sid = info["stable_id"]
+        src = f".agents/skills/{slug}/SKILL.md"
+        if info["unresolved_reason"] is not None:
+            warnings.append({
+                "code": "map-role-unresolved",
+                "skill_id": sid,
+                "source": src,
+                "message": info["unresolved_reason"],
+            })
+        elif info["moon_id"] is None:
+            suggs = _rank_suggestions(info["role"], info["host"], cat, taken_moons)
+            if suggs:
+                top = suggs[0]
+                warnings.append({
+                    "code": "moon-suggestion",
+                    "skill_id": sid,
+                    "source": src,
+                    "message": f"{top['moon']} · {top['name']} · {top['source_url']} · {top['rationale']}",
+                })
+            else:
+                warnings.append({
+                    "code": "moon-catalog-exhausted",
+                    "skill_id": sid,
+                    "source": src,
+                    "message": "No unclaimed catalog moon matches this role.",
+                })
 
     # Check orphaned command_aliases
     active_ids = {v["stable_id"] for v in resolved_skills.values()}
@@ -581,9 +619,303 @@ def resolve_inventory(
         "moons": out_moons,
         "aliases": out_aliases,
     }
+    inventory_out = {
+        "skills": {
+            resolved_skills[slug]["stable_id"]: {
+                "slug": slug,
+                "group": resolved_skills[slug]["group"],
+                "role": resolved_skills[slug]["role"],
+                "host": resolved_skills[slug]["host"],
+                "moon": resolved_skills[slug]["moon_id"],
+                "status": resolved_skills[slug]["status"],
+                "source": f".agents/skills/{slug}/SKILL.md",
+            }
+            for slug in sorted(resolved_skills, key=lambda s: resolved_skills[s]["stable_id"])
+        },
+        "aliases": {k: v for k, v in sorted(cat["command_aliases"].items())},
+        "claims": {mid: sid for mid, sid in sorted(claimed_moons.items())},
+        "warnings": sorted(warnings, key=lambda w: (w["code"], w["skill_id"] or "", w["source"], w["message"])),
+    }
     return {
         "celestial": celestial_out,
+        "inventory": inventory_out,
         "groups": groups,
         "resolved_skills": resolved_skills,
         "catalog": cat,
     }
+
+
+def _rank_suggestions(
+    role_id: str,
+    host_id: str,
+    cat: dict[str, Any],
+    taken_moons: set[str],
+) -> list[dict[str, str]]:
+    """Rank unclaimed tag-matching catalog moons purely without side effects."""
+    role = cat["roles"][role_id]
+    eligible_tags = list(role["tags"])
+    ranked: list[tuple[tuple[int, int, str], dict[str, str]]] = []
+    for mid, mobj in cat["moons"].items():
+        if mid in taken_moons:
+            continue
+        matching = [t for t in eligible_tags if t in mobj["analogies"]]
+        if not matching:
+            continue
+        key = (0 if mobj["parent"] == host_id else 1, mobj["priority"], mid)
+        ranked.append((
+            key,
+            {
+                "moon": mid,
+                "name": mobj["name"],
+                "parent": mobj["parent"],
+                "source_url": mobj["source_url"],
+                "rationale": mobj["analogies"][matching[0]],
+            },
+        ))
+    ranked.sort(key=lambda pair: pair[0])
+    return [item for _, item in ranked]
+
+
+def _parse_frontmatter(text: str) -> dict[str, str]:
+    match = re.match(r"\A---\n(.*?)\n---(?:\n|\Z)", text, re.S)
+    if not match:
+        return {}
+    out: dict[str, str] = {}
+    for line in match.group(1).splitlines():
+        kv = re.match(r"([A-Za-z0-9_-]+):\s*(.*?)\s*$", line)
+        if not kv:
+            continue
+        val = kv.group(2)
+        if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+            val = val[1:-1]
+        out[kv.group(1)] = val
+    return out
+
+
+def _git_verify_repo(repo: Path) -> str:
+    if not repo.is_dir():
+        raise InventoryError(f"{repo}: missing checkout directory")
+    proc = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "HEAD"], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise InventoryError(f"{repo}: missing required git HEAD commit: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def _load_repo_inventory(repo: Path) -> dict[str, Any]:
+    _git_verify_repo(repo)
+    raw = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], check=True, capture_output=True).stdout
+    tracked = sorted(p for p in raw.decode("utf-8", "replace").split("\0") if p)
+    tracked_set = set(tracked)
+    if not manifests_present(repo, tracked_set):
+        raise InventoryError(f"{repo}: missing celestial/moon-catalog manifests")
+
+    skills: dict[str, dict[str, Any]] = {}
+    frontmatters: dict[str, dict[str, str]] = {}
+    for p in tracked:
+        if p.startswith(".agents/skills/") and p.endswith("/SKILL.md"):
+            parts = p.split("/")
+            if len(parts) == 4 and parts[2] != "core":
+                slug = parts[2]
+                skills[slug] = {"name": slug}
+                frontmatters[slug] = _parse_frontmatter((repo / p).read_text(encoding="utf-8", errors="replace"))
+
+    lanes: list[dict[str, Any]] = []
+    registry_scripts = repo / ".agents/skills/task-registry/scripts"
+    if (registry_scripts / "registry/lanes.py").is_file():
+        sys.path.insert(0, str(registry_scripts))
+        from registry.lanes import load_catalogue
+        with tempfile.TemporaryDirectory() as ldir:
+            for p in tracked:
+                if p.startswith(".agents/skills/task-registry/lanes/"):
+                    shutil.copy(repo / p, ldir)
+            cat = load_catalogue(ldir)
+        for name in cat.names:
+            ln = cat.lane(name)
+            lanes.append({
+                "name": name,
+                "chain": [s.lstrip("/") for s in ln.chain],
+                "file": f".agents/skills/task-registry/lanes/{name}.md",
+            })
+    return resolve_inventory(repo, tracked_set, skills, lanes, frontmatters)
+
+
+def suggest_for_skill(repo: Path, stable_id: str) -> list[dict[str, str]]:
+    """Return sorted moon suggestions for an active stable skill ID."""
+    inv = _load_repo_inventory(repo.resolve())
+    match = next((v for v in inv["resolved_skills"].values() if v["stable_id"] == stable_id), None)
+    if match is None:
+        raise InventoryError(f"Unknown active skill ID: {stable_id!r}")
+    if match["role_unresolved"]:
+        return []
+    cat = inv["catalog"]
+    taken = set(inv["inventory"]["claims"]) | set(cat["reserved_moons"]) | {
+        s["moon"] for s in cat["seed"].values() if s["moon"]
+    }
+    return _rank_suggestions(match["role"], match["host"], cat, taken)
+
+
+def _detect_git_renames(base_repo: Path, cand_repo: Path, base_head: str, cand_head: str) -> list[tuple[str, str]]:
+    """Detect SKILL.md renames across commits (or cross-repo trees when histories are independent)."""
+    has_base_obj = subprocess.run(
+        ["git", "-C", str(cand_repo), "cat-file", "-e", f"{base_head}^{{commit}}"],
+        capture_output=True,
+    ).returncode == 0
+    if has_base_obj:
+        proc = subprocess.run(
+            ["git", "-C", str(cand_repo), "diff", "-M", "--name-status", base_head, cand_head, "--", ".agents/skills"],
+            capture_output=True, text=True,
+        )
+        lines = proc.stdout.splitlines() if proc.returncode == 0 else []
+        pairs: list[tuple[str, str]] = []
+        for line in lines:
+            parts = line.split("\t")
+            if len(parts) == 3 and parts[0].startswith("R") and parts[1].endswith("/SKILL.md") and parts[2].endswith("/SKILL.md"):
+                old_slug = parts[1].split("/")[2]
+                new_slug = parts[2].split("/")[2]
+                if old_slug != new_slug:
+                    pairs.append((old_slug, new_slug))
+        return pairs
+
+    # Disjoint test repos: compare .agents/skills snapshots via git diff --no-index -M
+    base_sk = base_repo / ".agents/skills"
+    cand_sk = cand_repo / ".agents/skills"
+    if not (base_sk.is_dir() and cand_sk.is_dir()):
+        return []
+    proc = subprocess.run(
+        ["git", "diff", "--no-index", "-M", "--name-status", str(base_sk), str(cand_sk)],
+        capture_output=True, text=True,
+    )
+    pairs = []
+    b_norm = base_sk.resolve().as_posix()
+    c_norm = cand_sk.resolve().as_posix()
+    for line in proc.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("R") and parts[1].endswith("/SKILL.md") and parts[2].endswith("/SKILL.md"):
+            old_rel = Path(parts[1]).resolve().as_posix()
+            new_rel = Path(parts[2]).resolve().as_posix()
+            if old_rel.startswith(b_norm + "/") and new_rel.startswith(c_norm + "/"):
+                old_slug = old_rel[len(b_norm) + 1:].split("/")[0]
+                new_slug = new_rel[len(c_norm) + 1:].split("/")[0]
+                if old_slug != new_slug:
+                    pairs.append((old_slug, new_slug))
+    return pairs
+
+
+def _load_site_snapshot(site: Path, label: str) -> dict[str, Any]:
+    if not (site / "map-data.json").is_file():
+        raise InventoryError(f"{label}: site missing map-data.json in {site}")
+    try:
+        return json.loads((site / "map-data.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise InventoryError(f"{label}: invalid map-data.json in {site}: {exc}") from exc
+
+
+def validate_transition(base_repo: Path, cand_repo: Path, base_site: Path, cand_site: Path) -> None:
+    """Validate immutable IDs, renames, retirements, replacements, and moon claims between revisions."""
+    base_head = _git_verify_repo(base_repo.resolve())
+    cand_head = _git_verify_repo(cand_repo.resolve())
+    base_data = _load_site_snapshot(base_site.resolve(), "base-site")
+    cand_data = _load_site_snapshot(cand_site.resolve(), "candidate-site")
+    if cand_data.get("snapshot_schema") != 2 or not isinstance(cand_data.get("inventory"), dict):
+        raise InventoryError("candidate-site: expected snapshot_schema 2 with inventory")
+
+    cand_loaded = _load_repo_inventory(cand_repo.resolve())
+    cand_inv = cand_data["inventory"]
+    cand_cat = cand_loaded["catalog"]
+
+    if base_data.get("snapshot_schema") != 2 or not isinstance(base_data.get("inventory"), dict):
+        # Legacy v1 base -> enriched v2 bootstrap
+        base_slugs = set(base_data.get("skills", {}))
+        cand_active = set(cand_inv["skills"])
+        cand_aliases = set(cand_inv.get("aliases", {}))
+        for slug in sorted(base_slugs):
+            if slug not in cand_active and slug not in cand_aliases and slug not in cand_cat["retired"]:
+                raise InventoryError(f"Legacy skill {slug!r} absent in candidate without alias or retirement record")
+        return
+
+    base_inv = base_data["inventory"]
+    base_cat_path = base_repo.resolve() / CATALOG_REL
+    base_retired = {}
+    if base_cat_path.is_file():
+        base_retired = _load_strict_json(base_cat_path).get("retired", {})
+    for rid in sorted(base_retired):
+        if rid not in cand_cat["retired"]:
+            raise InventoryError(f"Retired stable ID {rid!r} cannot be removed from {CATALOG_REL} retired")
+
+    base_by_slug = {rec["slug"]: sid for sid, rec in base_inv["skills"].items()}
+    cand_by_slug = {rec["slug"]: sid for sid, rec in cand_inv["skills"].items()}
+    for old_slug, new_slug in _detect_git_renames(base_repo.resolve(), cand_repo.resolve(), base_head, cand_head):
+        old_id = base_by_slug.get(old_slug)
+        new_id = cand_by_slug.get(new_slug)
+        if old_id and new_id and old_id != new_id:
+            raise InventoryError(
+                f"Git detected rename .agents/skills/{old_slug} -> .agents/skills/{new_slug} changed stable ID "
+                f"from {old_id!r} to {new_id!r}; declare map_id: {old_id} in the renamed SKILL.md"
+            )
+
+    base_ids = set(base_inv["skills"])
+    cand_ids = set(cand_inv["skills"])
+    removed_ids = sorted(base_ids - cand_ids)
+    added_ids = sorted(cand_ids - base_ids)
+
+    for old_id in removed_ids:
+        if old_id not in cand_cat["retired"]:
+            raise InventoryError(f"Removed skill {old_id!r} requires a retirement entry in {CATALOG_REL} retired")
+        base_moon = base_inv["skills"][old_id]["moon"]
+        if cand_cat["retired"][old_id]["moon"] != base_moon:
+            raise InventoryError(
+                f"Retirement entry for {old_id!r} must record prior moon {base_moon!r}, "
+                f"got {cand_cat['retired'][old_id]['moon']!r}"
+            )
+        if added_ids:
+            repl = cand_cat["replacements"].get(old_id)
+            if not repl or repl["new_id"] not in cand_ids:
+                raise InventoryError(
+                    f"Ambiguous deletion of {old_id!r} alongside additions {added_ids}; "
+                    f"preserve map_id or record replacements[{old_id!r}] in {CATALOG_REL}"
+                )
+
+    for mid, base_owner in sorted(base_inv.get("claims", {}).items()):
+        cand_owner = cand_inv.get("claims", {}).get(mid)
+        if cand_owner and cand_owner != base_owner:
+            if base_owner in cand_ids:
+                raise InventoryError(
+                    f"Moon claim {mid!r} transferred from active skill {base_owner!r} to {cand_owner!r}"
+                )
+            ret = cand_cat["retired"].get(base_owner)
+            if not (ret and ret["released"]):
+                raise InventoryError(
+                    f"Moon claim {mid!r} from {base_owner!r} cannot be claimed by {cand_owner!r} until released: true"
+                )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Star Map celestial inventory queries and lifecycle validation.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_sug = sub.add_parser("suggest", help="Suggest unclaimed catalog moons for a skill.")
+    p_sug.add_argument("--repo", type=Path, required=True)
+    p_sug.add_argument("--skill", required=True)
+
+    p_val = sub.add_parser("validate-transition", help="Validate inventory lifecycle between base and candidate.")
+    p_val.add_argument("--base-repo", type=Path, required=True)
+    p_val.add_argument("--candidate-repo", type=Path, required=True)
+    p_val.add_argument("--base-site", type=Path, required=True)
+    p_val.add_argument("--candidate-site", type=Path, required=True)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "suggest":
+            print(json.dumps(suggest_for_skill(args.repo, args.skill), indent=2))
+            return 0
+        if args.cmd == "validate-transition":
+            validate_transition(args.base_repo, args.candidate_repo, args.base_site, args.candidate_site)
+            return 0
+    except (InventoryError, ValueError, OSError) as exc:
+        print(f"map-inventory: error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
