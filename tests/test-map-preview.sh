@@ -197,13 +197,15 @@ data = {
 print(json.dumps(data))
 '
 
-begin_case "validate: real build-map output and single-site mode"
-run "$TEST_PYTHON" "$BUILD" "$TMP/real-site"
-assert_exit 0 "real site builds"
-run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/real-site"
-assert_exit 0 "validate-site succeeds on real legacy v1 snapshot"
-assert_file_absent "$TMP/real-site/summary.md" "validate-site writes no summary"
-assert_file_absent "$TMP/real-site/diff.json" "validate-site writes no diff"
+if [ "$FIXTURES_ONLY" -eq 0 ]; then
+  begin_case "validate: real build-map output and single-site mode"
+  run "$TEST_PYTHON" "$BUILD" "$TMP/real-site"
+  assert_exit 0 "real site builds"
+  run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/real-site"
+  assert_exit 0 "validate-site succeeds on real legacy v1 snapshot"
+  assert_file_absent "$TMP/real-site/summary.md" "validate-site writes no summary"
+  assert_file_absent "$TMP/real-site/diff.json" "validate-site writes no diff"
+fi
 
 begin_case "compare: changed, unchanged, and repeated legacy outputs"
 make_site "$TMP/v1-base" "$V1_BASE_PY"
@@ -597,11 +599,15 @@ print(
 )' )" \
   "map.yml job guard runs on master+pages, skips master push without pages, allows master dispatch bootstrap, and blocks non-master dispatch"
 
-# Trusted build + validate-site succeeds on real repo and fails closed on invalid _site
-run "$TEST_PYTHON" "$BUILD" "$TMP/trusted-site"
-assert_exit 0 "trusted build-map.py succeeds"
-run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-site"
-assert_exit 0 "trusted validate-site succeeds"
+if [ "$FIXTURES_ONLY" -eq 0 ]; then
+  # Trusted build + validate-site succeeds on real repo and fails closed on invalid _site
+  run "$TEST_PYTHON" "$BUILD" "$TMP/trusted-site"
+  assert_exit 0 "trusted build-map.py succeeds"
+  run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-site"
+  assert_exit 0 "trusted validate-site succeeds"
+else
+  cp -R "$TMP/v1-base" "$TMP/trusted-site"
+fi
 
 cp -R "$TMP/trusted-site" "$TMP/trusted-bad"
 "$TEST_PYTHON" -c 'import json, sys
