@@ -65,6 +65,9 @@ review to `ceiling`, naming the brief in the prompt. For the adversarial review'
 request the policy's planner model and effort only when the parent falls below that
 floor.
 
+### Antigravity Dispatch
+
+Use the native clean-context tool when the current session exposes it. Otherwise run a fresh CLI process with all required settings carried as arguments, for example `agy --no-server -p "$PROMPT" --mode plan --model "$MODEL" --effort "$EFFORT"`. Verify the effective model and effort from the active session settings before launching; a child process does not inherit them. Resolve the requested tier floor against a verified capability mapping. If a setting or permission is unavailable, or the floor cannot be proved, stop with `BLOCKED`; never substitute a guessed alias or unsupported child flag.
 
 ## Coordinator-owned batches
 

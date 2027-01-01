@@ -27,7 +27,7 @@ later write. `record` stores only the id in the run's `sessions`, once however
 often the session records; what the session cost lives in the recap's data
 repository, never in the record, and `load_record` refuses a record that carries
 `tokens` or `cost_usd`. A build session and its wrap-up session can be
-different sessions on the same run; each gets its own entry.
+different sessions on the same run; each gets its own entry. On Antigravity, record an actually exposed `conversationId` when the session makes it available. A hook payload does not imply a shell environment export; when no ID is exposed, use the UUID minted by the first ledger write and reuse it for every later write in that session.
 
 `grep -l '<session id>' tasks/runs/*.json` finds the run a session recorded,
 or nothing for a session that never reached a ledger write.
