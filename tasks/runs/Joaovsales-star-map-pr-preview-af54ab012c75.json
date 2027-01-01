@@ -1,0 +1,44 @@
+{
+  "base_sha": "af54ab012c753e5d04716e9adabaaaf55f3217d8",
+  "branch": "Joaovsales/star-map-pr-preview",
+  "decisions": [],
+  "human_result": null,
+  "models": {
+    "builder": "gemini-4-hydrogen",
+    "planner": "codex-gpt-6.2-sol",
+    "reviewer": "codex-gpt-6.2-sol"
+  },
+  "parent_run_id": null,
+  "pr": 701,
+  "recorded_at": "2027-01-01T16:40:21Z",
+  "run_id": "Joaovsales-star-map-pr-preview-af54ab012c75",
+  "schema": "run-ledger/1",
+  "sessions": [],
+  "slices": [
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "1",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "2",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "3",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    }
+  ],
+  "spec": "specs/star-map-pr-preview.md"
+}
