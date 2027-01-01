@@ -22,4 +22,25 @@ while IFS= read -r skill; do
   assert_true "payload: $skill is within 24,000 UTF-8 bytes" -- test "$size" -le 24000
 done < <(find .agents/skills -mindepth 2 -maxdepth 2 -name SKILL.md -type f | sort)
 
+BOX="$(fixture_dir)"
+mkdir -p "$BOX/bin" "$BOX/package-parent"
+cat > "$BOX/bin/agy" <<'STUB'
+#!/usr/bin/env bash
+printf '{\"findings\":[]}\n'
+STUB
+chmod +x "$BOX/bin/agy"
+PACKAGE="$BOX/package-parent/payload"
+PATH="$BOX/bin:$PATH" python3 scripts/install-antigravity.py --package "$PACKAGE" >/dev/null
+assert_eq 0 "$?" "payload: generated native package succeeds with validator stub"
+python3 - "$PACKAGE" <<'PAYLOAD_PY'
+from pathlib import Path
+import sys
+root=Path(sys.argv[1])
+for source in Path('.agents/skills').rglob('*'):
+    if source.is_file():
+        packaged=root/'skills'/source.relative_to('.agents/skills')
+        assert packaged.read_bytes()==source.read_bytes(), source
+PAYLOAD_PY
+assert_eq 0 "$?" "payload: package delivers every canonical skill byte unchanged"
+
 finish
