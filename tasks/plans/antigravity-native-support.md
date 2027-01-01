@@ -28,7 +28,14 @@
 > Surface: none; gate integrity: clean
 
 ### Slice 4/8 — Safe scoped adoption
-- [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
+- [x] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
+> Dispatched: attempt 1 · gate base cf4b6a477cc3ea8f69485e0d1fa65f32324944a2 · 2027-01-01 18:27 UTC · returned 2027-01-01 18:38 UTC
+> Tried: explicit scope tests reached the CLI before `--workspace` existed | change added scoped parser and target selection | proof `REQUIRE_ALL=1 bash tests/test-antigravity-install.sh` | showed argparse rejected scoped mode as missing `--package` | owner product
+> Tried: rollback test patched a nonmatching stage prefix | change aligned the injected path with `.<target>.jplugin-stage-*` | proof `REQUIRE_ALL=1 bash tests/test-antigravity-install.sh` | showed the failure hook never reached promotion | owner verifier
+> Handover: landed 2f4d9ba..2f4d9ba — added explicit scoped installs, ownership validation, conservative inventory warnings, rollback, and adoption split
+> Do not re-derive: Antigravity adopts only the managed block or a structurally valid owned workspace record; shared non-Antigravity adoption remains the existing .agents/skills and enabledPlugins behavior
+> Outcome: agent_result=True verification_result=True slice_result=True SUCCEEDED
+> Surface: none; gate integrity: clean
 
 ### Slice 5/8 — Workspace bootstrap
 - [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery

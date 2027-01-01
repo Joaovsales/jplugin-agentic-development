@@ -1,4 +1,4 @@
-# Checkpoint — 2027-01-01T18:27:11Z
+# Checkpoint — 2027-01-01T18:38:50Z
 
 > Auto-written by PreCompact hook (trigger: ). Re-read on resume.
 
@@ -15,7 +15,6 @@
 ## Active Plan
 - tasks/plans/antigravity-native-support.md
 - [ ] Native Antigravity support <!-- task-id: plan.specs-antigravity-native-support-md --> ([plan.specs-antigravity-native-support-md](tasks/details/plan.specs-antigravity-native-support-md.md))
-- [ ] Safe scoped adoption — Adds exact installation transactions, prerequisite/CLI/inventory errors and record-derived native adoption after its producer exists
 - [ ] Workspace bootstrap — Proves structural runtime and ownership-preserving bootstrap without claiming native discovery
 - [ ] Conservative native dispatch — Adds native guidance at exact existing heading anchors and preserves routing, citation and session contracts
 - [ ] Public native setup guide — Documents native effective names, both scopes and the single-active-scope policy while retaining instruction budgets
