@@ -126,6 +126,19 @@ python3 <this skill>/../build/scripts/run_ledger.py record --branch "$(git branc
 - Pass `--spec` only when the session has a spec and no earlier record carries
   it.
 
+### Committing the run record
+
+After `record: recorded <run-id>`, set `record_path=tasks/runs/<run-id>.json`.
+Check `git status --porcelain --untracked-files=all --ignored -- "$record_path"`.
+For a new or changed JSON, run `git add -- "$record_path"` and
+`git commit --only -m 'chore(tasks): record the run' -- "$record_path"`.
+If status is `!!`, report the rule from `git check-ignore -v -- "$record_path"`
+and leave the file local. The project decides whether to track it.
+Push after a successful write and any needed commit. Push on retry even when
+the JSON is unchanged and its commit may still be local. On any failure report the error,
+then report the PR number if one exists. Wrap-up checks publication at
+`record-closure`.
+
 ## `/receive-review` — a rework run
 
 A human or external reviewer asking for changes on an open PR starts a rework
