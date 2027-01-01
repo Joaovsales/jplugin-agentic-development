@@ -25,6 +25,7 @@ SUPPORTED_SCHEMAS = (1, 2)
 MAX_OUTPUT_BYTES = 15 * 1024 * 1024  # 15 MiB uncompressed output cap
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 COMMIT_PREFIX_RE = re.compile(r"^[0-9a-f]{4,40}$")
+_MISSING = object()
 
 
 class PreviewError(Exception):
@@ -353,6 +354,9 @@ def _validate_v2_inventory(
 
 
 def validate_snapshot(site_dir: Path) -> Snapshot:
+    index_path = site_dir / "index.html"
+    if not index_path.exists() or os.path.islink(index_path) or not index_path.is_file():
+        raise PreviewError(f"{index_path}: site entry page missing or not a regular file")
     data_path = site_dir / "map-data.json"
     source = str(data_path)
     data = _load_json_no_duplicates(data_path)
@@ -431,7 +435,7 @@ def _diff_maps(
             changes.append({"entity": entity, "key": key, "kind": "removed", "before": b, "after": None, "fields": []})
         elif b != a:
             if isinstance(b, dict) and isinstance(a, dict):
-                fields = sorted(k for k in set(b) | set(a) if b.get(k) != a.get(k))
+                fields = sorted(k for k in set(b) | set(a) if b.get(k, _MISSING) != a.get(k, _MISSING))
             else:
                 fields = ["value"]
             changes.append({"entity": entity, "key": key, "kind": "updated", "before": b, "after": a, "fields": fields})
@@ -514,7 +518,7 @@ def render_summary(diff: Dict[str, Any]) -> str:
         f"- Lanes: {counts['lanes']['base']} -> {counts['lanes']['candidate']}",
         f"- Inventory changes: {counts['changes']}",
         "",
-        "> **Untrusted PR content:** `site/` contains generated PR preview files. Open `index.html` for the static script-free List, or inspect `site/` only via a local server.",
+        "> **Untrusted PR content:** This entire preview artifact (`index.html`, `diff.json`, and `site/`) is generated from PR candidate files. Treat every artifact file as untrusted PR content; inspect locally only in an isolated viewer or server.",
         "",
     ]
     changes = diff["changes"]
@@ -587,7 +591,7 @@ def render_index_html(cand: Snapshot, diff: Dict[str, Any]) -> str:
         f"<p>Base: <code>{e(prov['base_sha'])}</code><br>Head: <code>{e(prov['head_sha'])}</code><br>Candidate: <code>{e(prov['candidate_sha'])}</code></p>",
         f"<p>Schemas: base v{e(schemas['base'])} &rarr; candidate v{e(schemas['candidate'])} | Skills: {e(counts['skills']['base'])} &rarr; {e(counts['skills']['candidate'])} | Lanes: {e(counts['lanes']['base'])} &rarr; {e(counts['lanes']['candidate'])} | Changes: {e(counts['changes'])}</p>",
         "<p>Machine-readable diff: <a href=\"diff.json\">diff.json</a></p>",
-        "<div class=\"warn\"><strong>Untrusted PR content:</strong> <code>site/</code> (<a href=\"site/index.html\">site/index.html</a>) holds candidate PR files. Inspect it only through an isolated local server, never as trusted content.</div>",
+        "<div class=\"warn\"><strong>Untrusted PR content:</strong> This entire preview artifact (<code>index.html</code>, <code>diff.json</code>, and <code>site/</code> at <a href=\"site/index.html\">site/index.html</a>) is generated from PR candidate files. Treat every file as untrusted PR content and inspect only in an isolated local viewer or server.</div>",
         "</section>",
         "<section aria-label=\"Inventory Diff\">",
         "<h2>Inventory Diff</h2>",

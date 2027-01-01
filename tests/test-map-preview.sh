@@ -211,7 +211,6 @@ begin_case "compare: changed, unchanged, and repeated legacy outputs"
 make_site "$TMP/v1-base" "$V1_BASE_PY"
 make_site "$TMP/v1-same" "$V1_BASE_PY"
 make_site "$TMP/v1-changed" "$V1_CHANGED_PY"
-# Replace commit prefix on v1-same to match CAND_SHA
 "$TEST_PYTHON" -c 'import json, sys
 p = sys.argv[1]; d = json.load(open(p)); d["commit"][0] = "cccccccc"
 json.dump(d, open(p, "w"))' "$TMP/v1-same/map-data.json"
@@ -225,7 +224,6 @@ for f in summary.md diff.json index.html site/index.html site/map-data.json; do
   assert_file_exists "$TMP/out-unchanged/$f" "unchanged output has $f"
 done
 
-# Repeat unchanged compare to check determinism
 run "$TEST_PYTHON" "$PREVIEW" \
   --base-site "$TMP/v1-base" --candidate-site "$TMP/v1-same" \
   --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
@@ -275,16 +273,18 @@ ok = (
 print(ok)' "$TMP/out-changed/diff.json")" \
   "changed diff.json sorts keys, preserves semantic lane order, and sets before/after/fields"
 
-# Check summary first line provenance and untrusted PR label
 assert_eq "True" "$("$TEST_PYTHON" -c 'import sys
 lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
 first = lines[0] if lines else ""
 body = "\n".join(lines)
-print(sys.argv[2] in first and sys.argv[3] in first and sys.argv[4] in first and "untrusted" in body.lower() and "site/" in body)' \
-  "$TMP/out-changed/summary.md" "$BASE_SHA" "$HEAD_SHA" "$CAND_SHA")" \
-  "summary.md first line has all 3 SHAs and labels site/ as untrusted PR content"
+print(
+    sys.argv[2] in first and sys.argv[3] in first and sys.argv[4] in first
+    and "entire preview artifact" in body.lower()
+    and "untrusted pr content" in body.lower()
+    and "index.html" in body and "diff.json" in body and "site/" in body
+)' "$TMP/out-changed/summary.md" "$BASE_SHA" "$HEAD_SHA" "$CAND_SHA")" \
+  "summary.md first line has all 3 SHAs and labels entire preview artifact as untrusted PR content"
 
-# Check offline standalone HTML structure
 assert_eq "True" "$("$TEST_PYTHON" -c 'import re, sys
 html = open(sys.argv[1], encoding="utf-8").read()
 h1s = re.findall(r"<h1\b", html, re.I)
@@ -292,7 +292,8 @@ lanes_sec = html.split("aria-label=\"Lanes\"", 1)[1]
 print(
     len(h1s) == 1
     and "diff.json" in html
-    and "untrusted" in html.lower()
+    and "entire preview artifact" in html.lower()
+    and "untrusted pr content" in html.lower()
     and "site/" in html
     and "Ideation" in html
     and "Build" in html
@@ -300,7 +301,7 @@ print(
     and html.index("Ideation") < html.index("Build")
     and lanes_sec.index("beta") < lanes_sec.index("delta")
 )' "$TMP/out-changed/index.html")" \
-  "index.html has one h1, canonical group order, lane chain order, diff.json link, and untrusted label"
+  "index.html has one h1, canonical group order, lane chain order, diff.json link, and entire-artifact untrusted label"
 
 begin_case "compare: v1-to-v2 transition and v2 stable-ID rename"
 make_site "$TMP/v2-from-v1" "$V2_CAND_FROM_V1_PY"
@@ -311,19 +312,21 @@ run "$TEST_PYTHON" "$PREVIEW" \
 assert_exit 0 "v1-to-v2 compare exits 0"
 assert_eq "True" "$("$TEST_PYTHON" -c 'import json, sys
 d = json.load(open(sys.argv[1]))
-sk_kinds = {c["key"]: c["kind"] for c in d["changes"] if c["entity"] == "skill"}
+by_sk = {c["key"]: c for c in d["changes"] if c["entity"] == "skill"}
 entities = {c["entity"] for c in d["changes"]}
 ok = (
     d["snapshot_schemas"] == {"base": 1, "candidate": 2}
-    and set(sk_kinds.values()) == {"updated"}
-    and "added" not in sk_kinds.values()
-    and "removed" not in sk_kinds.values()
+    and set(c["kind"] for c in by_sk.values()) == {"updated"}
+    and "moon" in by_sk["beta"]["fields"]
+    and "status" in by_sk["beta"]["fields"]
+    and "added" not in (c["kind"] for c in by_sk.values())
+    and "removed" not in (c["kind"] for c in by_sk.values())
     and "alias" in entities
     and "claim" in entities
     and "warning" in entities
 )
 print(ok)' "$TMP/out-v1-v2/diff.json")" \
-  "v1-to-v2 reports enrichment updates and aliases/claims/warnings without inferring renames"
+  "v1-to-v2 reports enrichment updates including null moon on provisional skills without inferring renames"
 
 make_site "$TMP/v2-base" "$V2_BASE_PY"
 make_site "$TMP/v2-rename" "$V2_RENAME_PY"
@@ -339,7 +342,7 @@ print(len(sk) == 1 and sk[0]["key"] == "sk.beta" and sk[0]["kind"] == "updated" 
   "$TMP/out-v2-rename/diff.json")" \
   "v2 stable-ID rename emits update on slug field keyed by stable ID"
 
-begin_case "validate: malformed v1, v2 conflicts, and unknown schemas fail"
+begin_case "validate: malformed v1, v2 conflicts, missing index.html, and unknown schemas fail"
 assert_bad() {
   local label="$1" py_patch="$2" expected="$3"
   make_site "$TMP/bad-$label" "$V1_BASE_PY"
@@ -349,12 +352,19 @@ assert_bad() {
   assert_contains "$output" "$expected" "bad($label): names $expected"
 }
 
-# Duplicate JSON keys
 mkdir -p "$TMP/bad-dupkey"
+printf '<!doctype html><html></html>\n' > "$TMP/bad-dupkey/index.html"
 printf '{"repo":"r","commit":["aaaaaaaa","2027-01-01T00:00:00Z"],"version":"1","version":"2"}\n' > "$TMP/bad-dupkey/map-data.json"
 run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/bad-dupkey"
 assert_exit 1 "bad(dupkey): exits nonzero"
 assert_contains "$output" "duplicate" "bad(dupkey): reports duplicate key"
+
+# Missing index.html fails both --validate-site and compare
+make_site "$TMP/bad-no-index" "$V1_BASE_PY"
+rm "$TMP/bad-no-index/index.html"
+run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/bad-no-index"
+assert_exit 1 "missing index.html fails --validate-site"
+assert_contains "$output" "index.html" "missing index.html error names index.html"
 
 assert_bad "unknown-schema" 'import json,sys; d=json.load(open(sys.argv[1])); d["snapshot_schema"]=9; json.dump(d,open(sys.argv[1],"w"))' "supported"
 assert_bad "bool-schema" 'import json,sys; d=json.load(open(sys.argv[1])); d["snapshot_schema"]=True; json.dump(d,open(sys.argv[1],"w"))' "supported"
@@ -365,7 +375,6 @@ assert_bad "unplaced" 'import json,sys; d=json.load(open(sys.argv[1])); d["phase
 assert_bad "unknown-call" 'import json,sys; d=json.load(open(sys.argv[1])); d["skills"]["alpha"]["calls"]=["ghost"]; json.dump(d,open(sys.argv[1],"w"))' "ghost"
 assert_bad "lane-missing-skill" 'import json,sys; d=json.load(open(sys.argv[1])); d["lanes"][0]["chain"]=["ghost"]; json.dump(d,open(sys.argv[1],"w"))' "ghost"
 
-# v2 claim conflict & dangling alias
 make_site "$TMP/bad-v2-claim" "$V2_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["inventory"]["claims"]["phobos"]="sk.gamma"; json.dump(d,open(p,"w"))' "$TMP/bad-v2-claim/map-data.json"
 run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/bad-v2-claim"
@@ -376,7 +385,6 @@ make_site "$TMP/bad-v2-alias" "$V2_BASE_PY"
 run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/bad-v2-alias"
 assert_exit 1 "bad(v2 shadowing alias): exits nonzero"
 
-# SHA validation & prefix mismatch
 run "$TEST_PYTHON" "$PREVIEW" \
   --base-site "$TMP/v1-base" --candidate-site "$TMP/v1-same" \
   --base-sha "NOT_A_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
@@ -418,7 +426,6 @@ ok = (
 print(ok)' "$TMP/out-inj/index.html")" \
   "index.html escapes snapshot markup and has no scripts, handlers, or remote resources"
 
-# Symlink in candidate tree fails before output
 make_site "$TMP/sym-cand" "$V1_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["commit"][0]="cccccccc"; json.dump(d,open(p,"w"))' "$TMP/sym-cand/map-data.json"
 ln -s /etc/passwd "$TMP/sym-cand/leak"
@@ -429,7 +436,6 @@ run "$TEST_PYTHON" "$PREVIEW" \
 assert_exit 1 "symlink in candidate site is rejected"
 assert_file_absent "$TMP/out-sym/site/leak" "rejected symlink is not copied"
 
-# Non-regular file (FIFO) in candidate tree fails
 make_site "$TMP/fifo-cand" "$V1_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["commit"][0]="cccccccc"; json.dump(d,open(p,"w"))' "$TMP/fifo-cand/map-data.json"
 mkfifo "$TMP/fifo-cand/pipe"
@@ -439,14 +445,12 @@ run "$TEST_PYTHON" "$PREVIEW" \
   --out "$TMP/out-fifo"
 assert_exit 1 "non-regular file in candidate site is rejected"
 
-# Output inside candidate fails containment check
 run "$TEST_PYTHON" "$PREVIEW" \
   --base-site "$TMP/v1-base" --candidate-site "$TMP/v1-same" \
   --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --candidate-sha "$CAND_SHA" \
   --out "$TMP/v1-same/nested-out"
 assert_exit 1 "output directory inside candidate input is rejected"
 
-# 15 MiB cap fails before upload
 make_site "$TMP/big-cand" "$V1_BASE_PY"
 "$TEST_PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["commit"][0]="cccccccc"; json.dump(d,open(p,"w"))' "$TMP/big-cand/map-data.json"
 "$TEST_PYTHON" -c 'import sys; open(sys.argv[1],"wb").write(b"x" * (16 * 1024 * 1024))' "$TMP/big-cand/huge.bin"
@@ -458,163 +462,327 @@ assert_exit 1 "oversized output (>15 MiB) fails nonzero"
 assert_contains "$output" "15 MiB" "oversized error names 15 MiB cap"
 assert_file_absent "$TMP/out-big/index.html" "oversized run writes no preview artifact"
 
-begin_case "workflow: map-preview.yml trust boundaries, checkouts, parent verification, and failure summary"
-assert_file_exists "$PREVIEW_WF" "map-preview.yml exists"
-assert_eq "True" "$("$TEST_PYTHON" -c 'import re, sys
-wf = open(sys.argv[1], encoding="utf-8").read()
-# Trigger: pull_request with required types, no path filters, no privileged handoff
-has_pr_types = all(t in wf for t in ("opened", "synchronize", "reopened", "ready_for_review"))
-no_path_filter = not re.search(r"^\s*paths(-ignore)?:", wf, re.M)
-no_priv_trigger = "pull_request_target" not in wf and "workflow_run" not in wf
-# Permissions & runtime bounds
-read_only = re.search(r"contents:\s*read", wf) is not None
-no_writes = all(w not in wf for w in ("pages: write", "id-token: write", "contents: write", "pull-requests: write", "secrets."))
-no_env = not re.search(r"^\s*environment:", wf, re.M)
-bounded_timeout = re.search(r"timeout-minutes:\s*5\b", wf) is not None
-per_pr_cancel = "map-preview-${{ github.event.pull_request.number }}" in wf and "cancel-in-progress: true" in wf
-# Dual checkouts with persist-credentials: false and exact depths
-both_no_creds = len(re.findall(r"persist-credentials:\s*false", wf)) >= 2
-base_checkout = "path: base" in wf and "github.event.pull_request.base.sha" in wf and "fetch-depth: 1" in wf
-cand_checkout = "path: candidate" in wf and "github.sha" in wf and "fetch-depth: 2" in wf
-# Candidate script provenance & no browser/comments/pushes
-runs_base_build = "base/scripts/build-map.py" in wf and "--repo base" in wf
-runs_cand_build = "candidate/scripts/build-map.py" in wf and "--repo candidate" in wf
-runs_cand_fix = "candidate/tests/test-map-preview.sh --fixtures" in wf
-runs_cand_cmp = "candidate/scripts/map_preview.py" in wf
-no_browser_or_push = all(x not in wf for x in ("playwright", "gh pr comment", "git push", "github-script"))
-# Failure summary + success-only 7-day upload
-has_fail_summary = "if: failure()" in wf and "GITHUB_STEP_SUMMARY" in wf
-has_bounded_upload = "actions/upload-artifact@v4" in wf and "if: success()" in wf and "retention-days: 7" in wf
+# Helper: extract jobs and steps from a GitHub Actions workflow using Python stdlib only.
+WF_PARSER_PY='
+import json, re, sys, textwrap
+
+def parse_steps(lines, start_idx, base_indent):
+    steps = []
+    i = start_idx
+    while i < len(lines):
+        raw = lines[i]
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            i += 1
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent < base_indent:
+            break
+        if indent == base_indent and raw.lstrip(" ").startswith("- "):
+            step = {}
+            rest = raw.lstrip(" ")[2:].strip()
+            if ":" in rest:
+                k, v = rest.split(":", 1)
+                step[k.strip()] = v.strip().strip("\x27\"")
+            i += 1
+            item_indent = base_indent + 2
+            while i < len(lines):
+                r2 = lines[i]
+                if not r2.strip() or r2.lstrip().startswith("#"):
+                    i += 1
+                    continue
+                in2 = len(r2) - len(r2.lstrip(" "))
+                if in2 < item_indent or (in2 == base_indent and r2.lstrip(" ").startswith("- ")):
+                    break
+                s2 = r2.strip()
+                if s2.startswith("run: |"):
+                    i += 1
+                    block = []
+                    block_indent = None
+                    while i < len(lines):
+                        rb = lines[i]
+                        if not rb.strip():
+                            block.append("")
+                            i += 1
+                            continue
+                        bin2 = len(rb) - len(rb.lstrip(" "))
+                        if bin2 <= in2:
+                            break
+                        if block_indent is None:
+                            block_indent = bin2
+                        block.append(rb[block_indent:] if len(rb) >= block_indent else rb.lstrip())
+                        i += 1
+                    step["run"] = "\n".join(block) + "\n"
+                    continue
+                if ":" in s2:
+                    k, v = s2.split(":", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if v == "" or v == ">":
+                        i += 1
+                        sub = {}
+                        while i < len(lines):
+                            rs = lines[i]
+                            if not rs.strip() or rs.lstrip().startswith("#"):
+                                i += 1
+                                continue
+                            sin = len(rs) - len(rs.lstrip(" "))
+                            if sin <= in2:
+                                break
+                            ss = rs.strip()
+                            if ":" in ss:
+                                sk, sv = ss.split(":", 1)
+                                sub[sk.strip()] = sv.strip().strip("\x27\"")
+                            i += 1
+                        step[k] = sub
+                        continue
+                    step[k] = v.strip("\x27\"")
+                i += 1
+            steps.append(step)
+            continue
+        i += 1
+    return steps
+
+def parse_workflow(path):
+    lines = open(path, encoding="utf-8").read().splitlines()
+    jobs = {}
+    in_jobs = False
+    cur_job = None
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            i += 1
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            in_jobs = (s == "jobs:")
+            cur_job = None
+        elif in_jobs and indent == 2 and s.endswith(":"):
+            cur_job = s[:-1]
+            jobs[cur_job] = {"steps": []}
+        elif in_jobs and cur_job and indent == 4:
+            if s.startswith("if:"):
+                jobs[cur_job]["if"] = s.split(":", 1)[1].strip()
+            elif s.startswith("timeout-minutes:"):
+                jobs[cur_job]["timeout-minutes"] = int(s.split(":", 1)[1].strip())
+            elif s == "steps:":
+                jobs[cur_job]["steps"] = parse_steps(lines, i + 1, 6)
+        i += 1
+    return jobs
+'
+
+if [ "${_MAP_PREVIEW_SKIP_WF_SIM:-0}" -eq 0 ]; then
+  begin_case "workflow: map-preview.yml executes real steps, enforces trust boundaries, and skips upload on failure"
+  assert_file_exists "$PREVIEW_WF" "map-preview.yml exists"
+  assert_eq "True" "$("$TEST_PYTHON" -c "$WF_PARSER_PY"'
+wf_text = open(sys.argv[1], encoding="utf-8").read()
+jobs = parse_workflow(sys.argv[1])
+job = jobs["preview"]
+steps = job["steps"]
+by_name = {s.get("name", s.get("uses", f"step-{idx}")): s for idx, s in enumerate(steps)}
+has_pr_types = all(t in wf_text for t in ("opened", "synchronize", "reopened", "ready_for_review"))
+no_path_filter = not re.search(r"^\s*paths(-ignore)?:", wf_text, re.M)
+no_priv = "pull_request_target" not in wf_text and "workflow_run" not in wf_text
+read_only = re.search(r"^\s*contents:\s*read\b", wf_text, re.M) is not None
+no_writes = all(w not in wf_text for w in ("pages: write", "id-token: write", "contents: write", "pull-requests: write")) and not re.search(r"\$\{\{\s*secrets\.", wf_text)
+no_env = not re.search(r"^\s*environment:", wf_text, re.M)
+per_pr_cancel = "map-preview-${{ github.event.pull_request.number }}" in wf_text and "cancel-in-progress: true" in wf_text
+checkouts = [s for s in steps if s.get("uses") == "actions/checkout@v4"]
+base_co = next(s["with"] for s in checkouts if s["with"]["path"] == "base")
+cand_co = next(s["with"] for s in checkouts if s["with"]["path"] == "candidate")
+upload = next(s for s in steps if s.get("uses") == "actions/upload-artifact@v4")
+pub_ok = by_name["Publish job summary"]
+pub_fail = by_name["Publish failure summary"]
 print(all([
-    has_pr_types, no_path_filter, no_priv_trigger,
-    read_only, no_writes, no_env, bounded_timeout, per_pr_cancel,
-    both_no_creds, base_checkout, cand_checkout,
-    runs_base_build, runs_cand_build, runs_cand_fix, runs_cand_cmp,
-    no_browser_or_push, has_fail_summary, has_bounded_upload,
+    has_pr_types, no_path_filter, no_priv, read_only, no_writes, no_env,
+    job["timeout-minutes"] == 5, per_pr_cancel,
+    base_co["fetch-depth"] == "1", base_co["persist-credentials"] == "false",
+    base_co["ref"] == "${{ github.event.pull_request.base.sha }}",
+    cand_co["fetch-depth"] == "2", cand_co["persist-credentials"] == "false",
+    cand_co["ref"] == "${{ github.sha }}",
+    pub_ok.get("if") == "success()",
+    pub_fail.get("if") == "failure()",
+    upload.get("if") == "success()",
+    upload["with"]["retention-days"] == "7",
+    upload["with"]["path"] == "${{ runner.temp }}/preview-out",
+    all(x not in wf_text for x in ("playwright", "gh pr comment", "git push", "github-script")),
 ]))' "$PREVIEW_WF")" \
-  "map-preview.yml enforces read-only fork-safe permissions, dual checkouts, candidate provenance, and bounded upload"
+    "map-preview.yml declares read-only permissions, dual checkouts, per-step success/failure gates, and bounded upload"
 
-# Simulate workspace with base (depth 1) and candidate merge commit (depth 2) + parent check
-WF_SIM="$TMP/wf-sim"
-mkdir -p "$WF_SIM/origin" "$WF_SIM/runner_temp"
-git -C "$WF_SIM/origin" init -q
-git -C "$WF_SIM/origin" config user.email "test@example.com"
-git -C "$WF_SIM/origin" config user.name "Test"
-mkdir -p "$WF_SIM/origin/docs/map" "$WF_SIM/origin/.agents/skills" "$WF_SIM/origin/.claude-plugin" "$WF_SIM/origin/scripts" "$WF_SIM/origin/tests"
-cp -R "$REPO_ROOT/docs/map/." "$WF_SIM/origin/docs/map/"
-cp -R "$REPO_ROOT/.agents/skills/." "$WF_SIM/origin/.agents/skills/"
-cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_SIM/origin/.claude-plugin/plugin.json"
-cp "$REPO_ROOT/scripts/build-map.py" "$WF_SIM/origin/scripts/build-map.py"
-printf '# Agent\n' > "$WF_SIM/origin/AGENTS.md"
-git -C "$WF_SIM/origin" checkout -qb base-branch
-git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm base
-SIM_BASE="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  # Extract real step scripts from map-preview.yml into $WF_SIM/scripts/
+  WF_SIM="$TMP/wf-sim"
+  mkdir -p "$WF_SIM/origin" "$WF_SIM/scripts"
+  "$TEST_PYTHON" -c "$WF_PARSER_PY"'
+import pathlib, sys
+steps = parse_workflow(sys.argv[1])["preview"]["steps"]
+out = pathlib.Path(sys.argv[2])
+for s in steps:
+    if "name" in s and "run" in s:
+        slug = re.sub(r"[^a-z0-9]+", "_", s["name"].lower()).strip("_")
+        (out / f"{slug}.sh").write_text(s["run"], encoding="utf-8")
+' "$PREVIEW_WF" "$WF_SIM/scripts"
 
-git -C "$WF_SIM/origin" checkout -qb pr-branch
-mkdir -p "$WF_SIM/origin/.agents/skills/extra-skill"
-printf -- '---\nname: extra-skill\ndescription: Added in PR\n---\n' > "$WF_SIM/origin/.agents/skills/extra-skill/SKILL.md"
-cp "$PREVIEW" "$WF_SIM/origin/scripts/map_preview.py"
-git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm head
-SIM_HEAD="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  git -C "$WF_SIM/origin" init -q
+  git -C "$WF_SIM/origin" config user.email "test@example.com"
+  git -C "$WF_SIM/origin" config user.name "Test"
+  mkdir -p "$WF_SIM/origin/docs/map" "$WF_SIM/origin/.agents/skills" "$WF_SIM/origin/.claude-plugin" "$WF_SIM/origin/scripts" "$WF_SIM/origin/tests"
+  cp -R "$REPO_ROOT/docs/map/." "$WF_SIM/origin/docs/map/"
+  cp -R "$REPO_ROOT/.agents/skills/." "$WF_SIM/origin/.agents/skills/"
+  cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_SIM/origin/.claude-plugin/plugin.json"
+  cp "$REPO_ROOT/scripts/build-map.py" "$WF_SIM/origin/scripts/build-map.py"
+  printf '# Agent\n' > "$WF_SIM/origin/AGENTS.md"
+  git -C "$WF_SIM/origin" checkout -qb base-branch
+  git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm base
+  SIM_BASE="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
 
-git -C "$WF_SIM/origin" checkout -q -b pr-merge "$SIM_BASE"
-git -C "$WF_SIM/origin" merge --no-ff -qm "merge PR" "$SIM_HEAD"
-SIM_CAND="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
+  git -C "$WF_SIM/origin" checkout -qb pr-branch
+  mkdir -p "$WF_SIM/origin/.agents/skills/extra-skill"
+  printf -- '---\nname: extra-skill\ndescription: Added in PR\n---\n' > "$WF_SIM/origin/.agents/skills/extra-skill/SKILL.md"
+  cp "$PREVIEW" "$WF_SIM/origin/scripts/map_preview.py"
+  cp "$REPO_ROOT/tests/lib.sh" "$WF_SIM/origin/tests/lib.sh"
+  cp "$REPO_ROOT/tests/test-map-preview.sh" "$WF_SIM/origin/tests/test-map-preview.sh"
+  cp "$PREVIEW_WF" "$WF_SIM/origin/.github/workflows/map-preview.yml" 2>/dev/null || { mkdir -p "$WF_SIM/origin/.github/workflows"; cp "$PREVIEW_WF" "$WF_SIM/origin/.github/workflows/map-preview.yml"; }
+  cp "$PAGES_WF" "$WF_SIM/origin/.github/workflows/map.yml"
+  git -C "$WF_SIM/origin" add -A && git -C "$WF_SIM/origin" commit -qm head
+  SIM_HEAD="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
 
-# Extract parent-check snippet / verify logic from map-preview.yml against real merge and mismatched merge
-mkdir -p "$WF_SIM/ws"
-git clone -q --depth 1 --branch base-branch "file://$WF_SIM/origin" "$WF_SIM/ws/base"
-git clone -q --depth 2 --branch pr-merge "file://$WF_SIM/origin" "$WF_SIM/ws/candidate"
+  git -C "$WF_SIM/origin" checkout -q -b pr-merge "$SIM_BASE"
+  git -C "$WF_SIM/origin" merge --no-ff -qm "merge PR" "$SIM_HEAD"
+  SIM_CAND="$(git -C "$WF_SIM/origin" rev-parse HEAD)"
 
-run "$TEST_PYTHON" -c 'import subprocess, sys
-ws, base_sha, head_sha, cand_sha = sys.argv[1:]
-actual = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-parse", "HEAD"], text=True).strip()
-parts = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-list", "--parents", "-n", "1", "HEAD"], text=True).strip().split()
-assert actual == cand_sha and len(parts) == 3 and parts[1] == base_sha and parts[2] == head_sha
-' "$WF_SIM/ws" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
-assert_exit 0 "simulated merge checkout matches exact parent order (base, head)"
+  reset_ws() {
+    local name="$1"
+    rm -rf "$WF_SIM/$name"
+    mkdir -p "$WF_SIM/$name/ws" "$WF_SIM/$name/rt"
+    git clone -q --depth 1 --branch base-branch "file://$WF_SIM/origin" "$WF_SIM/$name/ws/base"
+    git clone -q --depth 2 --branch pr-merge "file://$WF_SIM/origin" "$WF_SIM/$name/ws/candidate"
+    : > "$WF_SIM/$name/summary.md"
+  }
 
-# Run build-map.py + map_preview.py from workspace root as the workflow does
-run bash -c 'cd "$1" && "$2" base/scripts/build-map.py "$3/base-site" --repo base && "$2" candidate/scripts/build-map.py "$3/candidate-site" --repo candidate && "$2" candidate/scripts/map_preview.py --base-site "$3/base-site" --candidate-site "$3/candidate-site" --base-sha "$4" --head-sha "$5" --candidate-sha "$6" --out "$3/preview-out"' _ \
-  "$WF_SIM/ws" "$TEST_PYTHON" "$WF_SIM/runner_temp" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
-assert_exit 0 "workflow workspace invocation produces bounded preview artifacts"
-assert_file_exists "$WF_SIM/runner_temp/preview-out/summary.md" "workflow run produces summary.md"
-assert_file_exists "$WF_SIM/runner_temp/preview-out/diff.json" "workflow run produces diff.json"
-assert_file_exists "$WF_SIM/runner_temp/preview-out/index.html" "workflow run produces index.html"
-assert_contains "$(cat "$WF_SIM/runner_temp/preview-out/summary.md")" "Untrusted PR content" "workflow summary labels full site as PR content"
+  run_wf_step() {
+    local case_dir="$1" script_name="$2" base_sha="$3" head_sha="$4" cand_sha="$5"
+    run env \
+      RUNNER_TEMP="$WF_SIM/$case_dir/rt" \
+      GITHUB_STEP_SUMMARY="$WF_SIM/$case_dir/summary.md" \
+      BASE_SHA="$base_sha" \
+      HEAD_SHA="$head_sha" \
+      CANDIDATE_SHA="$cand_sha" \
+      _MAP_PREVIEW_SKIP_WF_SIM=1 \
+      bash -c 'cd "$1" && bash "$2"' _ "$WF_SIM/$case_dir/ws" "$WF_SIM/scripts/$script_name"
+  }
 
-# Parent mismatch (swapped base/head) is detected
-run "$TEST_PYTHON" -c 'import subprocess, sys
-ws, base_sha, head_sha = sys.argv[1:]
-parts = subprocess.check_output(["git", "-C", ws + "/candidate", "rev-list", "--parents", "-n", "1", "HEAD"], text=True).strip().split()
-sys.exit(0 if parts[1:] == [head_sha, base_sha] else 1)' "$WF_SIM/ws" "$SIM_BASE" "$SIM_HEAD"
-assert_exit 1 "parent mismatch check rejects swapped base/head parents"
+  # 1. Happy path executing real Verify, Build (with --fixtures and artifact gate), and Publish job summary
+  reset_ws "ok"
+  run_wf_step "ok" "verify_candidate_merge_commit.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 0 "real Verify step passes for exact merge commit and parents"
+  run_wf_step "ok" "build_snapshots_and_generate_preview.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 0 "real Build step (with --fixtures and artifact gate) succeeds"
+  assert_contains "$output" "::stop-commands::" "Build step enables stop-commands guard around untrusted output"
+  run_wf_step "ok" "publish_job_summary.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 0 "real Publish job summary step succeeds"
+  assert_file_contains "$WF_SIM/ok/summary.md" "Event provenance" "job summary carries workflow-controlled provenance header"
+  assert_file_contains "$WF_SIM/ok/summary.md" "Untrusted PR artifact" "job summary labels entire artifact as untrusted PR content"
+  assert_file_exists "$WF_SIM/ok/rt/preview-out/index.html" "happy path produces preview-out/index.html for if:success upload"
 
-# Build failure and validation failure skip preview-out creation
-mkdir -p "$WF_SIM/fail-build-temp"
-run "$TEST_PYTHON" "$WF_SIM/ws/candidate/scripts/build-map.py" "$WF_SIM/fail-build-temp/site" --repo "$WF_SIM/nonexistent"
-assert_exit 1 "build failure exits nonzero"
-assert_file_absent "$WF_SIM/fail-build-temp/preview-out/index.html" "build failure produces no preview-out"
+  # 2. Parent mismatch via real Verify + Publish failure summary
+  reset_ws "bad_parents"
+  run_wf_step "bad_parents" "verify_candidate_merge_commit.sh" "$SIM_HEAD" "$SIM_BASE" "$SIM_CAND"
+  assert_exit 1 "real Verify step fails on swapped base/head parents"
+  run_wf_step "bad_parents" "publish_failure_summary.sh" "$SIM_HEAD" "$SIM_BASE" "$SIM_CAND"
+  assert_exit 0 "failure summary runs after Verify failure"
+  assert_file_contains "$WF_SIM/bad_parents/summary.md" "merge-verification" "failure summary names merge-verification stage"
+  assert_file_absent "$WF_SIM/bad_parents/rt/preview-out/index.html" "parent mismatch skips preview-out creation"
 
-mkdir -p "$WF_SIM/fail-val-temp/bad-site"
-printf '{"broken": true}\n' > "$WF_SIM/fail-val-temp/bad-site/map-data.json"
-run "$TEST_PYTHON" "$PREVIEW" \
-  --base-site "$WF_SIM/runner_temp/base-site" --candidate-site "$WF_SIM/fail-val-temp/bad-site" \
-  --base-sha "$SIM_BASE" --head-sha "$SIM_HEAD" --candidate-sha "$SIM_CAND" \
-  --out "$WF_SIM/fail-val-temp/preview-out"
-assert_exit 1 "validation failure exits nonzero"
-assert_file_absent "$WF_SIM/fail-val-temp/preview-out/index.html" "validation failure produces no preview-out"
+  # 3. Base build failure + workflow command injection defense
+  reset_ws "bad_base"
+  printf 'import sys; print("::error::spoofed-from-base"); sys.exit(1)\n' > "$WF_SIM/bad_base/ws/base/scripts/build-map.py"
+  run_wf_step "bad_base" "build_snapshots_and_generate_preview.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 1 "real Build step fails when base build fails"
+  assert_contains "$output" "[cmd] ::error::spoofed-from-base" "runner command output from untrusted script is neutralized"
+  run_wf_step "bad_base" "publish_failure_summary.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_file_contains "$WF_SIM/bad_base/summary.md" "base-build" "failure summary names base-build stage"
+  assert_file_absent "$WF_SIM/bad_base/rt/preview-out/index.html" "base build failure produces no preview-out"
 
-begin_case "pages: map.yml trusted master build, dispatch guard, and fail-closed validation"
-assert_file_exists "$PAGES_WF" "map.yml exists"
-assert_eq "True" "$("$TEST_PYTHON" -c 'import re, sys
-wf = open(sys.argv[1], encoding="utf-8").read()
-expected_if = "github.ref == '\''refs/heads/master'\'' && (github.event_name == '\''workflow_dispatch'\'' || github.event.repository.has_pages)"
-has_if = expected_if in wf
-keeps_conc = "group: map" in wf and "cancel-in-progress: true" in wf
-has_build = "python3 scripts/build-map.py _site" in wf
-has_val = "python3 scripts/map_preview.py --validate-site _site" in wf
-has_upload = "actions/upload-pages-artifact@v3" in wf
-has_deploy = "actions/deploy-pages@v4" in wf
-order_ok = has_build and has_val and has_upload and has_deploy and (
-    wf.index("python3 scripts/build-map.py _site")
-    < wf.index("python3 scripts/map_preview.py --validate-site _site")
-    < wf.index("actions/upload-pages-artifact@v3")
-    < wf.index("actions/deploy-pages@v4")
+  # 4. Candidate build failure
+  reset_ws "bad_cand"
+  printf 'import sys; sys.exit(1)\n' > "$WF_SIM/bad_cand/ws/candidate/scripts/build-map.py"
+  run_wf_step "bad_cand" "build_snapshots_and_generate_preview.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 1 "real Build step fails when candidate build fails"
+  run_wf_step "bad_cand" "publish_failure_summary.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_file_contains "$WF_SIM/bad_cand/summary.md" "candidate-build" "failure summary names candidate-build stage"
+  assert_file_absent "$WF_SIM/bad_cand/rt/preview-out/index.html" "candidate build failure produces no preview-out"
+
+  # 5. Snapshot comparison/validation failure (candidate drops index.html)
+  reset_ws "bad_val"
+  rm "$WF_SIM/bad_val/ws/candidate/docs/map/index.html"
+  git -C "$WF_SIM/bad_val/ws/candidate" add -A
+  run_wf_step "bad_val" "build_snapshots_and_generate_preview.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_exit 1 "real Build step fails when comparator rejects missing index.html"
+  run_wf_step "bad_val" "publish_failure_summary.sh" "$SIM_BASE" "$SIM_HEAD" "$SIM_CAND"
+  assert_file_contains "$WF_SIM/bad_val/summary.md" "snapshot-compare" "failure summary names snapshot-compare stage"
+  assert_file_absent "$WF_SIM/bad_val/rt/preview-out/index.html" "validation failure produces no preview-out"
+
+  begin_case "pages: map.yml evaluates parsed job guard, enforces step order, and skips upload on failure"
+  assert_file_exists "$PAGES_WF" "map.yml exists"
+  assert_eq "True" "$("$TEST_PYTHON" -c "$WF_PARSER_PY"'
+wf_text = open(sys.argv[1], encoding="utf-8").read()
+job = parse_workflow(sys.argv[1])["deploy"]
+if_expr = job["if"]
+
+def eval_gha_if(expr, ref, event_name, has_pages):
+    py_expr = (
+        expr.replace("&&", " and ")
+            .replace("||", " or ")
+            .replace("github.ref", repr(ref))
+            .replace("github.event_name", repr(event_name))
+            .replace("github.event.repository.has_pages", repr(has_pages))
+    )
+    return bool(eval(py_expr, {"__builtins__": {}}, {}))
+
+guard_ok = (
+    eval_gha_if(if_expr, "refs/heads/master", "push", True) is True
+    and eval_gha_if(if_expr, "refs/heads/master", "push", False) is False
+    and eval_gha_if(if_expr, "refs/heads/master", "workflow_dispatch", False) is True
+    and eval_gha_if(if_expr, "refs/heads/feature", "workflow_dispatch", True) is False
+    and eval_gha_if(if_expr, "refs/heads/feature", "workflow_dispatch", False) is False
 )
-no_pr_artifacts = "download-artifact" not in wf and "preview-out" not in wf and "map-preview" in wf
-print(all([has_if, keeps_conc, order_ok, no_pr_artifacts]))' "$PAGES_WF")" \
-  "map.yml guards master, keeps concurrency, builds then validates before Pages upload, and reads no PR artifacts"
 
-# Evaluate the GitHub Actions job `if` predicate across all 4 trigger combinations
-assert_eq "True" "$("$TEST_PYTHON" -c '
-def should_run(ref, event, has_pages):
-    return ref == "refs/heads/master" and (event == "workflow_dispatch" or has_pages)
-print(
-    should_run("refs/heads/master", "push", True) is True
-    and should_run("refs/heads/master", "push", False) is False
-    and should_run("refs/heads/master", "workflow_dispatch", False) is True
-    and should_run("refs/heads/feature", "workflow_dispatch", True) is False
-    and should_run("refs/heads/feature", "workflow_dispatch", False) is False
-)' )" \
-  "map.yml job guard runs on master+pages, skips master push without pages, allows master dispatch bootstrap, and blocks non-master dispatch"
+steps = job["steps"]
+runs = [s.get("run", "").strip() for s in steps]
+uses = [s.get("uses", "") for s in steps]
+build_idx = runs.index("python3 scripts/build-map.py _site")
+val_idx = runs.index("python3 scripts/map_preview.py --validate-site _site")
+up_idx = uses.index("actions/upload-pages-artifact@v3")
+dep_idx = uses.index("actions/deploy-pages@v4")
 
-if [ "$FIXTURES_ONLY" -eq 0 ]; then
-  # Trusted build + validate-site succeeds on real repo and fails closed on invalid _site
-  run "$TEST_PYTHON" "$BUILD" "$TMP/trusted-site"
-  assert_exit 0 "trusted build-map.py succeeds"
-  run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-site"
-  assert_exit 0 "trusted validate-site succeeds"
-else
-  cp -R "$TMP/v1-base" "$TMP/trusted-site"
-fi
+# Verify upload and deploy have no if: override (so any failure skips both)
+no_override = ("if" not in steps[up_idx]) and ("if" not in steps[dep_idx])
+order_ok = build_idx < val_idx < up_idx < dep_idx
+keeps_conc = "group: map" in wf_text and "cancel-in-progress: true" in wf_text
+no_pr_artifacts = "download-artifact" not in wf_text and "preview-out" not in wf_text
+print(all([guard_ok, no_override, order_ok, keeps_conc, no_pr_artifacts]))' "$PAGES_WF")" \
+    "map.yml parsed if-condition and step gating enforce master-only dispatch/Pages rules and skip upload on failure"
 
-cp -R "$TMP/trusted-site" "$TMP/trusted-bad"
-"$TEST_PYTHON" -c 'import json, sys
+  # Execute extracted build + validate steps against simulated master checkout
+  PAGES_SIM="$TMP/pages-sim"
+  mkdir -p "$PAGES_SIM"
+  cp -R "$WF_SIM/ok/ws/candidate/." "$PAGES_SIM/"
+  run bash -c 'cd "$1" && python3 scripts/build-map.py _site && python3 scripts/map_preview.py --validate-site _site' _ "$PAGES_SIM"
+  assert_exit 0 "trusted Pages build + validate-site passes on clean master tree"
+
+  # Simulate failure cases (missing index.html, duplicate placement) gating upload/deploy
+  rm "$PAGES_SIM/_site/index.html"
+  run "$TEST_PYTHON" "$PAGES_SIM/scripts/map_preview.py" --validate-site "$PAGES_SIM/_site"
+  assert_exit 1 "trusted validate-site rejects _site missing index.html before Pages upload"
+
+  "$TEST_PYTHON" -c 'import json, sys
 p = sys.argv[1]; d = json.load(open(p))
 d["phases"][0]["skills"].append(d["core"]["skills"][0])
-json.dump(d, open(p, "w"))' "$TMP/trusted-bad/map-data.json"
-run "$TEST_PYTHON" "$PREVIEW" --validate-site "$TMP/trusted-bad"
-assert_exit 1 "trusted validate-site fails closed on duplicate placement before Pages upload"
+json.dump(d, open(p, "w"))' "$PAGES_SIM/_site/map-data.json"
+  printf '<!doctype html><html></html>\n' > "$PAGES_SIM/_site/index.html"
+  run "$TEST_PYTHON" "$PAGES_SIM/scripts/map_preview.py" --validate-site "$PAGES_SIM/_site"
+  assert_exit 1 "trusted validate-site fails closed on duplicate placement before Pages upload"
+fi
 
 finish
