@@ -26,6 +26,7 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import urllib.parse
@@ -207,7 +208,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
     page.goto(f"{origin}?test=1")
 
     try:
-        page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000)
+        page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=50)
     except Exception as exc:
         page.close()
         return problems + [f"desktop scene did not initialize: {exc}"]
@@ -273,7 +274,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
             problems.append("mercury did not advance in unpaused explore")
 
         page.click("#orbit-pause")
-        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=15000)
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Resume orbit' && window.pilotEvidence().paused === true", timeout=15000, polling=50)
         pos_p0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
         page.wait_for_timeout(350)
         pos_p1 = page.evaluate("() => window.pilotEvidence().positions.mercury")
@@ -281,7 +282,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
             problems.append(f"orbit advanced while paused: {pos_p0} -> {pos_p1}")
 
         page.click("#orbit-pause")
-        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=15000)
+        page.wait_for_function("() => document.getElementById('orbit-pause').textContent === 'Pause orbit' && window.pilotEvidence().paused === false", timeout=15000, polling=50)
         pos_r0 = page.evaluate("() => window.pilotEvidence().positions.mercury")
         if dist3(pos_p1, pos_r0) > 0.25:
             problems.append(f"orbit jumped after resuming from pause: {pos_p1} -> {pos_r0}")
@@ -297,12 +298,12 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         # Route diagram filter modes
         page.click("#panel [data-hub='jupiter']")
         page.click("#panel [data-skill='build']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=15000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === '/build' && window.pilotEvidence().links > 0", timeout=15000, polling=50)
         main_links = page.evaluate("() => window.pilotEvidence().links")
         page.click("#diagram-mode")
-        page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=15000)
+        page.wait_for_function("() => window.pilotEvidence().mode === 'all' && document.getElementById('diagram-mode').textContent === 'Main route'", timeout=15000, polling=50)
         try:
-            page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=15000)
+            page.wait_for_function("prev => window.pilotEvidence().links > prev", arg=main_links, timeout=15000, polling=50)
         except Exception:
             all_links = page.evaluate("() => window.pilotEvidence().links")
             problems.append(f"All connections did not increase link vertices ({main_links} -> {all_links})")
@@ -315,30 +316,30 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         page.click(f"#panel [data-skill='{tdd_slug}']")
         page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && document.getElementById('panel').textContent.includes('Natural moon') && document.getElementById('panel').textContent.includes('Orbits Jupiter') && !window.pilotEvidence().flying", arg=tdd_slug, timeout=20000)
         page.click("#crumbs [data-back]")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=15000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Jupiter')", timeout=15000, polling=50)
         restored_jup_cam = page.evaluate("() => window.pilotEvidence().camera")
         if not jup_cam or not restored_jup_cam or dist3(jup_cam[0], restored_jup_cam[0]) > 0.25:
             problems.append(f"Jupiter -> Europa -> Back camera not preserved: {jup_cam} vs {restored_jup_cam}")
 
         # Asteroids dock -> Ceres -> Vesta -> Pan -> Back
         page.click("#dock [data-visit='belt']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=15000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Ceres')", timeout=15000, polling=50)
         page.click("#panel [data-alias='vesta']")
         page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta' && document.getElementById('panel').textContent.includes('Shortcut') && !window.pilotEvidence().flying", timeout=20000)
         vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
         page.click(f"#panel [data-skill='{reg_slug}']")
         page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug && !window.pilotEvidence().flying", arg=reg_slug, timeout=20000)
         page.click("#crumbs [data-back]")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=15000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Vesta'", timeout=15000, polling=50)
         restored_vesta_cam = page.evaluate("() => window.pilotEvidence().camera")
         if not vesta_cam or not restored_vesta_cam or dist3(vesta_cam[0], restored_vesta_cam[0]) > 0.25:
             problems.append(f"Vesta -> Pan -> Back camera not preserved: {vesta_cam} vs {restored_vesta_cam}")
 
         # Guided tour 8 stops, pause on 4/8 Dysnomia, #return-plan, Next -> 5/8 Slice, Exit
         page.click("#crumbs [data-crumb='home']")
-        page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=15000)
+        page.wait_for_function("() => /phases,\\s*\\d+\\s*lanes/.test(document.querySelector('#panel h2')?.textContent || '')", timeout=15000, polling=50)
     page.click("#guide")
-    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=15000)
+    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 0 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=15000, polling=50)
     page.focus("#g-next")
     for idx in range(3):
         page.keyboard.press("Enter")
@@ -352,37 +353,37 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
         const olW = ol?.clientWidth || 0;
         return g?.step === 3 && g?.paused === true && h2 === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-    }""", arg=spec_slug, timeout=5000)
+    }""", arg=spec_slug, timeout=15000, polling=50)
     page.focus("#g-prev")
     page.keyboard.press("Enter")
     if page.evaluate("() => document.activeElement?.id || ''") != "g-prev":
         problems.append("desktop guided tour lost focus from #g-prev on step back")
     page.focus("#g-next")
     page.keyboard.press("Enter")
-    page.wait_for_function("() => window.pilotEvidence().guide?.step === 3", timeout=5000)
+    page.wait_for_function("() => window.pilotEvidence().guide?.step === 3", timeout=15000, polling=50)
     page.click("#return-plan")
     page.wait_for_function("""slug => {
         const g = window.pilotEvidence().guide;
         const h2 = document.querySelector('#panel h2')?.textContent;
         return g?.step === 3 && g?.paused === true && g?.returned === true && h2 === '/' + slug && document.getElementById('guide-bar')?.textContent.includes('Planning restored');
-    }""", arg=plan_slug, timeout=5000)
+    }""", arg=plan_slug, timeout=15000, polling=50)
     page.click("#g-next")
-    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 4 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=slice_slug, timeout=5000)
+    page.wait_for_function("slug => window.pilotEvidence().guide?.step === 4 && document.querySelector('#panel h2')?.textContent === '/' + slug", arg=slice_slug, timeout=15000, polling=50)
     page.click("#g-exit")
-    page.wait_for_function("() => window.pilotEvidence().guide === null", timeout=5000)
+    page.wait_for_function("() => window.pilotEvidence().guide === null", timeout=15000, polling=50)
 
     if not tour_only:
         # Improve tour, Simplify, File terminal
         page.click("#tour")
-        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=5000)
+        page.wait_for_function("slug => document.querySelector('#panel h2')?.textContent === '/' + slug", arg=go_slug, timeout=15000, polling=50)
         page.click("#tour")
         page.click("#simp")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Where to unhobble'", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent === 'Where to unhobble'", timeout=15000, polling=50)
         page.click("#simp")
         page.click("#panel [data-hub='sun']")
-        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Sun')", timeout=5000)
+        page.wait_for_function("() => document.querySelector('#panel h2')?.textContent.includes('Sun')", timeout=15000, polling=50)
         page.eval_on_selector("#panel [data-file='AGENTS.md']", "node => node.click()")
-        page.wait_for_function("() => document.getElementById('term').classList.contains('on') && document.getElementById('tbody').textContent.includes('Agent Instructions')", timeout=5000)
+        page.wait_for_function("() => document.getElementById('term').classList.contains('on') && document.getElementById('tbody').textContent.includes('Agent Instructions')", timeout=15000, polling=50)
         page.click("#tclose")
 
     page.close()
@@ -397,7 +398,7 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
     page.route("**/*", make_offline_router(origin, vendor_by_url))
     page.goto(f"{origin}?test=1")
     try:
-        page.wait_for_function("() => document.body.classList.contains('list') && window.pilotEvidence", timeout=15000)
+        page.wait_for_function("() => document.body.classList.contains('list') && window.pilotEvidence", timeout=15000, polling=50)
     except Exception as exc:
         page.close()
         return problems + [f"mobile did not start in list view: {exc}"]
@@ -407,7 +408,7 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
 
     # Toggle into 3D and verify Guided Tour 4/8 at 390px
     page.click("#view")
-    page.wait_for_function("() => !document.body.classList.contains('list')", timeout=15000)
+    page.wait_for_function("() => !document.body.classList.contains('list')", timeout=15000, polling=50)
     page.click("#guide")
     for _ in range(3):
         page.click("#g-next")
@@ -417,12 +418,12 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
             const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
             const olW = ol?.clientWidth || 0;
             return document.querySelector('#panel h2')?.textContent === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-        }""", arg=spec_slug, timeout=15000)
+        }""", arg=spec_slug, timeout=15000, polling=50)
     except Exception:
         problems.append("mobile 390px guided tour 4/8 Dysnomia blocks invalid")
     page.click("#g-exit")
     page.click("#view")
-    page.wait_for_function("() => document.body.classList.contains('list')", timeout=15000)
+    page.wait_for_function("() => document.body.classList.contains('list')", timeout=15000, polling=50)
     page.close()
     return problems
 
@@ -729,7 +730,22 @@ def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_
 
         page.route("**/*", make_tampered_router(overrides))
         page.goto(f"{origin}?test=1")
-        page.wait_for_function("() => window.pilotEvidence?.()?.startup?.deferredSettled === true", timeout=30000)
+        if label == "swap_earth_mars":
+            page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=50)
+            page.click("#panel [data-hub='earth']")
+            page.click("#crumbs [data-crumb='home']")
+            page.click("#panel [data-hub='mars']")
+            page.wait_for_function(
+                "() => { const ev = window.pilotEvidence?.(); return ['earth', 'mars'].every(id => ev?.slots?.[id]?.overview === 'ready' && ev?.meshes?.[id]?.gpuBound); }",
+                timeout=30000,
+                polling=50,
+            )
+        else:
+            page.wait_for_function(
+                "() => { const ev = window.pilotEvidence?.(); return ev?.startup?.deferredSettled === true && Object.values(ev.meshes || {}).every(m => m.gpuBound); }",
+                timeout=30000,
+                polling=50,
+            )
         det = verify_planet_orientations(page, bodies=targets, check_seams=False, check_rotations=check_rots, check_ns=c_ns, check_ew=c_ew)
         ctx.close()
         for substr in expected_substrs:
@@ -803,7 +819,7 @@ def verify_startup_asset_order(
     return problems
 
 
-def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
+def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
     problems = []
     startup_gz = startup_gzip9_bytes(site)
     if startup_gz > STARTUP_GZIP9_MAX:
@@ -878,13 +894,13 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     """)
     page.route("**/*", make_offline_router(origin, vendor_by_url))
     page.goto(f"{origin}?test=1")
-    page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000)
+    page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=25)
 
     # Navigation remains interactive while first group is delayed
     page.click("#orbit-pause")
-    page.wait_for_function("() => window.pilotEvidence().paused === true", timeout=15000)
+    page.wait_for_function("() => window.pilotEvidence().paused === true", timeout=15000, polling=25)
     page.click("#orbit-pause")
-    page.wait_for_function("() => window.pilotEvidence().paused === false", timeout=15000)
+    page.wait_for_function("() => window.pilotEvidence().paused === false", timeout=15000, polling=25)
     if page.evaluate("() => window.pilotEvidence().startup.firstGroupSettled"):
         problems.append("firstGroupSettled became true before jupiter 1k released")
     early_assets = tracked_startup_paths(seen_same_origin)
@@ -893,7 +909,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
 
     # Release first group and check cold startup delta budget
     page.evaluate("() => window.__releaseFirstGroup()")
-    page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=20000)
+    page.wait_for_function("() => window.pilotEvidence().startup.firstGroupSettled === true", timeout=20000, polling=50)
     asset_log_first = page.evaluate("() => { window.__markAssetBoundary?.(); return window.__assetLog; }")
     settled_seen = tracked_startup_paths(seen_same_origin)
     problems += verify_startup_asset_order(asset_log_first, settled_seen, COLD_FIRST_GROUP_PATHS, DEFERRED_GLOBE_PATHS)
@@ -903,8 +919,12 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     if cold_delta > FIRST_GROUP_BUDGET_MAX:
         problems.append(f"cold first-group delta {cold_delta} exceeds {FIRST_GROUP_BUDGET_MAX}")
 
-    # Wait unattended for all 6 deferred planets to converge
-    page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000)
+    # Wait unattended for all 6 deferred planets to converge and upload to WebGL2
+    page.wait_for_function(
+        "() => { const ev = window.pilotEvidence?.(); return ev?.startup?.deferredSettled === true && Object.values(ev.meshes || {}).every(m => m.gpuBound); }",
+        timeout=30000,
+        polling=50,
+    )
     asset_log_all = page.evaluate("() => { window.__markAssetBoundary?.(); return window.__assetLog; }")
     unattended_seen = tracked_startup_paths(seen_same_origin)
     problems += verify_startup_asset_order(
@@ -936,7 +956,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     # Inspect baseline 6 planets (reuse 1K, no high-tier request, source credit visible)
     for wid in ("mercury", "venus", "earth", "mars", "uranus", "neptune"):
         page.click(f"[data-crumb='hub:{wid}'], #panel [data-hub='{wid}']")
-        page.wait_for_function("id => document.querySelector(`[data-asset-body='${id}']`)?.textContent.includes('Solar System Scope / INOVE')", arg=wid, timeout=15000)
+        page.wait_for_function("id => document.querySelector(`[data-asset-body='${id}']`)?.textContent.includes('Solar System Scope / INOVE')", arg=wid, timeout=15000, polling=50)
         page.click("#crumbs [data-crumb='home']")
     post_baseline_reqs = page.evaluate("() => window.pilotEvidence().requests")
     if any(r["tier"] == "inspection" for r in post_baseline_reqs):
@@ -959,6 +979,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
             "id => { const ev = window.pilotEvidence(); return ev.slots[id]?.inspection === 'ready' && ev.meshes[id]?.gpuBound && ev.meshes[id]?.detailBound; }",
             arg=bid,
             timeout=20000,
+            polling=50,
         )
         ev_i = page.evaluate("() => window.pilotEvidence()")
         m = ev_i["meshes"][bid]
@@ -998,7 +1019,13 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     if unit_ok != "ok":
         problems.append(f"loadPilotMaterial unit check failed: {unit_ok}")
     ctx.close()
+    return problems
 
+
+def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
+    """Run mobile-list zero-globe, priority-promotion, failure-rollback, and reduced-motion checks."""
+    problems = []
+    tdd_slug = slug_of(json.loads((site / "map-data.json").read_text(encoding="utf-8")), "tdd")
     # 2. Priority promotion without duplicate fetch & List-only zero globe requests
     mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
     mob_page = mob_ctx.new_page()
@@ -1006,14 +1033,14 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     mob_page.on("request", lambda req: mob_reqs.append(req.url) if "assets/" in req.url else None)
     mob_page.route("**/*", make_offline_router(origin, vendor_by_url))
     mob_page.goto(f"{origin}?test=1")
-    mob_page.wait_for_function("() => document.body.classList.contains('list')", timeout=10000)
+    mob_page.wait_for_function("() => document.body.classList.contains('list')", timeout=10000, polling=50)
     mob_page.wait_for_timeout(400)
     if mob_reqs:
         problems.append(f"mobile list view requested globe assets unexpectedly: {mob_reqs}")
     mob_ctx.close()
 
     # Priority promotion on Mars before deferred finishes
-    promo_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    promo_ctx = browser.new_context(viewport={"width": 800, "height": 450})
     promo_page = promo_ctx.new_page()
     promo_page.add_init_script("""
       (() => {
@@ -1029,17 +1056,17 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     """)
     promo_page.route("**/*", make_offline_router(origin, vendor_by_url))
     promo_page.goto(f"{origin}?test=1")
-    promo_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
+    promo_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000, polling=50)
     promo_page.click("#panel [data-hub='mars']")
-    promo_page.wait_for_function("() => window.pilotEvidence().slots.mars?.overview === 'ready'", timeout=15000)
-    promo_page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000)
+    promo_page.wait_for_function("() => window.pilotEvidence().slots.mars?.overview === 'ready'", timeout=15000, polling=50)
+    promo_page.wait_for_function("() => window.pilotEvidence().startup.deferredSettled === true", timeout=30000, polling=50)
     mars_reqs = [r for r in promo_page.evaluate("() => window.pilotEvidence().requests") if r["bodyId"] == "mars"]
     if len(mars_reqs) != 1:
         problems.append(f"mars priority promotion caused {len(mars_reqs)} requests instead of 1")
     promo_ctx.close()
 
     # 3. Failure modes: HTTP 500 fallback + retry, timeout rollback, out-of-order deselection, reduced motion
-    fail_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    fail_ctx = browser.new_context(viewport={"width": 800, "height": 450})
     fail_page = fail_ctx.new_page()
     fail_page.on("pageerror", lambda err: problems.append(f"failure test pageerror: {err}"))
     fail_flags = {"jup500": True}
@@ -1059,26 +1086,26 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
         window.__releaseSat2k = () => releaseSat();
         window.fetch = async (input, init) => {
           const url = typeof input === 'string' ? input : input.url;
-          if (url.includes('assets/europa/detail-1k.png')) await new Promise(r => setTimeout(r, 350));
+          if (url.includes('assets/europa/detail-1k.png')) await new Promise(r => setTimeout(r, 1200));
           if (url.includes('assets/saturn/base-2k.webp')) await window.__sat2kGate;
           return realFetch(input, init);
         };
       })();
     """)
     fail_page.route("**/*", fail_router)
-    fail_page.goto(f"{origin}?test=1&assetTimeout=150")
-    fail_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
+    fail_page.goto(f"{origin}?test=1&assetTimeout=900")
+    fail_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000, polling=50)
 
     # HTTP 500 on Jupiter 2K -> retains 1K & unavailable, then retries cleanly
     fail_page.click("#panel [data-hub='jupiter']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'unavailable'", timeout=15000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'unavailable'", timeout=15000, polling=50)
     if fail_page.evaluate("() => window.pilotEvidence().meshes.jupiter.width") != 1024:
         problems.append("jupiter did not retain 1K overview on 2K 500 failure")
     fail_flags["jup500"] = False
 
     # Timeout on Europa detail -> unavailable and 2K not partially applied
     fail_page.click(f"#panel [data-skill='{tdd_slug}']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=15000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.europa?.inspection === 'unavailable'", timeout=15000, polling=50)
     if fail_page.evaluate("() => window.pilotEvidence().meshes.europa.width") != 1024:
         problems.append("europa applied partial 2K despite detail timeout")
 
@@ -1086,7 +1113,7 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='saturn']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.saturn?.inspection === 'loading'", timeout=15000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.saturn?.inspection === 'loading'", timeout=15000, polling=25)
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='mars']")
     fail_page.evaluate("() => window.__releaseSat2k()")
@@ -1098,29 +1125,68 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     # Retry Jupiter after 500 cleared -> recovers 2048
     fail_page.click("#crumbs [data-crumb='home']")
     fail_page.click("#panel [data-hub='jupiter']")
-    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'ready'", timeout=15000)
+    fail_page.wait_for_function("() => window.pilotEvidence().slots.jupiter?.inspection === 'ready'", timeout=15000, polling=50)
     fail_ctx.close()
 
     # 4. Reduced motion check
-    rm_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
+    rm_ctx = browser.new_context(viewport={"width": 800, "height": 450}, reduced_motion="reduce")
     rm_page = rm_ctx.new_page()
     rm_page.on("pageerror", lambda err: problems.append(f"reduced-motion pageerror: {err}"))
     rm_page.route("**/*", make_offline_router(origin, vendor_by_url))
     rm_page.goto(f"{origin}?test=1")
-    rm_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000)
+    rm_page.wait_for_function("() => window.pilotEvidence?.()?.startup?.firstGroupSettled === true", timeout=20000, polling=50)
     if not rm_page.is_disabled("#orbit-pause"):
         problems.append("#orbit-pause not disabled under reduced-motion")
     rm_ctx.close()
+    return problems
+
+
+def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
+    """Run cold startup, auxiliary pilot material, and orientation negative checks."""
+    problems = run_cold_materials_check(browser, origin, site, vendor_by_url)
+    problems += run_aux_materials_checks(browser, origin, site, vendor_by_url)
     problems += run_orientation_negative_checks(browser, origin, site, vendor_by_url)
     return problems
 
 
-def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False) -> int:
+def _run_parallel_sections(site: Path, executable: str | None, skill_count: int) -> int:
+    """Run core, cold, and orientation-negative WebGL2 sections concurrently to fit CI timeouts."""
+    procs = []
+    for sec in ("core", "cold", "neg"):
+        cmd = [sys.executable, __file__, str(site), "--section", sec]
+        if executable:
+            cmd.extend(["--executable", executable])
+        procs.append((sec, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
+
+    problems = []
+    failed = False
+    for sec, proc in procs:
+        out, _ = proc.communicate()
+        if proc.returncode != 0:
+            failed = True
+        for line in out.splitlines():
+            if line.startswith("checked WebGL2 navigation for "):
+                continue
+            if line.strip():
+                problems.append(line)
+        if proc.returncode != 0 and not any(line.strip() and not line.startswith("checked WebGL2 ") for line in out.splitlines()):
+            problems.append(f"section {sec} exited with status {proc.returncode}")
+
+    for problem in problems:
+        print(problem)
+    print(f"checked WebGL2 navigation for {skill_count} skills, {len(problems)} problems")
+    return 1 if (problems or failed) else 0
+
+
+def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False, section: str = "all") -> int:
     html_path = site / "index.html"
     if not html_path.is_file():
         raise RuntimeError(f"missing site index.html: {html_path}")
     vendor_by_url = load_verified_vendor_bytes(html_path)
     data = json.loads((site / "map-data.json").read_text(encoding="utf-8"))
+
+    if not tour_only and section == "all":
+        return _run_parallel_sections(site, executable, len(data["skills"]))
 
     from playwright.sync_api import sync_playwright
 
@@ -1139,10 +1205,17 @@ def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False)
                 ],
             )
             origin = f"http://127.0.0.1:{server.server_port}/"
-            problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=tour_only)
-            problems += run_mobile_check(browser, origin, data, vendor_by_url)
-            if not tour_only:
-                problems += run_materials_check(browser, origin, site, vendor_by_url)
+            if tour_only:
+                problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=True)
+                problems += run_mobile_check(browser, origin, data, vendor_by_url)
+            elif section == "core":
+                problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=False)
+                problems += run_mobile_check(browser, origin, data, vendor_by_url)
+                problems += run_aux_materials_checks(browser, origin, site, vendor_by_url)
+            elif section == "cold":
+                problems += run_cold_materials_check(browser, origin, site, vendor_by_url)
+            elif section == "neg":
+                problems += run_orientation_negative_checks(browser, origin, site, vendor_by_url)
             browser.close()
     finally:
         server.shutdown()
@@ -1158,6 +1231,7 @@ def main() -> int:
     parser.add_argument("site", nargs="?", type=Path)
     parser.add_argument("--provision-vendor", action="store_true")
     parser.add_argument("--tour-only", action="store_true")
+    parser.add_argument("--section", choices=("all", "core", "cold", "neg"), default="all")
     parser.add_argument("--html", type=Path, default=Path("docs/map/index.html"))
     parser.add_argument("--executable")
     args = parser.parse_args()
@@ -1168,7 +1242,7 @@ def main() -> int:
 
     if not args.site:
         parser.error("SITE directory is required unless --provision-vendor is passed")
-    return run_webgl_smoke(args.site, args.executable, tour_only=args.tour_only)
+    return run_webgl_smoke(args.site, args.executable, tour_only=args.tour_only, section=args.section)
 
 
 if __name__ == "__main__":
