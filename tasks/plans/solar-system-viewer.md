@@ -1,6 +1,6 @@
 ## Plan: Jplugin Star Map Solar System Viewer
 > Spec: specs/solar-system-viewer.md
-- [ ] Jplugin Star Map Solar System Viewer <!-- task-id: plan.specs-solar-system-viewer-md --> ([#702](https://github.com/Joaovsales/jplugin-agentic-development/issues/702))
+- [x] Jplugin Star Map Solar System Viewer <!-- task-id: plan.specs-solar-system-viewer-md --> ([#702](https://github.com/Joaovsales/jplugin-agentic-development/issues/702))
 
 ### Slice 1/7 — Public release media
 - [x] Public release media — Acquire and credit all eight planet maps and the advanced pilot media, then validate the committed derivatives offline.
