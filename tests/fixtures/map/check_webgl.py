@@ -17,6 +17,7 @@ Guided Tour 4/8 Dysnomia layout, Improve Tour, Simplify, and mobile 390px List.
 """
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import gzip
 import hashlib
@@ -203,6 +204,7 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
     slice_slug = slug_of(data, "slice")
     go_slug = slug_of(data, "go")
     page = browser.new_page(viewport={"width": 1280, "height": 720})
+    page.set_default_timeout(45000)
     page.on("pageerror", lambda err: problems.append(f"desktop pageerror: {err}"))
     page.route("**/*", make_offline_router(origin, vendor_by_url))
     page.goto(f"{origin}?test=1")
@@ -897,11 +899,18 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
     page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=25)
 
     # Navigation remains interactive while first group is delayed
-    page.click("#orbit-pause")
-    page.wait_for_function("() => window.pilotEvidence().paused === true", timeout=15000, polling=25)
-    page.click("#orbit-pause")
-    page.wait_for_function("() => window.pilotEvidence().paused === false", timeout=15000, polling=25)
-    if page.evaluate("() => window.pilotEvidence().startup.firstGroupSettled"):
+    nav_state = page.evaluate("""() => {
+      const btn = document.getElementById('orbit-pause');
+      if (!btn || btn.disabled) return { ok: false };
+      btn.click();
+      const p1 = window.pilotEvidence().paused;
+      btn.click();
+      const p2 = window.pilotEvidence().paused;
+      return { ok: true, p1, p2, settled: !!window.pilotEvidence().startup.firstGroupSettled };
+    }""")
+    if not (nav_state.get("ok") and nav_state.get("p1") is True and nav_state.get("p2") is False):
+        problems.append(f"#orbit-pause did not toggle cleanly before first group settled: {nav_state}")
+    if nav_state.get("settled"):
         problems.append("firstGroupSettled became true before jupiter 1k released")
     early_assets = tracked_startup_paths(seen_same_origin)
     if not early_assets.issubset(COLD_FIRST_GROUP_PATHS):
@@ -1042,6 +1051,7 @@ def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: di
     # Priority promotion on Mars before deferred finishes
     promo_ctx = browser.new_context(viewport={"width": 800, "height": 450})
     promo_page = promo_ctx.new_page()
+    promo_page.set_default_timeout(45000)
     promo_page.add_init_script("""
       (() => {
         const realFetch = window.fetch.bind(window);
@@ -1068,6 +1078,7 @@ def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: di
     # 3. Failure modes: HTTP 500 fallback + retry, timeout rollback, out-of-order deselection, reduced motion
     fail_ctx = browser.new_context(viewport={"width": 800, "height": 450})
     fail_page = fail_ctx.new_page()
+    fail_page.set_default_timeout(45000)
     fail_page.on("pageerror", lambda err: problems.append(f"failure test pageerror: {err}"))
     fail_flags = {"jup500": True}
 
@@ -1150,27 +1161,24 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
 
 
 def _run_parallel_sections(site: Path, executable: str | None, skill_count: int) -> int:
-    """Run core, cold, and orientation-negative WebGL2 sections concurrently to fit CI timeouts."""
-    procs = []
-    for sec in ("core", "cold", "neg"):
+    """Run cold, core, and orientation-negative WebGL2 sections with max 2 workers to fit CI timeouts without CPU starvation."""
+    def run_sec(sec: str) -> tuple[str, int, str]:
         cmd = [sys.executable, __file__, str(site), "--section", sec]
         if executable:
             cmd.extend(["--executable", executable])
-        procs.append((sec, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return sec, res.returncode, res.stdout
 
     problems = []
     failed = False
-    for sec, proc in procs:
-        out, _ = proc.communicate()
-        if proc.returncode != 0:
-            failed = True
-        for line in out.splitlines():
-            if line.startswith("checked WebGL2 navigation for "):
-                continue
-            if line.strip():
-                problems.append(line)
-        if proc.returncode != 0 and not any(line.strip() and not line.startswith("checked WebGL2 ") for line in out.splitlines()):
-            problems.append(f"section {sec} exited with status {proc.returncode}")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for sec, rc, out in pool.map(run_sec, ("cold", "core", "neg")):
+            if rc != 0:
+                failed = True
+            sec_lines = [ln for ln in out.splitlines() if ln.strip() and not ln.startswith("checked WebGL2 navigation for ")]
+            problems.extend(sec_lines)
+            if rc != 0 and not sec_lines:
+                problems.append(f"section {sec} exited with status {rc}")
 
     for problem in problems:
         print(problem)
