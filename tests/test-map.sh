@@ -206,7 +206,15 @@ if [ -z "${STAR_MAP_VENDOR_DIR:-}" ] || [ ! -d "${STAR_MAP_VENDOR_DIR:-}" ]; the
   finish
   exit $?
 fi
-run "$PY" "$FIX/check_webgl.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
+# Stream long-running WebGL diagnostics in real time so external test timeouts preserve already-emitted failures.
+run_live() {
+  local log="$TMP/webgl-live.log"
+  "$@" </dev/null 2>&1 | tee "$log"
+  status="${PIPESTATUS[0]}"
+  output="$(cat "$log")"
+}
+
+run_live "$PY" "$FIX/check_webgl.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "webgl: symbolic navigation smoke passes"
 assert_contains "$output" " 0 problems" "webgl: WebGL2 navigation checked"
 
@@ -240,7 +248,7 @@ assert_exit 0 "renamed spec-audit passes validate-transition"
 run "$PY" "$FIX/check_page.py" "$TMP/renamed-site" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "list & guided tour pass after renaming spec-review to spec-audit"
 assert_contains "$output" " 0 problems" "renamed spec-audit list & tour checked"
-run "$PY" "$FIX/check_webgl.py" --tour-only "$TMP/renamed-site" ${BROWSER[@]+"${BROWSER[@]}"}
+run_live "$PY" "$FIX/check_webgl.py" --tour-only "$TMP/renamed-site" ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "webgl: desktop/mobile guided tour & Dysnomia card pass after renaming spec-review"
 assert_contains "$output" " 0 problems" "webgl: renamed spec-audit tour checked"
 

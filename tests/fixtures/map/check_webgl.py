@@ -1202,13 +1202,27 @@ def available_cpu_count() -> int:
 
 def _run_parallel_sections(site: Path, executable: str | None, skill_count: int) -> int:
     """Run core, cold, and orientation-negative sections across 2 workers when >= 4 CPUs are available."""
-    def run_sec(sec: str) -> tuple[str, int, str, float]:
+    out_lock = threading.Lock()
+
+    def run_sec(sec: str) -> tuple[str, int, list[str], float]:
         t0 = time.monotonic()
         cmd = [sys.executable, __file__, str(site), "--section", sec]
         if executable:
             cmd.extend(["--executable", executable])
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        return sec, res.returncode, res.stdout, time.monotonic() - t0
+        lines: list[str] = []
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1) as proc:
+            assert proc.stdout is not None
+            for raw_line in proc.stdout:
+                ln = raw_line.rstrip("\r\n")
+                if not ln.strip() or ln.startswith("checked WebGL2 navigation for "):
+                    continue
+                lines.append(ln)
+                # Forward section status and failure lines as children flush them so timeouts preserve partial failures.
+                if ln.startswith("[webgl section ") or ln.startswith("  ["):
+                    with out_lock:
+                        print(ln, flush=True)
+            rc = proc.wait()
+        return sec, rc, lines, time.monotonic() - t0
 
     problems = []
     failed = False
@@ -1217,27 +1231,25 @@ def _run_parallel_sections(site: Path, executable: str | None, skill_count: int)
         for fut in as_completed(futures):
             sec = futures[fut]
             try:
-                sec, rc, out, dt = fut.result()
+                sec, rc, lines, dt = fut.result()
             except Exception as exc:
                 failed = True
                 msg = f"section {sec} raised {type(exc).__name__}: {exc}"
                 problems.append(msg)
-                print(f"[webgl section {sec}] EXCEPTION: {msg}", flush=True)
+                with out_lock:
+                    print(f"[webgl section {sec}] EXCEPTION: {msg}", flush=True)
                 continue
-            sec_lines = [
-                ln for ln in out.splitlines()
-                if ln.strip() and not ln.startswith("checked WebGL2 navigation for ") and not ln.startswith("[webgl section ")
-            ]
+            detail_lines = [ln for ln in lines if not ln.startswith("[webgl section ") and not ln.startswith("  [")]
+            prefixed_fails = [ln.strip() for ln in lines if ln.startswith("  [")]
             if rc != 0:
                 failed = True
-                if not sec_lines:
-                    sec_lines = [f"section {sec} exited with status {rc}"]
-                problems.extend(sec_lines)
-                print(f"[webgl section {sec}] FAIL (rc={rc}, {dt:.1f}s)", flush=True)
-                for ln in sec_lines:
-                    print(f"  [{sec}] {ln}", flush=True)
+                sec_probs = detail_lines or prefixed_fails or [f"section {sec} exited with status {rc}"]
+                problems.extend(sec_probs)
+                with out_lock:
+                    print(f"[webgl section {sec}] FAIL (rc={rc}, {dt:.1f}s)", flush=True)
             else:
-                print(f"[webgl section {sec}] ok ({dt:.1f}s)", flush=True)
+                with out_lock:
+                    print(f"[webgl section {sec}] ok ({dt:.1f}s)", flush=True)
 
     for problem in problems:
         print(problem)
