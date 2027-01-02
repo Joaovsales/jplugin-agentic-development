@@ -79,6 +79,9 @@ jobs:
           nproc
       - name: Run test suite
         env:
+          # Cap concurrent test files on Windows 4-vCPU runners so WebGL2 suites do
+          # not starve Playwright stability/waits alongside heavy Git Bash spawns.
+          TEST_JOBS: "2"
           REQUIRE_BROWSER: "1"
           # The runner has a Docker daemon (Windows containers), and run.sh
           # moves a Git Bash run into a Linux container when one answers.
