@@ -667,6 +667,9 @@ for s in steps:
   cp -R "$REPO_ROOT/.agents/skills/." "$WF_ORIGIN/.agents/skills/"
   cp "$REPO_ROOT/.claude-plugin/plugin.json" "$WF_ORIGIN/.claude-plugin/plugin.json"
   cp "$REPO_ROOT/scripts/build-map.py" "$WF_ORIGIN/scripts/build-map.py"
+  for mod in map_assets.py map_inventory.py; do
+    [ -f "$REPO_ROOT/scripts/$mod" ] && cp "$REPO_ROOT/scripts/$mod" "$WF_ORIGIN/scripts/$mod"
+  done
   printf '# Agent\n' > "$WF_ORIGIN/AGENTS.md"
   git -C "$WF_ORIGIN" checkout -qb base-branch
   git -C "$WF_ORIGIN" add -A && git -C "$WF_ORIGIN" commit -qm base

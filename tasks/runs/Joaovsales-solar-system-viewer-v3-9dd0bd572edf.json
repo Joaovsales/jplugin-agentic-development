@@ -1,0 +1,82 @@
+{
+  "base_sha": "9dd0bd572edf7dfcb18864e4fc26bb7241fe2330",
+  "branch": "Joaovsales/solar-system-viewer-v3",
+  "decisions": [
+    "changes_requested"
+  ],
+  "human_result": "changes_requested",
+  "models": {
+    "builder": "gemini-4-hydrogen",
+    "planner": "codex-gpt-6.2-sol",
+    "reviewer": "codex-gpt-6.2-sol"
+  },
+  "parent_run_id": null,
+  "pr": 704,
+  "recorded_at": "2027-01-01T21:16:20Z",
+  "run_id": "Joaovsales-solar-system-viewer-v3-9dd0bd572edf",
+  "schema": "run-ledger/1",
+  "sessions": [
+    {
+      "id": "8689daeb-99b9-4825-86e2-e60e8a64a082"
+    }
+  ],
+  "slices": [
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "1",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "2",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "3",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "4",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "5",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "6",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    },
+    {
+      "agent_result": "True",
+      "attempts": 1,
+      "id": "7",
+      "label": "SUCCEEDED",
+      "slice_result": "True",
+      "verification_result": "True"
+    }
+  ],
+  "spec": "specs/solar-system-viewer.md"
+}

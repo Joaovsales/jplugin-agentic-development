@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "worlds": {
+    "sun": {
+      "name": "Sun",
+      "kind": "star",
+      "group": "core",
+      "orbit": null,
+      "rationale": "The Sun holds the system together. Shared rules, hooks and stores provide the common center.",
+      "source_url": "https://science.nasa.gov/sun/"
+    },
+    "mercury": {
+      "name": "Mercury",
+      "kind": "planet",
+      "group": "ideation",
+      "orbit": "mercury",
+      "rationale": "The fastest orbit makes the entry and routing role memorable.",
+      "source_url": "https://science.nasa.gov/mercury/"
+    },
+    "venus": {
+      "name": "Venus",
+      "kind": "planet",
+      "group": "ideation",
+      "orbit": "venus",
+      "rationale": "Dense clouds conceal the ground, as early questions uncover constraints behind a request.",
+      "source_url": "https://science.nasa.gov/venus/"
+    },
+    "earth": {
+      "name": "Earth",
+      "kind": "planet",
+      "group": "plan",
+      "orbit": "earth",
+      "rationale": "Earth is the familiar reference world from which coordinates and mission plans start. The spec gives work its reference.",
+      "source_url": "https://science.nasa.gov/earth/"
+    },
+    "mars": {
+      "name": "Mars",
+      "kind": "planet",
+      "group": "plan",
+      "orbit": "mars",
+      "rationale": "Rover traverses turn a broad mission into reachable sites and waypoints. A build plan divides a spec into reachable slices.",
+      "source_url": "https://science.nasa.gov/mars/"
+    },
+    "ceres": {
+      "name": "Ceres",
+      "kind": "asteroid",
+      "group": "routines",
+      "orbit": "belt",
+      "rationale": "A band of many small bodies between rocky worlds and giants represents a collection of maintenance jobs. Ceres is its largest member and hosts the Routines panel.",
+      "source_url": "https://science.nasa.gov/dwarf-planets/ceres/"
+    },
+    "jupiter": {
+      "name": "Jupiter",
+      "kind": "planet",
+      "group": "build",
+      "orbit": "jupiter",
+      "rationale": "The largest planet and its varied moon system represent the main implementation effort and its supporting checks.",
+      "source_url": "https://science.nasa.gov/jupiter/"
+    },
+    "saturn": {
+      "name": "Saturn",
+      "kind": "planet",
+      "group": "gate",
+      "orbit": "saturn",
+      "rationale": "Visible ring bands and gaps evoke ordered, distinguishable checks before delivery.",
+      "source_url": "https://science.nasa.gov/saturn/"
+    },
+    "uranus": {
+      "name": "Uranus",
+      "kind": "planet",
+      "group": "wrap",
+      "orbit": "uranus",
+      "rationale": "Its sideways orientation cues the handoff from local work to a published result.",
+      "source_url": "https://science.nasa.gov/uranus/"
+    },
+    "neptune": {
+      "name": "Neptune",
+      "kind": "planet",
+      "group": "wrap",
+      "orbit": "neptune",
+      "rationale": "The last major planet cues work after shipment. Its weather provides a reminder that the outer system remains active.",
+      "source_url": "https://science.nasa.gov/neptune/"
+    },
+    "pluto": {
+      "name": "Pluto",
+      "kind": "dwarf_planet",
+      "group": "investigate",
+      "orbit": "auxiliary",
+      "rationale": "New Horizons' flyby revealed unexpected features at a distant destination, like investigation outside the delivery route.",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/"
+    },
+    "haumea": {
+      "name": "Haumea",
+      "kind": "dwarf_planet",
+      "group": "toolkit",
+      "orbit": "auxiliary",
+      "rationale": "Its elongated shape, fast spin, and ring make it a distinctive auxiliary system for tools used across phases.",
+      "source_url": "https://science.nasa.gov/dwarf-planets/haumea/"
+    }
+  },
+  "orbits": {
+    "mercury": {
+      "name": "Mercury track",
+      "kind": "phase",
+      "phase": "ideation",
+      "rationale": "Innermost orbit for entry and routing."
+    },
+    "venus": {
+      "name": "Venus track",
+      "kind": "phase",
+      "phase": "ideation",
+      "rationale": "Cloud-veiled discovery orbit for resolving design questions."
+    },
+    "earth": {
+      "name": "Earth track",
+      "kind": "phase",
+      "phase": "plan",
+      "rationale": "Reference coordinate orbit for specs and independent review."
+    },
+    "mars": {
+      "name": "Mars track",
+      "kind": "phase",
+      "phase": "plan",
+      "rationale": "Waypoint orbit for slicing and visual plan review."
+    },
+    "belt": {
+      "name": "Main Asteroid Belt",
+      "kind": "belt",
+      "phase": null,
+      "rationale": "Band of maintenance routines and registry wayfinding between rocky and giant orbits."
+    },
+    "jupiter": {
+      "name": "Jupiter track",
+      "kind": "phase",
+      "phase": "build",
+      "rationale": "Main implementation orbit for building slices and TDD."
+    },
+    "saturn": {
+      "name": "Saturn track",
+      "kind": "phase",
+      "phase": "gate",
+      "rationale": "Ringed quality gate orbit for multi-lens review and verification."
+    },
+    "uranus": {
+      "name": "Uranus track",
+      "kind": "phase",
+      "phase": "wrap",
+      "rationale": "Delivery orbit for wrap-up, push and deployment verification."
+    },
+    "neptune": {
+      "name": "Neptune track",
+      "kind": "phase",
+      "phase": "wrap",
+      "rationale": "Post-shipment orbit for learning and memory maintenance."
+    },
+    "auxiliary": {
+      "name": "Auxiliary outer track",
+      "kind": "auxiliary",
+      "phase": null,
+      "rationale": "Outer dwarf-world track for investigation and shared toolkit skills."
+    }
+  },
+  "aliases": {
+    "vesta": {
+      "name": "Vesta",
+      "kind": "shortcut",
+      "host": "ceres",
+      "target": "task-registry",
+      "rationale": "A prominent, differentiated belt body gives triage a stable landmark. It opens the single Core-owned /task-registry moon and acts as a navigation alias.",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/4-vesta/"
+    }
+  }
+}

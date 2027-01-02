@@ -1,0 +1,522 @@
+{
+  "schema_version": 1,
+  "assets": {
+    "mercury-base-1k": {
+      "path": "mercury/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_mercury.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Mission-derived mosaic with estimated or filled gaps",
+      "coverage_note": "Equirectangular mission-derived surface mosaic by Solar System Scope with estimated or filled gaps and tuned display colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "venus-base-1k": {
+      "path": "venus/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud-top reconstruction",
+      "coverage_note": "Equirectangular representative cloud-top reconstruction by Solar System Scope with estimated atmospheric detail and tuned colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "earth-base-1k": {
+      "path": "earth/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Blue Marble and geodata daylight composite",
+      "coverage_note": "Equirectangular Blue Marble and geodata daylight composite by Solar System Scope with tuned colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "mars-base-1k": {
+      "path": "mars/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_mars.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Mission-derived surface composite",
+      "coverage_note": "Equirectangular mission-derived surface composite by Solar System Scope with estimated fill and tuned display colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "uranus-base-1k": {
+      "path": "uranus/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud reconstruction",
+      "coverage_note": "Equirectangular representative cloud reconstruction by Solar System Scope with estimated banding and tuned colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "neptune-base-1k": {
+      "path": "neptune/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative atmospheric reconstruction",
+      "coverage_note": "Equirectangular representative atmospheric reconstruction by Solar System Scope with estimated cloud features and tuned colors.",
+      "transformations": [
+        "Downsampled source 2048x1024 equirectangular map to 1024x512 via Lanczos",
+        "Encoded to sRGB WebP without embedded metadata under 40 KiB cap"
+      ]
+    },
+    "jupiter-base-1k": {
+      "path": "jupiter/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 92160,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud-top color map",
+      "coverage_note": "Equirectangular representative cloud-top map by Solar System Scope with estimated polar/gap fill and tuned colors; not a mission photograph.",
+      "transformations": [
+        "Prepared 1024x512 equirectangular sRGB WebP derivative under 90 KiB cap without embedded metadata"
+      ]
+    },
+    "jupiter-base-2k": {
+      "path": "jupiter/base-2k.webp",
+      "width": 2048,
+      "height": 1024,
+      "channels": "RGB",
+      "max_bytes": 225280,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud-top color map",
+      "coverage_note": "Equirectangular representative cloud-top map by Solar System Scope with estimated polar/gap fill and tuned colors; not a mission photograph.",
+      "transformations": [
+        "Prepared 2048x1024 equirectangular sRGB WebP derivative under 220 KiB cap without embedded metadata"
+      ]
+    },
+    "jupiter-detail-1k": {
+      "path": "jupiter/detail-1k.png",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 81920,
+      "color_space": "linear",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_jupiter.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE (source); Jplugin (derived cloud contrast and roughness masks)",
+      "transformations": [
+        "Derived 1024x512 linear RGB mask: R=cloud contrast, G=roughness, B=neutral 128",
+        "Optimized PNG under 80 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-base-1k": {
+      "path": "saturn/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 92160,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud-top color map",
+      "coverage_note": "Equirectangular representative cloud-top map by Solar System Scope with estimated polar/gap fill and tuned colors; not a mission photograph.",
+      "transformations": [
+        "Prepared 1024x512 equirectangular sRGB WebP derivative under 90 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-base-2k": {
+      "path": "saturn/base-2k.webp",
+      "width": 2048,
+      "height": 1024,
+      "channels": "RGB",
+      "max_bytes": 215040,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "depiction": "Representative cloud-top color map",
+      "coverage_note": "Equirectangular representative cloud-top map by Solar System Scope with estimated polar/gap fill and tuned colors; not a mission photograph.",
+      "transformations": [
+        "Prepared 2048x1024 equirectangular sRGB WebP derivative under 210 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-detail-1k": {
+      "path": "saturn/detail-1k.png",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 81920,
+      "color_space": "linear",
+      "projection": "equirectangular",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_saturn.jpg",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE (source); Jplugin (derived cloud contrast and roughness masks)",
+      "transformations": [
+        "Derived 1024x512 linear RGB mask: R=cloud contrast, G=roughness, B=neutral 128",
+        "Optimized PNG under 80 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-rings": {
+      "path": "saturn/rings.png",
+      "width": 2048,
+      "height": 16,
+      "channels": "RGBA",
+      "max_bytes": 22528,
+      "color_space": "srgb",
+      "projection": "radial",
+      "source_url": "https://www.solarsystemscope.com/textures/download/2k_saturn_ring_alpha.png",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Solar System Scope / INOVE",
+      "transformations": [
+        "Reduced 2048x125 RGBA ring strip to 2048x16 radial profile preserving RGB color and alpha gaps",
+        "Optimized PNG under 22 KiB cap without embedded metadata"
+      ]
+    },
+    "europa-base-1k": {
+      "path": "europa/base-1k.webp",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 92160,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Europa/Voyager-Galileo/Europa_Voyager_GalileoSSI_global_mosaic_500m",
+      "license": "U.S. Government Public Domain",
+      "license_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "credit": "USGS Astrogeology Science Center / NASA / JPL-Caltech",
+      "depiction": "Display-toned Galileo SSI/Voyager global mosaic",
+      "coverage_note": "Observed Galileo SSI and Voyager mosaic preserved north of the ~83 deg S no-data boundary; south-pole cap (~83-90 deg S) feathered with synthetic display-only fill.",
+      "transformations": [
+        "Downsampled USGS 500 m Simple Cylindrical mosaic via Lanczos and applied warm icy display toning",
+        "Preserved observed surface north of ~83 deg S and feathered synthetic south-pole fill",
+        "Encoded 1024x512 sRGB WebP under 90 KiB cap without embedded metadata"
+      ]
+    },
+    "europa-base-2k": {
+      "path": "europa/base-2k.webp",
+      "width": 2048,
+      "height": 1024,
+      "channels": "RGB",
+      "max_bytes": 215040,
+      "color_space": "srgb",
+      "projection": "equirectangular",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Europa/Voyager-Galileo/Europa_Voyager_GalileoSSI_global_mosaic_500m",
+      "license": "U.S. Government Public Domain",
+      "license_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "credit": "USGS Astrogeology Science Center / NASA / JPL-Caltech",
+      "depiction": "Display-toned Galileo SSI/Voyager global mosaic",
+      "coverage_note": "Observed Galileo SSI and Voyager mosaic preserved north of the ~83 deg S no-data boundary; south-pole cap (~83-90 deg S) feathered with synthetic display-only fill.",
+      "transformations": [
+        "Downsampled USGS 500 m Simple Cylindrical mosaic via Lanczos and applied warm icy display toning",
+        "Preserved observed surface north of ~83 deg S and feathered synthetic south-pole fill",
+        "Encoded 2048x1024 sRGB WebP under 210 KiB cap without embedded metadata"
+      ]
+    },
+    "europa-detail-1k": {
+      "path": "europa/detail-1k.png",
+      "width": 1024,
+      "height": 512,
+      "channels": "RGB",
+      "max_bytes": 97280,
+      "color_space": "linear",
+      "projection": "equirectangular",
+      "source_url": "https://astrogeology.usgs.gov/search/map/Europa/Voyager-Galileo/Europa_Voyager_GalileoSSI_global_mosaic_500m",
+      "license": "U.S. Government Public Domain (source); Jplugin processing",
+      "license_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "credit": "USGS Astrogeology Science Center / NASA / JPL-Caltech (source); Jplugin (derived visual relief and roughness)",
+      "transformations": [
+        "Derived 1024x512 linear RGB mask from USGS mosaic: R=neutral 128, G=roughness, B=visual relief (no measured elevation claim)",
+        "Optimized PNG under 95 KiB cap without embedded metadata"
+      ]
+    },
+    "jupiter-juno-io-preview": {
+      "path": "jupiter/juno-io-640.webp",
+      "width": 640,
+      "height": 362,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://commons.wikimedia.org/wiki/File:PIA25726-Jupiter%2BMoonIo-Juno-20230731.jpg",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "credit": "NASA/JPL-Caltech/SwRI/MSSS, processing by Alain Mir\u00f3n Vel\u00e1zquez",
+      "transformations": [
+        "Aspect-preserved resize to 640x362 sRGB WebP under 40 KiB cap without embedded metadata"
+      ]
+    },
+    "jupiter-juno-io-inspection": {
+      "path": "jupiter/juno-io-3072.webp",
+      "width": 3072,
+      "height": 1740,
+      "channels": "RGB",
+      "max_bytes": 337920,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://commons.wikimedia.org/wiki/File:PIA25726-Jupiter%2BMoonIo-Juno-20230731.jpg",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "credit": "NASA/JPL-Caltech/SwRI/MSSS, processing by Alain Mir\u00f3n Vel\u00e1zquez",
+      "transformations": [
+        "Aspect-preserved resize to 3072x1740 sRGB WebP under 330 KiB cap without embedded metadata"
+      ]
+    },
+    "europa-galileo-preview": {
+      "path": "europa/galileo-640.webp",
+      "width": 640,
+      "height": 473,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/europas-stunning-surface/",
+      "license": "NASA/JPL Image Use Policy",
+      "license_url": "https://www.jpl.nasa.gov/jpl-image-use-policy/",
+      "credit": "NASA/JPL-Caltech/SETI Institute",
+      "transformations": [
+        "Aspect-preserved resize to 640x473 sRGB WebP under 40 KiB cap without embedded metadata"
+      ]
+    },
+    "europa-galileo-inspection": {
+      "path": "europa/galileo-2300.webp",
+      "width": 2300,
+      "height": 1700,
+      "channels": "RGB",
+      "max_bytes": 307200,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/europas-stunning-surface/",
+      "license": "NASA/JPL Image Use Policy",
+      "license_url": "https://www.jpl.nasa.gov/jpl-image-use-policy/",
+      "credit": "NASA/JPL-Caltech/SETI Institute",
+      "transformations": [
+        "Aspect-preserved resize to 2300x1700 sRGB WebP under 300 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-cassini-preview": {
+      "path": "saturn/cassini-640.webp",
+      "width": 640,
+      "height": 327,
+      "channels": "RGB",
+      "max_bytes": 51200,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://science.nasa.gov/svs/true-saturn/",
+      "license": "NASA/JPL Image Use Policy",
+      "license_url": "https://www.jpl.nasa.gov/jpl-image-use-policy/",
+      "credit": "NASA/JPL/Space Science Institute",
+      "transformations": [
+        "Aspect-preserved resize to 640x327 sRGB WebP under 50 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-cassini-inspection": {
+      "path": "saturn/cassini-4096.webp",
+      "width": 4096,
+      "height": 2094,
+      "channels": "RGB",
+      "max_bytes": 491520,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://science.nasa.gov/svs/true-saturn/",
+      "license": "NASA/JPL Image Use Policy",
+      "license_url": "https://www.jpl.nasa.gov/jpl-image-use-policy/",
+      "credit": "NASA/JPL/Space Science Institute",
+      "transformations": [
+        "Aspect-preserved resize to 4096x2094 sRGB WebP under 480 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-webb-preview": {
+      "path": "saturn/webb-640.webp",
+      "width": 640,
+      "height": 360,
+      "channels": "RGB",
+      "max_bytes": 40960,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://esawebb.org/images/saturn1/",
+      "license": "CC BY 4.0",
+      "license_url": "https://esawebb.org/copyright/",
+      "credit": "NASA, ESA, CSA, STScI, M. Tiscareno (SETI Institute), M. Hedman (University of Idaho), M. El Moutamid (Cornell University), M. Showalter (SETI Institute), L. Fletcher (University of Leicester), H. Hammel (AURA), J. DePasquale (STScI)",
+      "transformations": [
+        "Aspect-preserved resize to 640x360 sRGB WebP under 40 KiB cap without embedded metadata"
+      ]
+    },
+    "saturn-webb-inspection": {
+      "path": "saturn/webb-2560.webp",
+      "width": 2560,
+      "height": 1439,
+      "channels": "RGB",
+      "max_bytes": 307200,
+      "color_space": "srgb",
+      "projection": "photo",
+      "source_url": "https://esawebb.org/images/saturn1/",
+      "license": "CC BY 4.0",
+      "license_url": "https://esawebb.org/copyright/",
+      "credit": "NASA, ESA, CSA, STScI, M. Tiscareno (SETI Institute), M. Hedman (University of Idaho), M. El Moutamid (Cornell University), M. Showalter (SETI Institute), L. Fletcher (University of Leicester), H. Hammel (AURA), J. DePasquale (STScI)",
+      "transformations": [
+        "Aspect-preserved resize to 2560x1439 sRGB WebP under 300 KiB cap without embedded metadata"
+      ]
+    }
+  },
+  "bodies": {
+    "mercury": {
+      "profile": "standard_globe",
+      "overview": "mercury-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "venus": {
+      "profile": "standard_globe",
+      "overview": "venus-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "earth": {
+      "profile": "standard_globe",
+      "overview": "earth-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "mars": {
+      "profile": "standard_globe",
+      "overview": "mars-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "uranus": {
+      "profile": "standard_globe",
+      "overview": "uranus-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "neptune": {
+      "profile": "standard_globe",
+      "overview": "neptune-base-1k",
+      "inspection": null,
+      "ring": null
+    },
+    "jupiter": {
+      "profile": "gas_giant",
+      "overview": "jupiter-base-1k",
+      "inspection": {
+        "color": "jupiter-base-2k",
+        "detail": "jupiter-detail-1k"
+      },
+      "ring": null
+    },
+    "europa": {
+      "profile": "icy_rock",
+      "overview": "europa-base-1k",
+      "inspection": {
+        "color": "europa-base-2k",
+        "detail": "europa-detail-1k"
+      },
+      "ring": null
+    },
+    "saturn": {
+      "profile": "gas_giant",
+      "overview": "saturn-base-1k",
+      "inspection": {
+        "color": "saturn-base-2k",
+        "detail": "saturn-detail-1k"
+      },
+      "ring": "saturn-rings"
+    }
+  },
+  "photos": {
+    "jupiter-juno-io": {
+      "body": "jupiter",
+      "preview": "jupiter-juno-io-preview",
+      "inspection": "jupiter-juno-io-inspection",
+      "alt": "NASA JunoCam view of Jupiter's southern hemisphere and Io suspended above turbulent cloud bands.",
+      "caption": "Juno PJ49 view of Jupiter and Io (PIA25726). Credit: NASA/JPL-Caltech/SwRI/MSSS; processing by Alain Mir\u00f3n Vel\u00e1zquez (CC BY 3.0)."
+    },
+    "europa-galileo": {
+      "body": "europa",
+      "preview": "europa-galileo-preview",
+      "inspection": "europa-galileo-inspection",
+      "alt": "Galileo spacecraft enhanced-color portrait of Europa's fractured icy crust.",
+      "caption": "Galileo enhanced-color mosaic of Europa's lineae and terrain (PIA19048). Credit: NASA/JPL-Caltech/SETI Institute."
+    },
+    "saturn-cassini": {
+      "body": "saturn",
+      "preview": "saturn-cassini-preview",
+      "inspection": "saturn-cassini-inspection",
+      "alt": "Cassini natural-color mosaic of Saturn and its wide ring system casting crisp shadows onto the cloud deck.",
+      "caption": "Cassini natural-color portrait of Saturn and its rings (PIA06193). Credit: NASA/JPL/Space Science Institute."
+    },
+    "saturn-webb": {
+      "body": "saturn",
+      "preview": "saturn-webb-preview",
+      "inspection": "saturn-webb-inspection",
+      "alt": "James Webb Space Telescope near-infrared observation showing dark methane-absorbing Saturn against brightly glowing icy rings and moons.",
+      "caption": "Infrared observation of Saturn and its rings by JWST NIRCam (saturn1). Credit: NASA, ESA, CSA, STScI, M. Tiscareno (SETI Institute), M. Hedman (University of Idaho), M. El Moutamid (Cornell University), M. Showalter (SETI Institute), L. Fletcher (University of Leicester), H. Hammel (AURA), J. DePasquale (STScI)."
+    }
+  }
+}

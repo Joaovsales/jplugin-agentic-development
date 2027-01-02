@@ -42,9 +42,14 @@ jobs:
         run: |
           python -m pip install playwright==${PLAYWRIGHT_VERSION}
           python -m playwright install --with-deps chromium
+      - name: Provision verified WebGL vendor fixtures
+        env:
+          STAR_MAP_VENDOR_DIR: ${{ runner.temp }}/star-map-vendor
+        run: python tests/fixtures/map/check_webgl.py --provision-vendor --html docs/map/index.html
       - name: Run test suite
         env:
           TEST_JOBS: "4"
           REQUIRE_ALL: "1"
           REQUIRE_BROWSER: "1"
+          STAR_MAP_VENDOR_DIR: ${{ runner.temp }}/star-map-vendor
         run: bash tests/run.sh

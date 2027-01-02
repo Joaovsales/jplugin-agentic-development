@@ -1713,6 +1713,11 @@ check failure and the clean retry, plus the GitHub-only steps the local fixture 
 - Key changes: deleted the prose-dependency regex, its three helpers and both `Task.extra` writes from the task registry (#686); no output changes.
 - Learnings captured: none
 
+### [2027-01-01] — Star Map Solar System Viewer v3 (#702)
+- Key changes: delivered the 24-asset public Solar System media pack and pure-stdlib SHA-256/bitstream validator (`scripts/map_assets.py`), celestial & role/moon inventory resolver (`docs/map/celestial.json`, `docs/map/moon-catalog.json`, `scripts/map_inventory.py`), 8-planet & Saturn radial-ring WebGL2 viewer with pilot 2K/detail materials, 4 lazy credited photo inspection cards, Guided Tour + 4-block Dysnomia card, 390 px offline List parity, `snapshot_schema: 2` evolution & PR `validate-transition`, offline SRI WebGL2 orientation checks, and reconciled living spec & E2E walkthrough (`specs/star-map.md`, `tasks/e2e-log.md`).
+- Behavior change: Star Map replaces abstract phase spheres with Sun, Mercury, Venus, Earth, Mars, Ceres/Vesta belt, Jupiter, Saturn with rings, Uranus, Neptune, Pluto, Haumea, 45 named skill moons, provisional new-skill satellites, progressive globe tiers, and lazy photo lightbox inspection while preserving offline List fallback.
+- Not done: Windows/Ubuntu hosted CI and live GitHub Pages publication await PR push and workflow completion.
+- Learnings captured: none
 ### [2027-01-01] — Native Antigravity support
 - Key changes: built eight slices covering the native bundle, hook adapter, scoped installer, workspace bootstrap, conservative dispatch, setup guidance and isolated release driver; fixed the eight fresh-review findings.
 - Evidence: strict real package validation passed with zero errors and warnings; live isolated-home discovery and hook delivery remain blocked by missing prepared authenticated fixture homes.

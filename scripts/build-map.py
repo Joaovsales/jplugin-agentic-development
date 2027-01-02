@@ -16,6 +16,7 @@ the build.
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,8 +24,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+from map_assets import ASSETS_PREFIX, MANIFEST_REL, build_pilot_assets, copy_asset_files, validate_map_assets
+from map_inventory import manifests_present, resolve_inventory
+
 SKILLS = ".agents/skills"
 MAX_FILE = 120_000  # bytes; a larger file is listed, and the page links to GitHub for its text
+RUNTIME_ALLOWLIST = ("index.html", "map.css", "map.js", "pilot-materials.js")
 
 # (id, name, blurb, skills)
 PHASES = [
@@ -174,17 +179,51 @@ def place(skill_names):
     return [group(*phase) for phase in PHASES], [group(*ring) for ring in RINGS] + [toolkit]
 
 
-def build(repo):
+def _place_from_groups(groups):
+    def group(ident, title, blurb):
+        return {"id": ident, "name": title, "blurb": blurb, "skills": list(groups.get(ident, []))}
+
+    phases = [group(ident, title, blurb) for ident, title, blurb, _ in PHASES]
+    rings = [group(ident, title, blurb) for ident, title, blurb, _ in RINGS] + [group(*TOOLKIT)]
+    return phases, rings, list(groups.get("core", []))
+
+
+def build(repo, *, _state=None):
     """(map data, file texts) for the repository at `repo`."""
+    repo = Path(repo).resolve()
     tracked = tracked_files(repo)
+    tracked_set = set(tracked)
+
+    validated_assets = None
+    has_assets_dir = (repo / ASSETS_PREFIX).exists() or (repo / ASSETS_PREFIX).is_symlink()
+    has_asset_manifest = MANIFEST_REL in tracked_set or (repo / MANIFEST_REL).exists()
+    if has_assets_dir or has_asset_manifest:
+        validated_assets = validate_map_assets(repo, tracked_set)
+
     paths = sorted(path for path in tracked if openable(path))
     sizes = {path: (repo / path).stat().st_size for path in paths}
     contents = {path: (repo / path).read_text(encoding="utf-8", errors="replace")
                 for path in paths if sizes[path] <= MAX_FILE}
     skill_names = sorted({owner(path) for path in paths if path.endswith("/SKILL.md")} - {"core"})
+    frontmatters = {
+        name: frontmatter(contents.get(f"{SKILLS}/{name}/SKILL.md", ""))
+        for name in skill_names
+    }
     links, skill_calls = find_links(contents, paths, skill_names)
     skills = read_skills(contents, paths, skill_names, skill_calls)
-    phases, rings = place(skill_names)
+    lanes = read_lanes(repo, tracked)
+
+    celestial_data = None
+    inventory_data = None
+    if manifests_present(repo, tracked_set):
+        inv = resolve_inventory(repo, tracked_set, skills, lanes, frontmatters)
+        phases, rings, core_skills = _place_from_groups(inv["groups"])
+        celestial_data = inv["celestial"]
+        inventory_data = inv["inventory"]
+    else:
+        phases, rings = place(skill_names)
+        core_skills = [name for name in CORE_SKILLS if name in skills]
+
     texts = {name: "\n".join(contents.get(path, "") for path in skill["files"]) for name, skill in skills.items()}
     commit = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cI"],
                             check=True, capture_output=True, text=True).stdout.split()
@@ -192,24 +231,37 @@ def build(repo):
         "repo": "Joaovsales/jplugin-agentic-development", "commit": commit,
         "version": json.loads((repo / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
         "phases": phases, "rings": rings,
-        "core": {"skills": CORE_SKILLS, "files": [path for path in paths if owner(path) == "core"]},
-        "skills": skills, "lanes": read_lanes(repo, tracked),
+        "core": {"skills": core_skills, "files": [path for path in paths if owner(path) == "core"]},
+        "skills": skills, "lanes": lanes,
         "stores": [{"path": path, "role": role, "about": about,
                     "users": [name for name in skill_names if path in texts[name]]} for path, role, about in STORES],
         "folders": [{"path": path, "role": role, "files": sum(name.startswith(path) for name in tracked)}
                     for path, role in FOLDERS],
         "links": links, "sizes": sizes,
     }
+    if celestial_data is not None:
+        data["snapshot_schema"] = 2
+        data["celestial"] = celestial_data
+        data["inventory"] = inventory_data
+    if validated_assets is not None:
+        data["pilotAssets"] = build_pilot_assets(validated_assets)
+    if _state is not None:
+        _state["assets"] = validated_assets
     return data, contents
 
 
-def copy_page(repo, out):
+def copy_page(repo, out, assets=None):
+    repo = Path(repo).resolve()
+    out = Path(out)
+    tracked_set = set(tracked_files(repo))
     out.mkdir(parents=True, exist_ok=True)
-    for path in tracked_files(repo):
-        if path.startswith("docs/map/"):
-            target = out / path[len("docs/map/"):]
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(repo / path, target)
+    for rel_name in RUNTIME_ALLOWLIST:
+        repo_rel = f"docs/map/{rel_name}"
+        src = repo / repo_rel
+        if repo_rel in tracked_set and src.is_file() and not os.path.islink(src):
+            shutil.copy2(src, out / rel_name)
+    if assets is not None:
+        copy_asset_files(repo, out, assets)
 
 
 def main():
@@ -217,12 +269,18 @@ def main():
     parser.add_argument("out", type=Path, help="folder to write the site into")
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args()
-    data, contents = build(args.repo)
-    copy_page(args.repo, args.out)
+    state = {}
+    try:
+        data, contents = build(args.repo, _state=state)
+    except (ValueError, OSError) as exc:
+        print(f"build-map: error: {exc}", file=sys.stderr)
+        return 1
+    copy_page(args.repo, args.out, state.get("assets"))
     for name, value in (("map-data.json", data), ("map-files.json", contents)):
         (args.out / name).write_text(json.dumps(value, separators=(",", ":")), encoding="utf-8")
     print(f"map: {len(data['skills'])} skills, {len(data['lanes'])} lanes, {len(contents)} files -> {args.out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
