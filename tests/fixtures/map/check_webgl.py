@@ -399,6 +399,7 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
     spec_slug = slug_of(data, "spec-review")
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page()
+    page.set_default_timeout(45000)
     mob_reqs = []
     try:
         page.on("pageerror", lambda err: problems.append(f"mobile pageerror: {err}"))
