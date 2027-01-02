@@ -17,6 +17,7 @@ Guided Tour 4/8 Dysnomia layout, Improve Tour, Simplify, and mobile 390px List.
 """
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import functools
 import gzip
 import hashlib
@@ -26,6 +27,7 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -397,8 +399,10 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
     spec_slug = slug_of(data, "spec-review")
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page()
+    mob_reqs = []
     try:
         page.on("pageerror", lambda err: problems.append(f"mobile pageerror: {err}"))
+        page.on("request", lambda req: mob_reqs.append(req.url) if "assets/" in req.url else None)
         page.route("**/*", make_offline_router(origin, vendor_by_url))
         page.goto(f"{origin}?test=1")
         try:
@@ -406,6 +410,9 @@ def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, 
         except Exception as exc:
             return problems + [f"mobile did not start in list view: {exc}"]
 
+        page.wait_for_timeout(400)
+        if mob_reqs:
+            problems.append(f"mobile list view requested globe assets unexpectedly: {mob_reqs}")
         if page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
             problems.append("mobile list overflows horizontally")
 
@@ -720,7 +727,8 @@ def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_
     ]
     offline_router = make_offline_router(origin, vendor_by_url)
     for label, overrides, targets, check_rots, c_ns, c_ew, expected_substrs in cases:
-        ctx = browser.new_context(viewport={"width": 800, "height": 450})
+        vp = {"width": 720, "height": 405} if label == "swap_earth_mars" else {"width": 600, "height": 340}
+        ctx = browser.new_context(viewport=vp)
         page = ctx.new_page()
 
         def make_tampered_router(ov):
@@ -830,7 +838,7 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
         problems.append(f"startup gzip-9 bytes {startup_gz} exceed ceiling {STARTUP_GZIP9_MAX}")
 
     # 1. Cold load with delayed first group, progressive convergence, credits & all-8 bindings
-    ctx = browser.new_context(viewport={"width": 800, "height": 450})
+    ctx = browser.new_context(viewport={"width": 720, "height": 405})
     page = ctx.new_page()
     page.on("pageerror", lambda err: problems.append(f"materials cold pageerror: {err}"))
     seen_same_origin = []
@@ -1014,13 +1022,11 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
 
     # Inspect pilot trio & verify max-1 high-res residency + eviction
     tdd_slug = slug_of(json.loads((site / "map-data.json").read_text(encoding="utf-8")), "tdd")
-    for target_type, sel, bid in (
-        ("hub", "#panel [data-hub='jupiter']", "jupiter"),
-        ("skill", f"#panel [data-skill='{tdd_slug}']", "europa"),
-        ("hub", "#panel [data-hub='saturn']", "saturn"),
-    ):
-        if target_type == "skill":
-            page.click("#panel [data-hub='jupiter']")
+    for idx, (sel, bid) in enumerate((
+        ("#panel [data-hub='jupiter']", "jupiter"),
+        (f"#panel [data-skill='{tdd_slug}']", "europa"),
+        ("#panel [data-hub='saturn']", "saturn"),
+    )):
         page.click(sel)
         page.wait_for_function(
             "id => { const ev = window.pilotEvidence(); return ev.slots[id]?.inspection === 'ready' && ev.meshes[id]?.gpuBound && ev.meshes[id]?.detailBound; }",
@@ -1039,8 +1045,8 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
             om = ev_i["meshes"][ob]
             if ev_i["slots"][ob]["inspection"] != "idle" or om["width"] != 1024 or om["detailBound"]:
                 problems.append(f"eviction failed for {ob} after selecting {bid}: slot={ev_i['slots'][ob]} mesh={om}")
-        page.click("#crumbs [data-crumb='home']")
-        if target_type == "skill":
+        if idx == 1:
+            page.click("#crumbs [data-crumb='home']")
             page.click("#crumbs [data-crumb='home']")
 
     # Exercise module unit contract loadPilotMaterial directly
@@ -1070,24 +1076,11 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
 
 
 def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: dict[str, bytes]) -> list[str]:
-    """Run mobile-list zero-globe, priority-promotion, failure-rollback, and reduced-motion checks."""
+    """Run priority-promotion, failure-rollback, and reduced-motion checks."""
     problems = []
     tdd_slug = slug_of(json.loads((site / "map-data.json").read_text(encoding="utf-8")), "tdd")
-    # 2. Priority promotion without duplicate fetch & List-only zero globe requests
-    mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
-    mob_page = mob_ctx.new_page()
-    mob_reqs = []
-    mob_page.on("request", lambda req: mob_reqs.append(req.url) if "assets/" in req.url else None)
-    mob_page.route("**/*", make_offline_router(origin, vendor_by_url))
-    mob_page.goto(f"{origin}?test=1")
-    mob_page.wait_for_function("() => document.body.classList.contains('list')", timeout=10000, polling=50)
-    mob_page.wait_for_timeout(400)
-    if mob_reqs:
-        problems.append(f"mobile list view requested globe assets unexpectedly: {mob_reqs}")
-    mob_ctx.close()
-
     # Priority promotion on Mars before deferred finishes
-    promo_ctx = browser.new_context(viewport={"width": 800, "height": 450})
+    promo_ctx = browser.new_context(viewport={"width": 720, "height": 405})
     promo_page = promo_ctx.new_page()
     promo_page.set_default_timeout(45000)
     promo_page.add_init_script("""
@@ -1114,7 +1107,7 @@ def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: di
     promo_ctx.close()
 
     # 3. Failure modes: HTTP 500 fallback + retry, timeout rollback, out-of-order deselection, reduced motion
-    fail_ctx = browser.new_context(viewport={"width": 800, "height": 450})
+    fail_ctx = browser.new_context(viewport={"width": 720, "height": 405})
     fail_page = fail_ctx.new_page()
     fail_page.set_default_timeout(45000)
     fail_page.on("pageerror", lambda err: problems.append(f"failure test pageerror: {err}"))
@@ -1178,7 +1171,7 @@ def run_aux_materials_checks(browser, origin: str, site: Path, vendor_by_url: di
     fail_ctx.close()
 
     # 4. Reduced motion check
-    rm_ctx = browser.new_context(viewport={"width": 800, "height": 450}, reduced_motion="reduce")
+    rm_ctx = browser.new_context(viewport={"width": 720, "height": 405}, reduced_motion="reduce")
     rm_page = rm_ctx.new_page()
     rm_page.on("pageerror", lambda err: problems.append(f"reduced-motion pageerror: {err}"))
     rm_page.route("**/*", make_offline_router(origin, vendor_by_url))
@@ -1198,12 +1191,69 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     return problems
 
 
+def available_cpu_count() -> int:
+    if hasattr(os, "sched_getaffinity"):
+        try:
+            return len(os.sched_getaffinity(0))
+        except OSError:
+            pass
+    return os.cpu_count() or 1
+
+
+def _run_parallel_sections(site: Path, executable: str | None, skill_count: int) -> int:
+    """Run core, cold, and orientation-negative sections across 2 workers when >= 4 CPUs are available."""
+    def run_sec(sec: str) -> tuple[str, int, str, float]:
+        t0 = time.monotonic()
+        cmd = [sys.executable, __file__, str(site), "--section", sec]
+        if executable:
+            cmd.extend(["--executable", executable])
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return sec, res.returncode, res.stdout, time.monotonic() - t0
+
+    problems = []
+    failed = False
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {pool.submit(run_sec, sec): sec for sec in ("core", "cold", "neg")}
+        for fut in as_completed(futures):
+            sec = futures[fut]
+            try:
+                sec, rc, out, dt = fut.result()
+            except Exception as exc:
+                failed = True
+                msg = f"section {sec} raised {type(exc).__name__}: {exc}"
+                problems.append(msg)
+                print(f"[webgl section {sec}] EXCEPTION: {msg}", flush=True)
+                continue
+            sec_lines = [
+                ln for ln in out.splitlines()
+                if ln.strip() and not ln.startswith("checked WebGL2 navigation for ") and not ln.startswith("[webgl section ")
+            ]
+            if rc != 0:
+                failed = True
+                if not sec_lines:
+                    sec_lines = [f"section {sec} exited with status {rc}"]
+                problems.extend(sec_lines)
+                print(f"[webgl section {sec}] FAIL (rc={rc}, {dt:.1f}s)", flush=True)
+                for ln in sec_lines:
+                    print(f"  [{sec}] {ln}", flush=True)
+            else:
+                print(f"[webgl section {sec}] ok ({dt:.1f}s)", flush=True)
+
+    for problem in problems:
+        print(problem)
+    print(f"checked WebGL2 navigation for {skill_count} skills, {len(problems)} problems")
+    return 1 if (problems or failed) else 0
+
+
 def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False, section: str = "all") -> int:
     html_path = site / "index.html"
     if not html_path.is_file():
         raise RuntimeError(f"missing site index.html: {html_path}")
     vendor_by_url = load_verified_vendor_bytes(html_path)
     data = json.loads((site / "map-data.json").read_text(encoding="utf-8"))
+
+    if not tour_only and section == "all" and available_cpu_count() >= 4:
+        return _run_parallel_sections(site, executable, len(data["skills"]))
 
     from playwright.sync_api import sync_playwright
 
@@ -1249,7 +1299,10 @@ def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False,
 
                 for sec_name, fn in steps:
                     t0 = time.monotonic()
-                    sec_probs = fn()
+                    try:
+                        sec_probs = fn()
+                    except Exception as exc:
+                        sec_probs = [f"section {sec_name} raised {type(exc).__name__}: {exc}"]
                     dt = time.monotonic() - t0
                     if sec_probs:
                         print(f"[webgl section {sec_name}] FAIL ({len(sec_probs)} problems, {dt:.1f}s)", flush=True)
