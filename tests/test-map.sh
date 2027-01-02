@@ -214,7 +214,7 @@ run_live() {
   output="$(cat "$log")"
 }
 
-run_live "$PY" "$FIX/check_webgl.py" "$TMP/site" ${BROWSER[@]+"${BROWSER[@]}"}
+run_live "$PY" "$FIX/check_webgl.py" "$TMP/site" --section core ${BROWSER[@]+"${BROWSER[@]}"}
 assert_exit 0 "webgl: symbolic navigation smoke passes"
 assert_contains "$output" " 0 problems" "webgl: WebGL2 navigation checked"
 
