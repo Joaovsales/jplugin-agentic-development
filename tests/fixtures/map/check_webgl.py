@@ -17,7 +17,6 @@ Guided Tour 4/8 Dysnomia layout, Improve Tour, Simplify, and mobile 390px List.
 """
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
 import functools
 import gzip
 import hashlib
@@ -27,9 +26,9 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 
@@ -203,7 +202,8 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
     plan_slug = slug_of(data, "plan")
     slice_slug = slug_of(data, "slice")
     go_slug = slug_of(data, "go")
-    page = browser.new_page(viewport={"width": 1280, "height": 720})
+    ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    page = ctx.new_page()
     page.set_default_timeout(45000)
     page.on("pageerror", lambda err: problems.append(f"desktop pageerror: {err}"))
     page.route("**/*", make_offline_router(origin, vendor_by_url))
@@ -212,12 +212,12 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
     try:
         page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=50)
     except Exception as exc:
-        page.close()
+        ctx.close()
         return problems + [f"desktop scene did not initialize: {exc}"]
 
     ev = page.evaluate("() => window.pilotEvidence()")
     if ev.get("renderer") is not True:
-        page.close()
+        ctx.close()
         return problems + ["WebGL2 renderer failed to initialize (fallback to 2D or disabled)"]
     if page.evaluate("() => document.body.classList.contains('list')"):
         problems.append("desktop loaded in list fallback instead of 3D")
@@ -388,45 +388,47 @@ def run_desktop_check(browser, origin: str, data: dict, vendor_by_url: dict[str,
         page.wait_for_function("() => document.getElementById('term').classList.contains('on') && document.getElementById('tbody').textContent.includes('Agent Instructions')", timeout=15000, polling=50)
         page.click("#tclose")
 
-    page.close()
+    ctx.close()
     return problems
 
 
 def run_mobile_check(browser, origin: str, data: dict, vendor_by_url: dict[str, bytes]) -> list[str]:
     problems = []
     spec_slug = slug_of(data, "spec-review")
-    page = browser.new_page(viewport={"width": 390, "height": 844})
-    page.on("pageerror", lambda err: problems.append(f"mobile pageerror: {err}"))
-    page.route("**/*", make_offline_router(origin, vendor_by_url))
-    page.goto(f"{origin}?test=1")
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page()
     try:
-        page.wait_for_function("() => document.body.classList.contains('list') && window.pilotEvidence", timeout=15000, polling=50)
-    except Exception as exc:
-        page.close()
-        return problems + [f"mobile did not start in list view: {exc}"]
+        page.on("pageerror", lambda err: problems.append(f"mobile pageerror: {err}"))
+        page.route("**/*", make_offline_router(origin, vendor_by_url))
+        page.goto(f"{origin}?test=1")
+        try:
+            page.wait_for_function("() => document.body.classList.contains('list') && window.pilotEvidence", timeout=15000, polling=50)
+        except Exception as exc:
+            return problems + [f"mobile did not start in list view: {exc}"]
 
-    if page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
-        problems.append("mobile list overflows horizontally")
+        if page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+            problems.append("mobile list overflows horizontally")
 
-    # Toggle into 3D and verify Guided Tour 4/8 at 390px
-    page.click("#view")
-    page.wait_for_function("() => !document.body.classList.contains('list')", timeout=15000, polling=50)
-    page.click("#guide")
-    for _ in range(3):
-        page.click("#g-next")
-    try:
-        page.wait_for_function("""slug => {
-            const ol = document.querySelector('#panel ol.review-blocks');
-            const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
-            const olW = ol?.clientWidth || 0;
-            return document.querySelector('#panel h2')?.textContent === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
-        }""", arg=spec_slug, timeout=15000, polling=50)
-    except Exception:
-        problems.append("mobile 390px guided tour 4/8 Dysnomia blocks invalid")
-    page.click("#g-exit")
-    page.click("#view")
-    page.wait_for_function("() => document.body.classList.contains('list')", timeout=15000, polling=50)
-    page.close()
+        # Toggle into 3D and verify Guided Tour 4/8 at 390px
+        page.click("#view")
+        page.wait_for_function("() => !document.body.classList.contains('list')", timeout=15000, polling=50)
+        page.click("#guide")
+        for _ in range(3):
+            page.click("#g-next")
+        try:
+            page.wait_for_function("""slug => {
+                const ol = document.querySelector('#panel ol.review-blocks');
+                const items = ol ? [...ol.querySelectorAll(':scope > li')] : [];
+                const olW = ol?.clientWidth || 0;
+                return document.querySelector('#panel h2')?.textContent === '/' + slug && olW > 0 && items.length === 4 && items.every(li => li.getBoundingClientRect().width >= olW * 0.85);
+            }""", arg=spec_slug, timeout=15000, polling=50)
+        except Exception:
+            problems.append("mobile 390px guided tour 4/8 Dysnomia blocks invalid")
+        page.click("#g-exit")
+        page.click("#view")
+        page.wait_for_function("() => document.body.classList.contains('list')", timeout=15000, polling=50)
+    finally:
+        ctx.close()
     return problems
 
 
@@ -718,7 +720,7 @@ def run_orientation_negative_checks(browser, origin: str, site: Path, vendor_by_
     ]
     offline_router = make_offline_router(origin, vendor_by_url)
     for label, overrides, targets, check_rots, c_ns, c_ew, expected_substrs in cases:
-        ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+        ctx = browser.new_context(viewport={"width": 800, "height": 450})
         page = ctx.new_page()
 
         def make_tampered_router(ov):
@@ -828,7 +830,7 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
         problems.append(f"startup gzip-9 bytes {startup_gz} exceed ceiling {STARTUP_GZIP9_MAX}")
 
     # 1. Cold load with delayed first group, progressive convergence, credits & all-8 bindings
-    ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    ctx = browser.new_context(viewport={"width": 800, "height": 450})
     page = ctx.new_page()
     page.on("pageerror", lambda err: problems.append(f"materials cold pageerror: {err}"))
     seen_same_origin = []
@@ -844,9 +846,34 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
         const COLD_PATHS = {cold_list_js};
         const realFetch = window.fetch.bind(window);
         const realRAF = window.requestAnimationFrame.bind(window);
+        const realSetTimeout = window.setTimeout.bind(window);
+        const realClearTimeout = window.clearTimeout.bind(window);
         let releaseFirst;
+        let released = false;
         let firstGroupBoundaryLogged = false;
+        let nextHeldId = 1000000;
+        const heldTimers = new Map();
+        const activeRemap = new Map();
         window.__assetLog = [];
+        // Decouple held-gate UI interaction checks from the 10s loadPilotMaterial abort timer
+        // while preserving clearTimeout semantics and full timer duration after release.
+        window.setTimeout = (fn, delay = 0, ...args) => {{
+          if (!released && Number(delay) >= 9000) {{
+            const id = ++nextHeldId;
+            heldTimers.set(id, {{ fn, delay, args }});
+            return id;
+          }}
+          return realSetTimeout(fn, delay, ...args);
+        }};
+        window.clearTimeout = id => {{
+          if (heldTimers.delete(id)) return;
+          if (activeRemap.has(id)) {{
+            const realId = activeRemap.get(id);
+            activeRemap.delete(id);
+            return realClearTimeout(realId);
+          }}
+          return realClearTimeout(id);
+        }};
         const markBoundaryIfSettled = () => {{
           if (!firstGroupBoundaryLogged && window.pilotEvidence?.().startup?.firstGroupSettled === true) {{
             firstGroupBoundaryLogged = true;
@@ -859,7 +886,16 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
           return cb(ts);
         }});
         window.__firstGroupGate = new Promise(r => {{ releaseFirst = r; }});
-        window.__releaseFirstGroup = () => releaseFirst();
+        window.__releaseFirstGroup = () => {{
+          released = true;
+          for (const [id, entry] of heldTimers.entries()) {{
+            heldTimers.delete(id);
+            if (typeof entry.fn === 'function') {{
+              activeRemap.set(id, realSetTimeout(entry.fn, entry.delay, ...entry.args));
+            }}
+          }}
+          releaseFirst();
+        }};
         const trackedPath = input => {{
           const rawUrl = typeof input === 'string' ? input : input.url;
           const parsed = new URL(rawUrl, location.href);
@@ -898,20 +934,22 @@ def run_cold_materials_check(browser, origin: str, site: Path, vendor_by_url: di
     page.goto(f"{origin}?test=1")
     page.wait_for_function("() => !document.getElementById('load') && window.pilotEvidence", timeout=20000, polling=25)
 
-    # Navigation remains interactive while first group is delayed
-    nav_state = page.evaluate("""() => {
-      const btn = document.getElementById('orbit-pause');
-      if (!btn || btn.disabled) return { ok: false };
-      btn.click();
-      const p1 = window.pilotEvidence().paused;
-      btn.click();
-      const p2 = window.pilotEvidence().paused;
-      return { ok: true, p1, p2, settled: !!window.pilotEvidence().startup.firstGroupSettled };
-    }""")
-    if not (nav_state.get("ok") and nav_state.get("p1") is True and nav_state.get("p2") is False):
-        problems.append(f"#orbit-pause did not toggle cleanly before first group settled: {nav_state}")
-    if nav_state.get("settled"):
-        problems.append("firstGroupSettled became true before jupiter 1k released")
+    # Navigation remains interactive via real Playwright pointer input while first group is delayed
+    held_state = page.evaluate("() => ({ settled: !!window.pilotEvidence().startup.firstGroupSettled, jup: window.pilotEvidence().slots.jupiter?.overview })")
+    if held_state.get("settled") or held_state.get("jup") != "loading":
+        problems.append(f"unexpected first-group state while jupiter 1k held: {held_state}")
+    try:
+        page.click("#orbit-pause", timeout=15000)
+        p1 = page.evaluate("() => ({ paused: window.pilotEvidence().paused, text: document.getElementById('orbit-pause')?.textContent, settled: !!window.pilotEvidence().startup.firstGroupSettled })")
+        page.click("#orbit-pause", timeout=15000)
+        p2 = page.evaluate("() => ({ paused: window.pilotEvidence().paused, text: document.getElementById('orbit-pause')?.textContent, settled: !!window.pilotEvidence().startup.firstGroupSettled })")
+    except Exception as exc:
+        problems.append(f"#orbit-pause real pointer click failed before first group settled: {exc}")
+    else:
+        if p1.get("paused") is not True or p1.get("text") != "Resume orbit" or p2.get("paused") is not False or p2.get("text") != "Pause orbit":
+            problems.append(f"#orbit-pause did not toggle cleanly before first group settled: {p1} -> {p2}")
+        if p1.get("settled") or p2.get("settled"):
+            problems.append(f"firstGroupSettled became true before jupiter 1k released: {p1} -> {p2}")
     early_assets = tracked_startup_paths(seen_same_origin)
     if not early_assets.issubset(COLD_FIRST_GROUP_PATHS):
         problems.append(f"unexpected early same-origin requests before first group settled: {sorted(early_assets - COLD_FIRST_GROUP_PATHS)}")
@@ -1160,41 +1198,12 @@ def run_materials_check(browser, origin: str, site: Path, vendor_by_url: dict[st
     return problems
 
 
-def _run_parallel_sections(site: Path, executable: str | None, skill_count: int) -> int:
-    """Run cold, core, and orientation-negative WebGL2 sections with max 2 workers to fit CI timeouts without CPU starvation."""
-    def run_sec(sec: str) -> tuple[str, int, str]:
-        cmd = [sys.executable, __file__, str(site), "--section", sec]
-        if executable:
-            cmd.extend(["--executable", executable])
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        return sec, res.returncode, res.stdout
-
-    problems = []
-    failed = False
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        for sec, rc, out in pool.map(run_sec, ("cold", "core", "neg")):
-            if rc != 0:
-                failed = True
-            sec_lines = [ln for ln in out.splitlines() if ln.strip() and not ln.startswith("checked WebGL2 navigation for ")]
-            problems.extend(sec_lines)
-            if rc != 0 and not sec_lines:
-                problems.append(f"section {sec} exited with status {rc}")
-
-    for problem in problems:
-        print(problem)
-    print(f"checked WebGL2 navigation for {skill_count} skills, {len(problems)} problems")
-    return 1 if (problems or failed) else 0
-
-
 def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False, section: str = "all") -> int:
     html_path = site / "index.html"
     if not html_path.is_file():
         raise RuntimeError(f"missing site index.html: {html_path}")
     vendor_by_url = load_verified_vendor_bytes(html_path)
     data = json.loads((site / "map-data.json").read_text(encoding="utf-8"))
-
-    if not tour_only and section == "all":
-        return _run_parallel_sections(site, executable, len(data["skills"]))
 
     from playwright.sync_api import sync_playwright
 
@@ -1213,18 +1222,44 @@ def run_webgl_smoke(site: Path, executable: str | None, tour_only: bool = False,
                 ],
             )
             origin = f"http://127.0.0.1:{server.server_port}/"
-            if tour_only:
-                problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=True)
-                problems += run_mobile_check(browser, origin, data, vendor_by_url)
-            elif section == "core":
-                problems += run_desktop_check(browser, origin, data, vendor_by_url, tour_only=False)
-                problems += run_mobile_check(browser, origin, data, vendor_by_url)
-                problems += run_aux_materials_checks(browser, origin, site, vendor_by_url)
-            elif section == "cold":
-                problems += run_cold_materials_check(browser, origin, site, vendor_by_url)
-            elif section == "neg":
-                problems += run_orientation_negative_checks(browser, origin, site, vendor_by_url)
-            browser.close()
+            try:
+                if tour_only:
+                    steps = (
+                        ("desktop-tour", lambda: run_desktop_check(browser, origin, data, vendor_by_url, tour_only=True)),
+                        ("mobile", lambda: run_mobile_check(browser, origin, data, vendor_by_url)),
+                    )
+                elif section == "core":
+                    steps = (
+                        ("core-desktop", lambda: run_desktop_check(browser, origin, data, vendor_by_url, tour_only=False)),
+                        ("core-mobile", lambda: run_mobile_check(browser, origin, data, vendor_by_url)),
+                        ("core-aux", lambda: run_aux_materials_checks(browser, origin, site, vendor_by_url)),
+                    )
+                elif section == "cold":
+                    steps = (("cold", lambda: run_cold_materials_check(browser, origin, site, vendor_by_url)),)
+                elif section == "neg":
+                    steps = (("neg", lambda: run_orientation_negative_checks(browser, origin, site, vendor_by_url)),)
+                else:
+                    steps = (
+                        ("core-desktop", lambda: run_desktop_check(browser, origin, data, vendor_by_url, tour_only=False)),
+                        ("core-mobile", lambda: run_mobile_check(browser, origin, data, vendor_by_url)),
+                        ("cold", lambda: run_cold_materials_check(browser, origin, site, vendor_by_url)),
+                        ("aux", lambda: run_aux_materials_checks(browser, origin, site, vendor_by_url)),
+                        ("neg", lambda: run_orientation_negative_checks(browser, origin, site, vendor_by_url)),
+                    )
+
+                for sec_name, fn in steps:
+                    t0 = time.monotonic()
+                    sec_probs = fn()
+                    dt = time.monotonic() - t0
+                    if sec_probs:
+                        print(f"[webgl section {sec_name}] FAIL ({len(sec_probs)} problems, {dt:.1f}s)", flush=True)
+                        for prob in sec_probs:
+                            print(f"  [{sec_name}] {prob.splitlines()[0]}", flush=True)
+                        problems.extend(sec_probs)
+                    else:
+                        print(f"[webgl section {sec_name}] ok ({dt:.1f}s)", flush=True)
+            finally:
+                browser.close()
     finally:
         server.shutdown()
 
